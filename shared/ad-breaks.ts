@@ -40,9 +40,9 @@ export interface AdSnoozeResult {
  * begun ad's length has run out.
  */
 export const AD_BREAK_EVENTS = {
-  upcoming: "channel.ad_break.upcoming",
-  begin: "channel.ad_break.begin",
-  end: "channel.ad_break.end",
+  upcoming: "ad_break.scheduled",
+  begin: "ad_break.started",
+  end: "ad_break.ended",
 } as const;
 
 /** The Twitch capability label the ad scopes belong to; must match TWITCH_CAPABILITIES. */

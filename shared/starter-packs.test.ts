@@ -22,15 +22,15 @@ import {
 
 /** Every Twitch trigger event the packs bind to; the event subjects the Twitch module's manifest declares. */
 const TWITCH_EVENTS = [
-  "channel.follow",
-  "channel.raid",
-  "channel.subscribe",
-  "channel.resub",
-  "channel.subscriptionGift",
-  "channel.cheer",
-  "channel.ad_break.upcoming",
-  "channel.ad_break.begin",
-  "channel.ad_break.end",
+  "follow.received",
+  "raid.received",
+  "subscription.started",
+  "subscription.renewed",
+  "subscription.gifted",
+  "bits.cheered",
+  "ad_break.scheduled",
+  "ad_break.started",
+  "ad_break.ended",
 ];
 
 /** The inputs each action declares in its manifest schema, as the catalog's configFields carry them. */
@@ -251,9 +251,9 @@ describe("buildStarterWorkflow", () => {
     const def = buildStarterWorkflow(raidItem, values, FULL_CATALOG);
     expect(def.trigger).toEqual({
       type: "event",
-      event: "channel.raid",
+      event: "raid.received",
       conditions: [],
-      $ref: "woofx3_twitch:trigger:channel_raid",
+      $ref: "woofx3_twitch:trigger:raid_received",
     });
     expect(def.tasks.map((task) => [task.id, task.dependsOn])).toEqual([
       ["thank-raider", undefined],
@@ -286,7 +286,7 @@ describe("buildStarterWorkflow", () => {
   test("the ad warning fills in the seconds until the break", () => {
     const heads = pack("ad-break-heads-up");
     const def = buildStarterWorkflow(heads.items[0], starterPackDefaults(heads), FULL_CATALOG);
-    expect(def.trigger.event).toBe("channel.ad_break.upcoming");
+    expect(def.trigger.event).toBe("ad_break.scheduled");
     expect(def.tasks[0].parameters).toEqual({
       message: "Ad break in ${trigger.data.secondsUntil}s, grab a drink, we'll be right back!",
     });
@@ -512,7 +512,7 @@ describe("missingRequirements", () => {
     const followItem = pack("follower-thanks").items[0];
     const missing = missingRequirements(followItem, noTwitch);
     expect(missing).toEqual({
-      triggers: ["channel.follow"],
+      triggers: ["follow.received"],
       triggersNeedEngineUpdate: false,
       actions: [],
       twitchModuleInstalled: false,
@@ -526,12 +526,12 @@ describe("missingRequirements", () => {
   test("a missing ad-break trigger asks for an engine update, not the Twitch module", () => {
     const warning = pack("ad-break-heads-up").items[0];
     const catalog = {
-      triggers: FULL_CATALOG.triggers.filter((trigger) => !trigger.event?.startsWith("channel.ad_break.")),
+      triggers: FULL_CATALOG.triggers.filter((trigger) => !trigger.event?.startsWith("ad_break.")),
       actions: FULL_CATALOG.actions,
     };
     const missing = missingRequirements(warning, catalog);
     expect(missing).toEqual({
-      triggers: ["channel.ad_break.upcoming"],
+      triggers: ["ad_break.scheduled"],
       triggersNeedEngineUpdate: true,
       actions: [],
       twitchModuleInstalled: true,

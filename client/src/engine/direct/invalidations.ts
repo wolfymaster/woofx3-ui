@@ -125,6 +125,7 @@ export const INVALIDATIONS: { readonly [T in EngineEventType]: Invalidation<T> }
   [EngineEventType.WORKFLOW_GROUP_DELETED]: () => [k.workflows.groups()],
   [EngineEventType.UI_SETTING_CHANGED]: (event) => [k.uiSettings.namespace(event.namespace)],
   [EngineEventType.TWITCH_LINK_CHANGED]: () => [k.twitch.link()],
+  [EngineEventType.ENGINE_CAPABILITIES_REPORTED]: () => [k.session.capabilities()],
 };
 
 /**

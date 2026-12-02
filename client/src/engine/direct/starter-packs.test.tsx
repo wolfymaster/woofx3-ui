@@ -154,8 +154,8 @@ describe("starterPacks", () => {
         {
           id: "cheer",
           name: "Cheer",
-          event: "channel.cheer",
-          projectionKey: "woofx3:trigger:channel.cheer",
+          event: "bits.cheered",
+          projectionKey: "woofx3:trigger:bits.cheered",
           type: "event",
           createdByType: "SYSTEM",
           createdByRef: "",
@@ -182,7 +182,7 @@ describe("starterPacks", () => {
       name,
       trigger: {
         type: "event",
-        event: "channel.cheer",
+        event: "bits.cheered",
         order: 0,
         conditions: [{ field: "${trigger.data.amount}", operator: "gte", value: 100 }],
       },
