@@ -27,7 +27,7 @@ Converting does not need the catalog. Items name actions by canonical ref (`woof
 | Counter | — | Counter (`counter` resource) |
 | Custom role | User group a command is limited to | Command group |
 
-**Commands with more than actions.** A command runs a plain list of actions. When a source command uses a delay or an if/else, the import creates the command with no actions, plus a workflow on its `chat.command.<word>` event. The command keeps its cooldown and who may use it. The workflow is only created when its command is.
+**Commands with more than actions.** A command runs a plain list of actions. When a source command uses a delay or an if/else, the import creates the command with no actions, plus a workflow on its `command.<word>.invoked` event. The command keeps its cooldown and who may use it. The workflow is only created when its command is.
 
 **Steps** become actions, delay waits, or condition tasks:
 

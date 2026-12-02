@@ -110,6 +110,12 @@ M1 and M2 converge in either order. The chain below is still the one to use.
 
 Billing is not migrated here. The management plane owns subscriptions, trials and exemptions, and pushes each org's billing projection to Convex. An org's billing record is created by `ensure`, which Convex calls when the org gets its first managed engine. An org with no projection yet is gated as an org with no subscription is: its entitlements are the code defaults with no plan, and nothing is refused.
 
+### Setup import migration
+
+| Command `fn` | What it does |
+|---|---|
+| `migrations/setupImportCanonicalEvents:setupImportCanonicalEvents` | Rewrites the trigger event of each stored import item to the engine's current event name (`channel.follow` to `follow.received`, `chat.command.<word>` to `command.<word>.invoked`). Message text and the report are untouched, and a second run changes nothing. Run it once in production; engines no longer match the old names. |
+
 ### Starting the chain
 
 Start it as soon as the "Deploy Convex" job goes green, while the UI image is still building. The migrations do not depend on each other, so they run in one chain (each starts when the previous one finishes):

@@ -16,9 +16,8 @@ import {
  * catalog the way starter packs do.
  */
 
-const CHAT_COMMAND_PREFIX = "chat.command.";
 /** The catalog trigger every chat command's event belongs to. */
-const CHAT_COMMAND_TRIGGER = "chat.command.*";
+const CHAT_COMMAND_TRIGGER = "command.*.invoked";
 
 const MODULE_NAMES: Record<string, string> = {
   woofx3_twitch: "the Twitch module",
@@ -29,14 +28,20 @@ function refModule(ref: string): string {
   return ref.slice(0, ref.indexOf(":"));
 }
 
+/** A chat command's event is `command.<slug>.invoked`; the slug is a parameter and may hold any character but `.`. */
+function isChatCommandEvent(event: string): boolean {
+  const segments = event.split(".");
+  return segments.length === 3 && segments[0] === "command" && segments[1] !== "" && segments[2] === "invoked";
+}
+
 function catalogTrigger(event: string, catalog: StarterCatalog) {
-  const wanted = event.startsWith(CHAT_COMMAND_PREFIX) ? CHAT_COMMAND_TRIGGER : event;
+  const wanted = isChatCommandEvent(event) ? CHAT_COMMAND_TRIGGER : event;
   return catalog.triggers.find((entry) => entry.event === wanted);
 }
 
 /** Module of the trigger an event comes from: chat commands are the engine's, everything else Twitch's. */
 function triggerModule(event: string): string {
-  return event.startsWith(CHAT_COMMAND_PREFIX) ? "woofx3" : "woofx3_twitch";
+  return isChatCommandEvent(event) ? "woofx3" : "woofx3_twitch";
 }
 
 function actionSteps(item: ImportItem): ImportActionStep[] {

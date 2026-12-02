@@ -65,7 +65,7 @@ export function commandItems(
       name: `!${spec.command}`,
       description: `Runs the !${spec.command} chat command.`,
       enabled: spec.enabled,
-      trigger: { kind: "event", event: `chat.command.${spec.command}`, conditions: [], logic: "and" },
+      trigger: { kind: "event", event: `command.${spec.command}.invoked`, conditions: [], logic: "and" },
       steps,
       commandKey: base.key,
     },
