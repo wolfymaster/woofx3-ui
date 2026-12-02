@@ -202,8 +202,8 @@ export function triggersByEventType(presets: readonly TriggerPreset[]): Map<stri
 
 /**
  * The trigger an event type is read through: the one declaring exactly that type, else
- * one whose wildcard covers it. A chat command fires on `chat.command.hug`, which only
- * the catalog's `chat.command.*` trigger names.
+ * one whose wildcard covers it. A chat command fires on `command.hug.invoked`, which only
+ * the catalog's `command.*.invoked` trigger names.
  */
 export function triggerForEvent(
   triggers: ReadonlyMap<string, TriggerPreset>,

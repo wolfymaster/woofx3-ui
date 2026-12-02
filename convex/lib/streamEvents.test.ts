@@ -5,7 +5,7 @@ describe("readPushedFrame", () => {
   test("keeps a whole frame", () => {
     const frame = {
       id: "e1",
-      type: "channel.follow",
+      type: "follow.received",
       source: "twitch",
       time: "2026-11-24T00:00:00Z",
       platform: "twitch",
@@ -28,7 +28,7 @@ describe("readPushedFrame", () => {
     ["null", null],
     ["no type", { time: "2026-11-24T00:00:00Z" }],
     ["an empty type", { type: "", time: "2026-11-24T00:00:00Z" }],
-    ["no time", { type: "channel.follow" }],
+    ["no time", { type: "follow.received" }],
   ] as const) {
     test(`refuses ${name}`, () => {
       expect(readPushedFrame(value)).toBeNull();

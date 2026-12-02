@@ -3,6 +3,7 @@ import type { ConditionConfig } from "@woofx3/api";
 import type { CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
 import type { EventWaitConfig } from "@/lib/wait-config";
 import {
+  eventMatchesPattern,
   joinWaitConditions,
   newWaitCheck,
   readWaitCheck,
@@ -24,7 +25,7 @@ function row(overrides: Partial<CatalogTriggerRow> & Pick<CatalogTriggerRow, "id
 const cheer = row({
   id: "cheer",
   name: "Cheer",
-  event: "channel.cheer",
+  event: "bits.cheered",
   taxonomy: ["platform.twitch", "alert.cheer"],
   configFields: [{ id: "bits", label: "Bits", type: "number", unit: "bits", operator: "gte" }],
   emits: [
@@ -57,7 +58,7 @@ const counterChanged = row({
 const chatCommand = row({
   id: "command",
   name: "Chat command",
-  event: "chat.command.*",
+  event: "command.*.invoked",
   taxonomy: ["system.chat"],
   configFields: [{ id: "command", label: "Command", type: "text", required: true, placeholder: "hello" }],
 });
@@ -81,32 +82,32 @@ describe("waitEventGroups", () => {
 
 describe("resolveWaitEvent", () => {
   test("finds an exact event", () => {
-    expect(resolveWaitEvent("channel.cheer", catalog)?.choice.row.id).toBe("cheer");
+    expect(resolveWaitEvent("bits.cheered", catalog)?.choice.row.id).toBe("cheer");
     expect(resolveWaitEvent("", catalog)).toBeNull();
     expect(resolveWaitEvent("custom.thing", catalog)).toBeNull();
   });
 
   test("a wildcard event is filled with which one, and its naming setting is not a condition", () => {
-    const resolved = resolveWaitEvent("chat.command.hug", catalog);
+    const resolved = resolveWaitEvent("command.hug.invoked", catalog);
     expect(resolved?.choice.row.id).toBe("command");
     expect(resolved?.wildcardValue).toBe("hug");
     expect(resolved?.choice.wildcardField?.id).toBe("command");
     expect(resolved?.choice.fields).toEqual([]);
-    expect(resolveWaitEvent("chat.command.*", catalog)?.wildcardValue).toBe("");
+    expect(resolveWaitEvent("command.*.invoked", catalog)?.wildcardValue).toBe("");
   });
 
   test("waitEventName fills the wildcard, or keeps the pattern until it is named", () => {
-    const choice = resolveWaitEvent("chat.command.*", catalog)?.choice;
+    const choice = resolveWaitEvent("command.*.invoked", catalog)?.choice;
     if (!choice) {
       throw new Error("chat command not resolved");
     }
-    expect(waitEventName(choice, "hug")).toBe("chat.command.hug");
-    expect(waitEventName(choice, "")).toBe("chat.command.*");
+    expect(waitEventName(choice, "hug")).toBe("command.hug.invoked");
+    expect(waitEventName(choice, "")).toBe("command.*.invoked");
   });
 });
 
 describe("splitWaitConditions", () => {
-  const fields = resolveWaitEvent("channel.cheer", catalog)?.choice.fields ?? [];
+  const fields = resolveWaitEvent("bits.cheered", catalog)?.choice.fields ?? [];
 
   test("a setting's condition reads as the setting, and everything else stays a check", () => {
     const conditions: ConditionConfig[] = [
@@ -142,7 +143,7 @@ describe("splitWaitConditions", () => {
 });
 
 describe("checks", () => {
-  const emits = resolveWaitEvent("channel.cheer", catalog)?.choice.emits ?? [];
+  const emits = resolveWaitEvent("bits.cheered", catalog)?.choice.emits ?? [];
 
   test("a new check starts with the field type's first comparison", () => {
     expect(newWaitCheck(emits[1])).toEqual({ field: "${event.data.message}", operator: "eq", value: "" });
@@ -173,7 +174,7 @@ describe("checks", () => {
 });
 
 describe("how many", () => {
-  const base: EventWaitConfig = { type: "event", event: "channel.cheer", timeout: "5m" };
+  const base: EventWaitConfig = { type: "event", event: "bits.cheered", timeout: "5m" };
   const numeric = [{ path: "bits", type: "number" as const }];
 
   test("reads from the aggregation, as the engine does", () => {
@@ -185,7 +186,7 @@ describe("how many", () => {
     const sum = setWaitHowMany(base, "sum", numeric);
     expect(sum).toEqual({
       type: "aggregation",
-      event: "channel.cheer",
+      event: "bits.cheered",
       timeout: "5m",
       aggregation: { strategy: "sum", threshold: 100, field: "data.bits" },
     });
@@ -213,7 +214,7 @@ describe("waitSentence", () => {
   test("reads the event, its settings, checks and how many", () => {
     const wait: EventWaitConfig = {
       type: "aggregation",
-      event: "channel.cheer",
+      event: "bits.cheered",
       conditions: [
         { field: "${event.data.bits}", operator: "gte", value: 100 },
         { field: "${event.data.message}", operator: "contains", value: "hype" },
@@ -241,8 +242,21 @@ describe("waitSentence", () => {
   test("an empty or unknown event still reads", () => {
     expect(waitSentence({ type: "event", event: "" }, catalog)).toBe("Wait for an event");
     expect(waitSentence({ type: "event", event: "custom.thing" }, catalog)).toBe("Wait until custom.thing happens");
-    expect(waitSentence({ type: "event", event: "chat.command.hug" }, catalog)).toBe(
+    expect(waitSentence({ type: "event", event: "command.hug.invoked" }, catalog)).toBe(
       "Wait until chat command hug happens"
     );
+  });
+});
+
+describe("eventMatchesPattern", () => {
+  test.each([
+    ["command.*.invoked", "command.hug.invoked", true],
+    ["command.*.invoked", "command.1up.invoked", true],
+    ["command.*.invoked", "command.hug.created", false],
+    ["command.*.invoked", "command.invoked", false],
+    ["command.*.invoked", "bits.cheered", false],
+    ["bits.cheered", "bits.cheered", false],
+  ])("%s against %s", (pattern, event, expected) => {
+    expect(eventMatchesPattern(pattern, event)).toBe(expected);
   });
 });

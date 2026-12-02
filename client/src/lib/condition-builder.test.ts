@@ -30,7 +30,7 @@ function triggerRow(overrides: Partial<CatalogTriggerRow>): CatalogTriggerRow {
     name: "Subscription",
     description: "",
     category: "twitch",
-    event: "channel.subscribe",
+    event: "subscription.started",
     ...overrides,
   } as CatalogTriggerRow;
 }

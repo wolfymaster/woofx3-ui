@@ -27,7 +27,7 @@ describe("resourceTriggers", () => {
       preset("Counter changed", "counter.changed", [
         { id: "counter", label: "Counter", type: "resource_ref", resourceKind: "counter" },
       ]),
-      preset("Cheer", "channel.cheer", [{ id: "bits", label: "Bits", type: "number" }]),
+      preset("Cheer", "bits.cheered", [{ id: "bits", label: "Bits", type: "number" }]),
     ];
     expect(resourceTriggers(presets, "timer").map(({ preset, fieldId }) => [preset.name, fieldId])).toEqual([
       ["Timer ended", "timer"],
