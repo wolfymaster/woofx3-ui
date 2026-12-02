@@ -1,5 +1,17 @@
 # woofx3 desktop changelog
 
+## [0.30.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.29.0...woofx3-v0.30.0) (2026-12-02)
+
+### Features
+
+* **client:** read and write canonical event names ([0f52351](https://github.com/wolfymaster/woofx3-ui/commit/0f5235167b6d102c950d2d0c0e718c542ce0f836))
+* **seeds:** author seeds and starter packs in canonical event names ([9ada3b0](https://github.com/wolfymaster/woofx3-ui/commit/9ada3b0a6c3950f3d521b3b52f9858cf04d1ae81))
+* **setup-import:** emit canonical event names from the Firebot and Streamer.bot maps ([365b485](https://github.com/wolfymaster/woofx3-ui/commit/365b4859d81e51a9cf13c2ecf65294bb74c5e2e8))
+
+### Bug Fixes
+
+* **engine:** invalidate the capabilities read on engine.capabilities.reported ([3952977](https://github.com/wolfymaster/woofx3-ui/commit/39529777e22d7b5419310bb95af6b4199fe11695))
+
 ## [0.29.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.28.0...woofx3-v0.29.0) (2026-11-25)
 
 ### Features
