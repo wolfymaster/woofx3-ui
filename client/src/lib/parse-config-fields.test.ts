@@ -13,7 +13,10 @@ describe("parseConfigFields", () => {
         type: "select",
         source: {
           kind: "internal",
-          request: { event: "twitchapi", payload: { command: "listChannelPointRewards" } },
+          request: {
+            event: "platform.gateway.api.execute",
+            payload: { platform: "twitch", command: "listChannelPointRewards", args: {} },
+          },
           timeoutMs: 10000,
         },
         eventPath: "rewardId",
@@ -26,7 +29,10 @@ describe("parseConfigFields", () => {
     expect(fields).toHaveLength(1);
     expect(fields[0].source).toEqual({
       kind: "internal",
-      request: { event: "twitchapi", payload: { command: "listChannelPointRewards" } },
+      request: {
+        event: "platform.gateway.api.execute",
+        payload: { platform: "twitch", command: "listChannelPointRewards", args: {} },
+      },
       timeoutMs: 10000,
     });
     expect(fields[0].eventPath).toBe("rewardId");

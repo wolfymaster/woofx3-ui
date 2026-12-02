@@ -1641,7 +1641,7 @@ export interface DefaultSeedStatus {
   alerts: {
     /** `DEFAULT_ALERT_ITEMS` id: follow, sub, resub, gift or bits. */
     itemId: string;
-    /** The event its workflow listens for, e.g. `channel.follow`. */
+    /** The event its workflow listens for, e.g. `follow.received`. */
     event: string;
     status: DefaultSeedItemStatus;
     /** Kept after the streamer deletes the workflow, which is then not in the workflows read. */

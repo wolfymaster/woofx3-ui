@@ -12,9 +12,9 @@ describe("translateFirebotText", () => {
   });
 
   test("maps event data to the event's own fields", () => {
-    const raid = translateFirebotText("$username raids with $raidViewerCount", eventContext("channel.raid"));
+    const raid = translateFirebotText("$username raids with $raidViewerCount", eventContext("raid.received"));
     expect(raid.text).toBe("${trigger.data.fromBroadcasterUserName} raids with ${trigger.data.viewers}");
-    const cheer = translateFirebotText("$cheerBitsAmount bits: $cheerMessage", eventContext("channel.cheer"));
+    const cheer = translateFirebotText("$cheerBitsAmount bits: $cheerMessage", eventContext("bits.cheered"));
     expect(cheer.text).toBe("${trigger.data.amount} bits: ${trigger.data.message}");
   });
 
@@ -54,12 +54,12 @@ describe("translateStreamerbotText", () => {
   });
 
   test("reads %rawInput% as the message where there is no command text", () => {
-    const result = translateStreamerbotText("%rawInput%", eventContext("channelpoints.redeem"));
+    const result = translateStreamerbotText("%rawInput%", eventContext("reward.redeemed"));
     expect(result.text).toBe("${trigger.data.message}");
   });
 
   test("ignores format specifiers on known variables", () => {
-    expect(translateStreamerbotText("%bits:N0% bits", eventContext("channel.cheer")).text).toBe(
+    expect(translateStreamerbotText("%bits:N0% bits", eventContext("bits.cheered")).text).toBe(
       "${trigger.data.amount} bits"
     );
   });

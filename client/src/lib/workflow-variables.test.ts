@@ -332,7 +332,7 @@ const subCatalog = [
   catalogTrigger({
     id: "sub",
     name: "Subscription",
-    event: "channel.subscribe",
+    event: "subscription.started",
     emits: [
       { path: "user_name", type: "string", description: "Who subscribed" },
       { path: "months", type: "number" },
@@ -348,7 +348,7 @@ describe("computeAvailableVariables — wait exports", () => {
       .map((o) => o.value);
 
   test("an event wait offers its exports, with the waited event's payload under data", () => {
-    const wait: StepNode = { type: "wait", id: "sub-wait", wait: { type: "event", event: "channel.subscribe" } };
+    const wait: StepNode = { type: "wait", id: "sub-wait", wait: { type: "event", event: "subscription.started" } };
     expect(values(wait)).toEqual([
       "${sub-wait.satisfied}",
       "${sub-wait.timedOut}",
@@ -382,7 +382,7 @@ describe("computeAvailableVariables — wait exports", () => {
   });
 
   test("types the exports", () => {
-    const wait: StepNode = { type: "wait", id: "w", wait: { type: "event", event: "channel.subscribe" } };
+    const wait: StepNode = { type: "wait", id: "w", wait: { type: "event", event: "subscription.started" } };
     const options = computeAvailableVariables({ trigger, steps: [wait, notify] }, "notify", actionCatalog, subCatalog);
     const typeOf = (value: string) => options.find((o) => o.value === value)?.type;
     expect(typeOf("${w.satisfied}")).toBe("boolean");
@@ -393,7 +393,7 @@ describe("computeAvailableVariables — wait exports", () => {
   test("a delay offers nothing, and a wait is not offered to steps before it", () => {
     const delay: StepNode = { type: "wait", id: "pause", wait: { type: "delay", durationMs: 5000 } };
     expect(values(delay)).toEqual([]);
-    const wait: StepNode = { type: "wait", id: "w", wait: { type: "event", event: "channel.subscribe" } };
+    const wait: StepNode = { type: "wait", id: "w", wait: { type: "event", event: "subscription.started" } };
     const before = computeAvailableVariables({ trigger, steps: [notify, wait] }, "notify", actionCatalog, subCatalog);
     expect(before.some((o) => o.value.startsWith("${w."))).toBe(false);
   });

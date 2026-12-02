@@ -72,15 +72,15 @@ describe("default alert images", () => {
 describe("default alerts", () => {
   test("there is one workflow per trigger, with subs covering every kind of sub", () => {
     expect(DEFAULT_ALERT_ITEMS.map((item) => [item.id, item.trigger.event])).toEqual([
-      ["follow", "channel.follow"],
-      ["sub", "channel.subscribe"],
-      ["gifted-sub", "channel.subscribe"],
-      ["resub", "channel.resub"],
-      ["gift", "channel.subscriptionGift"],
-      ["prime-upgrade", "channel.primePaidUpgrade"],
-      ["gift-upgrade", "channel.giftPaidUpgrade"],
-      ["pay-it-forward", "channel.payItForward"],
-      ["bits", "channel.cheer"],
+      ["follow", "follow.received"],
+      ["sub", "subscription.started"],
+      ["gifted-sub", "subscription.started"],
+      ["resub", "subscription.renewed"],
+      ["gift", "subscription.gifted"],
+      ["prime-upgrade", "subscription.prime_upgraded"],
+      ["gift-upgrade", "subscription.gift_upgraded"],
+      ["pay-it-forward", "subscription.gift_forwarded"],
+      ["bits", "bits.cheered"],
     ]);
   });
 
@@ -150,8 +150,8 @@ describe("default alerts", () => {
     const { pack, coveredItemIds } = defaultAlertsToInstall(
       defaultAlertsPack(null),
       [
-        eventWorkflow("w-1", "channel.follow"),
-        eventWorkflow("w-2", "channel.cheer"),
+        eventWorkflow("w-1", "follow.received"),
+        eventWorkflow("w-2", "bits.cheered"),
         {
           id: "w-3",
           definition: { name: "nightly", trigger: { type: "schedule" as const, schedule: "0 0 * * *" }, tasks: [] },
@@ -169,7 +169,7 @@ describe("default alerts", () => {
   test("the seed's own workflow on an event does not cover the other defaults on it", () => {
     const seededSub = {
       id: "seeded-sub",
-      definition: { name: "Sub alert", trigger: { type: "event" as const, event: "channel.subscribe" }, tasks: [] },
+      definition: { name: "Sub alert", trigger: { type: "event" as const, event: "subscription.started" }, tasks: [] },
     };
     const { coveredItemIds } = defaultAlertsToInstall(defaultAlertsPack(null), [seededSub], new Set(["seeded-sub"]));
     expect(coveredItemIds).toEqual([]);

@@ -43,14 +43,14 @@ describe("triggerNodeLabel", () => {
     expect(triggerNodeLabel(node, catalog)).toBe("Channel Point Redemption");
   });
 
-  test("matches chat-command style event by base prefix", () => {
+  test("matches chat-command style event by its wildcard", () => {
     const node: TriggerNode = {
       type: "trigger",
       id: "__trigger",
-      event: "chat.command.hug",
+      event: "command.hug.invoked",
       conditions: [],
     };
-    const catalog = [catalogTrigger({ event: "chat.command", name: "Chat Command" })];
+    const catalog = [catalogTrigger({ event: "command.*.invoked", name: "Chat Command" })];
     expect(triggerNodeLabel(node, catalog)).toBe("Chat Command");
   });
 

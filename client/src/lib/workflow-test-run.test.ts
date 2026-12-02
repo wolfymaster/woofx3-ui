@@ -27,8 +27,8 @@ function preset(id: string, event: string): TriggerPreset {
 
 describe("workflowEventTrigger", () => {
   test("reads the event and the escaped $ref of a stored definition", () => {
-    const stored = { trigger: { type: "event", event: "channel.raid", __$ref: "twitch:trigger:raid" } };
-    expect(workflowEventTrigger(stored)).toEqual({ event: "channel.raid", ref: "twitch:trigger:raid" });
+    const stored = { trigger: { type: "event", event: "raid.received", __$ref: "twitch:trigger:raid" } };
+    expect(workflowEventTrigger(stored)).toEqual({ event: "raid.received", ref: "twitch:trigger:raid" });
   });
 
   test("is null for a schedule trigger, a missing trigger, or no definition", () => {
@@ -39,13 +39,13 @@ describe("workflowEventTrigger", () => {
 });
 
 describe("testRunPreset", () => {
-  const catalog = [catalogRow("cmd", "chat.command"), catalogRow("raid", "channel.raid", "twitch:trigger:raid")];
-  const presets = [preset("cmd", "chat.command"), preset("raid", "channel.raid")];
+  const catalog = [catalogRow("cmd", "command.*.invoked"), catalogRow("raid", "raid.received", "twitch:trigger:raid")];
+  const presets = [preset("cmd", "command.*.invoked"), preset("raid", "raid.received")];
 
   test("fires the workflow's own event, not the catalog's base", () => {
-    const result = testRunPreset({ event: "chat.command.hello" }, catalog, presets);
+    const result = testRunPreset({ event: "command.hello.invoked" }, catalog, presets);
     expect(result?.id).toBe("cmd");
-    expect(result?.event).toBe("chat.command.hello");
+    expect(result?.event).toBe("command.hello.invoked");
   });
 
   test("resolves by canonical ref first", () => {
@@ -53,12 +53,12 @@ describe("testRunPreset", () => {
   });
 
   test("is null for a trigger this instance's catalog does not have", () => {
-    expect(testRunPreset({ event: "channel.cheer" }, catalog, presets)).toBeNull();
+    expect(testRunPreset({ event: "bits.cheered" }, catalog, presets)).toBeNull();
   });
 });
 
 describe("otherWorkflowsOnEvent", () => {
-  const onRaid = { trigger: { type: "event", event: "channel.raid" } };
+  const onRaid = { trigger: { type: "event", event: "raid.received" } };
   const workflows: ListeningWorkflow[] = [
     { engineWorkflowId: "self", isEnabled: true, name: "Self", definition: onRaid },
     { engineWorkflowId: "b", isEnabled: true, name: "Raid shoutout", definition: onRaid },
@@ -67,17 +67,17 @@ describe("otherWorkflowsOnEvent", () => {
       engineWorkflowId: "d",
       isEnabled: true,
       name: "Cheer alert",
-      definition: { trigger: { type: "event", event: "channel.cheer" } },
+      definition: { trigger: { type: "event", event: "bits.cheered" } },
     },
     { engineWorkflowId: "e", isEnabled: true, name: "Raid alert", definition: onRaid },
   ];
 
   test("names the other enabled workflows on the same event, sorted", () => {
-    expect(otherWorkflowsOnEvent(workflows, "self", "channel.raid")).toEqual(["Raid alert", "Raid shoutout"]);
+    expect(otherWorkflowsOnEvent(workflows, "self", "raid.received")).toEqual(["Raid alert", "Raid shoutout"]);
   });
 
   test("is empty when nothing else listens", () => {
-    expect(otherWorkflowsOnEvent(workflows, "d", "channel.cheer")).toEqual([]);
+    expect(otherWorkflowsOnEvent(workflows, "d", "bits.cheered")).toEqual([]);
   });
 });
 
@@ -121,14 +121,14 @@ describe("testRunProgress", () => {
 
 describe("sampleEventRefusal", () => {
   test("refuses going live and going offline, and their longer forms", () => {
-    expect(sampleEventRefusal("stream.online")).toContain("stream session");
-    expect(sampleEventRefusal("stream.offline")).toContain("stream session");
-    expect(sampleEventRefusal("stream.online.twitch")).not.toBeNull();
+    expect(sampleEventRefusal("stream.started")).toContain("stream session");
+    expect(sampleEventRefusal("stream.ended")).toContain("stream session");
+    expect(sampleEventRefusal("stream.started.twitch")).not.toBeNull();
   });
 
   test("allows everything else", () => {
-    expect(sampleEventRefusal("channel.raid")).toBeNull();
-    expect(sampleEventRefusal("stream.onlineish")).toBeNull();
+    expect(sampleEventRefusal("raid.received")).toBeNull();
+    expect(sampleEventRefusal("stream.startedish")).toBeNull();
     expect(sampleEventRefusal(undefined)).toBeNull();
   });
 });

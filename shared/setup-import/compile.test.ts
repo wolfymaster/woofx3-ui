@@ -5,8 +5,8 @@ import type { ImportItem, ImportStep, ImportWorkflowSpec } from "./types";
 
 const catalog: StarterCatalog = {
   triggers: [
-    { event: "channel.raid", canonicalRef: "woofx3_twitch:trigger:channel_raid" },
-    { event: "chat.command.*", canonicalRef: "woofx3:trigger:chat_command" },
+    { event: "raid.received", canonicalRef: "woofx3_twitch:trigger:channel_raid" },
+    { event: "command.*.invoked", canonicalRef: "woofx3:trigger:chat_command" },
   ],
   actions: [
     { canonicalRef: "woofx3:action:chat.reply", handlerType: "chat.reply" },
@@ -27,7 +27,7 @@ function workflow(spec: Partial<ImportWorkflowSpec>): ImportWorkflowSpec {
     name: "Raid",
     description: "",
     enabled: true,
-    trigger: { kind: "event", event: "channel.raid", conditions: [], logic: "and" },
+    trigger: { kind: "event", event: "raid.received", conditions: [], logic: "and" },
     steps: [],
     ...spec,
   };
@@ -53,7 +53,7 @@ describe("compileWorkflow", () => {
     );
     expect(definition.trigger).toEqual({
       type: "event",
-      event: "channel.raid",
+      event: "raid.received",
       conditions: [],
       $ref: "woofx3_twitch:trigger:channel_raid",
     });
@@ -120,7 +120,7 @@ describe("compileWorkflow", () => {
       { field: "${trigger.data.fromBroadcasterUserName}", operator: "eq" as const, value: "friend" },
     ];
     const definition = compileWorkflow(
-      workflow({ trigger: { kind: "event", event: "channel.raid", conditions, logic: "or" }, steps: [say("hi")] }),
+      workflow({ trigger: { kind: "event", event: "raid.received", conditions, logic: "or" }, steps: [say("hi")] }),
       catalog,
       new Map()
     );
@@ -131,13 +131,13 @@ describe("compileWorkflow", () => {
   test("binds a command's workflow to the chat command trigger", () => {
     const definition = compileWorkflow(
       workflow({
-        trigger: { kind: "event", event: "chat.command.hug", conditions: [], logic: "and" },
+        trigger: { kind: "event", event: "command.hug.invoked", conditions: [], logic: "and" },
         steps: [say("x")],
       }),
       catalog,
       new Map()
     );
-    expect(definition.trigger).toMatchObject({ event: "chat.command.hug", $ref: "woofx3:trigger:chat_command" });
+    expect(definition.trigger).toMatchObject({ event: "command.hug.invoked", $ref: "woofx3:trigger:chat_command" });
   });
 
   test("schedules carry no trigger ref", () => {
@@ -177,7 +177,7 @@ describe("compileCommandActions", () => {
 });
 
 describe("missingRequirementMessage", () => {
-  const item = (steps: ImportStep[], event = "channel.raid"): ImportItem => ({
+  const item = (steps: ImportStep[], event = "raid.received"): ImportItem => ({
     key: "k",
     name: "n",
     origin: "o",
@@ -198,7 +198,7 @@ describe("missingRequirementMessage", () => {
       parameters: { sceneName: "BRB" },
     };
     expect(missingRequirementMessage(item([obs]), catalog)).toBe("Needs the OBS module.");
-    expect(missingRequirementMessage(item([say("x")], "channel.follow"), catalog)).toBe(
+    expect(missingRequirementMessage(item([say("x")], "follow.received"), catalog)).toBe(
       "Needs a newer version of the Twitch module."
     );
   });

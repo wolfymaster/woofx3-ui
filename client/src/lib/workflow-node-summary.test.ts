@@ -44,10 +44,10 @@ describe("triggerNodeSummary", () => {
   });
 
   test("recovers the picked chat command from the assembled event suffix", () => {
-    const node: TriggerNode = { type: "trigger", id: "__trigger", event: "chat.command.hug", conditions: [] };
+    const node: TriggerNode = { type: "trigger", id: "__trigger", event: "command.hug.invoked", conditions: [] };
     const catalog = [
       catalogTrigger({
-        event: "chat.command",
+        event: "command.*.invoked",
         name: "Chat Command",
         configFields: [{ id: "command", label: "Command", type: "select", source: { kind: "commands" } }],
       }),

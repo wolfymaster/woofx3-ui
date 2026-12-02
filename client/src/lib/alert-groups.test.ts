@@ -28,7 +28,7 @@ function outline(nodes: AlertNode[]): unknown[] {
 
 describe("alertMenuPath", () => {
   test("reads the platform axis, then the alert axis, not the event name", () => {
-    expect(alertMenuPath(preset("t", "Follow", ["platform.twitch", "alert.follow"], "channel.follow"))).toEqual([
+    expect(alertMenuPath(preset("t", "Follow", ["platform.twitch", "alert.follow"], "follow.received"))).toEqual([
       "twitch",
       "follow",
     ]);
@@ -58,8 +58,8 @@ describe("alertMenuPath", () => {
   // The regression the declared axis replaced: grouping by the leading event segment
   // put every `channel.*` event in one bucket once events became scope-first.
   test("does not collapse events that share a scope", () => {
-    const follow = alertMenuPath(preset("t1", "Follow", ["alert.follow"], "channel.follow"));
-    const cheer = alertMenuPath(preset("t2", "Cheer", ["alert.cheer"], "channel.cheer"));
+    const follow = alertMenuPath(preset("t1", "Follow", ["alert.follow"], "follow.received"));
+    const cheer = alertMenuPath(preset("t2", "Cheer", ["alert.cheer"], "bits.cheered"));
     expect(follow).not.toEqual(cheer);
   });
 
@@ -67,7 +67,7 @@ describe("alertMenuPath", () => {
     expect(
       alertMenuPath(preset("t", "Workflow created", ["platform.twitch", "system.workflow"], "db.workflow.created.*"))
     ).toBeUndefined();
-    expect(alertMenuPath(preset("t", "No taxonomy at all", undefined, "channel.follow"))).toBeUndefined();
+    expect(alertMenuPath(preset("t", "No taxonomy at all", undefined, "follow.received"))).toBeUndefined();
   });
 
   test("an empty or malformed alert axis is not an alert type", () => {
@@ -102,10 +102,10 @@ describe("taxonomyLabel", () => {
 describe("buildAlertTree", () => {
   test("groups by platform first, then by what happened", () => {
     const tree = buildAlertTree([
-      preset("t1", "Channel subscribe", ["platform.twitch", "alert.subscription"], "channel.subscribe"),
-      preset("t2", "Channel resub", ["platform.twitch", "alert.subscription"], "channel.resub"),
-      preset("t3", "Channel cheer", ["platform.twitch", "alert.cheer"], "channel.cheer"),
-      preset("t4", "Kick cheer", ["platform.kick", "alert.cheer"], "channel.cheer"),
+      preset("t1", "Channel subscribe", ["platform.twitch", "alert.subscription"], "subscription.started"),
+      preset("t2", "Channel resub", ["platform.twitch", "alert.subscription"], "subscription.renewed"),
+      preset("t3", "Channel cheer", ["platform.twitch", "alert.cheer"], "bits.cheered"),
+      preset("t4", "Kick cheer", ["platform.kick", "alert.cheer"], "bits.cheered"),
     ]);
     expect(outline(tree)).toEqual([{ Kick: ["Cheer"] }, { Twitch: ["Cheer", "Subscriptions"] }]);
     expect(findAlertNode(tree, ["twitch", "subscription"])?.presets).toHaveLength(2);
@@ -156,9 +156,9 @@ describe("buildAlertTree", () => {
 
   test("lifecycle triggers are not offered as alert types", () => {
     const tree = buildAlertTree([
-      preset("t1", "Channel follow", ["platform.twitch", "alert.follow"], "channel.follow"),
+      preset("t1", "Channel follow", ["platform.twitch", "alert.follow"], "follow.received"),
       preset("t2", "Workflow created", ["system.workflow"], "db.workflow.created.*"),
-      preset("t3", "Chat command", ["system.chat"], "chat.command.*"),
+      preset("t3", "Chat command", ["system.chat"], "command.*.invoked"),
     ]);
     expect(outline(tree)).toEqual([{ Twitch: ["Follow"] }]);
   });
@@ -166,7 +166,7 @@ describe("buildAlertTree", () => {
   test("no System platform appears in the tree", () => {
     const tree = buildAlertTree([
       preset("t1", "Counter Goal Met", ["system.counter", "platform.system", "alert.counter"], "goal.reached"),
-      preset("t2", "Channel cheer", ["platform.twitch", "alert.cheer"], "channel.cheer"),
+      preset("t2", "Channel cheer", ["platform.twitch", "alert.cheer"], "bits.cheered"),
     ]);
     expect(outline(tree)).toEqual([{ Twitch: ["Cheer"] }]);
   });
@@ -235,7 +235,9 @@ describe("countAlertsByNode", () => {
 
 describe("alertSectionAnchor", () => {
   test("slugs the event into an element id", () => {
-    expect(alertSectionAnchor(preset("row-1", "Channel resub", [], "channel.resub"))).toBe("event-channel-resub");
+    expect(alertSectionAnchor(preset("row-1", "Channel resub", [], "subscription.renewed"))).toBe(
+      "event-subscription-renewed"
+    );
   });
 
   test("falls back to the row id when there is no event", () => {
@@ -248,16 +250,16 @@ describe("anchoredPresets", () => {
 
   test("lists a leaf's triggers once there are two", () => {
     const [twitch] = buildAlertTree([
-      preset("a", "Channel subscribe", tax, "channel.subscribe"),
-      preset("b", "Channel resub", tax, "channel.resub"),
+      preset("a", "Channel subscribe", tax, "subscription.started"),
+      preset("b", "Channel resub", tax, "subscription.renewed"),
     ]);
     expect(anchoredPresets(twitch.children[0]).map((p) => p.name)).toEqual(["Channel resub", "Channel subscribe"]);
   });
 
   test("lists nothing for a leaf with one trigger, or a node with children", () => {
     const [twitch] = buildAlertTree([
-      preset("a", "Channel subscribe", tax, "channel.subscribe"),
-      preset("b", "Gift", ["platform.twitch", "alert.subscription.gift"], "channel.subscriptionGift"),
+      preset("a", "Channel subscribe", tax, "subscription.started"),
+      preset("b", "Gift", ["platform.twitch", "alert.subscription.gift"], "subscription.gifted"),
     ]);
     const subscriptions = twitch.children[0];
     expect(anchoredPresets(subscriptions)).toEqual([]);
@@ -266,7 +268,7 @@ describe("anchoredPresets", () => {
 });
 
 describe("pruneUnusedAlerts", () => {
-  const follow = preset("follow", "Follow", ["platform.twitch", "alert.follow"], "channel.follow");
+  const follow = preset("follow", "Follow", ["platform.twitch", "alert.follow"], "follow.received");
   const tier1 = preset("tier1", "Tier 1", ["platform.twitch", "alert.subscription.new"], "sub.tier1");
   const tier2 = preset("tier2", "Tier 2", ["platform.twitch", "alert.subscription.new"], "sub.tier2");
   const gift = preset("gift", "Gift", ["platform.twitch", "alert.subscription.gift"], "sub.gift");
@@ -289,7 +291,7 @@ describe("pruneUnusedAlerts", () => {
 
   test("keeps every entry with a configured alert, and the path above it", () => {
     const pruned = prune([
-      [["twitch", "follow"], "channel.follow"],
+      [["twitch", "follow"], "follow.received"],
       [["streamlabs", "donation"], "donation"],
     ]);
     expect(outline(pruned)).toEqual([{ Streamlabs: ["Donation"] }, { Twitch: ["Follow"] }]);
@@ -306,7 +308,7 @@ describe("pruneUnusedAlerts", () => {
   });
 
   test("keeps the selected entry and the path to it even when unused", () => {
-    const pruned = prune([[["twitch", "follow"], "channel.follow"]], "twitch/subscription/gift");
+    const pruned = prune([[["twitch", "follow"], "follow.received"]], "twitch/subscription/gift");
     expect(outline(pruned)).toEqual([{ Twitch: ["Follow", { Subscriptions: ["Gift"] }] }]);
   });
 

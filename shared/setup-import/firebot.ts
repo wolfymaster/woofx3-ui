@@ -663,36 +663,36 @@ interface EventBinding {
 
 /** Firebot Twitch events, by event id, and the woofx3 events that carry each. */
 const TWITCH_EVENTS: Record<string, EventBinding[]> = {
-  follow: [{ event: "channel.follow" }],
+  follow: [{ event: "follow.received" }],
   // Firebot's sub event covers new subs and shared resubs; woofx3 has one event for each.
   sub: [
     {
-      event: "channel.subscribe",
+      event: "subscription.started",
       label: "new subs",
       conditions: [{ field: triggerData("isGift"), operator: "eq", value: false }],
     },
-    { event: "channel.resub", label: "resubs" },
+    { event: "subscription.renewed", label: "resubs" },
   ],
   "subs-gifted": [
-    { event: "channel.subscribe", conditions: [{ field: triggerData("isGift"), operator: "eq", value: true }] },
+    { event: "subscription.started", conditions: [{ field: triggerData("isGift"), operator: "eq", value: true }] },
   ],
-  "community-subs-gifted": [{ event: "channel.subscriptionGift" }],
-  cheer: [{ event: "channel.cheer" }],
-  raid: [{ event: "channel.raid" }],
-  "channel-reward-redemption": [{ event: "channelpoints.redeem" }],
-  "chat-message": [{ event: "user.message" }],
-  "stream-online": [{ event: "stream.online" }],
-  "stream-offline": [{ event: "stream.offline" }],
-  "hype-train-start": [{ event: "channel.hypetrain" }],
-  "ad-break-upcoming": [{ event: "channel.ad_break.upcoming" }],
-  "ad-break-start": [{ event: "channel.ad_break.begin" }],
-  "ad-break-end": [{ event: "channel.ad_break.end" }],
-  "charity-donation": [{ event: "channel.charityDonation" }],
-  announcement: [{ event: "channel.announcement" }],
-  "watch-streak": [{ event: "channel.watchStreak" }],
-  "prime-sub-upgraded": [{ event: "channel.primePaidUpgrade" }],
-  "gift-sub-upgraded": [{ event: "channel.giftPaidUpgrade" }],
-  "bits-badge-unlocked": [{ event: "channel.bitsBadgeTier" }],
+  "community-subs-gifted": [{ event: "subscription.gifted" }],
+  cheer: [{ event: "bits.cheered" }],
+  raid: [{ event: "raid.received" }],
+  "channel-reward-redemption": [{ event: "reward.redeemed" }],
+  "chat-message": [{ event: "chat.message.posted" }],
+  "stream-online": [{ event: "stream.started" }],
+  "stream-offline": [{ event: "stream.ended" }],
+  "hype-train-start": [{ event: "hype_train.started" }],
+  "ad-break-upcoming": [{ event: "ad_break.scheduled" }],
+  "ad-break-start": [{ event: "ad_break.started" }],
+  "ad-break-end": [{ event: "ad_break.ended" }],
+  "charity-donation": [{ event: "charity.donation.received" }],
+  announcement: [{ event: "chat.announcement.posted" }],
+  "watch-streak": [{ event: "watch_streak.shared" }],
+  "prime-sub-upgraded": [{ event: "subscription.prime_upgraded" }],
+  "gift-sub-upgraded": [{ event: "subscription.gift_upgraded" }],
+  "bits-badge-unlocked": [{ event: "bits.badge_tier.reached" }],
 };
 
 const FILTER_OPERATORS: Record<string, ConditionOperator> = {
@@ -808,7 +808,7 @@ function convertEvent(event: JsonRecord, scope: Omit<Scope, "context" | "notes">
   }
 
   for (const { binding, conditions, notes } of candidates) {
-    if (resubOnly !== null && bindings.length > 1 && (binding.event === "channel.resub") !== resubOnly) {
+    if (resubOnly !== null && bindings.length > 1 && (binding.event === "subscription.renewed") !== resubOnly) {
       continue;
     }
     const context = eventContext(binding.event);

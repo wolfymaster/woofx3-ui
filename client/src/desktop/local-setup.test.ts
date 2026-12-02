@@ -26,7 +26,7 @@ function installed(moduleKey: string | undefined, status: InstalledModule["statu
 
 const settledSeed: Pick<DefaultSeedStatus, "scene" | "alerts"> = {
   scene: { status: "installed", engineSceneId: "s1" },
-  alerts: [{ itemId: "follow", event: "channel.follow", status: "installed" }],
+  alerts: [{ itemId: "follow", event: "follow.received", status: "installed" }],
 };
 
 describe("twitchModuleInstalled", () => {
@@ -85,12 +85,12 @@ describe("seedHasPending", () => {
   });
   test("a pending alert, such as one waiting on the Twitch module's triggers", () => {
     expect(
-      seedHasPending({ ...settledSeed, alerts: [{ itemId: "sub", event: "channel.subscribe", status: "pending" }] })
+      seedHasPending({ ...settledSeed, alerts: [{ itemId: "sub", event: "subscription.started", status: "pending" }] })
     ).toBe(true);
   });
   test("a failed alert is not retried", () => {
     expect(
-      seedHasPending({ ...settledSeed, alerts: [{ itemId: "sub", event: "channel.subscribe", status: "failed" }] })
+      seedHasPending({ ...settledSeed, alerts: [{ itemId: "sub", event: "subscription.started", status: "failed" }] })
     ).toBe(false);
   });
 });

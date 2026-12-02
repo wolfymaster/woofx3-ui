@@ -3,7 +3,7 @@ import { hasRecordedTriggerEvent } from "./runTriggerEvent";
 
 describe("hasRecordedTriggerEvent", () => {
   it("is true for a stored event", () => {
-    expect(hasRecordedTriggerEvent('{"type":"channel.raid"}')).toBe(true);
+    expect(hasRecordedTriggerEvent('{"type":"raid.received"}')).toBe(true);
   });
 
   it("is false for nothing, an empty object, or null", () => {

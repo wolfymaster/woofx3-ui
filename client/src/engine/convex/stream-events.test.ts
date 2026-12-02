@@ -53,19 +53,19 @@ beforeEach(() => {
 
 describe("stream events through Convex", () => {
   test("rows already there when subscribing are not replayed", () => {
-    rows = [{ id: "r1", frame: frame("e1", "channel.follow") }];
-    const { received } = subscribe(["channel.follow"]);
+    rows = [{ id: "r1", frame: frame("e1", "follow.received") }];
+    const { received } = subscribe(["follow.received"]);
     notify();
     expect(received).toEqual([]);
   });
 
   test("a row that arrives later is pushed once, oldest first", () => {
-    rows = [{ id: "r1", frame: frame("e1", "channel.follow") }];
-    const { received } = subscribe(["channel.follow"]);
+    rows = [{ id: "r1", frame: frame("e1", "follow.received") }];
+    const { received } = subscribe(["follow.received"]);
     rows = [
-      { id: "r3", frame: frame("e3", "channel.follow") },
-      { id: "r2", frame: frame("e2", "channel.follow") },
-      { id: "r1", frame: frame("e1", "channel.follow") },
+      { id: "r3", frame: frame("e3", "follow.received") },
+      { id: "r2", frame: frame("e2", "follow.received") },
+      { id: "r1", frame: frame("e1", "follow.received") },
     ];
     notify();
     notify();
@@ -73,23 +73,23 @@ describe("stream events through Convex", () => {
   });
 
   test("the first answer, when it comes after subscribing, is the baseline", () => {
-    const { received } = subscribe(["channel.follow"]);
-    rows = [{ id: "r1", frame: frame("e1", "channel.follow") }];
+    const { received } = subscribe(["follow.received"]);
+    rows = [{ id: "r1", frame: frame("e1", "follow.received") }];
     notify();
     expect(received).toEqual([]);
   });
 
   test("a type the subscriber did not ask for is not pushed", () => {
     rows = [];
-    const { received } = subscribe(["channel.cheer"]);
-    rows = [{ id: "r1", frame: frame("e1", "channel.follow") }];
+    const { received } = subscribe(["bits.cheered"]);
+    rows = [{ id: "r1", frame: frame("e1", "follow.received") }];
     notify();
     expect(received).toEqual([]);
   });
 
   test("unsubscribing ends the watch", () => {
     rows = [];
-    subscribe(["channel.follow"]).stop();
+    subscribe(["follow.received"]).stop();
     expect(unsubscribed).toBe(1);
   });
 });

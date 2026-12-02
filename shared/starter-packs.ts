@@ -112,7 +112,7 @@ export interface StarterWorkflowItem {
   name: string;
   description: string;
   trigger: {
-    /** The event subject the trigger binds to, e.g. `channel.raid`. */
+    /** The event subject the trigger binds to, e.g. `raid.received`. */
     event: string;
     label: string;
     conditions?: StarterCondition[];
@@ -212,7 +212,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "raid-welcome",
         name: "Raid welcome",
         description: "Thanks the raider in chat, shouts them out and marks the raid in the VOD.",
-        trigger: { event: "channel.raid", label: "Someone raids you" },
+        trigger: { event: "raid.received", label: "Someone raids you" },
         tokens: RAID_TOKENS,
         steps: [
           {
@@ -265,7 +265,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "follower-thanks",
         name: "Follower thanks",
         description: "Thanks every new follower in chat.",
-        trigger: { event: "channel.follow", label: "Someone follows you" },
+        trigger: { event: "follow.received", label: "Someone follows you" },
         tokens: { user: "${trigger.data.userName}" },
         steps: [
           {
@@ -330,7 +330,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         name: "Sub thanks",
         description: "Thanks new subscribers in chat. Gifted subs are thanked through their gifter instead.",
         trigger: {
-          event: "channel.subscribe",
+          event: "subscription.started",
           label: "Someone subscribes",
           conditions: [{ path: "isGift", operator: "eq", value: false }],
         },
@@ -350,7 +350,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "resub-thanks",
         name: "Resub thanks",
         description: "Thanks subscribers who share their resub in chat.",
-        trigger: { event: "channel.resub", label: "Someone shares a resub" },
+        trigger: { event: "subscription.renewed", label: "Someone shares a resub" },
         tokens: { user: "${trigger.data.chatterName}", months: "${trigger.data.cumulativeMonths}" },
         steps: [
           {
@@ -367,7 +367,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "gift-thanks",
         name: "Gift sub thanks",
         description: "Thanks gifters in chat with how many subs they gave.",
-        trigger: { event: "channel.subscriptionGift", label: "Someone gifts subs" },
+        trigger: { event: "subscription.gifted", label: "Someone gifts subs" },
         tokens: GIFT_TOKENS,
         steps: [
           {
@@ -385,7 +385,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         name: "Gift bomb clip",
         description: "Clips and marks the stream when a gift bomb lands.",
         trigger: {
-          event: "channel.subscriptionGift",
+          event: "subscription.gifted",
           label: "Someone gifts a lot of subs at once",
           conditions: [{ path: "amount", operator: "gte", value: { field: "giftBombMinimum" } }],
         },
@@ -437,7 +437,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         name: "Cheer thanks",
         description: "Thanks cheers over a minimum amount in chat.",
         trigger: {
-          event: "channel.cheer",
+          event: "bits.cheered",
           label: "Someone cheers bits",
           conditions: [{ path: "amount", operator: "gte", value: { field: "cheerMinimum" } }],
         },
@@ -592,7 +592,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "ad-warning",
         name: "Ad break warning",
         description: "Warns chat before a scheduled ad break.",
-        trigger: { event: "channel.ad_break.upcoming", label: "An ad break is coming up", sinceEngineUpdate: true },
+        trigger: { event: "ad_break.scheduled", label: "An ad break is coming up", sinceEngineUpdate: true },
         tokens: AD_BREAK_TOKENS,
         steps: [
           {
@@ -635,7 +635,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "ad-scene-on",
         name: "Ad break scene on",
         description: "Switches OBS to the ad break scene when an ad starts.",
-        trigger: { event: "channel.ad_break.begin", label: "An ad break starts", sinceEngineUpdate: true },
+        trigger: { event: "ad_break.started", label: "An ad break starts", sinceEngineUpdate: true },
         tokens: {},
         steps: [
           {
@@ -652,7 +652,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
         id: "ad-scene-off",
         name: "Ad break scene off",
         description: "Switches OBS back to the main scene when the ad ends.",
-        trigger: { event: "channel.ad_break.end", label: "An ad break ends", sinceEngineUpdate: true },
+        trigger: { event: "ad_break.ended", label: "An ad break ends", sinceEngineUpdate: true },
         tokens: {},
         steps: [
           {

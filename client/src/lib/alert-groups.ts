@@ -12,7 +12,7 @@ import type { TriggerPreset } from "@/lib/workflow-presets";
  * A declared axis is used because an inferred one breaks on renames. This screen
  * once took the group from the event name's leading segment, which held only while
  * events read `{what}.{scope}.{platform}`; once they became `{scope}.{what}`
- * (`channel.follow`, `channel.cheer`), every channel event collapsed into one group.
+ * (`follow.received`, `bits.cheered`), every channel event collapsed into one group.
  *
  * A trigger with no `alert.*` axis is not an alert type, so workflow and module
  * lifecycle triggers are never offered as things to alert on. A `platform.system`

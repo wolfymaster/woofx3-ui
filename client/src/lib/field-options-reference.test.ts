@@ -12,7 +12,10 @@ import { fieldOptionsRequestKey } from "./field-options-request";
 
 const REWARDS = {
   kind: "internal" as const,
-  request: { event: "twitchapi", payload: { command: "listChannelPointRewards" } },
+  request: {
+    event: "platform.gateway.api.execute",
+    payload: { platform: "twitch", command: "listChannelPointRewards", args: {} },
+  },
 };
 
 describe("fieldOptionsOwnerFromCanonicalId", () => {

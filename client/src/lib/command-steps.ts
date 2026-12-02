@@ -17,7 +17,7 @@ export type CommandFlow = { editable: true; tree: WorkflowTree } | { editable: f
  * as `${trigger...}`, which is how a step offers the chatter's name and the arguments.
  */
 export function commandTrigger(commandWord: string): { type: "command"; event: string } {
-  return { type: "command", event: `chat.command.${commandSegment(commandWord)}` };
+  return { type: "command", event: `command.${commandSegment(commandWord)}.invoked` };
 }
 
 /** The subject segment of a command word, or a placeholder while the word can't be one yet. */

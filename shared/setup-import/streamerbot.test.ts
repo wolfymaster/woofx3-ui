@@ -35,7 +35,7 @@ describe("convertStreamerbot", () => {
     const [workflow] = workflows(plan.items);
     expect(workflow.spec.trigger).toEqual({
       kind: "event",
-      event: "channel.raid",
+      event: "raid.received",
       conditions: [{ field: "${trigger.data.viewers}", operator: "gte", value: 5 }],
       logic: "and",
     });

@@ -6,7 +6,7 @@ const RUN = {
   workflowId: "wf-1",
   status: "failed",
   triggerEvent:
-    '{"id":"ev-1","type":"channel.follow","source":"twitch","platform":"twitch","time":"2026-09-17T08:49:58Z"}',
+    '{"id":"ev-1","type":"follow.received","source":"twitch","platform":"twitch","time":"2026-09-17T08:49:58Z"}',
   startedAt: "2026-09-17T08:49:58.000Z",
   completedAt: "2026-09-17T08:49:59.500Z",
 };
@@ -44,7 +44,7 @@ describe("presentPayload", () => {
 describe("parseTrigger", () => {
   test("reads the event's identity", () => {
     const trigger = parseTrigger(RUN.triggerEvent);
-    expect(trigger?.type).toBe("channel.follow");
+    expect(trigger?.type).toBe("follow.received");
     expect(trigger?.source).toBe("twitch");
     expect(trigger?.platform).toBe("twitch");
     expect(trigger?.occurredAt).toBe("2026-09-17T08:49:58Z");

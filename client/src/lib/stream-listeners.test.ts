@@ -8,10 +8,10 @@ function listener(types: string[]): StreamListener {
 describe("streamTypesUnion", () => {
   test("unions every listener's types, unique and sorted", () => {
     const union = streamTypesUnion([
-      listener(["channel.follow", "channel.cheer"]),
-      listener(["channel.ad_break.begin", "channel.follow"]),
+      listener(["follow.received", "bits.cheered"]),
+      listener(["ad_break.started", "follow.received"]),
     ]);
-    expect(union).toEqual(["channel.ad_break.begin", "channel.cheer", "channel.follow"]);
+    expect(union).toEqual(["ad_break.started", "bits.cheered", "follow.received"]);
   });
 
   test("is empty without listeners", () => {
@@ -21,8 +21,8 @@ describe("streamTypesUnion", () => {
 
 describe("listenerTakes", () => {
   test("hands a listener only the types it asked for", () => {
-    const adBreaks = listener(["channel.ad_break.begin"]);
-    expect(listenerTakes(adBreaks, "channel.ad_break.begin")).toBe(true);
-    expect(listenerTakes(adBreaks, "channel.follow")).toBe(false);
+    const adBreaks = listener(["ad_break.started"]);
+    expect(listenerTakes(adBreaks, "ad_break.started")).toBe(true);
+    expect(listenerTakes(adBreaks, "follow.received")).toBe(false);
   });
 });

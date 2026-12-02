@@ -54,7 +54,7 @@ export function applySnooze(fetch: AdScheduleFetch, result: AdSnoozeResult, rece
   };
 }
 
-/** An ad break seen starting, from a channel.ad_break.begin event. */
+/** An ad break seen starting, from an ad_break.started event. */
 export interface RunningAd {
   startedAt: number;
   durationSeconds: number;
@@ -197,7 +197,7 @@ export function formatAgo(totalSeconds: number): string {
 }
 
 /**
- * A running ad from a channel.ad_break.begin payload, or null when the payload
+ * A running ad from an ad_break.started payload, or null when the payload
  * lacks what a countdown needs. `startedAt` falls back to the frame's receipt
  * time: a countdown a second late beats none.
  */

@@ -207,7 +207,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "follow",
     name: "Follow alert",
     description: "Shows new followers on your overlay.",
-    trigger: { event: "channel.follow", label: "Someone follows you" },
+    trigger: { event: "follow.received", label: "Someone follows you" },
     tokens: { user: "${trigger.data.userName}" },
     text: "{user} just followed!",
     art: "follow",
@@ -217,7 +217,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     name: "Sub alert",
     description: "Shows new subscribers on your overlay. Gifted subs show through their gifter instead.",
     trigger: {
-      event: "channel.subscribe",
+      event: "subscription.started",
       label: "Someone subscribes",
       conditions: [{ path: "isGift", operator: "eq", value: false }],
     },
@@ -230,7 +230,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     name: "Gifted sub alert",
     description: "Shows a sub gifted to one viewer. A community gift shows once, through its gifter.",
     trigger: {
-      event: "channel.subscribe",
+      event: "subscription.started",
       label: "Someone is gifted a sub",
       conditions: [
         { path: "isGift", operator: "eq", value: true },
@@ -245,7 +245,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "resub",
     name: "Resub alert",
     description: "Shows resubs shared in chat on your overlay.",
-    trigger: { event: "channel.resub", label: "Someone shares a resub" },
+    trigger: { event: "subscription.renewed", label: "Someone shares a resub" },
     tokens: {
       user: "${trigger.data.chatterName}",
       months: "${trigger.data.cumulativeMonths}",
@@ -258,7 +258,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "gift",
     name: "Community gift alert",
     description: "Shows a gift of subs to the community, once for the whole gift.",
-    trigger: { event: "channel.subscriptionGift", label: "Someone gifts subs" },
+    trigger: { event: "subscription.gifted", label: "Someone gifts subs" },
     tokens: {
       user: "${trigger.data.isAnonymous ? 'An anonymous gifter' : trigger.data.gifterName}",
       count: "${trigger.data.amount}",
@@ -271,7 +271,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "prime-upgrade",
     name: "Prime upgrade alert",
     description: "Shows a Prime sub turned into a paid one.",
-    trigger: { event: "channel.primePaidUpgrade", label: "Someone upgrades a Prime sub" },
+    trigger: { event: "subscription.prime_upgraded", label: "Someone upgrades a Prime sub" },
     tokens: { user: "${trigger.data.chatterName}" },
     text: "{user} upgraded their Prime sub!",
     art: "upgrade",
@@ -280,7 +280,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "gift-upgrade",
     name: "Gift upgrade alert",
     description: "Shows a gifted sub the viewer now pays for themselves.",
-    trigger: { event: "channel.giftPaidUpgrade", label: "Someone keeps a gifted sub" },
+    trigger: { event: "subscription.gift_upgraded", label: "Someone keeps a gifted sub" },
     tokens: {
       user: "${trigger.data.chatterName}",
       gifter: "${trigger.data.isGifterAnonymous ? 'an anonymous gifter' : trigger.data.gifterName}",
@@ -292,7 +292,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "pay-it-forward",
     name: "Pay it forward alert",
     description: "Shows a viewer gifting a sub on after receiving one.",
-    trigger: { event: "channel.payItForward", label: "Someone pays a gifted sub forward" },
+    trigger: { event: "subscription.gift_forwarded", label: "Someone pays a gifted sub forward" },
     tokens: {
       user: "${trigger.data.chatterName}",
       gifter: "${trigger.data.isGifterAnonymous ? 'an anonymous gifter' : trigger.data.gifterName}",
@@ -304,7 +304,7 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     id: "bits",
     name: "Bits alert",
     description: "Shows cheers on your overlay.",
-    trigger: { event: "channel.cheer", label: "Someone cheers bits" },
+    trigger: { event: "bits.cheered", label: "Someone cheers bits" },
     tokens: {
       user: "${trigger.data.isAnonymous ? 'An anonymous cheerer' : trigger.data.userName}",
       bits: "${trigger.data.amount}",

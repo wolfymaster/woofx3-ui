@@ -47,7 +47,7 @@ export default internalMutation({
  * text response becomes a single `chat.reply`, a function becomes a single
  * `function` step naming the same function, and a command with nothing to say
  * becomes an empty list — which still announces itself on
- * `chat.command.<slug>`, as a trigger-only command always has.
+ * `command.<slug>.invoked`, as a trigger-only command always has.
  *
  * One exception: a module command declaring a workflow was stored as a
  * "function" holding a *workflow* canonical id, which the runtime then invoked
