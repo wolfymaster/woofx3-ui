@@ -94,7 +94,7 @@ describe("the status read", () => {
     expect(status?.alertImagesOmitted).toBe(true);
     expect(status?.alerts[0]).toEqual({
       itemId: "follow",
-      event: "channel.follow",
+      event: "follow.received",
       status: "installed",
       engineWorkflowId: "workflow-1",
       error: undefined,
@@ -343,7 +343,7 @@ describe("applying the seed on a real engine connection", () => {
     engine.workflows.set("own-follow", true);
     engine.definitions.set("own-follow", {
       name: "My follow alert",
-      trigger: { type: "event", event: "channel.follow" },
+      trigger: { type: "event", event: "follow.received" },
       tasks: [],
     });
 
