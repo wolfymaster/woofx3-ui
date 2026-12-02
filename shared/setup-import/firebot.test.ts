@@ -63,7 +63,12 @@ describe("convertFirebot commands", () => {
     const workflow = only(plan.items, "workflow");
     expect(command.spec.steps).toEqual([]);
     expect(workflow.spec.commandKey).toBe(command.key);
-    expect(workflow.spec.trigger).toEqual({ kind: "event", event: "chat.command.hug", conditions: [], logic: "and" });
+    expect(workflow.spec.trigger).toEqual({
+      kind: "event",
+      event: "command.hug.invoked",
+      conditions: [],
+      logic: "and",
+    });
     expect(workflow.spec.steps.map((step) => step.kind)).toEqual(["action", "delay", "action"]);
   });
 
@@ -269,7 +274,7 @@ describe("convertFirebot events, timers and leftovers", () => {
     const workflow = only(plan.items, "workflow");
     expect(workflow.spec.trigger).toEqual({
       kind: "event",
-      event: "channelpoints.redeem",
+      event: "reward.redeemed",
       conditions: [{ field: "${trigger.data.rewardId}", operator: "eq", value: "abc" }],
       logic: "and",
     });
@@ -310,7 +315,7 @@ describe("convertFirebot events, timers and leftovers", () => {
       ],
     });
     const workflow = only(resubOnly.items, "workflow");
-    expect(workflow.spec.trigger.kind === "event" && workflow.spec.trigger.event).toBe("channel.resub");
+    expect(workflow.spec.trigger.kind === "event" && workflow.spec.trigger.event).toBe("subscription.renewed");
     expect(workflow.spec.steps[0].kind === "action" && workflow.spec.steps[0].parameters.message).toBe(
       "${trigger.data.cumulativeMonths} months!"
     );

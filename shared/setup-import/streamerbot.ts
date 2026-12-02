@@ -384,52 +384,52 @@ function eventBinding(trigger: JsonRecord): EventBinding | null {
   const type = asNumber(trigger.type);
   switch (type) {
     case TRIGGER.follow:
-      return { event: "channel.follow", label: "Follow", conditions: [] };
+      return { event: "follow.received", label: "Follow", conditions: [] };
     case TRIGGER.cheer:
-      return { event: "channel.cheer", label: "Cheer", conditions: range(trigger, "amount") };
+      return { event: "bits.cheered", label: "Cheer", conditions: range(trigger, "amount") };
     case TRIGGER.sub:
       return {
-        event: "channel.subscribe",
+        event: "subscription.started",
         label: "Sub",
         conditions: [{ field: triggerData("isGift"), operator: "eq", value: false }],
       };
     case TRIGGER.resub:
-      return { event: "channel.resub", label: "Resub", conditions: [] };
+      return { event: "subscription.renewed", label: "Resub", conditions: [] };
     case TRIGGER.giftSub:
       return {
-        event: "channel.subscriptionGift",
+        event: "subscription.gifted",
         label: "Gift Sub",
         conditions: [{ field: triggerData("amount"), operator: "eq", value: 1 }],
         note: "Runs once for each single gifted sub; Streamer.bot also ran it for every sub in a gift bomb.",
       };
     case TRIGGER.giftBomb:
-      return { event: "channel.subscriptionGift", label: "Gift Bomb", conditions: range(trigger, "amount") };
+      return { event: "subscription.gifted", label: "Gift Bomb", conditions: range(trigger, "amount") };
     case TRIGGER.raid:
-      return { event: "channel.raid", label: "Raid", conditions: range(trigger, "viewers") };
+      return { event: "raid.received", label: "Raid", conditions: range(trigger, "viewers") };
     case TRIGGER.hypeTrainStart:
-      return { event: "channel.hypetrain", label: "Hype Train Start", conditions: [] };
+      return { event: "hype_train.started", label: "Hype Train Start", conditions: [] };
     case TRIGGER.rewardRedemption: {
       const rewardId = asString(trigger.rewardId);
       return {
-        event: "channelpoints.redeem",
+        event: "reward.redeemed",
         label: "Reward Redemption",
         conditions: rewardId === "" ? [] : [{ field: triggerData("rewardId"), operator: "eq", value: rewardId }],
       };
     }
     case TRIGGER.chatMessage:
-      return { event: "user.message", label: "Chat Message", conditions: [] };
+      return { event: "chat.message.posted", label: "Chat Message", conditions: [] };
     case TRIGGER.announcement:
-      return { event: "channel.announcement", label: "Announcement", conditions: [] };
+      return { event: "chat.announcement.posted", label: "Announcement", conditions: [] };
     case TRIGGER.adRun:
-      return { event: "channel.ad_break.begin", label: "Ad Run", conditions: [] };
+      return { event: "ad_break.started", label: "Ad Run", conditions: [] };
     case TRIGGER.charityDonation:
-      return { event: "channel.charityDonation", label: "Charity Donation", conditions: [] };
+      return { event: "charity.donation.received", label: "Charity Donation", conditions: [] };
     case TRIGGER.streamOnline:
-      return { event: "stream.online", label: "Stream Online", conditions: [] };
+      return { event: "stream.started", label: "Stream Online", conditions: [] };
     case TRIGGER.streamOffline:
-      return { event: "stream.offline", label: "Stream Offline", conditions: [] };
+      return { event: "stream.ended", label: "Stream Offline", conditions: [] };
     case TRIGGER.upcomingAd:
-      return { event: "channel.ad_break.upcoming", label: "Upcoming Ad", conditions: [] };
+      return { event: "ad_break.scheduled", label: "Upcoming Ad", conditions: [] };
     default:
       return null;
   }

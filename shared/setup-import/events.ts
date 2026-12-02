@@ -44,12 +44,12 @@ export const SCHEDULE_CONTEXT: EventContext = { label: "On a schedule", fields: 
 
 /** woofx3 events an import can bind to, by subject. */
 export const EVENT_CONTEXTS: Record<string, EventContext> = {
-  "channel.follow": { label: "Someone follows", fields: { user: "userName" } },
-  "channel.subscribe": {
+  "follow.received": { label: "Someone follows", fields: { user: "userName" } },
+  "subscription.started": {
     label: "Someone subscribes",
     fields: { user: "userName", userId: "userId", tier: "tier" },
   },
-  "channel.resub": {
+  "subscription.renewed": {
     label: "Someone shares a resub",
     fields: {
       user: "chatterName",
@@ -60,53 +60,53 @@ export const EVENT_CONTEXTS: Record<string, EventContext> = {
       tier: "tier",
     },
   },
-  "channel.subscriptionGift": {
+  "subscription.gifted": {
     label: "Someone gifts subs",
     fields: { user: "gifterName", userId: "gifterId", gifter: "gifterName", amount: "amount", tier: "tier" },
   },
-  "channel.cheer": {
+  "bits.cheered": {
     label: "Someone cheers",
     fields: { user: "userName", userId: "userId", amount: "amount", message: "message" },
   },
-  "channel.raid": {
+  "raid.received": {
     label: "Someone raids",
     fields: { user: "fromBroadcasterUserName", userId: "fromBroadcasterUserId", viewers: "viewers" },
   },
-  "channelpoints.redeem": {
+  "reward.redeemed": {
     label: "Someone redeems a channel point reward",
     fields: { user: "userName", userId: "userId", reward: "rewardTitle", rewardId: "rewardId", message: "message" },
   },
-  "user.message": {
+  "chat.message.posted": {
     label: "Someone chats",
     fields: { user: "chatterName", userId: "chatterId", message: "message", text: "message" },
   },
-  "stream.online": { label: "The stream goes live", fields: {} },
-  "stream.offline": { label: "The stream goes offline", fields: {} },
-  "channel.hypetrain": { label: "A hype train", fields: {} },
-  "channel.ad_break.upcoming": { label: "An ad break is coming up", fields: { seconds: "secondsUntil" } },
-  "channel.ad_break.begin": { label: "An ad break starts", fields: { seconds: "durationSeconds" } },
-  "channel.ad_break.end": { label: "An ad break ends", fields: { seconds: "durationSeconds" } },
-  "channel.charityDonation": {
+  "stream.started": { label: "The stream goes live", fields: {} },
+  "stream.ended": { label: "The stream goes offline", fields: {} },
+  "hype_train.started": { label: "A hype train", fields: {} },
+  "ad_break.scheduled": { label: "An ad break is coming up", fields: { seconds: "secondsUntil" } },
+  "ad_break.started": { label: "An ad break starts", fields: { seconds: "durationSeconds" } },
+  "ad_break.ended": { label: "An ad break ends", fields: { seconds: "durationSeconds" } },
+  "charity.donation.received": {
     label: "Someone donates to charity",
     fields: { user: "chatterName", userId: "chatterId", amount: "amount" },
   },
-  "channel.announcement": {
+  "chat.announcement.posted": {
     label: "An announcement",
     fields: { user: "chatterName", userId: "chatterId", message: "messageText" },
   },
-  "channel.watchStreak": {
+  "watch_streak.shared": {
     label: "Someone shares a watch streak",
     fields: { user: "chatterName", userId: "chatterId", streak: "streakCount" },
   },
-  "channel.primePaidUpgrade": {
+  "subscription.prime_upgraded": {
     label: "Someone upgrades a Prime sub",
     fields: { user: "chatterName", userId: "chatterId", tier: "tier" },
   },
-  "channel.giftPaidUpgrade": {
+  "subscription.gift_upgraded": {
     label: "Someone keeps a gifted sub",
     fields: { user: "chatterName", userId: "chatterId", gifter: "gifterName" },
   },
-  "channel.bitsBadgeTier": {
+  "bits.badge_tier.reached": {
     label: "Someone unlocks a bits badge",
     fields: { user: "chatterName", userId: "chatterId", amount: "newTier" },
   },
