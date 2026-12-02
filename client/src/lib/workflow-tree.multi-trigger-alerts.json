@@ -3,7 +3,7 @@
     "name": "Cheers",
     "trigger": {
       "type": "event",
-      "event": "channel.cheer"
+      "event": "bits.cheered"
     },
     "tasks": [
       {
@@ -45,7 +45,7 @@
     "name": "Cheers",
     "trigger": {
       "type": "event",
-      "event": "channel.cheer"
+      "event": "bits.cheered"
     },
     "tasks": [
       {
@@ -99,7 +99,7 @@
     "name": "Cheers",
     "trigger": {
       "type": "event",
-      "event": "channel.cheer"
+      "event": "bits.cheered"
     },
     "tasks": [
       {
@@ -156,7 +156,7 @@
     "name": "Cheers",
     "trigger": {
       "type": "event",
-      "event": "channel.cheer"
+      "event": "bits.cheered"
     },
     "tasks": [
       {

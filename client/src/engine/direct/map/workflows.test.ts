@@ -25,7 +25,7 @@ const engineWorkflow: EngineWorkflow = {
   definition: {
     id: "w-1",
     name: "Follow",
-    trigger: { type: "event", event: "channel.follow", $ref: "woofx3:trigger:follow" } as never,
+    trigger: { type: "event", event: "follow.received", $ref: "woofx3:trigger:follow" } as never,
     tasks: [],
   },
   stats: { runsToday: 0, successRate: 0 },
@@ -133,7 +133,7 @@ describe("runs", () => {
     workflowId: "w-1",
     status: "completed",
     triggeredBy: "",
-    triggerEvent: '{"type":"channel.follow"}',
+    triggerEvent: '{"type":"follow.received"}',
     error: "",
     startedAt: "2026-10-28T10:00:00Z",
     completedAt: "2026-10-28T10:00:05Z",

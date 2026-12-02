@@ -56,7 +56,7 @@ function definition(tasks: unknown[], extra: Record<string, unknown> = {}): Work
   return {
     id: "wf-1",
     name: "Fixture",
-    trigger: { type: "event", event: "channel.cheer", conditions: [] },
+    trigger: { type: "event", event: "bits.cheered", conditions: [] },
     tasks: tasks as TaskDefinition[],
     ...extra,
   } as WorkflowDefinition;
@@ -129,7 +129,7 @@ describe("every task field and type survives the round trip", () => {
           type: "wait",
           wait: {
             type: "event",
-            event: "channel.follow",
+            event: "follow.received",
             conditions: [{ field: "${event.data.user}", operator: "eq", value: "${trigger.data.user}" }],
             timeout: "5m",
             onTimeout: "continue",
@@ -141,7 +141,7 @@ describe("every task field and type survives the round trip", () => {
           dependsOn: ["w-event"],
           wait: {
             type: "aggregation",
-            event: "channel.cheer",
+            event: "bits.cheered",
             aggregation: { strategy: "count", threshold: 3, timeWindow: "10m" },
           },
         },
@@ -151,7 +151,7 @@ describe("every task field and type survives the round trip", () => {
           dependsOn: ["w-count"],
           wait: {
             type: "aggregation",
-            event: "channel.cheer",
+            event: "bits.cheered",
             aggregation: { strategy: "sum", field: "amount", threshold: 1000 },
             timeout: "1h",
             onTimeout: "fail",
@@ -161,7 +161,7 @@ describe("every task field and type survives the round trip", () => {
           id: "w-threshold",
           type: "wait",
           dependsOn: ["w-sum"],
-          wait: { type: "aggregation", event: "channel.cheer", aggregation: { strategy: "threshold", threshold: 500 } },
+          wait: { type: "aggregation", event: "bits.cheered", aggregation: { strategy: "threshold", threshold: 500 } },
         },
         { id: "w-delay", type: "wait", dependsOn: ["w-threshold"], wait: { type: "delay", durationMs: 2000 } },
       ])
@@ -226,13 +226,13 @@ describe("every task field and type survives the round trip", () => {
     expectRoundTrip({
       id: "wf-2",
       name: "No conditions",
-      trigger: { type: "event", event: "channel.raid" },
+      trigger: { type: "event", event: "raid.received" },
       tasks: [say("a", "hi")] as TaskDefinition[],
     });
     expectRoundTrip({
       id: "wf-3",
       name: "Null conditions",
-      trigger: { type: "event", event: "channel.raid", conditions: null },
+      trigger: { type: "event", event: "raid.received", conditions: null },
       tasks: [say("a", "hi")],
     } as unknown as WorkflowDefinition);
   });
@@ -449,7 +449,7 @@ describe("definitions that aren't a tree are refused, not mangled", () => {
 // ---------------------------------------------------------------------------
 
 const importCatalog: StarterCatalog = {
-  triggers: [{ event: "channel.raid", canonicalRef: "woofx3_twitch:trigger:channel_raid" }],
+  triggers: [{ event: "raid.received", canonicalRef: "woofx3_twitch:trigger:channel_raid" }],
   actions: [{ canonicalRef: "woofx3:action:chat.reply", handlerType: "chat.reply" }],
 };
 
@@ -465,7 +465,7 @@ function importSpec(steps: ImportStep[], trigger?: ImportWorkflowSpec["trigger"]
     name: "Raid",
     description: "",
     enabled: true,
-    trigger: trigger ?? { kind: "event", event: "channel.raid", conditions: [], logic: "and" },
+    trigger: trigger ?? { kind: "event", event: "raid.received", conditions: [], logic: "and" },
     steps,
   };
 }
@@ -507,7 +507,7 @@ describe("definitions the app writes round-trip", () => {
     const def = compileWorkflow(
       importSpec([reply("hi")], {
         kind: "event",
-        event: "channel.raid",
+        event: "raid.received",
         conditions: [
           { field: "${trigger.data.viewers}", operator: "gt", value: 10 },
           { field: "${trigger.data.fromBroadcasterUserName}", operator: "eq", value: "friend" },

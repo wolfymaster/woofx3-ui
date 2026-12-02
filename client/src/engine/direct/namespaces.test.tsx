@@ -229,23 +229,23 @@ describe("eventLog", () => {
     const subscribe = renderDirect(() => directEventLogGateway(runtime).useStreamEventsSubscription()).current();
     const follows: string[] = [];
     const cheers: string[] = [];
-    subscribe(["channel.follow"], (f) => follows.push(f.type));
-    subscribe(["channel.cheer"], (f) => cheers.push(f.type));
+    subscribe(["follow.received"], (f) => follows.push(f.type));
+    subscribe(["bits.cheered"], (f) => cheers.push(f.type));
 
     clock.advance(runtime.config.streamRegistrationDelayMs);
     await waitFor(() => state.streamSubscriptions.length === 1, "the registration");
-    expect(state.streamSubscriptions[0].types).toEqual(["channel.cheer", "channel.follow"]);
+    expect(state.streamSubscriptions[0].types).toEqual(["bits.cheered", "follow.received"]);
 
-    await state.pushStreamEvent(frame("channel.follow"));
-    await state.pushStreamEvent(frame("channel.cheer"));
-    expect(follows).toEqual(["channel.follow"]);
-    expect(cheers).toEqual(["channel.cheer"]);
+    await state.pushStreamEvent(frame("follow.received"));
+    await state.pushStreamEvent(frame("bits.cheered"));
+    expect(follows).toEqual(["follow.received"]);
+    expect(cheers).toEqual(["bits.cheered"]);
   });
 
   test("registers again on a new session, which starts with none", async () => {
     const { runtime, state, clock, engine } = await connected();
     const subscribe = renderDirect(() => directEventLogGateway(runtime).useStreamEventsSubscription()).current();
-    subscribe(["channel.raid"], () => {});
+    subscribe(["raid.received"], () => {});
     clock.advance(runtime.config.streamRegistrationDelayMs);
     await waitFor(() => state.streamSubscriptions.length === 1, "the first registration");
 
@@ -253,14 +253,14 @@ describe("eventLog", () => {
     await waitFor(() => runtime.connection.session.state.status === "waiting", "the session to drop");
     clock.advance(runtime.config.session.reconnectMaxMs);
     await waitFor(() => state.streamSubscriptions.length === 2, "the registration on the new session");
-    expect(state.streamSubscriptions[1].types).toEqual(["channel.raid"]);
+    expect(state.streamSubscriptions[1].types).toEqual(["raid.received"]);
   });
 
   test("the log screen reads the engine's event log, newest first, a page at a time", async () => {
     const { runtime, state } = await connected();
     state.events = [3, 2, 1].map((n) => ({
       id: `ev-${n}`,
-      type: n === 2 ? "channel.raid" : "channel.follow",
+      type: n === 2 ? "raid.received" : "follow.received",
       source: "twitch",
       time: `2026-10-31T10:0${n}:00Z`,
       data: { n },
@@ -272,7 +272,7 @@ describe("eventLog", () => {
     await read.until((value) => value.status === "CanLoadMore", "the first page");
     expect(read.current().results.map((event) => event.id)).toEqual(["ev-3", "ev-2"]);
     expect(read.current().results[0]).toMatchObject({
-      eventType: "channel.follow",
+      eventType: "follow.received",
       source: "webhook",
       receivedAt: Date.parse("2026-10-31T10:03:00Z"),
       payloadLength: JSON.stringify({ n: 3 }).length,
@@ -627,7 +627,7 @@ function alertWorkflow(id: string, name: string, target: string): Workflow {
     definition: {
       id,
       name,
-      trigger: { type: "event", event: "channel.follow" },
+      trigger: { type: "event", event: "follow.received" },
       tasks: [{ id: "t-1", type: "action", action: "alert", parameters: { target } }],
     },
     stats: { runsToday: 0, successRate: 0 },
@@ -793,7 +793,7 @@ describe("workflows", () => {
     const create = renderDirect(() => directWorkflowsGateway(runtime).useCreateRequest()).current();
     const created = await create({
       name: "Follow",
-      trigger: { type: "event", event: "channel.follow", __$ref: "woofx3:trigger:follow" },
+      trigger: { type: "event", event: "follow.received", __$ref: "woofx3:trigger:follow" },
       tasks: [],
     });
     expect(created).toEqual({ engineWorkflowId: "workflow-1" });

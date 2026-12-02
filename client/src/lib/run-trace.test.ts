@@ -6,7 +6,7 @@ const RUN = {
   engineRunId: "run-1",
   workflowId: "wf-1",
   status: "completed",
-  triggerEvent: '{"type":"channel.follow","platform":"twitch","time":"2026-09-17T08:49:57.800Z","data":{}}',
+  triggerEvent: '{"type":"follow.received","platform":"twitch","time":"2026-09-17T08:49:57.800Z","data":{}}',
   startedAt: "2026-09-17T08:49:58.000Z",
   completedAt: "2026-09-17T08:49:58.500Z",
 };
@@ -80,7 +80,7 @@ describe("buildTrace", () => {
 
   // A platform clock far from the engine's would squash the run into a sliver.
   test("keeps a trigger whose time is far from the run off the axis", () => {
-    const skewed = { ...RUN, triggerEvent: '{"type":"channel.follow","time":"2026-09-17T07:00:00Z"}' };
+    const skewed = { ...RUN, triggerEvent: '{"type":"follow.received","time":"2026-09-17T07:00:00Z"}' };
     const result = trace(skewed);
     expect(result.spans[0]?.startMs).toBeNull();
     expect(result.originMs).toBe(Date.parse(RUN.startedAt));
