@@ -78,8 +78,6 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   pack_subscription_inactive:
     "Your subscription isn't active, so extra hours can't be added. Fix your payment in Manage billing first.",
   invalid_sponsorship_amount: "That amount isn't one we can accept for a sponsorship.",
-  pack_tier_not_metered: "Extra hours are only for the Basic plan.",
-  pack_subscription_inactive: "Extra hours can be added once your Basic plan is active and paid.",
   twitch_user_in_use: "That Twitch account already covers another organization.",
 };
 
