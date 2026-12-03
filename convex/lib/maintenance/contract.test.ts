@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MAINTENANCE_TYPES_SCRIPT, generateMaintenanceTypes } from "../../../scripts/maintenance/generate";
+import { generateMaintenanceTypes, MAINTENANCE_TYPES_SCRIPT } from "../../../scripts/maintenance/generate";
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 
