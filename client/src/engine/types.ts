@@ -1580,6 +1580,7 @@ export type InstallRefusalReason =
   | "account_required"
   | "entitlement_revoked"
   | "downloads_blocked"
+  | "engine_too_old"
   | "listing_unavailable"
   | "not_found"
   | "rate_limited";

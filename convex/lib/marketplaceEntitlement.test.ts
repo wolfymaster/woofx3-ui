@@ -17,6 +17,17 @@ describe("acquireRefusal", () => {
     expect(acquireRefusal(err, "Cozy Alerts")).toBe("this listing has no pricing yet, so nobody can install it");
   });
 
+  test("an engine that is too old is told which release it needs", () => {
+    const err = new MarketplaceError(
+      409,
+      "engine_too_old",
+      'module "mod" requires engine 0.90.0 or newer, but the engine is 0.88.0'
+    );
+    expect(acquireRefusal(err, "Cozy Alerts")).toBe(
+      "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0."
+    );
+  });
+
   test("a missing listing is gone from the marketplace", () => {
     expect(acquireRefusal(new MarketplaceError(404, "listing_not_found", "listing not found"), "Cozy Alerts")).toBe(
       "Cozy Alerts is no longer in the marketplace."
