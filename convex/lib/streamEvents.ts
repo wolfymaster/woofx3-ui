@@ -29,6 +29,8 @@ export interface PushedStreamFrame {
   source: string;
   time: string;
   platform?: string;
+  moduleId?: string;
+  moduleName?: string;
   data: unknown;
 }
 
@@ -47,12 +49,16 @@ export function readPushedFrame(value: unknown): PushedStreamFrame | null {
   }
   const id = optionalString(frame.id);
   const platform = optionalString(frame.platform);
+  const moduleId = optionalString(frame.moduleId);
+  const moduleName = optionalString(frame.moduleName);
   return {
     ...(id !== undefined ? { id } : {}),
     type: frame.type,
     source: optionalString(frame.source) ?? "engine",
     time: frame.time,
     ...(platform !== undefined ? { platform } : {}),
+    ...(moduleId !== undefined ? { moduleId } : {}),
+    ...(moduleName !== undefined ? { moduleName } : {}),
     data: frame.data,
   };
 }

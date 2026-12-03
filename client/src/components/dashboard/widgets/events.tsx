@@ -278,6 +278,7 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
   const alert = row.alerts[0];
   const style = alert ? engineAlertStyle(alert) : null;
   const Icon = style?.icon ?? trigger?.icon ?? Radio;
+  const origin = row.origin ?? trigger?.source;
   const failure = alert?.error ? describeAlertFailure(alert.error) : null;
 
   return (
@@ -301,10 +302,10 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span>{formatTimeAgo(new Date(row.time).toISOString())}</span>
-          {trigger?.source && (
+          {origin && (
             <>
               <span>·</span>
-              <span className="truncate">{trigger.source}</span>
+              <span className="truncate">{origin}</span>
             </>
           )}
         </div>
