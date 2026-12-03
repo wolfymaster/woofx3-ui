@@ -3,6 +3,7 @@ import { httpAction } from "../_generated/server";
 import { authenticateOps } from "../lib/ops/auth";
 import { callerMayUse, nextSecretEnv, OPS_CALLERS } from "../lib/ops/callers";
 import {
+  awakeHoursRequestSchema,
   billingProjectionRequestSchema,
   featureFlagKeyRequestSchema,
   featureFlagRequestSchema,
@@ -157,6 +158,22 @@ export const opsHandler = httpAction(async (ctx, request) => {
       const outcome = await ctx.runMutation(internal.ops.storageLimits.set, {
         instanceId: route.instanceId,
         limits: parsed.value,
+        caller: auth.caller.name,
+        actor: auth.actor,
+        reason: auth.reason ?? "",
+      });
+      return outcome.ok ? ok(outcome.result) : error(outcome.status, outcome.code, outcome.message);
+    }
+    case "instances.setAwakeHours": {
+      const body = await request.json().catch(() => null);
+      const parsed = parseRequestBody(awakeHoursRequestSchema, body);
+      if (!parsed.ok) {
+        return error(400, "invalid_awake_hours", parsed.message);
+      }
+      // authenticateOps required a reason for this write.
+      const outcome = await ctx.runMutation(internal.ops.awakeHours.set, {
+        instanceId: route.instanceId,
+        hours: parsed.value.hours,
         caller: auth.caller.name,
         actor: auth.actor,
         reason: auth.reason ?? "",

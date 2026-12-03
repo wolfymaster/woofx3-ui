@@ -204,6 +204,7 @@ describe("the ops API answers what its contract says", () => {
     await call("instances.health", `/api/ops/instances/${instanceId}/health`);
     await call("audit.list", "/api/ops/audit");
     await call("instances.setStorageLimits", `/api/ops/instances/${instanceId}/storage-limits`, { fileBytes: 10 });
+    await call("instances.setAwakeHours", `/api/ops/instances/${instanceId}/awake-hours`, { hours: 200 });
     const notification = (await call("notifications.create", "/api/ops/notifications", {
       requestId: "r1",
       heading: "Hello",

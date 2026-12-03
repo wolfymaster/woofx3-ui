@@ -19,7 +19,7 @@ A narrow HTTP API under `/api/ops/`, served by `convex/ops/http.ts`, that the ba
       | Caller | Env | Routes |
       | --- | --- | --- |
       | `billing` | `OPS_API_SECRET_BILLING` | `users.get`, `accounts.get`, `accounts.referral`, `accounts.billingProjection`, `notifications.create` |
-      | `backoffice` | `OPS_API_SECRET_BACKOFFICE` | every read, `engines.act`, `instances.setStorageLimits`, `notifications.*`, `featureFlags.*`, `referralCodes.*`, `accounts.billingProjectionReset` |
+      | `backoffice` | `OPS_API_SECRET_BACKOFFICE` | every read, `engines.act`, `instances.setStorageLimits`, `instances.setAwakeHours`, `notifications.*`, `featureFlags.*`, `referralCodes.*`, `accounts.billingProjectionReset` |
       | `legacy` | `OPS_API_SECRET` | every route; logged as deprecated on each request |
 
     - A route outside the caller's scope answers `403 forbidden_route`.
@@ -58,6 +58,7 @@ A consumer types its client from `openapi/ops.json` and validates what it receiv
 Operators act on a customer's managed engine (`engines.act`: upgrade, retry, delete) exactly as the customer could, and set what only an operator may: a managed engine's hosted storage override, feature flags, notifications, and the billing projection reset.
 
 - **Hosted storage override:** `instances.setStorageLimits` replaces the whole override. A field left out inherits the account's entitlement, `null` is unlimited, and `{}` clears it. An engine someone else hosts answers `409 not_managed`.
+- **Awake hours override:** `instances.setAwakeHours` sets a sleeping engine's monthly included hours (`{ hours }`; `null` is unlimited, `{}` clears it). It wins over the account's `sleeping.awakeHours` entitlement on the engine page's meter. Maintenance does the counting and the cut-off, so it must read the override for it to change when an engine is stopped. An engine someone else hosts answers `409 not_managed`.
 - **Feature flags:** a create and an update carry the same whole definition. Under `state: "rules"` at least one rule is required, and a target id that names no user, account or instance answers `400 unknown_target`. A flag's key travels in the body of a removal because keys contain dots and a path segment cannot.
 - **Billing projection:** `accounts.billingProjection` stores the management plane's projection in `orgBilling` unless an equal or newer version is held (`{ applied: false, version }`). The same version with different contents answers `409 version_conflict`, which the plane must not retry. Unknown fields, unknown override keys, a feature both added and removed, a `trialing` standing with no `trialEndsAt`, a `past_due` standing with no `graceEndsAt`, a `suspended` standing with no reason and an add-on code does not list answer `400 invalid_billing_projection`, so Convex must learn a field before the plane sends it. A `version` above 2^31 - 1 (the plane's counter is a Postgres `integer`) is refused too. Once an org has a projection it drives its entitlements. An applied push is audited with the actor and reason.
 - **Billing projection reset:** operator-only. Sets the stored version back to 0 so the plane's next push is applied, for a stuck version or a rebuilt plane counter. Every other stored field stays, so entitlements do not change until a push arrives. `404 no_projection` when none is stored.

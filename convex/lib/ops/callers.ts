@@ -43,6 +43,7 @@ const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
   "featureFlags.list",
   "engines.act",
   "instances.setStorageLimits",
+  "instances.setAwakeHours",
   "notifications.create",
   "notifications.delete",
   "featureFlags.create",

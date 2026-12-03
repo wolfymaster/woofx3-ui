@@ -5,6 +5,7 @@ import type {
   accountDetailDtoSchema,
   accountSummaryDtoSchema,
   auditEntryDtoSchema,
+  awakeHoursDtoSchema,
   engineDetailDtoSchema,
   engineEventPathDtoSchema,
   engineTwitchLinksDtoSchema,
@@ -57,6 +58,7 @@ export type InstanceHealthDto = z.infer<typeof instanceHealthDtoSchema>;
 export type ReferralDto = z.infer<typeof referralDtoSchema>;
 export type ReferralCodeDto = z.infer<typeof referralCodeDtoSchema>;
 export type HostedStorageLimitsDto = z.infer<typeof hostedStorageLimitsDtoSchema>;
+export type AwakeHoursDto = z.infer<typeof awakeHoursDtoSchema>;
 
 export function userDto(
   user: Doc<"users">,
