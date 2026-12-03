@@ -242,7 +242,7 @@ describe("the ops API answers what its contract says", () => {
     const projection = {
       accountId,
       version: 1,
-      tier: "pro",
+      tier: "basic",
       addOns: [],
       standing: "active",
       reason: null,
