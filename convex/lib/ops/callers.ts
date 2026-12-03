@@ -69,6 +69,7 @@ const BILLING_SCOPES: readonly OpsRouteName[] = [
   "accounts.billingProjection",
   "notifications.create",
   "engines.twitchLinks",
+  "engines.awakeHours",
 ];
 
 /**
@@ -87,6 +88,7 @@ export const OPS_CALLERS: readonly OpsCaller[] = [
       "accounts.billingProjection",
       "accounts.referral",
       "engines.twitchLinks",
+      "engines.awakeHours",
     ]),
     deprecated: true,
   },
