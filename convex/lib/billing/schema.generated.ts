@@ -2226,6 +2226,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/accounts/{id}/awake-pack-checkouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a checkout for awake-hours packs
+         * @description Charges `packs` (default 1) of the 50-hour pack, a one-time payment. Allowed only for an account on the metered Basic plan whose subscription is active: 409 `pack_tier_not_metered` on another plan, 409 `pack_subscription_inactive` while it is not paying. Requests with one Idempotency-Key get one answer. Once the payment is confirmed the hours are credited until the end of the billing period; `GET /v1/billing/checkouts/{id}` follows it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Required. A repeat with the same key returns the original response. */
+                    "idempotency-key": string;
+                };
+                path: {
+                    /** @description The UI's id for the organization. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BillingAwakePackCheckoutBody"];
+                };
+            };
+            responses: {
+                /** @description The checkout */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingCheckoutOpened"];
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Refused: what the request names does not exist */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+                /** @description Refused or in conflict with the current state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingConflictError"];
+                    };
+                };
+                /** @description Refused: something the request names is not valid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+                /** @description A dependency refused the request */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingUnavailableError"];
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingUnavailableError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/accounts/{id}/checkouts": {
         parameters: {
             query?: never;
@@ -4148,7 +4269,7 @@ export interface components {
                 /** @enum {string|null} */
                 plan: "basic" | "starter" | "pro" | null;
                 /** @enum {string} */
-                purpose: "subscription" | "marketplace" | "sponsorship";
+                purpose: "subscription" | "marketplace" | "sponsorship" | "awake_pack";
                 refundedCents: number;
                 sponsorshipId: string | null;
             }[];
@@ -4347,6 +4468,10 @@ export interface components {
             to: "trialing" | "active" | "past_due" | "suspended" | "exempt";
             version: number;
         };
+        BillingAwakePackCheckoutBody: {
+            /** @default 1 */
+            packs: number;
+        };
         BillingCheckout: {
             accountId: string | null;
             id: string;
@@ -4445,7 +4570,7 @@ export interface components {
             plan: "basic" | "starter" | "pro";
         };
         /** @enum {string} */
-        BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined";
+        BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined" | "pack_tier_not_metered" | "pack_subscription_inactive";
         BillingRefusalError: {
             error: {
                 code: components["schemas"]["BillingRefusalCode"];
