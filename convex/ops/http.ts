@@ -118,6 +118,20 @@ export const opsHandler = httpAction(async (ctx, request) => {
       });
       return engine === null ? error(404, "not_found", "No such engine") : ok(engine);
     }
+    case "engines.twitchLinks": {
+      const twitch = await ctx.runQuery(internal.ops.reads.engineTwitchLinks, { engineId: route.engineId });
+      if (twitch === null) {
+        return error(404, "not_found", "No such engine");
+      }
+      await ctx.runMutation(internal.ops.audit.recordRead, {
+        caller: auth.caller.name,
+        actor: auth.actor,
+        action: "engines.twitchLinks",
+        target: route.engineId,
+        reason: auth.reason,
+      });
+      return ok(twitch);
+    }
     case "instances.health": {
       const health = await ctx.runQuery(internal.ops.reads.instanceHealth, { instanceId: route.instanceId });
       return health === null ? error(404, "not_found", "No such instance") : ok(health);
