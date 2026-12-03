@@ -33,6 +33,7 @@ import {
   marketplaceEngineFor,
   marketplaceEngineSession,
 } from "./lib/marketplaceEngineInstall";
+import { engineReleaseFor } from "./lib/marketplaceEngineVersion";
 import {
   acquireListing,
   buyerRefFor,
@@ -107,6 +108,7 @@ export const search = action({
         sort: args.sort,
         limit: args.limit,
         offset: args.offset,
+        engineVersion: await engineReleaseFor(ctx, args.instanceId),
       })}`;
       return parseCatalogPage(await marketplaceGet(path, await marketplaceAccessForInstanceId(ctx, args.instanceId)));
     }),
@@ -271,9 +273,13 @@ export const acquireForInstall = action({
       const buyerRef = await buyerRefFor(ctx, args.instanceId);
       try {
         return licensedFromAcquire(
-          await marketplaceAuthed(`/catalog/${encodeURIComponent(args.listingId)}/acquire`, "POST", {
-            buyerRef,
-          } satisfies AcquireBody)
+          await marketplaceAuthed(
+            `/catalog/${encodeURIComponent(args.listingId)}/acquire${queryString({
+              engineVersion: await engineReleaseFor(ctx, args.instanceId),
+            })}`,
+            "POST",
+            { buyerRef } satisfies AcquireBody
+          )
         );
       } catch (err) {
         const outcome = acquireOutcomeOfError(err);
