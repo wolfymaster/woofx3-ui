@@ -7,9 +7,21 @@ import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { toast } from "@/hooks/use-toast";
+import { actionErrorMessage } from "@/lib/action-error";
 import { useLogger } from "@/lib/logger-context";
 import { cn } from "@/lib/utils";
-import { formatHours, PACK_HOURS, percentUsed, WARNING_TEXT } from "./awake-hours-view";
+import {
+  formatHours,
+  isPowerChanging,
+  PACK_HOURS,
+  POWER_IDLE_POLL_MS,
+  POWER_POLL_MS,
+  POWER_TEXT,
+  percentUsed,
+  powerRequest,
+  WARNING_TEXT,
+} from "./awake-hours-view";
 import { PLANS_PATH } from "./portal-pages";
 
 /**
@@ -18,23 +30,44 @@ import { PLANS_PATH } from "./portal-pages";
  */
 export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) {
   const readHours = useAction(api.awakeHours.read);
+  const setPower = useAction(api.awakeHours.setPower);
   const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const logger = useLogger();
-  const [meter, setMeter] = useState<Awaited<ReturnType<typeof readHours>>>(null);
+  const [reading, setReading] = useState<Awaited<ReturnType<typeof readHours>>>(null);
+  const [changing, setChanging] = useState(false);
+  const inTransit = reading !== null && isPowerChanging(reading.powerState);
   useEffect(() => {
     let current = true;
-    readHours({ instanceId }).then(
-      (reading) => current && setMeter(reading),
-      (error: unknown) => logger.warn("Could not read the engine's awake hours", { error, instanceId })
-    );
+    const load = () =>
+      readHours({ instanceId }).then(
+        (next) => current && setReading(next),
+        (error: unknown) => logger.warn("Could not read the engine's awake hours", { error, instanceId })
+      );
+    load();
+    const timer = setInterval(load, inTransit ? POWER_POLL_MS : POWER_IDLE_POLL_MS);
     return () => {
       current = false;
+      clearInterval(timer);
     };
-  }, [readHours, instanceId, logger]);
+  }, [readHours, instanceId, logger, inTransit]);
 
-  if (meter === null) {
+  async function requestPower(power: "awake" | "asleep") {
+    setChanging(true);
+    try {
+      const { powerState: next } = await setPower({ instanceId, power });
+      setReading((prior) => (prior === null ? prior : { ...prior, powerState: next }));
+    } catch (error) {
+      toast({ title: "Couldn't change your engine", description: actionErrorMessage(error), variant: "destructive" });
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  if (reading === null) {
     return null;
   }
+  const { meter } = reading;
+  const request = powerRequest(reading.powerState);
   const resets = new Date(meter.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" });
   return (
     <Card data-testid="card-awake-hours">
@@ -43,6 +76,23 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
         <CardDescription>Your engine sleeps when you're offline, and only awake time counts.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        <div className="flex items-center justify-between gap-2 text-sm" data-testid="power-awake-hours">
+          <span>
+            Your engine is{" "}
+            <strong data-testid="text-power-state">{POWER_TEXT[reading.powerState].toLowerCase()}</strong>
+          </span>
+          {request === null ? null : (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={changing}
+              onClick={() => requestPower(request)}
+              data-testid={request === "awake" ? "button-wake-engine" : "button-sleep-engine"}
+            >
+              {request === "awake" ? "Wake it up" : "Put it to sleep"}
+            </Button>
+          )}
+        </div>
         <div className="flex justify-between text-sm" data-testid="meter-awake-hours">
           <span>{formatHours(meter.usedSeconds)} used</span>
           <span className="text-muted-foreground">

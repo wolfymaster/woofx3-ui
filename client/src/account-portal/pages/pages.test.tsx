@@ -565,6 +565,7 @@ describe("Engine dashboard", () => {
       fileLimitBytes: null,
     };
     actionAnswers["moduleStorage:usage"] = { usedBytes: 1_000_000, limitBytes: 10_000_000, over: false };
+    actionAnswers["awakeHours:read"] ??= null;
     const renderer = await render(
       role,
       <Route path="/account/engines/:instanceId">
@@ -589,6 +590,27 @@ describe("Engine dashboard", () => {
       expect(byTestId(renderer, id).length).toBe(1);
     }
     expect(byTestId(renderer, "button-rename-engine-instance-1").length).toBe(1);
+  });
+
+  test("a sleeping-tier engine shows its power state and offers the change that fits it", async () => {
+    const meter = {
+      periodEnd: "2026-12-31T00:00:00.000Z",
+      usedSeconds: 0,
+      totalSeconds: 3600,
+      packSeconds: 0,
+      remainingSeconds: 3600,
+      warning: "none",
+    };
+    actionAnswers["awakeHours:read"] = { meter, powerState: "asleep" };
+    const asleep = await renderDetail("owner");
+    expect(text(asleep, "text-power-state")).toEqual(["asleep"]);
+    expect(byTestId(asleep, "button-wake-engine").length).toBe(1);
+    expect(byTestId(asleep, "button-sleep-engine").length).toBe(0);
+
+    actionAnswers["awakeHours:read"] = { meter, powerState: "waking" };
+    const waking = await renderDetail("owner");
+    expect(text(waking, "text-power-state")).toEqual(["waking up"]);
+    expect(byTestId(waking, "button-wake-engine").length + byTestId(waking, "button-sleep-engine").length).toBe(0);
   });
 
   test("an admin cannot rename the engine", async () => {

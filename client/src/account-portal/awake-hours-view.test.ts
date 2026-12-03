@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { AwakeHoursMeter } from "@convex/lib/awakeHours";
-import { formatHours, percentUsed } from "./awake-hours-view";
+import { formatHours, isPowerChanging, percentUsed, powerRequest } from "./awake-hours-view";
 
 const meter = (used: number, total: number | null): AwakeHoursMeter => ({
   periodEnd: "2026-12-31T00:00:00.000Z",
@@ -31,5 +31,23 @@ describe("percentUsed", () => {
   it("is full when there are no hours at all, and empty when unlimited", () => {
     expect(percentUsed(meter(0, 0))).toBe(100);
     expect(percentUsed(meter(999, null))).toBe(0);
+  });
+});
+
+describe("power states", () => {
+  it.each([
+    ["asleep", "awake"],
+    ["awake", "asleep"],
+    ["waking", null],
+    ["sleeping", null],
+  ] as const)("a %p engine can be asked to become %p", (state, wanted) => {
+    expect(powerRequest(state)).toBe(wanted);
+  });
+
+  it("only waking and going to sleep are in transit", () => {
+    expect(["awake", "asleep", "waking", "sleeping"].filter((s) => isPowerChanging(s as never))).toEqual([
+      "waking",
+      "sleeping",
+    ]);
   });
 });
