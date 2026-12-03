@@ -72,6 +72,9 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   sponsorship_canceled: "This sponsorship has ended. Start a new one instead.",
   sponsorship_not_recurring: "A one-time sponsorship has nothing to change or cancel.",
   invalid_sponsorship_amount: "That amount isn't one we can accept for a sponsorship.",
+  pack_tier_not_metered: "Extra hours are only for the Basic plan.",
+  pack_subscription_inactive: "Extra hours can be added once your Basic plan is active and paid.",
+  twitch_user_in_use: "That Twitch account already covers another organization.",
 };
 
 const NOT_CONFIGURED: BillingError = {
@@ -115,7 +118,7 @@ export async function requireUser(ctx: ActionCtx): Promise<Id<"users">> {
   return userId;
 }
 
-async function requireManagerClient(
+export async function requireManagerClient(
   ctx: ActionCtx,
   accountId: Id<"accounts">,
   limit?: ActionLimitName

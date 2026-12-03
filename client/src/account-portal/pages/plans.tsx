@@ -29,6 +29,7 @@ import { type BillingView, billingView, checkoutRefusalAction } from "../billing
 import { useOrganization } from "../organization-context";
 import { PlanChangeDialog, type PlanChangeTarget } from "../plan-change-dialog";
 import { planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
+import { TwitchWaiverCard } from "../twitch-waiver-card";
 
 const PLAN_TIERS: PlanTier[] = ["starter", "pro"];
 const INTERVALS: Array<{ interval: BillingInterval; label: string; note?: string }> = [
@@ -439,6 +440,7 @@ export default function PlansPage() {
           </p>
         ) : null}
         <ActivePlan view={view} planPrices={planPrices} checkoutNotice={checkoutNotice} />
+        {view.kind === "provider_managed" || view.kind === "choose_plan" ? <TwitchWaiverCard /> : null}
         <UpgradeOptions {...planPrices} view={view} onChange={setPending} />
       </div>
       {pending === null ? null : (

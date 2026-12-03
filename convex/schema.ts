@@ -1392,6 +1392,10 @@ export default defineSchema({
     // How the sign-in is finished (lib/twitchSignIn.ts). Present only for the
     // sign-in flow; a sign-in row without one is a web sign-in.
     signInClient: v.optional(signInClientValidator),
+    // The organization whose billing the Twitch-subscriber waiver is being
+    // linked for. Present only for that flow, which also carries `userId` (the
+    // owner who started it) and has neither an instance nor a nonce.
+    waiverAccountId: v.optional(v.id("accounts")),
     createdAt: v.number(),
   })
     .index("by_state", ["state"])
