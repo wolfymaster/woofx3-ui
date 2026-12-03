@@ -3391,7 +3391,7 @@ export interface paths {
         };
         /**
          * Awake hours of any engine's account, for operators
-         * @description 404 `hours_not_metered`: the engine's account is on a tier without an awake-hours meter.
+         * @description 404 `hours_not_metered`: the engine's account is on a tier without an awake-hours meter. 503 `hours_unavailable`: this process is not measuring awake hours.
          */
         get: {
             parameters: {
@@ -3419,7 +3419,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -3428,7 +3434,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -3437,7 +3449,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -3446,7 +3464,28 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found" | "hours_not_metered";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "hours_unavailable";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -7100,7 +7139,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed" | "slug_invalid";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -7109,7 +7154,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -7118,7 +7169,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed" | "forbidden_owner";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Conflict with the current state */
@@ -7127,7 +7184,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "idempotency_key_reused" | "no_offered_release" | "slug_taken" | "engine_deprovisioning";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -7239,7 +7302,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -7248,7 +7317,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -7257,7 +7332,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -7266,7 +7347,28 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Conflict with the current state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "idempotency_key_reused";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -7361,7 +7463,7 @@ export interface paths {
         };
         /**
          * Awake hours an engine's account has used and has left this billing period
-         * @description 404 `hours_not_metered`: the engine's account is on a tier without an awake-hours meter.
+         * @description 404 `hours_not_metered`: the engine's account is on a tier without an awake-hours meter. 503 `hours_unavailable`: this process is not measuring awake hours.
          */
         get: {
             parameters: {
@@ -7389,7 +7491,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -7398,7 +7506,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -7407,7 +7521,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -7416,7 +7536,28 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found" | "hours_not_metered";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "hours_unavailable";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -7472,7 +7613,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed" | "slug_invalid";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -7481,7 +7628,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -7490,7 +7643,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed" | "forbidden_owner";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -7499,7 +7658,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Conflict with the current state */
@@ -7508,7 +7673,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "idempotency_key_reused" | "no_offered_release" | "engine_deleted" | "run_in_progress" | "engine_not_ready" | "version_not_offered" | "engine_upgrade_through_read_both" | "event_proxy_unavailable" | "engine_too_old_for_proxy" | "already_current" | "slug_taken" | "engine_deprovisioning";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Refused: something the request names does not exist or is not valid */
@@ -7517,7 +7688,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "release_not_found";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description A dependency is unavailable; retry later */
@@ -7526,7 +7703,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "registry_unavailable";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -7755,7 +7938,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -7764,7 +7953,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -7773,7 +7968,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -7782,7 +7983,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found" | "run_not_found";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Conflict with the current state */
@@ -7791,7 +7998,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "idempotency_key_reused" | "run_not_failed" | "run_not_latest";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -7850,7 +8063,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -7859,7 +8078,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -7868,7 +8093,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -7877,7 +8108,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Conflict with the current state */
@@ -7886,7 +8123,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "not_sleeping_tier" | "engine_not_ready" | "engine_busy";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description A dependency is unavailable; retry later */
@@ -7895,7 +8138,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "lifecycle_unavailable";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
@@ -8132,7 +8381,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Missing or invalid API key */
@@ -8141,7 +8396,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Scope or owner not allowed */
@@ -8150,7 +8411,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Not found */
@@ -8159,7 +8426,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description Conflict with the current state */
@@ -8168,7 +8441,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "not_sleeping_tier" | "engine_not_ready" | "engine_busy" | "engine_stopped" | "hours_exhausted";
+                                message: string;
+                            };
+                        };
                     };
                 };
                 /** @description A dependency is unavailable; retry later */
@@ -8177,7 +8456,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "lifecycle_unavailable";
+                                message: string;
+                            };
+                        };
                     };
                 };
             };
