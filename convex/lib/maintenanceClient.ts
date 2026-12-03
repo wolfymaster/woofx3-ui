@@ -227,20 +227,40 @@ export function currentRelease(): Promise<JsonResponse<"/v1/releases/current", "
   return request<JsonResponse<"/v1/releases/current", "get", 200>>("/v1/releases/current", { method: "GET" });
 }
 
-/** The maintenance API's reasons for declining an upgrade without having touched the engine. */
-export type RedeployRefusal = "run_in_progress" | "already_current" | "version_not_offered" | "engine_not_ready";
+type RedeployCode = JsonResponse<"/v1/engines/{id}/redeploy", "post", 409>["error"]["code"];
 
-const REDEPLOY_REFUSALS: readonly string[] = [
-  "run_in_progress",
-  "already_current",
-  "version_not_offered",
-  "engine_not_ready",
-] satisfies RedeployRefusal[];
+/**
+ * Every 409 code the spec lists for a redeploy, and whether it is a refusal that left the engine untouched (true) or
+ * a failure the caller should surface as one (false). A code the spec gains is a type error here until it is placed.
+ */
+const REDEPLOY_409_CODES = {
+  run_in_progress: true,
+  already_current: true,
+  version_not_offered: true,
+  engine_not_ready: true,
+  idempotency_key_reused: false,
+  no_offered_release: false,
+  engine_deleted: false,
+  engine_upgrade_through_read_both: false,
+  event_proxy_unavailable: false,
+  engine_too_old_for_proxy: false,
+  slug_taken: false,
+  engine_deprovisioning: false,
+} as const satisfies Record<RedeployCode, boolean>;
+
+/** The maintenance API's reasons for declining an upgrade without having touched the engine. */
+export type RedeployRefusal = {
+  [Code in RedeployCode]: (typeof REDEPLOY_409_CODES)[Code] extends true ? Code : never;
+}[RedeployCode];
+
+function isRedeployRefusal(code: string): code is RedeployRefusal {
+  return Object.entries(REDEPLOY_409_CODES).some(([known, refusal]) => refusal && known === code);
+}
 
 /** Which refusal an error from `redeployEngine` is, or null when it is some other failure. */
 export function redeployRefusal(error: unknown): RedeployRefusal | null {
-  if (error instanceof MaintenanceApiError && error.status === 409 && REDEPLOY_REFUSALS.includes(error.code)) {
-    return error.code as RedeployRefusal;
+  if (error instanceof MaintenanceApiError && error.status === 409 && isRedeployRefusal(error.code)) {
+    return error.code;
   }
   return null;
 }
@@ -319,21 +339,29 @@ export async function getAwakeHours(engineId: string): Promise<MaintenanceAwakeH
   }
 }
 
-/** The maintenance API's reasons for declining a wake or a sleep, each leaving the engine as it was. */
-export const POWER_REFUSALS = [
-  "hours_exhausted",
-  "not_sleeping_tier",
-  "engine_not_ready",
-  "engine_stopped",
-  "engine_busy",
-] as const;
+type PowerRefusalCode =
+  | JsonResponse<"/v1/engines/{id}/wake", "post", 409>["error"]["code"]
+  | JsonResponse<"/v1/engines/{id}/sleep", "post", 409>["error"]["code"];
 
-export type PowerRefusal = (typeof POWER_REFUSALS)[number];
+/** The maintenance API's reasons for declining a wake or a sleep, each leaving the engine as it was. */
+export const POWER_REFUSALS = {
+  hours_exhausted: true,
+  not_sleeping_tier: true,
+  engine_not_ready: true,
+  engine_stopped: true,
+  engine_busy: true,
+} as const satisfies Record<PowerRefusalCode, true>;
+
+export type PowerRefusal = keyof typeof POWER_REFUSALS;
+
+function isPowerRefusal(code: string): code is PowerRefusal {
+  return Object.keys(POWER_REFUSALS).includes(code);
+}
 
 /** Which refusal an error from `wakeEngine` or `sleepEngine` is, or null when it is some other failure. */
 export function powerRefusal(error: unknown): PowerRefusal | null {
   if (error instanceof MaintenanceApiError && error.status === 409) {
-    return POWER_REFUSALS.find((code) => code === error.code) ?? null;
+    return isPowerRefusal(error.code) ? error.code : null;
   }
   return null;
 }
