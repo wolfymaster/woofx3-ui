@@ -12,6 +12,15 @@ export interface PlanDetails {
 
 /** What each paid plan includes; keep the wording in step with the marketing pricing page (woofx3-marketing `client/src/content/pricing.ts`). */
 export const PLAN_DETAILS: Record<PlanTier, PlanDetails> = {
+  basic: {
+    tagline: "We run it for you, and it sleeps when you're not streaming.",
+    audience: "Best for streamers who go live a few hours a day and want woofx3 hosted without an always-on price.",
+    highlights: [
+      "Everything in Desktop, run for you, so there's nothing to keep running on your PC",
+      "150 hours a month of running time, and more in 50-hour packs",
+      "Wakes up when you go live, sleeps when you stop",
+    ],
+  },
   starter: {
     tagline: "We run it for you, so you can bring your team.",
     audience:

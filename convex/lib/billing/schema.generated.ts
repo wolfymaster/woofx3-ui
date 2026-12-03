@@ -1655,7 +1655,7 @@ export interface paths {
                     "x-woofx3-reason": string;
                 };
                 path: {
-                    plan: "starter" | "pro";
+                    plan: "basic" | "starter" | "pro";
                     interval: "month" | "year";
                     effectiveMonth: string;
                 };
@@ -3944,7 +3944,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         BillingAdminAccount: {
-            subscription: components["schemas"]["BillingAdminSubscription"] & (Record<string, never> | null);
+            subscription: components["schemas"]["BillingAdminSubscription"] | null;
             /** @description Newest first. */
             transitions: components["schemas"]["BillingAdminTransition"][];
         };
@@ -3954,7 +3954,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingAdminAttention: {
             deadEffects: {
@@ -3966,7 +3966,7 @@ export interface components {
                 /** Format: date-time */
                 diedAt: string;
                 /** @enum {string} */
-                effectKind: "stop_engines" | "start_engines" | "send_email" | "notify" | "publish_projection" | "expire_checkout" | "grant_entitlement" | "revoke_entitlement" | "grant_credit" | "apply_credit" | "reward_referrer";
+                effectKind: "stop_engines" | "start_engines" | "send_email" | "notify" | "publish_projection" | "expire_checkout" | "grant_entitlement" | "revoke_entitlement" | "grant_credit" | "apply_credit" | "reward_referrer" | "apply_event_transport";
                 id: string;
                 lastError: string | null;
                 /** @description The UI's id for the person, for a sponsorship's. */
@@ -4094,14 +4094,14 @@ export interface components {
         };
         BillingAdminExemptionBody: {
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             /**
              * Format: date-time
              * @description When it ends; null for an exemption with no end.
              */
             until: string | null;
         };
-        BillingAdminOverrides: ({
+        BillingAdminOverrides: {
             addFeatures: ("userPages" | "userPages.customDomain" | "marketplace.premiumIncluded" | "business")[];
             limits: {
                 "analytics.retentionDays"?: number | null;
@@ -4115,7 +4115,7 @@ export interface components {
         } & {
             /** Format: date-time */
             until: string | null;
-        }) | null;
+        };
         BillingAdminOverridesBody: {
             addFeatures: ("userPages" | "userPages.customDomain" | "marketplace.premiumIncluded" | "business")[];
             limits: {
@@ -4146,7 +4146,7 @@ export interface components {
                 /** Format: date-time */
                 paidAt: string;
                 /** @enum {string|null} */
-                plan: "starter" | "pro" | null;
+                plan: "basic" | "starter" | "pro" | null;
                 /** @enum {string} */
                 purpose: "subscription" | "marketplace" | "sponsorship";
                 refundedCents: number;
@@ -4155,7 +4155,7 @@ export interface components {
         };
         BillingAdminPlanBody: {
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingAdminPlanCounts: {
             plans: {
@@ -4163,7 +4163,7 @@ export interface components {
                 /** @enum {string} */
                 interval: "month" | "year";
                 /** @enum {string} */
-                plan: "starter" | "pro";
+                plan: "basic" | "starter" | "pro";
             }[];
             /** @description Organizations with any billing at all. */
             totalAccounts: number;
@@ -4178,7 +4178,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingAdminPlanPrices: {
             prices: components["schemas"]["BillingAdminPlanPrice"][];
@@ -4309,9 +4309,9 @@ export interface components {
             nextRetryAt: string | null;
             /** @enum {string} */
             origin: "signup";
-            overrides: components["schemas"]["BillingAdminOverrides"];
+            overrides: components["schemas"]["BillingAdminOverrides"] | null;
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             /** @enum {string|null} */
             provider: "stripe" | null;
             providerStatus: string | null;
@@ -4359,7 +4359,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             promotionCode?: string | null;
         };
         BillingCheckoutOpened: {
@@ -4404,7 +4404,7 @@ export interface components {
         BillingPlanChangeOutcome: {
             /** @enum {string} */
             kind: "applied" | "scheduled" | "kept";
-            scheduled: components["schemas"]["BillingScheduledPlanChange"];
+            scheduled: components["schemas"]["BillingScheduledPlanChange"] | null;
         };
         BillingPlanChangePreview: {
             currency: string;
@@ -4424,7 +4424,7 @@ export interface components {
             timing: "now" | "period_end";
         };
         BillingPlanChangeState: {
-            scheduled: components["schemas"]["BillingScheduledPlanChange"];
+            scheduled: components["schemas"]["BillingScheduledPlanChange"] | null;
         };
         BillingPlanPrice: {
             amountCents: number;
@@ -4433,7 +4433,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingPlanPrices: {
             prices: components["schemas"]["BillingPlanPrice"][];
@@ -4442,7 +4442,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         /** @enum {string} */
         BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined";
@@ -4461,8 +4461,8 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
-        } | null;
+            plan: "basic" | "starter" | "pro";
+        };
         BillingSponsorship: {
             amountCents: number;
             cancelAtPeriodEnd: boolean;
@@ -4516,7 +4516,7 @@ export interface components {
             /** @enum {string} */
             origin: "signup";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             /** @enum {string} */
             state: "trialing" | "active" | "past_due" | "suspended" | "exempt";
             stateReason: string | null;

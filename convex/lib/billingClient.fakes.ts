@@ -69,6 +69,7 @@ export class FakeBillingClient implements BillingClient {
   promotionAnswer: BillingResult<AppliedDiscount | null> = billingOk(null);
   checkoutStateAnswer: BillingResult<CheckoutView> | null = null;
   pricesAnswer: BillingResult<PlanPrice[]> = billingOk([
+    { plan: "basic", interval: "month", amountCents: 500, currency: "usd" },
     { plan: "starter", interval: "month", amountCents: 1_000, currency: "usd" },
     { plan: "starter", interval: "year", amountCents: 10_000, currency: "usd" },
     { plan: "pro", interval: "month", amountCents: 2_000, currency: "usd" },
