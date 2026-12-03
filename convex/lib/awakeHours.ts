@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { Entitlements } from "./entitlements";
+import type { components } from "./maintenance/schema.generated";
 
 /**
  * Awake hours are the sleeping tier's meter: maintenance counts the time an
@@ -14,13 +15,10 @@ export const HOURS_WARNING_SHARE = 0.8;
 const SECONDS_PER_HOUR = 3600;
 
 /** The fields of maintenance's awake-hours read that the dashboard uses. */
-export interface MaintenanceAwakeHours {
-  periodEnd: string;
-  includedSeconds: number;
-  usedSeconds: number;
-  packSeconds: number;
-  exhausted: boolean;
-}
+export type MaintenanceAwakeHours = Pick<
+  components["schemas"]["EngineAwakeHours"],
+  "periodEnd" | "includedSeconds" | "usedSeconds" | "packSeconds" | "exhausted"
+>;
 
 export type HoursWarning = "none" | "nearly_out" | "out";
 
