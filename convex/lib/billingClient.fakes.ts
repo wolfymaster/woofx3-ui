@@ -1,5 +1,6 @@
 import {
   type AppliedDiscount,
+  type AwakePackCheckoutRequest,
   type BillingClient,
   type BillingInterval,
   type BillingResult,
@@ -28,6 +29,7 @@ export interface BillingCall {
     | "reportEnsureMiss"
     | "startCheckout"
     | "startMarketplaceCheckout"
+    | "startAwakePackCheckout"
     | "openPortal"
     | "listInvoices"
     | "previewPlanChange"
@@ -101,6 +103,11 @@ export class FakeBillingClient implements BillingClient {
 
   async startMarketplaceCheckout(request: MarketplaceCheckoutRequest) {
     this.calls.push({ command: "startMarketplaceCheckout", args: [request] });
+    return this.checkoutAnswer;
+  }
+
+  async startAwakePackCheckout(request: AwakePackCheckoutRequest) {
+    this.calls.push({ command: "startAwakePackCheckout", args: [request] });
     return this.checkoutAnswer;
   }
 

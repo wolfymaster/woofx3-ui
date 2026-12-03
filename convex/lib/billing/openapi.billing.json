@@ -982,7 +982,8 @@
                   "enum": [
                     "subscription",
                     "marketplace",
-                    "sponsorship"
+                    "sponsorship",
+                    "awake_pack"
                   ],
                   "type": "string"
                 },
@@ -1891,6 +1892,18 @@
         ],
         "type": "object"
       },
+      "BillingAwakePackCheckoutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "packs": {
+            "default": 1,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "BillingCheckout": {
         "properties": {
           "accountId": {
@@ -2335,7 +2348,9 @@
           "not_subscribed",
           "plan_change_blocked",
           "already_on_plan",
-          "payment_declined"
+          "payment_declined",
+          "pack_tier_not_metered",
+          "pack_subscription_inactive"
         ],
         "type": "string"
       },
@@ -5494,6 +5509,145 @@
           }
         ],
         "summary": "Provider subscriptions no organization follows, oldest first"
+      }
+    },
+    "/v1/billing/accounts/{id}/awake-pack-checkouts": {
+      "post": {
+        "description": "Charges `packs` (default 1) of the 50-hour pack, a one-time payment. Allowed only for an account on the metered Basic plan whose subscription is active: 409 `pack_tier_not_metered` on another plan, 409 `pack_subscription_inactive` while it is not paying. Requests with one Idempotency-Key get one answer. Once the payment is confirmed the hours are credited until the end of the billing period; `GET /v1/billing/checkouts/{id}` follows it.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAwakePackCheckoutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                }
+              }
+            },
+            "description": "The checkout"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: something the request names is not valid"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a checkout for awake-hours packs"
       }
     },
     "/v1/billing/accounts/{id}/checkouts": {

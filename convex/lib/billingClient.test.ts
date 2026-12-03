@@ -144,6 +144,11 @@ describe("which key a call carries", () => {
       () => client.startMarketplaceCheckout({ accountId: "acc1", intentId: "i", idempotencyKey: "k" }),
       "Bearer org-key",
     ],
+    [
+      "startAwakePackCheckout",
+      () => client.startAwakePackCheckout({ accountId: "acc1", idempotencyKey: "k" }),
+      "Bearer org-key",
+    ],
     ["openPortal", () => client.openPortal("acc1"), "Bearer org-key"],
     ["listInvoices", () => client.listInvoices("acc1"), "Bearer org-key"],
     ["lookupPromotionCode", () => client.lookupPromotionCode("SAVE"), "Bearer org-key"],
@@ -239,6 +244,20 @@ describe("requests", () => {
       method: "POST",
       headers: { "idempotency-key": "k9" },
       body: { intentId: "pi_1" },
+    });
+  });
+
+  test("startAwakePackCheckout asks for one pack under the caller's Idempotency-Key", async () => {
+    const seen = plane(200, { url: "https://pay.example/p", checkoutId: "c5" });
+    expect(await client.startAwakePackCheckout({ accountId: "acc1", idempotencyKey: "k5" })).toEqual({
+      ok: true,
+      value: { url: "https://pay.example/p", checkoutId: "c5" },
+    });
+    expect(seen[0]).toMatchObject({
+      url: "https://plane.test/v1/billing/accounts/acc1/awake-pack-checkouts",
+      method: "POST",
+      headers: { "idempotency-key": "k5" },
+      body: { packs: 1 },
     });
   });
 
@@ -358,6 +377,7 @@ describe("provider URLs", () => {
       "startMarketplaceCheckout",
       () => client.startMarketplaceCheckout({ accountId: "acc1", intentId: "i", idempotencyKey: "k" }),
     ],
+    ["startAwakePackCheckout", () => client.startAwakePackCheckout({ accountId: "acc1", idempotencyKey: "k" })],
     ["openPortal", () => client.openPortal("acc1")],
     [
       "startSponsorshipCheckout",
