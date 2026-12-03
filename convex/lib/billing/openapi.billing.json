@@ -5,15 +5,12 @@
       "BillingAdminAccount": {
         "properties": {
           "subscription": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/BillingAdminSubscription"
               },
               {
-                "type": [
-                  "object",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           },
@@ -52,6 +49,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -106,7 +104,8 @@
                     "revoke_entitlement",
                     "grant_credit",
                     "apply_credit",
-                    "reward_referrer"
+                    "reward_referrer",
+                    "apply_event_transport"
                   ],
                   "type": "string"
                 },
@@ -702,6 +701,7 @@
         "properties": {
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -723,110 +723,103 @@
         "type": "object"
       },
       "BillingAdminOverrides": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "addFeatures": {
-                    "items": {
-                      "enum": [
-                        "userPages",
-                        "userPages.customDomain",
-                        "marketplace.premiumIncluded",
-                        "business"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "limits": {
-                    "properties": {
-                      "analytics.retentionDays": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "org.managedEngines": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "org.members": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.hostedAssetBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.hostedFileBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.moduleStorageBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "removeFeatures": {
-                    "items": {
-                      "enum": [
-                        "userPages",
-                        "userPages.customDomain",
-                        "marketplace.premiumIncluded",
-                        "business"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  }
+            "additionalProperties": false,
+            "properties": {
+              "addFeatures": {
+                "items": {
+                  "enum": [
+                    "userPages",
+                    "userPages.customDomain",
+                    "marketplace.premiumIncluded",
+                    "business"
+                  ],
+                  "type": "string"
                 },
-                "required": [
-                  "addFeatures",
-                  "removeFeatures",
-                  "limits"
-                ],
-                "type": "object"
+                "type": "array"
               },
-              {
+              "limits": {
                 "properties": {
-                  "until": {
-                    "format": "date-time",
+                  "analytics.retentionDays": {
+                    "minimum": 0,
                     "type": [
-                      "string",
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "org.managedEngines": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "org.members": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.hostedAssetBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.hostedFileBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.moduleStorageBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
                       "null"
                     ]
                   }
                 },
-                "required": [
-                  "until"
-                ],
                 "type": "object"
+              },
+              "removeFeatures": {
+                "items": {
+                  "enum": [
+                    "userPages",
+                    "userPages.customDomain",
+                    "marketplace.premiumIncluded",
+                    "business"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
               }
-            ]
+            },
+            "required": [
+              "addFeatures",
+              "removeFeatures",
+              "limits"
+            ],
+            "type": "object"
           },
           {
-            "type": "null"
+            "properties": {
+              "until": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "until"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -975,6 +968,7 @@
                 },
                 "plan": {
                   "enum": [
+                    "basic",
                     "starter",
                     "pro",
                     null
@@ -1030,6 +1024,7 @@
         "properties": {
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1058,6 +1053,7 @@
                 },
                 "plan": {
                   "enum": [
+                    "basic",
                     "starter",
                     "pro"
                   ],
@@ -1112,6 +1108,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1678,10 +1675,18 @@
             "type": "string"
           },
           "overrides": {
-            "$ref": "#/components/schemas/BillingAdminOverrides"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingAdminOverrides"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1938,6 +1943,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2130,7 +2136,14 @@
             "type": "string"
           },
           "scheduled": {
-            "$ref": "#/components/schemas/BillingScheduledPlanChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingScheduledPlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2206,7 +2219,14 @@
       "BillingPlanChangeState": {
         "properties": {
           "scheduled": {
-            "$ref": "#/components/schemas/BillingScheduledPlanChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingScheduledPlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2234,6 +2254,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2274,6 +2295,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2369,6 +2391,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2380,10 +2403,7 @@
           "interval",
           "at"
         ],
-        "type": [
-          "object",
-          "null"
-        ]
+        "type": "object"
       },
       "BillingSponsorship": {
         "properties": {
@@ -2591,6 +2611,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -4728,6 +4749,7 @@
             "required": true,
             "schema": {
               "enum": [
+                "basic",
                 "starter",
                 "pro"
               ],

@@ -377,6 +377,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "basic",
                   "starter",
                   "pro"
                 ],

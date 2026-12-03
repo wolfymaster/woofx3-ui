@@ -6,6 +6,15 @@ import { PLAN_SEEDS } from "./plans";
 // (woofx3-marketing client/src/content/pricing.ts). Must match it: the seeds
 // are what the page promises.
 const PRICING_PAGE = {
+  basic: {
+    users: 1,
+    moduleStorageGb: 10,
+    assetStorageGb: 20,
+    analyticsDays: 7,
+    customDomain: false,
+    premiumModulesIncluded: false,
+    businessTools: false,
+  },
   starter: {
     users: 5,
     moduleStorageGb: 50,
@@ -48,6 +57,6 @@ describe("plan seeds", () => {
   }
 
   test("there is a seed for every tier", () => {
-    expect(PLAN_SEEDS.map((seed) => seed.key).sort()).toEqual(["pro", "starter"]);
+    expect(PLAN_SEEDS.map((seed) => seed.key).sort()).toEqual(["basic", "pro", "starter"]);
   });
 });
