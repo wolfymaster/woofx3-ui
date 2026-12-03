@@ -344,6 +344,19 @@ export const engineDetailDtoSchema = z
   })
   .openapi("EngineDetailDto");
 
+export const twitchLinkDtoSchema = z
+  .object({
+    channelId: z.string(),
+    login: z.string().nullable().openapi({ description: "Null for a link made before the login was kept." }),
+    scopes: z.array(z.string()).openapi({ description: "The scopes Twitch granted the link, as stored." }),
+    revoked: z.boolean().openapi({ description: "True once Twitch refused the link's refresh token." }),
+  })
+  .openapi("TwitchLinkDto");
+
+export const engineTwitchLinksDtoSchema = z
+  .object({ links: z.array(twitchLinkDtoSchema) })
+  .openapi("EngineTwitchLinksDto");
+
 export const moduleStorageLimitDtoSchema = z
   .object({
     engineId: z.string().openapi({ description: "The maintenance API's engine id." }),
@@ -874,6 +887,14 @@ export const OPS_ROUTES = [
     path: "/api/ops/engines/by-maintenance-id/{engineId}",
     summary: "One managed engine's provisioning row, instance, account and hosted storage limits.",
     response: engineDetailDtoSchema,
+    errors: { 404: ["not_found"] },
+  },
+  {
+    name: "engines.twitchLinks",
+    method: "GET",
+    path: "/api/ops/engines/by-maintenance-id/{engineId}/twitch-links",
+    summary: "An engine's linked Twitch channels and the scopes granted, never the tokens.",
+    response: engineTwitchLinksDtoSchema,
     errors: { 404: ["not_found"] },
   },
   {

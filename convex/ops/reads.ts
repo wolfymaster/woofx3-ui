@@ -10,6 +10,7 @@ import {
   auditEntryDto,
   type EngineDetailDto,
   type EngineEventPathDto,
+  type EngineTwitchLinksDto,
   type InstanceDto,
   type InstanceHealthDto,
   type InvitationDto,
@@ -36,6 +37,8 @@ import { hostedStorageLimitsDto } from "./storageLimits";
 
 const PAGE_SIZE = 25;
 const MEMBER_CAP = 500;
+/** An instance has one Twitch link today; the cap bounds the read if that ever grows. */
+const TWITCH_LINK_CAP = 20;
 
 export interface Page<T> {
   page: T[];
@@ -225,6 +228,37 @@ export const engineByMaintenanceId = internalQuery({
       account: account ? await toAccountSummary(ctx, account) : null,
       hostedStorage: instance?.hosting === "managed" ? await hostedStorageLimitsDto(ctx, instance) : null,
       isLive: live?.isLive ?? false,
+    };
+  },
+});
+
+/**
+ * The Twitch links of the instance a maintenance engine belongs to, or null for an unknown engine. Built field by
+ * field so the sealed tokens in the row cannot reach the answer.
+ */
+export const engineTwitchLinks = internalQuery({
+  args: { engineId: v.string() },
+  handler: async (ctx, { engineId }): Promise<EngineTwitchLinksDto | null> => {
+    const row = await ctx.db
+      .query("engineProvisioning")
+      .withIndex("by_maintenance_engine", (index) => index.eq("maintenanceEngineId", engineId))
+      .first();
+    if (!row) {
+      return null;
+    }
+    const links = await ctx.db
+      .query("platformLinks")
+      .withIndex("by_instance", (index) => index.eq("instanceId", row.instanceId))
+      .take(TWITCH_LINK_CAP);
+    return {
+      links: links
+        .filter((link) => link.platform === "twitch")
+        .map((link) => ({
+          channelId: link.channelId,
+          login: link.platformLogin ?? null,
+          scopes: link.scopes,
+          revoked: link.authFailedAt !== undefined,
+        })),
     };
   },
 });
