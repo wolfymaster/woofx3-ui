@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "check": "tsc",
     "billing:types": "bun run scripts/generate-billing-types.ts",
+    "maintenance:types": "bun run scripts/generate-maintenance-types.ts",
     "ops:openapi": "bun run scripts/generate-ops-openapi.ts",
     "marketplace:types": "bun run scripts/generate-marketplace-types.ts",
     "check:convex": "tsc -p convex/tsconfig.json",
