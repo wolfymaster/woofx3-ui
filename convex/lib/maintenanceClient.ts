@@ -34,12 +34,16 @@ export type MaintenanceEngineStatus =
 export type MaintenanceStepStatus = "pending" | "running" | "succeeded" | "failed" | "skipped";
 export type MaintenanceRunStatus = "pending" | "running" | "succeeded" | "failed" | "cancelled";
 
+/** Whether an engine runs; one off the sleeping tier is always awake. */
+export type MaintenancePowerState = "awake" | "sleeping" | "asleep" | "waking";
+
 export interface MaintenanceEngine {
   id: string;
   slug: string;
   kind: "customer" | "preview";
   externalRef: string | null;
   status: MaintenanceEngineStatus;
+  powerState: MaintenancePowerState;
   desiredVersion: string;
   /** The release recorded as running. During an upgrade it still names the release being replaced. */
   image: { version: string } | null;
@@ -351,4 +355,33 @@ export async function getAwakeHours(engineId: string): Promise<MaintenanceAwakeH
     }
     throw error;
   }
+}
+
+/** The maintenance API's reasons for declining a wake or a sleep, each leaving the engine as it was. */
+export const POWER_REFUSALS = [
+  "hours_exhausted",
+  "not_sleeping_tier",
+  "engine_not_ready",
+  "engine_stopped",
+  "engine_busy",
+] as const;
+
+export type PowerRefusal = (typeof POWER_REFUSALS)[number];
+
+/** Which refusal an error from `wakeEngine` or `sleepEngine` is, or null when it is some other failure. */
+export function powerRefusal(error: unknown): PowerRefusal | null {
+  if (error instanceof MaintenanceApiError && error.status === 409) {
+    return POWER_REFUSALS.find((code) => code === error.code) ?? null;
+  }
+  return null;
+}
+
+/** Wake a sleeping-tier engine. Answers 200 when it was already awake or waking, 202 when a wake began. */
+export function wakeEngine(engineId: string): Promise<{ engineId: string; powerState: MaintenancePowerState }> {
+  return request(`/v1/engines/${encodeURIComponent(engineId)}/wake`, { method: "POST" });
+}
+
+/** Put a sleeping-tier engine to sleep now. Answers 200 when it was already sleeping, 202 when it began. */
+export function sleepEngine(engineId: string): Promise<{ engineId: string; powerState: MaintenancePowerState }> {
+  return request(`/v1/engines/${encodeURIComponent(engineId)}/sleep`, { method: "POST" });
 }
