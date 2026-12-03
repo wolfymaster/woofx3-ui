@@ -311,6 +311,17 @@ export const hostedStorageLimitsDtoSchema = z
   })
   .openapi("HostedStorageLimitsDto");
 
+export const awakeHoursDtoSchema = z
+  .object({
+    entitlement: z.number().int().nullable().openapi({
+      description: "Hours the account's plan includes each month; null when the plan sets none.",
+    }),
+    override: z.number().int().nullable().optional().openapi({
+      description: "This engine's own hours; absent inherits the plan's, null is unlimited.",
+    }),
+  })
+  .openapi("AwakeHoursDto");
+
 export const userDetailDtoSchema = z
   .object({
     user: userDtoSchema,
@@ -436,6 +447,16 @@ export const storageLimitsRequestSchema = z
   .openapi("StorageLimitsRequest", {
     description:
       "Replaces the engine's whole override. A field left out inherits the account's limit, null is unlimited, and `{}` clears the override.",
+  });
+
+export const awakeHoursRequestSchema = z
+  .strictObject({
+    hours: z
+      .union([wholeNumber("hours must be a whole number of at least 0, or null for unlimited"), z.null()])
+      .optional(),
+  })
+  .openapi("AwakeHoursRequest", {
+    description: "Replaces the engine's override of its monthly awake hours; null is unlimited and `{}` clears it.",
   });
 
 function byteLimit(field: string) {
@@ -982,6 +1003,15 @@ export const OPS_ROUTES = [
     body: storageLimitsRequestSchema,
     response: hostedStorageLimitsDtoSchema,
     errors: { 400: ["invalid_storage_limits"], 404: ["not_found"], 409: ["not_managed"] },
+  },
+  {
+    name: "instances.setAwakeHours",
+    method: "POST",
+    path: "/api/ops/instances/{instanceId}/awake-hours",
+    summary: "Replaces a managed engine's override of its monthly awake hours.",
+    body: awakeHoursRequestSchema,
+    response: awakeHoursDtoSchema,
+    errors: { 400: ["invalid_awake_hours"], 404: ["not_found"], 409: ["not_managed"] },
   },
   {
     name: "notifications.create",

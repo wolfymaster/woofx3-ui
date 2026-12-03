@@ -20,6 +20,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { useLogger } from "@/lib/logger-context";
 import { $currentInstanceId } from "@/lib/stores";
 import { cn } from "@/lib/utils";
+import { AwakeHoursCard } from "../awake-hours-card";
 import { type EngineHealth, engineHealth, type HealthTone, TONE_CLASS } from "../engine-health";
 import { isUnsettled, visibleModules } from "../engine-modules";
 import { formatAgo } from "../format-ago";
@@ -447,6 +448,7 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
         />
         <Limits instanceId={engine.instanceId} hosted={hosted} />
       </div>
+      {hosted ? <AwakeHoursCard instanceId={engine.instanceId} /> : null}
       <People instanceId={engine.instanceId} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Modules instanceId={engine.instanceId} />
