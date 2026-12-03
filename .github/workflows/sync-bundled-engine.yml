@@ -3,8 +3,8 @@ name: sync bundled engine
 # Keeps companion/bundled-engine.json on the engine release the maintenance API
 # offers customers (what operators set in the backoffice), not on whatever the
 # engine repository tagged last. When they differ it opens a pull request that
-# moves the pin and turns on auto-merge, so the merge waits for CI, including
-# the woofx3 installer job that starts the engine. The merge pushes a
+# moves the pin, waits for its CI, including the woofx3 installer job that starts
+# the engine, and merges it only if every check passes. The merge pushes a
 # fix(desktop) commit, which the woofx3 release workflow turns into the next
 # release when it is run (fixes wait for a feat or a manual run; see
 # docs/ops/woofx3-releases.md).
@@ -28,7 +28,7 @@ jobs:
   sync:
     name: Move the pin to the offered engine
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     environment: production
     steps:
       # An app token, not GITHUB_TOKEN: a pull request opened with GITHUB_TOKEN
@@ -66,7 +66,7 @@ jobs:
           git switch -C "$BRANCH"
           git add companion/bundled-engine.json
           git commit -m "fix(desktop): bundle engine ${VERSION}"
-          git push --force-with-lease origin "$BRANCH"
+          git push --force origin "$BRANCH"
           body="$(printf '%s\n' \
             '## Why' \
             "Operators offer engine ${VERSION} to customers; the woofx3 app should ship the release customers are offered." \
@@ -81,4 +81,8 @@ jobs:
           else
             gh pr create --head "$BRANCH" --base master --title "fix(desktop): bundle engine ${VERSION}" --body "$body"
           fi
-          gh pr merge "$BRANCH" --auto --merge
+          # master has no required checks, so GitHub refuses auto-merge: wait for
+          # every check on the pull request, which fails the run if one fails,
+          # and merge only then.
+          gh pr checks "$BRANCH" --watch --interval 30
+          gh pr merge "$BRANCH" --merge
