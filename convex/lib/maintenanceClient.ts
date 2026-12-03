@@ -9,6 +9,8 @@
  * field must not break this client.
  */
 
+import type { MaintenanceAwakeHours } from "./awakeHours";
+
 /** A non-2xx answer, carrying the API's stable error code so callers can branch on it. */
 export class MaintenanceApiError extends Error {
   constructor(
@@ -332,4 +334,21 @@ export function putEngineEventSource(
 /** Remove an instance's event source and its queued events. Succeeds when it is already gone. */
 export async function deleteEngineEventSource(instanceId: string): Promise<void> {
   await request<unknown>(`/v1/engine-event-sources/${encodeURIComponent(instanceId)}`, { method: "DELETE" });
+}
+
+/**
+ * The awake hours of the account an engine belongs to, or null when its tier
+ * has no meter (maintenance answers 404 `hours_not_metered`).
+ */
+export async function getAwakeHours(engineId: string): Promise<MaintenanceAwakeHours | null> {
+  try {
+    return await request<MaintenanceAwakeHours>(`/v1/engines/${encodeURIComponent(engineId)}/awake-hours`, {
+      method: "GET",
+    });
+  } catch (error) {
+    if (error instanceof MaintenanceApiError && error.status === 404 && error.code === "hours_not_metered") {
+      return null;
+    }
+    throw error;
+  }
 }

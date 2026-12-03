@@ -7,6 +7,7 @@ import { syncTriggerValidator } from "./lib/engineSync/trigger";
 import { limitValuesValidator } from "./lib/entitlements";
 import { featureFlagRulesValidator, featureFlagStateValidator } from "./lib/featureFlags";
 import { feedbackKindValidator, feedbackStatusValidator } from "./lib/feedback";
+import { awakeHoursOverrideValidator } from "./lib/awakeHours";
 import { hostedStorageOverrideValidator } from "./lib/hostedStorage";
 import { notificationAudienceValidator } from "./lib/notifications";
 import { billingIntervalValidator, engineRoleValidator, orgRoleValidator, planTierValidator } from "./lib/organization";
@@ -271,6 +272,9 @@ export default defineSchema({
     // entitlements. Operator-only: set through the ops API, never from the
     // dashboard. See lib/hostedStorage.ts.
     hostedStorageLimits: v.optional(hostedStorageOverrideValidator),
+    // Included awake hours for this engine alone, winning over its account's
+    // entitlement; null is unlimited. Operator-only, like the storage override.
+    awakeHoursOverride: v.optional(awakeHoursOverrideValidator),
   })
     .index("by_account", ["accountId"])
     .index("by_webhook_secret", ["webhookSecret"]),

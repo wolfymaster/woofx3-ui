@@ -87,6 +87,14 @@ export const ENTITLEMENT_LIMITS = {
     unit: "engines",
     default: 1,
   },
+  // Counted by maintenance, which cuts an engine off at zero; this key sets
+  // the included hours the dashboard shows. Null (the default) leaves
+  // maintenance's own allowance for the tier standing. See lib/awakeHours.ts.
+  "sleeping.awakeHours": {
+    description: "Awake hours included each month on a sleeping engine",
+    unit: "hours",
+    default: null,
+  },
   "analytics.retentionDays": {
     description: "How long analytics are kept",
     unit: "days",
