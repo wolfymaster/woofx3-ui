@@ -4,12 +4,13 @@
  *
  * Every call is server-side: the API key grants the power to create engines
  * for any account this deployment owns, so it never reaches a browser. The
- * shapes below mirror the maintenance API's `EngineSchema` / `RunSchema`; only
- * the fields the UI actually reads are declared, since a response gaining a
- * field must not break this client.
+ * request and response shapes come from the maintenance API's published
+ * OpenAPI document (`./maintenance/schema.generated.ts`); only the transport,
+ * the error envelope and the refusal codes are defined here.
  */
 
 import type { MaintenanceAwakeHours } from "./awakeHours";
+import type { components, paths } from "./maintenance/schema.generated";
 
 /** A non-2xx answer, carrying the API's stable error code so callers can branch on it. */
 export class MaintenanceApiError extends Error {
@@ -23,79 +24,37 @@ export class MaintenanceApiError extends Error {
   }
 }
 
-export type MaintenanceEngineStatus =
-  | "provisioning"
-  | "ready"
-  | "upgrading"
-  | "failed"
-  | "deprovisioning"
-  | "deleted"
-  | "stopped";
-export type MaintenanceStepStatus = "pending" | "running" | "succeeded" | "failed" | "skipped";
-export type MaintenanceRunStatus = "pending" | "running" | "succeeded" | "failed" | "cancelled";
+type Schemas = components["schemas"];
 
+/** The JSON body a path answers with on `Status`; `never` when the spec declares none. */
+type JsonResponse<
+  Path extends keyof paths,
+  Method extends "get" | "post" | "put" | "delete",
+  Status extends number,
+> = paths[Path][Method] extends { responses: Record<Status, { content: { "application/json": infer Body } }> }
+  ? Body
+  : never;
+
+export type MaintenanceEngine = Schemas["Engine"];
+export type MaintenanceEngineStatus = MaintenanceEngine["status"];
 /** Whether an engine runs; one off the sleeping tier is always awake. */
-export type MaintenancePowerState = "awake" | "sleeping" | "asleep" | "waking";
+export type MaintenancePowerState = MaintenanceEngine["powerState"];
+export type MaintenanceRun = Schemas["Run"];
+export type MaintenanceRunStep = Schemas["RunStep"];
+export type MaintenanceStepStatus = MaintenanceRunStep["status"];
+export type MaintenanceRunStatus = MaintenanceRun["status"];
 
-export interface MaintenanceEngine {
-  id: string;
-  slug: string;
-  kind: "customer" | "preview";
-  externalRef: string | null;
-  status: MaintenanceEngineStatus;
-  powerState: MaintenancePowerState;
-  desiredVersion: string;
-  /** The release recorded as running. During an upgrade it still names the release being replaced. */
-  image: { version: string } | null;
-  reportedVersion: string | null;
-  publicUrl: string | null;
-  /** Set when the engine needs an operator's attention; surfaced on the admin page. */
-  flag: { at: string; reason: string } | null;
-}
+/** What the dashboard sends; the spec leaves `registrationToken`, `callbackUrl` and `externalRef` optional, this deployment always sets them. */
+export type CreateEngineInput = Required<
+  Pick<Schemas["CreateEngine"], "registrationToken" | "callbackUrl" | "externalRef">
+> &
+  Pick<Schemas["CreateEngine"], "slug" | "owner" | "twitchChannel" | "version">;
 
-export interface MaintenanceRunStep {
-  key: string;
-  label: string;
-  status: MaintenanceStepStatus;
-  error: { code: string; message: string } | null;
-}
-
-export interface MaintenanceRun {
-  id: string;
-  kind: "provision" | "deprovision" | "redeploy" | "stop" | "start";
-  status: MaintenanceRunStatus;
-  currentStep: string;
-  error: { code: string; message: string; step: string } | null;
-  steps?: MaintenanceRunStep[];
-}
-
-export interface CreateEngineInput {
-  slug: string;
-  owner: { type: string; ref: string };
-  externalRef: string;
-  registrationToken: string;
-  callbackUrl: string;
-  twitchChannel?: string;
-  version?: string;
-}
-
-export interface CreatedEngine {
-  engine: MaintenanceEngine;
-  run: MaintenanceRun;
-  /** Only present when the maintenance API generated the token, which it does not when we supply one. */
-  registrationToken?: string;
-}
-
+export type CreatedEngine = Schemas["CreatedEngine"];
 /** The release customer engines are offered; an engine reporting another version can be upgraded to it. */
-export interface CurrentRelease {
-  version: string;
-  publishedAt: string | null;
-}
-
-export interface SlugAvailability {
-  available: boolean;
-  reason?: string;
-}
+export type CurrentRelease = Schemas["CurrentRelease"];
+export type SlugAvailability = Schemas["SlugAvailability"];
+export type EngineEventSource = Schemas["EngineEventSource"]["source"];
 
 /** The owner type this deployment registers engines under; the API key is scoped to it. */
 export const MAINTENANCE_OWNER_TYPE = "woofx3-ui";
@@ -152,7 +111,7 @@ async function request<T>(path: string, init: { method: string; body?: unknown; 
 /** The API answers `{ error: { code, message } }`; anything else (a proxy's HTML, say) still needs a code. */
 function errorFrom(text: string, status: number): [code: string, message: string] {
   try {
-    const parsed = JSON.parse(text) as { error?: { code?: unknown; message?: unknown } };
+    const parsed = JSON.parse(text) as Partial<Record<keyof Schemas["Error"], Partial<Schemas["Error"]["error"]>>>;
     if (typeof parsed.error?.code === "string" && typeof parsed.error?.message === "string") {
       return [parsed.error.code, parsed.error.message];
     }
@@ -169,16 +128,21 @@ function errorFrom(text: string, status: number): [code: string, message: string
  * provisioning row id), so a retried action returns the original run instead
  * of provisioning a second engine.
  */
-export function createEngine(input: CreateEngineInput, idempotencyKey: string): Promise<CreatedEngine> {
-  return request<CreatedEngine>("/v1/engines", {
+export function createEngine(
+  input: CreateEngineInput,
+  idempotencyKey: string
+): Promise<JsonResponse<"/v1/engines", "post", 202>> {
+  return request<JsonResponse<"/v1/engines", "post", 202>>("/v1/engines", {
     method: "POST",
     idempotencyKey,
     body: { kind: "customer", version: "latest", ...input },
   });
 }
 
-export function checkSlugAvailability(slug: string): Promise<SlugAvailability> {
-  return request<SlugAvailability>(`/v1/slugs/${encodeURIComponent(slug)}?kind=customer`, { method: "GET" });
+export function checkSlugAvailability(slug: string): Promise<JsonResponse<"/v1/slugs/{slug}", "get", 200>> {
+  return request<JsonResponse<"/v1/slugs/{slug}", "get", 200>>(`/v1/slugs/${encodeURIComponent(slug)}?kind=customer`, {
+    method: "GET",
+  });
 }
 
 /**
@@ -189,12 +153,15 @@ export function renameEngine(
   engineId: string,
   slug: string,
   idempotencyKey: string
-): Promise<{ engine: MaintenanceEngine }> {
-  return request<{ engine: MaintenanceEngine }>(`/v1/engines/${encodeURIComponent(engineId)}/rename`, {
-    method: "POST",
-    idempotencyKey,
-    body: { slug },
-  });
+): Promise<JsonResponse<"/v1/engines/{id}/rename", "post", 200>> {
+  return request<JsonResponse<"/v1/engines/{id}/rename", "post", 200>>(
+    `/v1/engines/${encodeURIComponent(engineId)}/rename`,
+    {
+      method: "POST",
+      idempotencyKey,
+      body: { slug },
+    }
+  );
 }
 
 /** Slugs are stored and compared lowercase, so what a person types is normalized the same way everywhere. */
@@ -225,7 +192,7 @@ export async function slugAvailability(slug: string): Promise<SlugAvailability> 
  * for what they never report: `flag`, which an operator or the reaper sets on
  * an engine that needs attention long after its run ended.
  */
-export function getEngine(engineId: string): Promise<{ engine: MaintenanceEngine }> {
+export function getEngine(engineId: string): Promise<JsonResponse<"/v1/engines/{id}", "get", 200>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}`, { method: "GET" });
 }
 
@@ -234,7 +201,7 @@ export function retryRun(
   engineId: string,
   runId: string,
   idempotencyKey: string
-): Promise<{ engine: MaintenanceEngine; run: MaintenanceRun }> {
+): Promise<JsonResponse<"/v1/engines/{id}/runs/{runId}/retry", "post", 202>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}/runs/${encodeURIComponent(runId)}/retry`, {
     method: "POST",
     idempotencyKey,
@@ -248,7 +215,7 @@ export function retryRun(
 export function redeployEngine(
   engineId: string,
   idempotencyKey: string
-): Promise<{ engine: MaintenanceEngine; run: MaintenanceRun }> {
+): Promise<JsonResponse<"/v1/engines/{id}/redeploy", "post", 202>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}/redeploy`, {
     method: "POST",
     idempotencyKey,
@@ -256,8 +223,8 @@ export function redeployEngine(
   });
 }
 
-export function currentRelease(): Promise<CurrentRelease> {
-  return request<CurrentRelease>("/v1/releases/current", { method: "GET" });
+export function currentRelease(): Promise<JsonResponse<"/v1/releases/current", "get", 200>> {
+  return request<JsonResponse<"/v1/releases/current", "get", 200>>("/v1/releases/current", { method: "GET" });
 }
 
 /** The maintenance API's reasons for declining an upgrade without having touched the engine. */
@@ -288,7 +255,9 @@ export function isEngineNotFound(error: unknown): boolean {
  * (`c-<12 base32 chars>.woofx3.tv`, derived from the instance id). Idempotent:
  * every call for an instance answers the same hostname.
  */
-export function ensureCompanionRoute(instanceId: string): Promise<{ hostname: string }> {
+export function ensureCompanionRoute(
+  instanceId: string
+): Promise<JsonResponse<"/v1/companion-routes/{instanceId}", "put", 200>> {
   return request(`/v1/companion-routes/${encodeURIComponent(instanceId)}`, {
     method: "PUT",
     idempotencyKey: instanceId,
@@ -311,15 +280,8 @@ export async function removeCompanionRoute(instanceId: string): Promise<void> {
 export function deleteEngine(
   engineId: string,
   idempotencyKey: string
-): Promise<{ engine: MaintenanceEngine; run: MaintenanceRun }> {
+): Promise<JsonResponse<"/v1/engines/{id}", "delete", 202>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}`, { method: "DELETE", idempotencyKey });
-}
-
-export interface EngineEventSource {
-  instanceId: string;
-  deliveryUrl: string;
-  createdAt: string;
-  updatedAt: string;
 }
 
 /**
@@ -330,8 +292,8 @@ export interface EngineEventSource {
  */
 export function putEngineEventSource(
   instanceId: string,
-  source: { deliveryUrl: string; tokenSha256: string }
-): Promise<{ source: EngineEventSource }> {
+  source: Schemas["PutEngineEventSource"]
+): Promise<JsonResponse<"/v1/engine-event-sources/{instanceId}", "put", 200>> {
   return request(`/v1/engine-event-sources/${encodeURIComponent(instanceId)}`, { method: "PUT", body: source });
 }
 
@@ -377,11 +339,11 @@ export function powerRefusal(error: unknown): PowerRefusal | null {
 }
 
 /** Wake a sleeping-tier engine. Answers 200 when it was already awake or waking, 202 when a wake began. */
-export function wakeEngine(engineId: string): Promise<{ engineId: string; powerState: MaintenancePowerState }> {
+export function wakeEngine(engineId: string): Promise<JsonResponse<"/v1/engines/{id}/wake", "post", 200 | 202>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}/wake`, { method: "POST" });
 }
 
 /** Put a sleeping-tier engine to sleep now. Answers 200 when it was already sleeping, 202 when it began. */
-export function sleepEngine(engineId: string): Promise<{ engineId: string; powerState: MaintenancePowerState }> {
+export function sleepEngine(engineId: string): Promise<JsonResponse<"/v1/engines/{id}/sleep", "post", 200 | 202>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}/sleep`, { method: "POST" });
 }
