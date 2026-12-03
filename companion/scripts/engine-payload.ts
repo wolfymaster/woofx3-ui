@@ -88,3 +88,12 @@ export function payloadProblems(files: ReadonlyMap<string, Uint8Array>): string[
   }
   return problems;
 }
+
+/** The release tag in the maintenance API's `GET /v1/releases/current` answer. */
+export function parseOfferedVersion(raw: unknown): Checked<string> {
+  const version = raw && typeof raw === "object" ? (raw as Record<string, unknown>).version : undefined;
+  if (typeof version !== "string" || !TAG.test(version)) {
+    return { ok: false, error: `offered release is not a release tag like v1.2.3: ${JSON.stringify(version)}` };
+  }
+  return { ok: true, value: version };
+}

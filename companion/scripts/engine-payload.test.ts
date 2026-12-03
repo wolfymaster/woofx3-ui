@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { engineZipUrl, parseEnginePin, payloadProblems, unwrapRelease } from "./engine-payload";
+import { engineZipUrl, parseEnginePin, parseOfferedVersion, payloadProblems, unwrapRelease } from "./engine-payload";
 
 const SHA = "a".repeat(64);
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -76,5 +76,17 @@ describe("payloadProblems", () => {
       "orchestrator.exe is missing",
       expect.stringContaining("services.json is not JSON"),
     ]);
+  });
+});
+
+describe("parseOfferedVersion", () => {
+  test.each([
+    [{ version: "v0.88.0", publishedAt: null }, true],
+    [{ version: "latest" }, false],
+    [{ version: "v0.88" }, false],
+    [{}, false],
+    [null, false],
+  ])("%j -> ok %p", (raw, ok) => {
+    expect(parseOfferedVersion(raw).ok).toBe(ok);
   });
 });

@@ -36,7 +36,11 @@ The woofx3 app's version is the `version` in `tauri.woofx3.conf.json`, which ove
 
 ### The bundled engine
 
-Each woofx3 release ships the engine release pinned in `companion/bundled-engine.json`: a release tag and the sha256 of its `woofx3-<tag>-windows-amd64.zip`. To ship a newer engine, change both (`sha256sum` of the downloaded zip), check it with `bun run fetch-engine` in `companion/`, and merge that. Type the commit by what the engine brings users: `fix(desktop): bundle engine v1.2.3` for fixes, `feat(desktop): ...` when it adds something they will see.
+Each woofx3 release ships the engine release pinned in `companion/bundled-engine.json`: a release tag and the sha256 of its `woofx3-<tag>-windows-amd64.zip`.
+
+The pin follows the engine release operators offer customers in the backoffice, not the newest tag on GitHub. The **sync bundled engine** workflow runs hourly: it reads `GET /v1/releases/current` from the maintenance API (`MAINTENANCE_API_URL` variable and `MAINTENANCE_API_KEY` secret, a key with the `engines:read` scope, in the `production` environment), and when the offered tag differs from the pin it opens a `fix(desktop): bundle engine <tag>` pull request on `automation/bundled-engine` and turns on auto-merge. It pushes and opens the pull request with the `PIN_SYNC_TOKEN` secret (a token that can write contents and pull requests), because a pull request opened with the built-in token does not start CI. Auto-merge needs it allowed on the repository and CI required on `master`. Offering an older release moves the pin back. A merged pin is a `fix`, so it ships on the next feat or a manual run of the release workflow.
+
+To ship an engine by hand instead, change both (`sha256sum` of the downloaded zip), check it with `bun run fetch-engine` in `companion/`, and merge that. Type the commit by what the engine brings users: `fix(desktop): bundle engine v1.2.3` for fixes, `feat(desktop): ...` when it adds something they will see.
 
 CI's [woofx3 installer](/ops/companion-releases#woofx3-installer) job builds with the pin on every pull request that changes the companion, and starts the bundled engine the way the app does (`cargo run --example engine_smoke` in `companion/core`): with nothing set but what the app sets, on a fresh data directory and again over what that run wrote. A pin whose engine cannot start in the app fails there.
 
