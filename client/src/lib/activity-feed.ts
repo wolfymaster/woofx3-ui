@@ -1,6 +1,7 @@
 import type { EventLogSelection, StreamEventFrame } from "@woofx3/api";
 import { alertEvent } from "@/lib/alert-envelope";
 import type { EventFacts } from "@/lib/alert-summary";
+import { taxonomyLabel } from "@/lib/taxonomy";
 import { eventMatchesPattern } from "@/lib/wait-event";
 import type { TriggerPreset } from "@/lib/workflow-presets";
 
@@ -37,6 +38,19 @@ export interface ActivityAlert {
   engineCreatedAt?: string;
 }
 
+/**
+ * Where an event came from, for a row's label: its streaming platform when it
+ * has one, else its module's name (the module id once that module is
+ * uninstalled). Null when the frame names neither. Platform is optional on
+ * purpose: a module's events have none.
+ */
+export function eventOrigin(frame: Pick<StreamEventFrame, "platform" | "moduleId" | "moduleName">): string | null {
+  if (frame.platform) {
+    return taxonomyLabel(frame.platform);
+  }
+  return frame.moduleName || frame.moduleId || null;
+}
+
 export interface ActivityRow<A extends ActivityAlert = ActivityAlert> {
   /** Stable across renders: the event's id, or the alert's when it has no event. */
   key: string;
@@ -44,6 +58,8 @@ export interface ActivityRow<A extends ActivityAlert = ActivityAlert> {
   time: number;
   /** What happened, from the event log or push, else from the event the alert carries. Null for an alert with no event. */
   event: EventFacts | null;
+  /** The platform or module the event came from, when the event log or push said; see `eventOrigin`. */
+  origin: string | null;
   /** Newest first; empty for an event no alert claims. */
   alerts: A[];
 }
@@ -93,7 +109,7 @@ export function mergeActivity<A extends ActivityAlert>(
     }
     const eventId = alert.sourceEventId || carried?.id || null;
     if (!eventId) {
-      rows.push({ key: `alert:${alert.id}`, time: alertTime(alert), event: null, alerts: [alert] });
+      rows.push({ key: `alert:${alert.id}`, time: alertTime(alert), event: null, origin: null, alerts: [alert] });
       continue;
     }
     const existing = rowsByEventId.get(eventId);
@@ -107,12 +123,14 @@ export function mergeActivity<A extends ActivityAlert>(
           key: eventId,
           time: parseTime(logged.time) ?? alertTime(alert),
           event: { type: logged.type, data: dataOf(logged.data) },
+          origin: eventOrigin(logged),
           alerts: [alert],
         }
       : {
           key: eventId,
           time: parseTime(carried?.time) ?? alertTime(alert),
           event: carried ? { type: carried.type, data: carried.data } : null,
+          origin: null,
           alerts: [alert],
         };
     rowsByEventId.set(eventId, row);
@@ -127,6 +145,7 @@ export function mergeActivity<A extends ActivityAlert>(
       key: id,
       time: parseTime(event.time) ?? 0,
       event: { type: event.type, data: dataOf(event.data) },
+      origin: eventOrigin(event),
       alerts: [],
     });
   });

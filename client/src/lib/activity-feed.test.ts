@@ -4,6 +4,7 @@ import type { TriggerPreset } from "@/lib/workflow-presets";
 import {
   type ActivityAlert,
   type ActivityEvent,
+  eventOrigin,
   eventTypeGroups,
   mergeActivity,
   triggerForEvent,
@@ -91,6 +92,7 @@ describe("mergeActivity", () => {
         key: "e9",
         time: Date.parse("2026-10-01T09:00:00Z"),
         event: { type: "raid.received", data: { fromBroadcasterUserName: "x" } },
+        origin: null,
         alerts: [played],
       },
     ]);
@@ -235,5 +237,35 @@ describe("triggerForEvent", () => {
     ["no type", null, undefined],
   ])("%s", (_, type, expected) => {
     expect(triggerForEvent(triggers, type)?.id).toBe(expected);
+  });
+});
+
+describe("eventOrigin", () => {
+  const cases: [string, Parameters<typeof eventOrigin>[0], string | null][] = [
+    ["a platform", { platform: "twitch" }, "Twitch"],
+    [
+      "a platform beating its module",
+      { platform: "twitch", moduleId: "twitch", moduleName: "Twitch module" },
+      "Twitch",
+    ],
+    ["a module only", { moduleId: "goals", moduleName: "Goals" }, "Goals"],
+    ["an uninstalled module, whose name is its id", { moduleId: "goals", moduleName: "goals" }, "goals"],
+    ["a module id with no name", { moduleId: "goals" }, "goals"],
+    ["an empty platform", { platform: "", moduleName: "Goals" }, "Goals"],
+    ["neither", {}, null],
+  ];
+  for (const [name, frame, expected] of cases) {
+    test(`reads ${name}`, () => {
+      expect(eventOrigin(frame)).toBe(expected);
+    });
+  }
+
+  test("a platform-less event is a row labelled by its module", () => {
+    const rows = mergeActivity(
+      [event("e1", "goal.reached", "2026-10-01T10:00:00Z", { moduleId: "goals", moduleName: "Goals" })],
+      [],
+      new Set(["goal.reached"])
+    );
+    expect(rows.map((row) => row.origin)).toEqual(["Goals"]);
   });
 });
