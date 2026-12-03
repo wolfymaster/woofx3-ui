@@ -26,7 +26,7 @@ import type { TriggerPreset } from "@/lib/workflow-presets";
 export const TEST_EVENT_SOURCE = "api";
 
 /** A logged or pushed event. History always has an id; a pushed frame without one is given one on arrival. */
-export type ActivityEvent = StreamEventFrame & { id: string };
+export type ActivityEvent = StreamEventFrame & EventOriginFields & { id: string };
 
 /** The fields of an engine alert the feed reads. */
 export interface ActivityAlert {
@@ -39,12 +39,23 @@ export interface ActivityAlert {
 }
 
 /**
+ * The frame fields that say where an event came from. Declared here as well as
+ * on the engine's frame so the UI still type-checks against an engine client
+ * that predates the module fields.
+ */
+export interface EventOriginFields {
+  platform?: string;
+  moduleId?: string;
+  moduleName?: string;
+}
+
+/**
  * Where an event came from, for a row's label: its streaming platform when it
  * has one, else its module's name (the module id once that module is
  * uninstalled). Null when the frame names neither. Platform is optional on
  * purpose: a module's events have none.
  */
-export function eventOrigin(frame: Pick<StreamEventFrame, "platform" | "moduleId" | "moduleName">): string | null {
+export function eventOrigin(frame: EventOriginFields): string | null {
   if (frame.platform) {
     return taxonomyLabel(frame.platform);
   }

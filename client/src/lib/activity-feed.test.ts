@@ -4,6 +4,7 @@ import type { TriggerPreset } from "@/lib/workflow-presets";
 import {
   type ActivityAlert,
   type ActivityEvent,
+  type EventOriginFields,
   eventOrigin,
   eventTypeGroups,
   mergeActivity,
@@ -241,7 +242,7 @@ describe("triggerForEvent", () => {
 });
 
 describe("eventOrigin", () => {
-  const cases: [string, Parameters<typeof eventOrigin>[0], string | null][] = [
+  const cases: [string, EventOriginFields, string | null][] = [
     ["a platform", { platform: "twitch" }, "Twitch"],
     [
       "a platform beating its module",
