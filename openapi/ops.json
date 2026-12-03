@@ -2965,6 +2965,99 @@
         "summary": "One managed engine's provisioning row, instance, account and hosted storage limits."
       }
     },
+    "/api/ops/engines/by-maintenance-id/{engineId}/awake-hours": {
+      "get": {
+        "operationId": "engines.awakeHours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engineId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Woofx3-Actor",
+            "required": true,
+            "schema": {
+              "description": "The operator the caller acts for.",
+              "maxLength": 320,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwakeHoursDto"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The result, under `data`."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: actor_required, invalid_reason, reason_too_long."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: unauthorized."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: forbidden_route."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "A managed engine's plan hours and its own override, as stored."
+      }
+    },
     "/api/ops/engines/by-maintenance-id/{engineId}/twitch-links": {
       "get": {
         "operationId": "engines.twitchLinks",
