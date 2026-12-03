@@ -1,5 +1,11 @@
 # woofx3 desktop changelog
 
+## [0.31.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.30.0...woofx3-v0.31.0) (2026-12-03)
+
+### Features
+
+* **ci:** follow the offered engine release when bundling ([daaf463](https://github.com/wolfymaster/woofx3-ui/commit/daaf4636da441e3f5fdd7100cc07d0b5f1230cc4))
+
 ## [0.30.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.29.0...woofx3-v0.30.0) (2026-12-02)
 
 ### Features
