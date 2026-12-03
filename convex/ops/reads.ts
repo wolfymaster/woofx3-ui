@@ -6,6 +6,7 @@ import {
   type AccountDetailDto,
   type AccountSummaryDto,
   type AuditEntryDto,
+  type AwakeHoursDto,
   accountSummaryDto,
   auditEntryDto,
   type EngineDetailDto,
@@ -26,6 +27,7 @@ import {
   userDto,
   userRefDto,
 } from "../lib/ops/dto";
+import { awakeHoursDto } from "./awakeHours";
 import { hostedStorageLimitsDto } from "./storageLimits";
 
 /**
@@ -260,6 +262,19 @@ export const engineTwitchLinks = internalQuery({
           revoked: link.authFailedAt !== undefined,
         })),
     };
+  },
+});
+
+/** The awake-hours figures of the managed instance behind a maintenance engine, or null when there is none. */
+export const engineAwakeHours = internalQuery({
+  args: { engineId: v.string() },
+  handler: async (ctx, { engineId }): Promise<AwakeHoursDto | null> => {
+    const row = await ctx.db
+      .query("engineProvisioning")
+      .withIndex("by_maintenance_engine", (index) => index.eq("maintenanceEngineId", engineId))
+      .first();
+    const instance = row ? await ctx.db.get(row.instanceId) : null;
+    return instance?.hosting === "managed" ? awakeHoursDto(ctx, instance) : null;
   },
 });
 

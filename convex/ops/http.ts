@@ -133,6 +133,20 @@ export const opsHandler = httpAction(async (ctx, request) => {
       });
       return ok(twitch);
     }
+    case "engines.awakeHours": {
+      const hours = await ctx.runQuery(internal.ops.reads.engineAwakeHours, { engineId: route.engineId });
+      if (hours === null) {
+        return error(404, "not_found", "No managed engine with this id");
+      }
+      await ctx.runMutation(internal.ops.audit.recordRead, {
+        caller: auth.caller.name,
+        actor: auth.actor,
+        action: "engines.awakeHours",
+        target: route.engineId,
+        reason: auth.reason,
+      });
+      return ok(hours);
+    }
     case "instances.health": {
       const health = await ctx.runQuery(internal.ops.reads.instanceHealth, { instanceId: route.instanceId });
       return health === null ? error(404, "not_found", "No such instance") : ok(health);

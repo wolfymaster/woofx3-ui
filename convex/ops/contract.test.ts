@@ -201,6 +201,7 @@ describe("the ops API answers what its contract says", () => {
     await call("engines.eventPath", "/api/ops/engines/event-path");
     await call("engines.byMaintenanceId", "/api/ops/engines/by-maintenance-id/eng-1");
     await call("engines.twitchLinks", "/api/ops/engines/by-maintenance-id/eng-1/twitch-links");
+    await call("engines.awakeHours", "/api/ops/engines/by-maintenance-id/eng-1/awake-hours");
     await call("instances.health", `/api/ops/instances/${instanceId}/health`);
     await call("audit.list", "/api/ops/audit");
     await call("instances.setStorageLimits", `/api/ops/instances/${instanceId}/storage-limits`, { fileBytes: 10 });

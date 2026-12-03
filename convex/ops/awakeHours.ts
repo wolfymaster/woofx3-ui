@@ -6,7 +6,7 @@ import { accountEntitlements } from "../lib/entitlementAccess";
 import { recordOpsAudit } from "../lib/ops/audit";
 import type { AwakeHoursDto } from "../lib/ops/dto";
 
-async function awakeHoursDto(ctx: QueryCtx, instance: Doc<"instances">): Promise<AwakeHoursDto> {
+export async function awakeHoursDto(ctx: QueryCtx, instance: Doc<"instances">): Promise<AwakeHoursDto> {
   const entitlements = await accountEntitlements(ctx, instance.accountId);
   return {
     entitlement: entitlements.limits["sleeping.awakeHours"] ?? null,

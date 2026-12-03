@@ -919,6 +919,14 @@ export const OPS_ROUTES = [
     errors: { 404: ["not_found"] },
   },
   {
+    name: "engines.awakeHours",
+    method: "GET",
+    path: "/api/ops/engines/by-maintenance-id/{engineId}/awake-hours",
+    summary: "A managed engine's plan hours and its own override, as stored.",
+    response: awakeHoursDtoSchema,
+    errors: { 404: ["not_found"] },
+  },
+  {
     name: "instances.health",
     method: "GET",
     path: "/api/ops/instances/{instanceId}/health",
