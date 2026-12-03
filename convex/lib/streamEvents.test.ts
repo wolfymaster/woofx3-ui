@@ -14,6 +14,19 @@ describe("readPushedFrame", () => {
     expect(readPushedFrame(frame)).toEqual(frame);
   });
 
+  test("keeps the module of an event that has no platform", () => {
+    const frame = {
+      id: "e2",
+      type: "goal.reached",
+      source: "goals",
+      time: "2026-11-24T00:00:00Z",
+      moduleId: "goals",
+      moduleName: "Goals",
+      data: {},
+    };
+    expect(readPushedFrame(frame)).toEqual(frame);
+  });
+
   test("defaults the source and leaves out an id and platform it was not given", () => {
     expect(readPushedFrame({ type: "goal.reached", time: "2026-11-24T00:00:00Z", data: 1 })).toEqual({
       type: "goal.reached",

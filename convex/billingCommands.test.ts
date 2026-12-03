@@ -195,6 +195,70 @@ describe("startMarketplaceCheckout", () => {
   });
 });
 
+describe("startAwakePackCheckout", () => {
+  test("the owner buys a pack for the engine's org under the key the browser made", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seedOrg(t);
+    const { instanceId } = await seedEngine(t, accountId);
+    answers["/awake-pack-checkouts"] = { status: 200, body: { url: "https://pay.example/p", checkoutId: "c5" } };
+    expect(
+      await as(t, ownerId).action(api.billingCommands.startAwakePackCheckout, { instanceId, idempotencyKey: " k-1 " })
+    ).toEqual({ url: "https://pay.example/p", checkoutId: "c5" });
+    expect(seen[0]).toMatchObject({
+      path: `/v1/billing/accounts/${accountId}/awake-pack-checkouts`,
+      method: "POST",
+      body: { packs: 1 },
+      idempotencyKey: "k-1",
+    });
+  });
+
+  test("an admin or member is refused before the plane is asked", async () => {
+    const t = newBackend();
+    const { adminId, accountId } = await seedOrg(t);
+    const { memberId, instanceId } = await seedEngine(t, accountId);
+    for (const userId of [adminId, memberId]) {
+      expect(
+        await errorData(
+          as(t, userId).action(api.billingCommands.startAwakePackCheckout, { instanceId, idempotencyKey: "k" })
+        )
+      ).toMatchObject({ code: "not_authorized", action: "manageBilling" });
+    }
+    expect(seen).toEqual([]);
+  });
+
+  test("a blank key is refused before the plane is asked", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seedOrg(t);
+    const { instanceId } = await seedEngine(t, accountId);
+    expect(
+      await errorData(
+        as(t, ownerId).action(api.billingCommands.startAwakePackCheckout, { instanceId, idempotencyKey: "  " })
+      )
+    ).toMatchObject({ code: "bad_request" });
+    expect(seen).toEqual([]);
+  });
+
+  test.each([
+    ["pack_tier_not_metered", 409, "Extra hours are only for the Basic plan. Your plan has no hours to add."],
+    [
+      "pack_subscription_inactive",
+      409,
+      "Your subscription isn't active, so extra hours can't be added. Fix your payment in Manage billing first.",
+    ],
+    ["subscription_not_found", 404, "Your billing is still being set up. Try again in a moment."],
+  ])("%s reaches the browser with its code and wording", async (code, status, message) => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seedOrg(t);
+    const { instanceId } = await seedEngine(t, accountId);
+    answers["/awake-pack-checkouts"] = { status, body: { error: { code, message: "plane words" } } };
+    expect(
+      await errorData(
+        as(t, ownerId).action(api.billingCommands.startAwakePackCheckout, { instanceId, idempotencyKey: "k" })
+      )
+    ).toEqual({ code, message });
+  });
+});
+
 describe("marketplaceCheckoutState", () => {
   test("the owner reads the state as the engine's org; a member is refused", async () => {
     const t = newBackend();
