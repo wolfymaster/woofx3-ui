@@ -286,6 +286,12 @@ export interface MarketplaceCheckoutRequest {
   idempotencyKey: string;
 }
 
+export interface AwakePackCheckoutRequest {
+  accountId: string;
+  /** A fresh key per click: the plane replays a stored answer for a key, so a reused key would hand back a paid checkout. */
+  idempotencyKey: string;
+}
+
 export interface SponsorshipCheckoutRequest {
   /** The Convex user the sponsorship belongs to: always the signed-in viewer. */
   userId: string;
@@ -324,6 +330,10 @@ export interface BillingClient {
   scheduledPlanChange(accountId: string): Promise<BillingResult<ScheduledPlanChange | null>>;
   /** `null` when no active code by that name exists. */
   lookupPromotionCode(code: string): Promise<BillingResult<AppliedDiscount | null>>;
+  /** One 50-hour pack for the org's metered engines; refused on any other plan or while the subscription is not paying. */
+  startAwakePackCheckout(
+    request: AwakePackCheckoutRequest
+  ): Promise<BillingResult<{ url: string; checkoutId: string }>>;
   /** `accountId` is the org the caller acts for; another org's checkout answers `checkout_not_found`. */
   checkoutState(checkoutId: string, accountId: string): Promise<BillingResult<CheckoutView>>;
   /** What each plan sells for now; the plane is the only source of prices. */
@@ -539,6 +549,19 @@ export class HttpBillingClient implements BillingClient {
         path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/marketplace-checkouts`,
         idempotencyKey: request.idempotencyKey,
         body: { intentId: request.intentId } satisfies Schemas["BillingMarketplaceCheckoutBody"],
+      },
+      checkoutOpenedSchema
+    );
+  }
+
+  startAwakePackCheckout(request: AwakePackCheckoutRequest) {
+    return this.sendForUrl(
+      {
+        owner: "org",
+        method: "POST",
+        path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/awake-pack-checkouts`,
+        idempotencyKey: request.idempotencyKey,
+        body: { packs: 1 } satisfies Schemas["BillingAwakePackCheckoutBody"],
       },
       checkoutOpenedSchema
     );

@@ -3,12 +3,13 @@ import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
+import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useLogger } from "@/lib/logger-context";
 import { cn } from "@/lib/utils";
-import { formatHours, percentUsed, WARNING_TEXT } from "./awake-hours-view";
+import { formatHours, PACK_HOURS, percentUsed, WARNING_TEXT } from "./awake-hours-view";
 import { PLANS_PATH } from "./portal-pages";
 
 /**
@@ -17,6 +18,7 @@ import { PLANS_PATH } from "./portal-pages";
  */
 export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) {
   const readHours = useAction(api.awakeHours.read);
+  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const logger = useLogger();
   const [meter, setMeter] = useState<Awaited<ReturnType<typeof readHours>>>(null);
   useEffect(() => {
@@ -65,9 +67,18 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
             <p className={cn("text-sm", meter.warning === "out" && "text-destructive")}>
               {WARNING_TEXT[meter.warning]}
             </p>
-            <Button asChild size="sm" data-testid="button-upgrade-starter">
-              <Link href={PLANS_PATH}>Upgrade to Starter for unlimited hours</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" data-testid="button-upgrade-starter">
+                <Link href={PLANS_PATH}>Upgrade to Starter for unlimited hours</Link>
+              </Button>
+              <ProviderRedirectButton
+                label={`Buy ${PACK_HOURS} more hours`}
+                // A new key per click: the plane replays the answer for a key it has seen, which would
+                // send a second purchase to the first, already paid, checkout.
+                open={() => startPackCheckout({ instanceId, idempotencyKey: crypto.randomUUID() })}
+                testId="button-buy-awake-pack"
+              />
+            </div>
           </div>
         )}
       </CardContent>
