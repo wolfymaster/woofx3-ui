@@ -1,0 +1,84 @@
+name: sync bundled engine
+
+# Keeps companion/bundled-engine.json on the engine release the maintenance API
+# offers customers (what operators set in the backoffice), not on whatever the
+# engine repository tagged last. When they differ it opens a pull request that
+# moves the pin and turns on auto-merge, so the merge waits for CI, including
+# the woofx3 installer job that starts the engine. The merge pushes a
+# fix(desktop) commit, which the woofx3 release workflow turns into the next
+# release when it is run (fixes wait for a feat or a manual run; see
+# docs/ops/woofx3-releases.md).
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-bundled-engine
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "1.3.14"
+  BRANCH: automation/bundled-engine
+
+jobs:
+  sync:
+    name: Move the pin to the offered engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      # An app token, not GITHUB_TOKEN: a pull request opened with GITHUB_TOKEN
+      # does not start CI, so it could never merge.
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.WOOFX3_APP_ID }}
+          private-key: ${{ secrets.WOOFX3_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Read the offered engine release
+        id: sync
+        working-directory: companion
+        env:
+          MAINTENANCE_API_URL: ${{ vars.MAINTENANCE_API_URL }}
+          MAINTENANCE_API_KEY: ${{ secrets.MAINTENANCE_API_KEY }}
+        run: |
+          set -euo pipefail
+          version="$(bun scripts/sync-engine-pin.ts)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - name: Open the pull request
+        if: steps.sync.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.sync.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "woofx3 release automation"
+          git config user.email "release-automation@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add companion/bundled-engine.json
+          git commit -m "fix(desktop): bundle engine ${VERSION}"
+          git push --force-with-lease origin "$BRANCH"
+          body="$(printf '%s\n' \
+            '## Why' \
+            "Operators offer engine ${VERSION} to customers; the woofx3 app should ship the release customers are offered." \
+            '' \
+            '## What' \
+            "Moves \`companion/bundled-engine.json\` to ${VERSION} and the checksum of its Windows zip." \
+            '' \
+            '## Testing' \
+            'The woofx3 installer job downloads the pinned engine, checks the checksum and starts it.')"
+          if gh pr view "$BRANCH" --json state --jq '.state' 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "fix(desktop): bundle engine ${VERSION}" --body "$body"
+          else
+            gh pr create --head "$BRANCH" --base master --title "fix(desktop): bundle engine ${VERSION}" --body "$body"
+          fi
+          gh pr merge "$BRANCH" --auto --merge

@@ -8,7 +8,8 @@
     "tauri": "tauri",
     "check:scripts": "tsc -p scripts",
     "test:scripts": "bun test scripts",
-    "fetch-engine": "bun scripts/fetch-engine.ts"
+    "fetch-engine": "bun scripts/fetch-engine.ts",
+    "sync-engine-pin": "bun scripts/sync-engine-pin.ts"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.1",
