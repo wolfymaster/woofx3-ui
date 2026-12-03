@@ -212,6 +212,47 @@
         ],
         "type": "object"
       },
+      "AwakeHoursDto": {
+        "properties": {
+          "entitlement": {
+            "description": "Hours the account's plan includes each month; null when the plan sets none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "override": {
+            "description": "This engine's own hours; absent inherits the plan's, null is unlimited.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entitlement"
+        ],
+        "type": "object"
+      },
+      "AwakeHoursRequest": {
+        "additionalProperties": false,
+        "description": "Replaces the engine's override of its monthly awake hours; null is unlimited and `{}` clears it.",
+        "properties": {
+          "hours": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "BillingProjectionRequest": {
         "additionalProperties": false,
         "description": "Unknown fields are refused, so Convex must learn a field before the plane sends it. `overrides.limits` is an object of amounts; null is unlimited.",
@@ -3707,6 +3748,129 @@
           }
         ],
         "summary": "Deletes the flag the body names. The key travels in the body because keys contain dots."
+      }
+    },
+    "/api/ops/instances/{instanceId}/awake-hours": {
+      "post": {
+        "operationId": "instances.setAwakeHours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instanceId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Woofx3-Actor",
+            "required": true,
+            "schema": {
+              "description": "The operator the caller acts for.",
+              "maxLength": 320,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Woofx3-Reason",
+            "required": true,
+            "schema": {
+              "description": "Why, as percent-encoded UTF-8 (encodeURIComponent), at most 500 characters.",
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwakeHoursRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwakeHoursDto"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The result, under `data`."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: actor_required, invalid_reason, reason_too_long, reason_required, invalid_awake_hours."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: unauthorized."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: forbidden_route."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: not_managed."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Replaces a managed engine's override of its monthly awake hours."
       }
     },
     "/api/ops/instances/{instanceId}/health": {
