@@ -2350,7 +2350,8 @@
           "already_on_plan",
           "payment_declined",
           "pack_tier_not_metered",
-          "pack_subscription_inactive"
+          "pack_subscription_inactive",
+          "twitch_user_in_use"
         ],
         "type": "string"
       },
@@ -2668,6 +2669,103 @@
           "origin",
           "trialStartedAt",
           "nextBillingAt"
+        ],
+        "type": "object"
+      },
+      "BillingTwitchLinkBody": {
+        "properties": {
+          "twitchUserId": {
+            "description": "The Twitch user id the sign-in verified, from Twitch's own answer and never from a form. The caller has just obtained the user's consent to read their subscriptions.",
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "twitchUserId"
+        ],
+        "type": "object"
+      },
+      "BillingTwitchWaiver": {
+        "properties": {
+          "enabled": {
+            "description": "Whether this deployment waives anything at all.",
+            "type": "boolean"
+          },
+          "lastDecision": {
+            "properties": {
+              "decidedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "waived",
+                  "waived_twitch_unreachable",
+                  "billed_not_subscribed",
+                  "billed_unlinked",
+                  "billed_needs_reconnect",
+                  "billed_twitch_unreachable",
+                  "billed_too_late",
+                  "billed_ineligible"
+                ],
+                "type": "string"
+              },
+              "periodStart": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "reason",
+              "periodStart",
+              "decidedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "link": {
+            "properties": {
+              "grantState": {
+                "enum": [
+                  "granted",
+                  "needs_reconnect"
+                ],
+                "type": "string"
+              },
+              "linkedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "twitchUserId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "twitchUserId",
+              "grantState",
+              "linkedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "planWaivable": {
+            "description": "Whether the organization is on the plan the waiver applies to.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "planWaivable",
+          "link",
+          "lastDecision"
         ],
         "type": "object"
       },
@@ -6536,6 +6634,234 @@
           }
         ],
         "summary": "Open the provider's customer portal"
+      }
+    },
+    "/v1/billing/accounts/{id}/twitch-link": {
+      "delete": {
+        "description": "Unlinking an organization with no link is success. Past decisions are kept.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the Twitch account bound to the organization's waiver"
+      },
+      "put": {
+        "description": "Idempotent: linking the same Twitch user again changes nothing, and linking another user replaces the first. Linking marks the consent as granted. 409 `twitch_user_in_use` when another organization holds that Twitch user.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingTwitchLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bind a verified Twitch account to the organization's waiver"
+      }
+    },
+    "/v1/billing/accounts/{id}/twitch-waiver": {
+      "get": {
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where the organization stands with the Twitch-subscriber waiver"
       }
     },
     "/v1/billing/accounts/{ownerType}/{ownerId}/ensure-miss": {

@@ -78,6 +78,7 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   pack_subscription_inactive:
     "Your subscription isn't active, so extra hours can't be added. Fix your payment in Manage billing first.",
   invalid_sponsorship_amount: "That amount isn't one we can accept for a sponsorship.",
+  twitch_user_in_use: "That Twitch account already covers another organization.",
 };
 
 const NOT_CONFIGURED: BillingError = {
@@ -121,7 +122,7 @@ export async function requireUser(ctx: ActionCtx): Promise<Id<"users">> {
   return userId;
 }
 
-async function requireManagerClient(
+export async function requireManagerClient(
   ctx: ActionCtx,
   accountId: Id<"accounts">,
   limit?: ActionLimitName

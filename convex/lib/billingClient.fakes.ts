@@ -19,6 +19,7 @@ import {
   type SponsorshipCheckoutView,
   type SponsorshipTerms,
 } from "./billingClient";
+import type { TwitchWaiver } from "./twitchWaiver";
 
 // A scripted BillingClient for tests. The second dot in the file name keeps
 // Convex from deploying it, as it does for *.test.ts.
@@ -35,6 +36,9 @@ export interface BillingCall {
     | "previewPlanChange"
     | "changePlan"
     | "scheduledPlanChange"
+    | "twitchWaiver"
+    | "linkTwitch"
+    | "unlinkTwitch"
     | "lookupPromotionCode"
     | "checkoutState"
     | "planPrices"
@@ -68,6 +72,12 @@ export class FakeBillingClient implements BillingClient {
   });
   changeAnswer: BillingResult<PlanChangeOutcome> = billingOk({ kind: "applied" });
   scheduledAnswer: BillingResult<ScheduledPlanChange | null> = billingOk(null);
+  waiverAnswer: BillingResult<TwitchWaiver> = billingOk({
+    enabled: true,
+    planWaivable: true,
+    link: null,
+    lastDecision: null,
+  });
   promotionAnswer: BillingResult<AppliedDiscount | null> = billingOk(null);
   checkoutStateAnswer: BillingResult<CheckoutView> | null = null;
   pricesAnswer: BillingResult<PlanPrice[]> = billingOk([
@@ -134,6 +144,21 @@ export class FakeBillingClient implements BillingClient {
   async scheduledPlanChange(accountId: string) {
     this.calls.push({ command: "scheduledPlanChange", args: [accountId] });
     return this.scheduledAnswer;
+  }
+
+  async twitchWaiver(accountId: string) {
+    this.calls.push({ command: "twitchWaiver", args: [accountId] });
+    return this.waiverAnswer;
+  }
+
+  async linkTwitch(accountId: string, twitchUserId: string) {
+    this.calls.push({ command: "linkTwitch", args: [accountId, twitchUserId] });
+    return this.waiverAnswer;
+  }
+
+  async unlinkTwitch(accountId: string) {
+    this.calls.push({ command: "unlinkTwitch", args: [accountId] });
+    return this.waiverAnswer;
   }
 
   async lookupPromotionCode(code: string) {
