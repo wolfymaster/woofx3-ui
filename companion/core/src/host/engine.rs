@@ -97,6 +97,12 @@ impl LocalEngineLayout {
         }
     }
 
+    /// Where the engine writes its service logs: the `logs` directory of its
+    /// data directory, the default of the engine's logging package.
+    pub fn logs_dir(&self) -> PathBuf {
+        self.data_dir.join("logs")
+    }
+
     /// The URL of the engine's capnweb `/api`.
     pub fn api_url(&self) -> String {
         format!("http://127.0.0.1:{}/api", self.api_port)

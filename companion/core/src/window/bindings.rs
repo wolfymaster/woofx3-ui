@@ -9,7 +9,9 @@ use ts_rs::{Config, TS};
 
 use super::{
     AddressView, AppLinkStart, Availability, ChooseHostModeArgs, CompanionLinkStatus,
-    CompanionState, ConfirmAddressArgs, DiscoveryView, EndpointView, EnqueueShoutoutArgs,
+    CompanionState, ConfirmAddressArgs, DebugApp, DebugEngine, DebugLogFile, DebugLogLine,
+    DebugPaths, DebugPhase, DebugProbe, DebugReady, DebugService, DebugServiceStatus, DebugSession,
+    DebugSessionKind, DebugSnapshot, DiscoveryView, EndpointView, EnqueueShoutoutArgs,
     FinishAppLinkArgs, HostModeView, IntegrationsView, LinkedInstance, LocalEngineSession,
     ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RelayView,
     RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs,
@@ -117,6 +119,19 @@ pub fn window_bindings() -> String {
         declaration::<FinishAppLinkArgs>(&cfg),
         declaration::<OpenTwitchSignInArgs>(&cfg),
         declaration::<OpenExternalUrlArgs>(&cfg),
+        declaration::<DebugApp>(&cfg),
+        declaration::<DebugServiceStatus>(&cfg),
+        declaration::<DebugService>(&cfg),
+        declaration::<DebugPhase>(&cfg),
+        declaration::<DebugEngine>(&cfg),
+        declaration::<DebugReady>(&cfg),
+        declaration::<DebugProbe>(&cfg),
+        declaration::<DebugPaths>(&cfg),
+        declaration::<DebugSessionKind>(&cfg),
+        declaration::<DebugSession>(&cfg),
+        declaration::<DebugLogLine>(&cfg),
+        declaration::<DebugLogFile>(&cfg),
+        declaration::<DebugSnapshot>(&cfg),
     ];
     let events = [
         ("STATE_EVENT", STATE_EVENT),

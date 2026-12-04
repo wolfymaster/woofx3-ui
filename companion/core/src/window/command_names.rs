@@ -40,7 +40,8 @@ macro_rules! with_command_names {
             begin_app_link(()) -> AppLinkStart,
             finish_app_link(FinishAppLinkArgs) -> (),
             open_twitch_sign_in(OpenTwitchSignInArgs) -> (),
-            open_external_url(OpenExternalUrlArgs) -> ()
+            open_external_url(OpenExternalUrlArgs) -> (),
+            debug_snapshot(()) -> DebugSnapshot
         }
     };
 }
