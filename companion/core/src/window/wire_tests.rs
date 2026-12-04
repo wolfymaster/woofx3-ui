@@ -74,20 +74,36 @@ fn test_window_wire_window_state_flattens_the_pairing_state() {
                 product_name: "woofx3 companion".into(),
                 version: "1.2.3".into(),
             }),
+            activity: UpdateActivity::Idle,
         }),
         json!({
             "kind": "paired",
             "instanceName": "x",
             "cloudConnected": false,
             "update": { "productName": "woofx3 companion", "version": "1.2.3" },
+            "activity": { "kind": "idle" },
         })
     );
     assert_eq!(
         wire(&WindowState {
             state: CompanionState::Unpaired,
             update: None,
+            activity: UpdateActivity::Downloading {
+                version: "1.2.4".into(),
+                percent: Some(40),
+            },
         }),
-        json!({ "kind": "unpaired", "update": null })
+        json!({
+            "kind": "unpaired",
+            "update": null,
+            "activity": { "kind": "downloading", "version": "1.2.4", "percent": 40 },
+        })
+    );
+    assert_eq!(
+        wire(&UpdateActivity::Installing {
+            version: "1.2.4".into()
+        }),
+        json!({ "kind": "installing", "version": "1.2.4" })
     );
 }
 

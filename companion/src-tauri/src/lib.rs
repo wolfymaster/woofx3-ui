@@ -57,7 +57,7 @@ use woofx3_companion_core::window::{
     EnqueueShoutoutArgs, FinishAppLinkArgs, HostModeView, IntegrationsView, LocalEngineSession,
     OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RemoveShoutoutArgs,
     ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs,
-    TestResult, UseDiscoveredArgs, WindowState, STATE_EVENT,
+    TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, STATE_EVENT,
 };
 use woofx3_companion_core::AppIdentity;
 
@@ -138,6 +138,20 @@ impl Companion {
         }
     }
 
+    /// Tells the dashboard what the updater is doing, so it can show a
+    /// download's progress or the hand-over to the installer.
+    pub fn set_update_activity(&self, activity: UpdateActivity) {
+        let view = {
+            let mut view = lock(&self.view);
+            if view.activity == activity {
+                return;
+            }
+            view.activity = activity;
+            view.clone()
+        };
+        self.send_to_window(&view);
+    }
+
     fn ready_update(&self) -> Option<Arc<Downloaded>> {
         lock(&self.ready_update).clone()
     }
@@ -153,6 +167,7 @@ impl Companion {
         let view = {
             let mut view = lock(&self.view);
             view.update = Some(ready.clone());
+            view.activity = UpdateActivity::Idle;
             view.clone()
         };
         self.send_to_window(&view);
@@ -579,6 +594,7 @@ pub fn run() {
                 view: Mutex::new(WindowState {
                     state: CompanionState::Starting,
                     update: None,
+                    activity: UpdateActivity::Idle,
                 }),
                 ready_update: Mutex::new(None),
                 flow: Mutex::new(None),
