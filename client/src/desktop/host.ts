@@ -3,6 +3,7 @@ import {
   type AppLinkStart,
   COMMANDS,
   type CompanionLinkStatus,
+  type DebugSnapshot,
   type FinishAppLinkArgs,
   type HostModeKind,
   type HostModeView,
@@ -23,6 +24,19 @@ import { call } from "./invoke";
 export type {
   AppLinkStart,
   CompanionLinkStatus,
+  DebugApp,
+  DebugEngine,
+  DebugLogFile,
+  DebugLogLine,
+  DebugPaths,
+  DebugPhase,
+  DebugProbe,
+  DebugReady,
+  DebugService,
+  DebugServiceStatus,
+  DebugSession,
+  DebugSessionKind,
+  DebugSnapshot,
   DiscoveryView,
   EndpointView,
   FinishAppLinkArgs,
@@ -68,6 +82,14 @@ export async function chooseHostMode(mode: HostModeKind): Promise<void> {
 /** What the webview needs to open its own capnweb session with the local engine. */
 export async function localEngineSession(): Promise<LocalEngineSession> {
   return call(COMMANDS.local_engine_session);
+}
+
+/**
+ * Everything the developer overlay shows about this run: the engine's phase,
+ * its readiness, and the tails of its logs. Already redacted by the host.
+ */
+export async function debugSnapshot(): Promise<DebugSnapshot> {
+  return call(COMMANDS.debug_snapshot);
 }
 
 // ==================== Local-mode UI state ====================

@@ -205,6 +205,20 @@ In local mode the companion runs the engine's orchestrator as its one sidecar pr
 
 While the engine is not ready, `local_engine_session` answers `starting` with a `progress`: three steps in the order they happen (data, features, dashboard), each waiting, working, done or problem, and a `trouble` when the orchestrator has had to be started again (its attempt number, and its own account of why). `core/src/window/startup.rs` builds them from the services the orchestrator reports; a service it does not list there never holds a step up, and the dashboard's engine-ready answer closes every step. The startup screen (`client/src/desktop/EngineStartup.tsx`) words them in plain terms, says so when a start is slow, and keeps the orchestrator's own account behind "Details for support" rather than in the message.
 
+### The developer overlay
+
+For a boot that sticks, pressing Escape seven times in a row (each within a second of the last) opens a full-window overlay on top of whatever the app shows, the startup screen included (`client/src/desktop/DebugOverlay.tsx`, mounted by `DesktopApp.tsx`). Escape or the close button closes it. It is for the person debugging, so it names services and shows raw engine text, and nothing in the viewer-facing screens mentions it.
+
+It refreshes every two seconds from the `debug_snapshot` command (`core/src/window/debug.rs`), which gathers:
+
+- the engine's phase with its full detail (restart attempt and delay, the orchestrator's reason for the last exit, why it stopped for good, a failed process-tree kill) and each service's last reported status, with the unhealthy, stopped and skipped ones highlighted;
+- the engine's own `/ready` answer, read by the host on loopback with a 3-second timeout: its version, the migrations applied, the latest and the number pending, and whether db-proxy and barkloader are up, or exactly why there was no answer (connection refused, no response in time, a body that is not a readiness report);
+- the data and log directories and the API URL and port in use;
+- the tail (last 64 KiB, at most 40 lines) of the newest log file of each service in the engine's `logs` directory, parsed into time, level, message and fields where the line is one of the engine's JSON records and shown as it is otherwise, with an errors-only toggle;
+- the window's own session state, without its client secret.
+
+"Copy report" puts all of it on the clipboard as plain text. The host redacts before anything leaves it (`core/src/window/debug_collect.rs`): the value of any `token`, `secret`, `password`, `authorization`, `cookie`, `api key` or `credential` field, query parameter or `Bearer` header, in log text and in log metadata alike. A section with nothing to show says why, so an empty one is never a blank.
+
 The engine is configured as a local engine (`core/src/host/engine.rs`), following the desktop recipe in the engine's `docs/services/deployment.md`:
 
 | Variable | Value |
