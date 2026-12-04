@@ -1,5 +1,16 @@
 # woofx3 desktop changelog
 
+## [0.33.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.32.0...woofx3-v0.33.0) (2026-12-04)
+
+### Features
+
+* **desktop:** report startup progress from the host ([cc62d3d](https://github.com/wolfymaster/woofx3-ui/commit/cc62d3dc61541dbb2017b9e584621c367271c5d2))
+* **desktop:** show startup progress and problems in plain words ([bfbac7c](https://github.com/wolfymaster/woofx3-ui/commit/bfbac7cd422d1f55d2325695d1112f8bb2dda66e))
+
+### Bug Fixes
+
+* **desktop:** bundle engine v0.88.0 ([558c0eb](https://github.com/wolfymaster/woofx3-ui/commit/558c0eb3098fbcbf5ddc4b789a95276a8bc1b1db))
+
 ## [0.32.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.31.0...woofx3-v0.32.0) (2026-12-04)
 
 ### Features
