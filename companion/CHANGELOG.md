@@ -1,5 +1,13 @@
 # woofx3 desktop changelog
 
+## [0.34.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.33.0...woofx3-v0.34.0) (2026-12-04)
+
+### Features
+
+* **desktop:** report update downloads and the install hand-over, and install quietly ([a14eaa1](https://github.com/wolfymaster/woofx3-ui/commit/a14eaa167fa2d243afc006cb77d363454c02a209))
+* **desktop:** show update downloads and the install in the app ([7e98f76](https://github.com/wolfymaster/woofx3-ui/commit/7e98f7630fa969054e0c5acf46ea8a0bfc5ee1cf))
+* **desktop:** use the website's wolf as the app icon ([7988c3e](https://github.com/wolfymaster/woofx3-ui/commit/7988c3e5c74a12d42aa4890a5fa924c7e16e93a2))
+
 ## [0.33.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.32.0...woofx3-v0.33.0) (2026-12-04)
 
 ### Features
