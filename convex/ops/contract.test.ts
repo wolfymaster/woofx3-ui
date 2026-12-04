@@ -102,6 +102,17 @@ async function seed(t: ReturnType<typeof newBackend>) {
       updatedAt: 1,
       createdAt: 1,
     });
+    await ctx.db.insert("platformLinks", {
+      instanceId,
+      platform: "twitch",
+      platformUserId: "1",
+      platformUsername: "Ada",
+      channelId: "1",
+      sealedAccessToken: "sealed-a",
+      sealedRefreshToken: "sealed-r",
+      expiresAt: 1,
+      scopes: ["channel:read:subscriptions"],
+    });
     await ctx.db.insert("instanceLiveState", {
       instanceId,
       isLive: true,
@@ -189,9 +200,12 @@ describe("the ops API answers what its contract says", () => {
     await call("engines.moduleStorageLimits", "/api/ops/engines/module-storage-limits");
     await call("engines.eventPath", "/api/ops/engines/event-path");
     await call("engines.byMaintenanceId", "/api/ops/engines/by-maintenance-id/eng-1");
+    await call("engines.twitchLinks", "/api/ops/engines/by-maintenance-id/eng-1/twitch-links");
+    await call("engines.awakeHours", "/api/ops/engines/by-maintenance-id/eng-1/awake-hours");
     await call("instances.health", `/api/ops/instances/${instanceId}/health`);
     await call("audit.list", "/api/ops/audit");
     await call("instances.setStorageLimits", `/api/ops/instances/${instanceId}/storage-limits`, { fileBytes: 10 });
+    await call("instances.setAwakeHours", `/api/ops/instances/${instanceId}/awake-hours`, { hours: 200 });
     const notification = (await call("notifications.create", "/api/ops/notifications", {
       requestId: "r1",
       heading: "Hello",
@@ -230,7 +244,7 @@ describe("the ops API answers what its contract says", () => {
     const projection = {
       accountId,
       version: 1,
-      tier: "pro",
+      tier: "basic",
       addOns: [],
       standing: "active",
       reason: null,

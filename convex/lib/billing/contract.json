@@ -1,5 +1,5 @@
 {
   "source": "woofx3-maintenance openapi/billing.json",
-  "sourceCommit": "84e9d03846a5c8f1562c67018078cffa0f994870",
-  "specSha256": "8c7da4e1216b4ffbcc8f87196e191c4a9c18ceae94796a8a4b22dd83b491b41d"
+  "sourceCommit": "a7d7437dbf8da4a478b6860f8b323635c110fe3c",
+  "specSha256": "18e88f79de8f0149ecf1b8d66934678bad4924ae16f1c52255c5c52afe271a08"
 }

@@ -366,6 +366,7 @@ describe("engineFailure", () => {
     ["listing_not_found", 404, "This listing is no longer in the marketplace."],
     ["module_not_found", 404, "This listing is no longer in the marketplace."],
     ["listing_unavailable", 409, unavailable],
+    ["engine_too_old", 409, "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0."],
     ...["constructor", "__proto__", "toString"].map(
       (code) =>
         [
@@ -386,7 +387,12 @@ describe("engineFailure", () => {
           kind: "http",
           status,
           code,
-          message: code === "listing_unavailable" ? unavailable : "raw marketplace words",
+          message:
+            code === "listing_unavailable"
+              ? unavailable
+              : code === "engine_too_old"
+                ? 'module "mod" requires engine 0.90.0 or newer, but the engine is 0.88.0'
+                : "raw marketplace words",
         })
       )
     );

@@ -43,6 +43,7 @@ const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
   "featureFlags.list",
   "engines.act",
   "instances.setStorageLimits",
+  "instances.setAwakeHours",
   "notifications.create",
   "notifications.delete",
   "featureFlags.create",
@@ -57,8 +58,9 @@ const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
 
 /**
  * The internet-facing maintenance billing process holds only what billing
- * itself calls: identity reads, an org's referral, the projection push and notices. A leak of
- * its secret cannot act on engines or reset a projection.
+ * itself calls: identity reads, an org's referral, the projection push and notices, and the
+ * Twitch scopes the tier-change handoff reads. A leak of its secret cannot act on engines or
+ * reset a projection.
  */
 const BILLING_SCOPES: readonly OpsRouteName[] = [
   "users.get",
@@ -66,6 +68,8 @@ const BILLING_SCOPES: readonly OpsRouteName[] = [
   "accounts.referral",
   "accounts.billingProjection",
   "notifications.create",
+  "engines.twitchLinks",
+  "engines.awakeHours",
 ];
 
 /**
@@ -79,7 +83,13 @@ export const OPS_CALLERS: readonly OpsCaller[] = [
   {
     name: "legacy",
     envPrefix: OPS_SECRET_ENV_BASE,
-    scopes: new Set<OpsRouteName>([...BACKOFFICE_SCOPES, "accounts.billingProjection", "accounts.referral"]),
+    scopes: new Set<OpsRouteName>([
+      ...BACKOFFICE_SCOPES,
+      "accounts.billingProjection",
+      "accounts.referral",
+      "engines.twitchLinks",
+      "engines.awakeHours",
+    ]),
     deprecated: true,
   },
 ];

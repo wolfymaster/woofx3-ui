@@ -122,6 +122,15 @@ describe("matchOpsRoute", () => {
     expect(matchOpsRoute("GET", "/api/ops/instances/i1/storage-limits")).toBeNull();
   });
 
+  it("names the awake hours write", () => {
+    expect(matchOpsRoute("POST", "/api/ops/instances/i1/awake-hours")).toEqual({
+      method: "POST",
+      name: "instances.setAwakeHours",
+      instanceId: "i1",
+    });
+    expect(matchOpsRoute("GET", "/api/ops/instances/i1/awake-hours")).toBeNull();
+  });
+
   it("names each feature flag write, keeping keys out of the path", () => {
     expect(matchOpsRoute("POST", "/api/ops/feature-flags")).toEqual({
       method: "POST",

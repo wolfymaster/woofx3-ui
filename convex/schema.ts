@@ -2,6 +2,7 @@ import { authTables } from "@convex-dev/auth/server";
 import { bindableResourceKindValidator, formFieldTypeValidator, pageContentValidator } from "@shared/user-pages";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { awakeHoursOverrideValidator } from "./lib/awakeHours";
 import { defaultSeedValidator, overlayDoneValidator } from "./lib/defaultSeedValidator";
 import { syncTriggerValidator } from "./lib/engineSync/trigger";
 import { limitValuesValidator } from "./lib/entitlements";
@@ -271,6 +272,9 @@ export default defineSchema({
     // entitlements. Operator-only: set through the ops API, never from the
     // dashboard. See lib/hostedStorage.ts.
     hostedStorageLimits: v.optional(hostedStorageOverrideValidator),
+    // Included awake hours for this engine alone, winning over its account's
+    // entitlement; null is unlimited. Operator-only, like the storage override.
+    awakeHoursOverride: v.optional(awakeHoursOverrideValidator),
   })
     .index("by_account", ["accountId"])
     .index("by_webhook_secret", ["webhookSecret"]),
@@ -1388,6 +1392,10 @@ export default defineSchema({
     // How the sign-in is finished (lib/twitchSignIn.ts). Present only for the
     // sign-in flow; a sign-in row without one is a web sign-in.
     signInClient: v.optional(signInClientValidator),
+    // The organization whose billing the Twitch-subscriber waiver is being
+    // linked for. Present only for that flow, which also carries `userId` (the
+    // owner who started it) and has neither an instance nor a nonce.
+    waiverAccountId: v.optional(v.id("accounts")),
     createdAt: v.number(),
   })
     .index("by_state", ["state"])

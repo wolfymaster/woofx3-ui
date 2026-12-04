@@ -1,0 +1,54 @@
+import type { AwakeHoursMeter, HoursWarning } from "@convex/lib/awakeHours";
+import type { MaintenancePowerState } from "@convex/lib/maintenanceClient";
+
+const SECONDS_PER_HOUR = 3600;
+
+/** Hours in the pack the plane sells; its price and size are the plane's, this is only the button's wording. */
+export const PACK_HOURS = 50;
+
+/** Whole hours, rounded down, so "3 hours left" never promises time that is not there. */
+export function formatHours(seconds: number): string {
+  const hours = Math.floor(seconds / SECONDS_PER_HOUR);
+  return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
+/** How much of the hours are used, 0 to 100; unlimited hours never fill. */
+export function percentUsed(meter: AwakeHoursMeter): number {
+  if (meter.totalSeconds === null) {
+    return 0;
+  }
+  if (meter.totalSeconds === 0) {
+    return 100;
+  }
+  return Math.min(100, (meter.usedSeconds / meter.totalSeconds) * 100);
+}
+
+export const WARNING_TEXT: Record<Exclude<HoursWarning, "none">, string> = {
+  nearly_out: "You've used most of your hours this month. Your engine goes to sleep when they run out.",
+  out: "You're out of hours, so your engine is asleep until your hours reset or you add more.",
+};
+
+/** How often the card asks again while the engine is waking or going to sleep, so the change shows without a reload. */
+export const POWER_POLL_MS = 5000;
+
+/** Slower, for an engine at rest: it still wakes on its own when the stream starts. */
+export const POWER_IDLE_POLL_MS = 30_000;
+
+export const POWER_TEXT: Record<MaintenancePowerState, string> = {
+  awake: "Awake",
+  waking: "Waking up",
+  sleeping: "Going to sleep",
+  asleep: "Asleep",
+};
+
+export function isPowerChanging(state: MaintenancePowerState): boolean {
+  return state === "waking" || state === "sleeping";
+}
+
+/** The one change a person can ask for now; none while the engine is already on its way somewhere. */
+export function powerRequest(state: MaintenancePowerState): "awake" | "asleep" | null {
+  if (state === "asleep") {
+    return "awake";
+  }
+  return state === "awake" ? "asleep" : null;
+}

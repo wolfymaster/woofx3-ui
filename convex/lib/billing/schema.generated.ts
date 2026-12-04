@@ -1655,7 +1655,7 @@ export interface paths {
                     "x-woofx3-reason": string;
                 };
                 path: {
-                    plan: "starter" | "pro";
+                    plan: "basic" | "starter" | "pro";
                     interval: "month" | "year";
                     effectiveMonth: string;
                 };
@@ -2220,6 +2220,127 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/accounts/{id}/awake-pack-checkouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a checkout for awake-hours packs
+         * @description Charges `packs` (default 1) of the 50-hour pack, a one-time payment. Allowed only for an account on the metered Basic plan whose subscription is active: 409 `pack_tier_not_metered` on another plan, 409 `pack_subscription_inactive` while it is not paying. Requests with one Idempotency-Key get one answer. Once the payment is confirmed the hours are credited until the end of the billing period; `GET /v1/billing/checkouts/{id}` follows it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Required. A repeat with the same key returns the original response. */
+                    "idempotency-key": string;
+                };
+                path: {
+                    /** @description The UI's id for the organization. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BillingAwakePackCheckoutBody"];
+                };
+            };
+            responses: {
+                /** @description The checkout */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingCheckoutOpened"];
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Refused: what the request names does not exist */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+                /** @description Refused or in conflict with the current state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingConflictError"];
+                    };
+                };
+                /** @description Refused: something the request names is not valid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+                /** @description A dependency refused the request */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingUnavailableError"];
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingUnavailableError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3027,6 +3148,216 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/accounts/{id}/twitch-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Bind a verified Twitch account to the organization's waiver
+         * @description Idempotent: linking the same Twitch user again changes nothing, and linking another user replaces the first. Linking marks the consent as granted. 409 `twitch_user_in_use` when another organization holds that Twitch user.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The UI's id for the organization. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BillingTwitchLinkBody"];
+                };
+            };
+            responses: {
+                /** @description The waiver */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingTwitchWaiver"];
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Refused: what the request names does not exist */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+                /** @description Refused or in conflict with the current state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingConflictError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the Twitch account bound to the organization's waiver
+         * @description Unlinking an organization with no link is success. Past decisions are kept.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The UI's id for the organization. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The waiver */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingTwitchWaiver"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Refused: what the request names does not exist */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/accounts/{id}/twitch-waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the organization stands with the Twitch-subscriber waiver */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The UI's id for the organization. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The waiver */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingTwitchWaiver"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Refused: what the request names does not exist */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingRefusalError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3944,7 +4275,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         BillingAdminAccount: {
-            subscription: components["schemas"]["BillingAdminSubscription"] & (Record<string, never> | null);
+            subscription: components["schemas"]["BillingAdminSubscription"] | null;
             /** @description Newest first. */
             transitions: components["schemas"]["BillingAdminTransition"][];
         };
@@ -3954,7 +4285,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingAdminAttention: {
             deadEffects: {
@@ -3966,7 +4297,7 @@ export interface components {
                 /** Format: date-time */
                 diedAt: string;
                 /** @enum {string} */
-                effectKind: "stop_engines" | "start_engines" | "send_email" | "notify" | "publish_projection" | "expire_checkout" | "grant_entitlement" | "revoke_entitlement" | "grant_credit" | "apply_credit" | "reward_referrer";
+                effectKind: "stop_engines" | "start_engines" | "send_email" | "notify" | "publish_projection" | "expire_checkout" | "grant_entitlement" | "revoke_entitlement" | "grant_credit" | "apply_credit" | "reward_referrer" | "apply_event_transport";
                 id: string;
                 lastError: string | null;
                 /** @description The UI's id for the person, for a sponsorship's. */
@@ -4094,14 +4425,14 @@ export interface components {
         };
         BillingAdminExemptionBody: {
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             /**
              * Format: date-time
              * @description When it ends; null for an exemption with no end.
              */
             until: string | null;
         };
-        BillingAdminOverrides: ({
+        BillingAdminOverrides: {
             addFeatures: ("userPages" | "userPages.customDomain" | "marketplace.premiumIncluded" | "business")[];
             limits: {
                 "analytics.retentionDays"?: number | null;
@@ -4115,7 +4446,7 @@ export interface components {
         } & {
             /** Format: date-time */
             until: string | null;
-        }) | null;
+        };
         BillingAdminOverridesBody: {
             addFeatures: ("userPages" | "userPages.customDomain" | "marketplace.premiumIncluded" | "business")[];
             limits: {
@@ -4146,16 +4477,16 @@ export interface components {
                 /** Format: date-time */
                 paidAt: string;
                 /** @enum {string|null} */
-                plan: "starter" | "pro" | null;
+                plan: "basic" | "starter" | "pro" | null;
                 /** @enum {string} */
-                purpose: "subscription" | "marketplace" | "sponsorship";
+                purpose: "subscription" | "marketplace" | "sponsorship" | "awake_pack";
                 refundedCents: number;
                 sponsorshipId: string | null;
             }[];
         };
         BillingAdminPlanBody: {
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingAdminPlanCounts: {
             plans: {
@@ -4163,7 +4494,7 @@ export interface components {
                 /** @enum {string} */
                 interval: "month" | "year";
                 /** @enum {string} */
-                plan: "starter" | "pro";
+                plan: "basic" | "starter" | "pro";
             }[];
             /** @description Organizations with any billing at all. */
             totalAccounts: number;
@@ -4178,7 +4509,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingAdminPlanPrices: {
             prices: components["schemas"]["BillingAdminPlanPrice"][];
@@ -4309,9 +4640,9 @@ export interface components {
             nextRetryAt: string | null;
             /** @enum {string} */
             origin: "signup";
-            overrides: components["schemas"]["BillingAdminOverrides"];
+            overrides: components["schemas"]["BillingAdminOverrides"] | null;
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             /** @enum {string|null} */
             provider: "stripe" | null;
             providerStatus: string | null;
@@ -4347,6 +4678,10 @@ export interface components {
             to: "trialing" | "active" | "past_due" | "suspended" | "exempt";
             version: number;
         };
+        BillingAwakePackCheckoutBody: {
+            /** @default 1 */
+            packs: number;
+        };
         BillingCheckout: {
             accountId: string | null;
             id: string;
@@ -4359,7 +4694,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             promotionCode?: string | null;
         };
         BillingCheckoutOpened: {
@@ -4404,7 +4739,7 @@ export interface components {
         BillingPlanChangeOutcome: {
             /** @enum {string} */
             kind: "applied" | "scheduled" | "kept";
-            scheduled: components["schemas"]["BillingScheduledPlanChange"];
+            scheduled: components["schemas"]["BillingScheduledPlanChange"] | null;
         };
         BillingPlanChangePreview: {
             currency: string;
@@ -4424,7 +4759,7 @@ export interface components {
             timing: "now" | "period_end";
         };
         BillingPlanChangeState: {
-            scheduled: components["schemas"]["BillingScheduledPlanChange"];
+            scheduled: components["schemas"]["BillingScheduledPlanChange"] | null;
         };
         BillingPlanPrice: {
             amountCents: number;
@@ -4433,7 +4768,7 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         BillingPlanPrices: {
             prices: components["schemas"]["BillingPlanPrice"][];
@@ -4442,10 +4777,10 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
         };
         /** @enum {string} */
-        BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined";
+        BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined" | "pack_tier_not_metered" | "pack_subscription_inactive" | "twitch_user_in_use";
         BillingRefusalError: {
             error: {
                 code: components["schemas"]["BillingRefusalCode"];
@@ -4461,8 +4796,8 @@ export interface components {
             /** @enum {string} */
             interval: "month" | "year";
             /** @enum {string} */
-            plan: "starter" | "pro";
-        } | null;
+            plan: "basic" | "starter" | "pro";
+        };
         BillingSponsorship: {
             amountCents: number;
             cancelAtPeriodEnd: boolean;
@@ -4516,13 +4851,39 @@ export interface components {
             /** @enum {string} */
             origin: "signup";
             /** @enum {string} */
-            plan: "starter" | "pro";
+            plan: "basic" | "starter" | "pro";
             /** @enum {string} */
             state: "trialing" | "active" | "past_due" | "suspended" | "exempt";
             stateReason: string | null;
             /** Format: date-time */
             trialStartedAt: string | null;
             version: number;
+        };
+        BillingTwitchLinkBody: {
+            /** @description The Twitch user id the sign-in verified, from Twitch's own answer and never from a form. The caller has just obtained the user's consent to read their subscriptions. */
+            twitchUserId: string;
+        };
+        BillingTwitchWaiver: {
+            /** @description Whether this deployment waives anything at all. */
+            enabled: boolean;
+            lastDecision: {
+                /** Format: date-time */
+                decidedAt: string;
+                /** @enum {string} */
+                outcome: "waived" | "waived_twitch_unreachable" | "billed_not_subscribed" | "billed_unlinked" | "billed_needs_reconnect" | "billed_twitch_unreachable" | "billed_too_late" | "billed_ineligible";
+                /** Format: date-time */
+                periodStart: string;
+                reason: string;
+            } | null;
+            link: {
+                /** @enum {string} */
+                grantState: "granted" | "needs_reconnect";
+                /** Format: date-time */
+                linkedAt: string;
+                twitchUserId: string;
+            } | null;
+            /** @description Whether the organization is on the plan the waiver applies to. */
+            planWaivable: boolean;
         };
         /** @enum {string} */
         BillingUnavailableCode: "payment_unavailable" | "payment_refused" | "payment_request_invalid" | "identity_unavailable" | "marketplace_unavailable" | "marketplace_refused" | "marketplace_not_configured";

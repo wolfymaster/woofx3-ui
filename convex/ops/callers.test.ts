@@ -21,6 +21,8 @@ const BILLING_ROUTES: [string, string][] = [
   ["GET", "/api/ops/accounts/a1/referral"],
   ["POST", "/api/ops/accounts/a1/billing-projection"],
   ["POST", "/api/ops/notifications"],
+  ["GET", "/api/ops/engines/by-maintenance-id/e1/twitch-links"],
+  ["GET", "/api/ops/engines/by-maintenance-id/e1/awake-hours"],
 ];
 const BACKOFFICE_ONLY_ROUTES: [string, string][] = [
   ["GET", "/api/ops/users"],

@@ -5,15 +5,12 @@
       "BillingAdminAccount": {
         "properties": {
           "subscription": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/BillingAdminSubscription"
               },
               {
-                "type": [
-                  "object",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           },
@@ -52,6 +49,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -106,7 +104,8 @@
                     "revoke_entitlement",
                     "grant_credit",
                     "apply_credit",
-                    "reward_referrer"
+                    "reward_referrer",
+                    "apply_event_transport"
                   ],
                   "type": "string"
                 },
@@ -702,6 +701,7 @@
         "properties": {
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -723,110 +723,103 @@
         "type": "object"
       },
       "BillingAdminOverrides": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "addFeatures": {
-                    "items": {
-                      "enum": [
-                        "userPages",
-                        "userPages.customDomain",
-                        "marketplace.premiumIncluded",
-                        "business"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "limits": {
-                    "properties": {
-                      "analytics.retentionDays": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "org.managedEngines": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "org.members": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.hostedAssetBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.hostedFileBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.moduleStorageBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "removeFeatures": {
-                    "items": {
-                      "enum": [
-                        "userPages",
-                        "userPages.customDomain",
-                        "marketplace.premiumIncluded",
-                        "business"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  }
+            "additionalProperties": false,
+            "properties": {
+              "addFeatures": {
+                "items": {
+                  "enum": [
+                    "userPages",
+                    "userPages.customDomain",
+                    "marketplace.premiumIncluded",
+                    "business"
+                  ],
+                  "type": "string"
                 },
-                "required": [
-                  "addFeatures",
-                  "removeFeatures",
-                  "limits"
-                ],
-                "type": "object"
+                "type": "array"
               },
-              {
+              "limits": {
                 "properties": {
-                  "until": {
-                    "format": "date-time",
+                  "analytics.retentionDays": {
+                    "minimum": 0,
                     "type": [
-                      "string",
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "org.managedEngines": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "org.members": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.hostedAssetBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.hostedFileBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.moduleStorageBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
                       "null"
                     ]
                   }
                 },
-                "required": [
-                  "until"
-                ],
                 "type": "object"
+              },
+              "removeFeatures": {
+                "items": {
+                  "enum": [
+                    "userPages",
+                    "userPages.customDomain",
+                    "marketplace.premiumIncluded",
+                    "business"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
               }
-            ]
+            },
+            "required": [
+              "addFeatures",
+              "removeFeatures",
+              "limits"
+            ],
+            "type": "object"
           },
           {
-            "type": "null"
+            "properties": {
+              "until": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "until"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -975,6 +968,7 @@
                 },
                 "plan": {
                   "enum": [
+                    "basic",
                     "starter",
                     "pro",
                     null
@@ -988,7 +982,8 @@
                   "enum": [
                     "subscription",
                     "marketplace",
-                    "sponsorship"
+                    "sponsorship",
+                    "awake_pack"
                   ],
                   "type": "string"
                 },
@@ -1030,6 +1025,7 @@
         "properties": {
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1058,6 +1054,7 @@
                 },
                 "plan": {
                   "enum": [
+                    "basic",
                     "starter",
                     "pro"
                   ],
@@ -1112,6 +1109,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1678,10 +1676,18 @@
             "type": "string"
           },
           "overrides": {
-            "$ref": "#/components/schemas/BillingAdminOverrides"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingAdminOverrides"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1886,6 +1892,18 @@
         ],
         "type": "object"
       },
+      "BillingAwakePackCheckoutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "packs": {
+            "default": 1,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "BillingCheckout": {
         "properties": {
           "accountId": {
@@ -1938,6 +1956,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2130,7 +2149,14 @@
             "type": "string"
           },
           "scheduled": {
-            "$ref": "#/components/schemas/BillingScheduledPlanChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingScheduledPlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2206,7 +2232,14 @@
       "BillingPlanChangeState": {
         "properties": {
           "scheduled": {
-            "$ref": "#/components/schemas/BillingScheduledPlanChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingScheduledPlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2234,6 +2267,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2274,6 +2308,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2313,7 +2348,10 @@
           "not_subscribed",
           "plan_change_blocked",
           "already_on_plan",
-          "payment_declined"
+          "payment_declined",
+          "pack_tier_not_metered",
+          "pack_subscription_inactive",
+          "twitch_user_in_use"
         ],
         "type": "string"
       },
@@ -2369,6 +2407,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2380,10 +2419,7 @@
           "interval",
           "at"
         ],
-        "type": [
-          "object",
-          "null"
-        ]
+        "type": "object"
       },
       "BillingSponsorship": {
         "properties": {
@@ -2591,6 +2627,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2632,6 +2669,103 @@
           "origin",
           "trialStartedAt",
           "nextBillingAt"
+        ],
+        "type": "object"
+      },
+      "BillingTwitchLinkBody": {
+        "properties": {
+          "twitchUserId": {
+            "description": "The Twitch user id the sign-in verified, from Twitch's own answer and never from a form. The caller has just obtained the user's consent to read their subscriptions.",
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "twitchUserId"
+        ],
+        "type": "object"
+      },
+      "BillingTwitchWaiver": {
+        "properties": {
+          "enabled": {
+            "description": "Whether this deployment waives anything at all.",
+            "type": "boolean"
+          },
+          "lastDecision": {
+            "properties": {
+              "decidedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "waived",
+                  "waived_twitch_unreachable",
+                  "billed_not_subscribed",
+                  "billed_unlinked",
+                  "billed_needs_reconnect",
+                  "billed_twitch_unreachable",
+                  "billed_too_late",
+                  "billed_ineligible"
+                ],
+                "type": "string"
+              },
+              "periodStart": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "reason",
+              "periodStart",
+              "decidedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "link": {
+            "properties": {
+              "grantState": {
+                "enum": [
+                  "granted",
+                  "needs_reconnect"
+                ],
+                "type": "string"
+              },
+              "linkedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "twitchUserId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "twitchUserId",
+              "grantState",
+              "linkedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "planWaivable": {
+            "description": "Whether the organization is on the plan the waiver applies to.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "planWaivable",
+          "link",
+          "lastDecision"
         ],
         "type": "object"
       },
@@ -4728,6 +4862,7 @@
             "required": true,
             "schema": {
               "enum": [
+                "basic",
                 "starter",
                 "pro"
               ],
@@ -5472,6 +5607,145 @@
           }
         ],
         "summary": "Provider subscriptions no organization follows, oldest first"
+      }
+    },
+    "/v1/billing/accounts/{id}/awake-pack-checkouts": {
+      "post": {
+        "description": "Charges `packs` (default 1) of the 50-hour pack, a one-time payment. Allowed only for an account on the metered Basic plan whose subscription is active: 409 `pack_tier_not_metered` on another plan, 409 `pack_subscription_inactive` while it is not paying. Requests with one Idempotency-Key get one answer. Once the payment is confirmed the hours are credited until the end of the billing period; `GET /v1/billing/checkouts/{id}` follows it.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAwakePackCheckoutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                }
+              }
+            },
+            "description": "The checkout"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: something the request names is not valid"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a checkout for awake-hours packs"
       }
     },
     "/v1/billing/accounts/{id}/checkouts": {
@@ -6360,6 +6634,234 @@
           }
         ],
         "summary": "Open the provider's customer portal"
+      }
+    },
+    "/v1/billing/accounts/{id}/twitch-link": {
+      "delete": {
+        "description": "Unlinking an organization with no link is success. Past decisions are kept.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the Twitch account bound to the organization's waiver"
+      },
+      "put": {
+        "description": "Idempotent: linking the same Twitch user again changes nothing, and linking another user replaces the first. Linking marks the consent as granted. 409 `twitch_user_in_use` when another organization holds that Twitch user.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingTwitchLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bind a verified Twitch account to the organization's waiver"
+      }
+    },
+    "/v1/billing/accounts/{id}/twitch-waiver": {
+      "get": {
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where the organization stands with the Twitch-subscriber waiver"
       }
     },
     "/v1/billing/accounts/{ownerType}/{ownerId}/ensure-miss": {

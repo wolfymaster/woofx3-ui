@@ -179,7 +179,7 @@ beforeEach(() => {
   engineHosting = "managed";
   subscription = null;
   search = "";
-  actionAnswers = { "prices:list": PRICES_READY };
+  actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
   askedActions = [];
 });
 
@@ -343,6 +343,40 @@ describe("Plan changes", () => {
     dueNowCents: 0,
     next: { amountCents: 7_500, at: Date.parse("2026-12-15T00:00:00Z") },
   };
+
+  describe("Twitch waiver card", () => {
+    test("is hidden where the plane waives nothing", async () => {
+      subscription = paying("starter", "month");
+      const renderer = await render("owner", <PlansPage />);
+      expect(byTestId(renderer, "card-twitch-waiver").length).toBe(0);
+    });
+
+    test("invites an owner with no Twitch connected to connect it", async () => {
+      subscription = paying("starter", "month");
+      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: false, checkedAt: null };
+      const renderer = await render("owner", <PlansPage />);
+      expect(byTestId(renderer, "card-twitch-waiver").length).toBe(1);
+      expect(textOf(byTestId(renderer, "button-connect-twitch-waiver")[0])).toBe("Connect Twitch");
+      expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(0);
+    });
+
+    test("tells an owner whose renewal was free, and offers to disconnect", async () => {
+      subscription = paying("starter", "month");
+      actionAnswers["billingWaiver:read"] = { status: "waived", planWaivable: true, checkedAt: 1 };
+      const renderer = await render("owner", <PlansPage />);
+      expect(text(renderer, "text-twitch-waiver")[0]).toContain("free");
+      expect(byTestId(renderer, "button-connect-twitch-waiver").length).toBe(0);
+      expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(1);
+    });
+
+    test("shows what went wrong when Twitch sends the person back with an error", async () => {
+      subscription = paying("starter", "month");
+      search = "twitch_waiver=error&error=twitch_in_use";
+      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
+      const renderer = await render("owner", <PlansPage />);
+      expect(text(renderer, "text-twitch-waiver-error")[0]).toContain("already covers another organization");
+    });
+  });
 
   test("marks the plan and interval the organization pays for, and no other", async () => {
     subscription = paying("pro", "month");
@@ -565,6 +599,7 @@ describe("Engine dashboard", () => {
       fileLimitBytes: null,
     };
     actionAnswers["moduleStorage:usage"] = { usedBytes: 1_000_000, limitBytes: 10_000_000, over: false };
+    actionAnswers["awakeHours:read"] ??= null;
     const renderer = await render(
       role,
       <Route path="/account/engines/:instanceId">
@@ -589,6 +624,27 @@ describe("Engine dashboard", () => {
       expect(byTestId(renderer, id).length).toBe(1);
     }
     expect(byTestId(renderer, "button-rename-engine-instance-1").length).toBe(1);
+  });
+
+  test("a sleeping-tier engine shows its power state and offers the change that fits it", async () => {
+    const meter = {
+      periodEnd: "2026-12-31T00:00:00.000Z",
+      usedSeconds: 0,
+      totalSeconds: 3600,
+      packSeconds: 0,
+      remainingSeconds: 3600,
+      warning: "none",
+    };
+    actionAnswers["awakeHours:read"] = { meter, powerState: "asleep" };
+    const asleep = await renderDetail("owner");
+    expect(text(asleep, "text-power-state")).toEqual(["asleep"]);
+    expect(byTestId(asleep, "button-wake-engine").length).toBe(1);
+    expect(byTestId(asleep, "button-sleep-engine").length).toBe(0);
+
+    actionAnswers["awakeHours:read"] = { meter, powerState: "waking" };
+    const waking = await renderDetail("owner");
+    expect(text(waking, "text-power-state")).toEqual(["waking up"]);
+    expect(byTestId(waking, "button-wake-engine").length + byTestId(waking, "button-sleep-engine").length).toBe(0);
   });
 
   test("an admin cannot rename the engine", async () => {

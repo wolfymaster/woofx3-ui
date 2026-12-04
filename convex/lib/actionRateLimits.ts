@@ -12,6 +12,7 @@ import { components } from "../_generated/api";
 export const ACTION_LIMITS = {
   billingPromoPreview: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
   billingCheckoutStart: { kind: "token bucket", rate: 20, period: HOUR, capacity: 5 },
+  twitchWaiverStart: { kind: "token bucket", rate: 20, period: HOUR, capacity: 5 },
   sponsorshipStart: { kind: "token bucket", rate: 20, period: HOUR, capacity: 5 },
   inviteLookup: { kind: "token bucket", rate: 120, period: HOUR, capacity: 20 },
   emailVerificationSend: { kind: "token bucket", rate: 6, period: HOUR, capacity: 3 },

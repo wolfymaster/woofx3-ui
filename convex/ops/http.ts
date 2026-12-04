@@ -3,6 +3,7 @@ import { httpAction } from "../_generated/server";
 import { authenticateOps } from "../lib/ops/auth";
 import { callerMayUse, nextSecretEnv, OPS_CALLERS } from "../lib/ops/callers";
 import {
+  awakeHoursRequestSchema,
   billingProjectionRequestSchema,
   featureFlagKeyRequestSchema,
   featureFlagRequestSchema,
@@ -118,6 +119,34 @@ export const opsHandler = httpAction(async (ctx, request) => {
       });
       return engine === null ? error(404, "not_found", "No such engine") : ok(engine);
     }
+    case "engines.twitchLinks": {
+      const twitch = await ctx.runQuery(internal.ops.reads.engineTwitchLinks, { engineId: route.engineId });
+      if (twitch === null) {
+        return error(404, "not_found", "No such engine");
+      }
+      await ctx.runMutation(internal.ops.audit.recordRead, {
+        caller: auth.caller.name,
+        actor: auth.actor,
+        action: "engines.twitchLinks",
+        target: route.engineId,
+        reason: auth.reason,
+      });
+      return ok(twitch);
+    }
+    case "engines.awakeHours": {
+      const hours = await ctx.runQuery(internal.ops.reads.engineAwakeHours, { engineId: route.engineId });
+      if (hours === null) {
+        return error(404, "not_found", "No managed engine with this id");
+      }
+      await ctx.runMutation(internal.ops.audit.recordRead, {
+        caller: auth.caller.name,
+        actor: auth.actor,
+        action: "engines.awakeHours",
+        target: route.engineId,
+        reason: auth.reason,
+      });
+      return ok(hours);
+    }
     case "instances.health": {
       const health = await ctx.runQuery(internal.ops.reads.instanceHealth, { instanceId: route.instanceId });
       return health === null ? error(404, "not_found", "No such instance") : ok(health);
@@ -143,6 +172,22 @@ export const opsHandler = httpAction(async (ctx, request) => {
       const outcome = await ctx.runMutation(internal.ops.storageLimits.set, {
         instanceId: route.instanceId,
         limits: parsed.value,
+        caller: auth.caller.name,
+        actor: auth.actor,
+        reason: auth.reason ?? "",
+      });
+      return outcome.ok ? ok(outcome.result) : error(outcome.status, outcome.code, outcome.message);
+    }
+    case "instances.setAwakeHours": {
+      const body = await request.json().catch(() => null);
+      const parsed = parseRequestBody(awakeHoursRequestSchema, body);
+      if (!parsed.ok) {
+        return error(400, "invalid_awake_hours", parsed.message);
+      }
+      // authenticateOps required a reason for this write.
+      const outcome = await ctx.runMutation(internal.ops.awakeHours.set, {
+        instanceId: route.instanceId,
+        hours: parsed.value.hours,
         caller: auth.caller.name,
         actor: auth.actor,
         reason: auth.reason ?? "",

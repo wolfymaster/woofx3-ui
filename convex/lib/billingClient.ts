@@ -2,6 +2,7 @@ import { z } from "zod";
 import spec from "./billing/openapi.billing.json";
 import type { components, paths } from "./billing/schema.generated";
 import { parseHttpsUrl } from "./httpsUrl";
+import { type TwitchWaiver, WAIVER_OUTCOMES } from "./twitchWaiver";
 
 /**
  * Typed facade over the management plane's billing API. Convex asks the plane
@@ -244,6 +245,22 @@ const ensureMissSchema: z.ZodType<Pick<Schemas["BillingEnsureMiss"], "attempts">
   attempts: z.number(),
 });
 const invoicesSchema = z.object({ invoices: z.array(invoiceWireSchema) });
+const twitchWaiverWireSchema = z.object({
+  enabled: z.boolean(),
+  planWaivable: z.boolean(),
+  link: z
+    .object({ grantState: z.enum(["granted", "needs_reconnect"]), linkedAt: z.string() })
+    .passthrough()
+    .nullable(),
+  lastDecision: z
+    .object({
+      outcome: z.enum(WAIVER_OUTCOMES),
+      periodStart: z.string(),
+      decidedAt: z.string(),
+    })
+    .passthrough()
+    .nullable(),
+});
 const checkoutViewSchema: z.ZodType<CheckoutView> = z.object({
   id: z.string(),
   accountId: z.string(),
@@ -286,6 +303,12 @@ export interface MarketplaceCheckoutRequest {
   idempotencyKey: string;
 }
 
+export interface AwakePackCheckoutRequest {
+  accountId: string;
+  /** A fresh key per click: the plane replays a stored answer for a key, so a reused key would hand back a paid checkout. */
+  idempotencyKey: string;
+}
+
 export interface SponsorshipCheckoutRequest {
   /** The Convex user the sponsorship belongs to: always the signed-in viewer. */
   userId: string;
@@ -322,8 +345,17 @@ export interface BillingClient {
   ): Promise<BillingResult<PlanChangeOutcome>>;
   /** The move booked for the period's end, or null. */
   scheduledPlanChange(accountId: string): Promise<BillingResult<ScheduledPlanChange | null>>;
+  /** Where the org stands with the Twitch-subscriber waiver of the Basic plan. */
+  twitchWaiver(accountId: string): Promise<BillingResult<TwitchWaiver>>;
+  /** Binds the Twitch user a sign-in verified, after the owner consented; one Twitch user backs one org. */
+  linkTwitch(accountId: string, twitchUserId: string): Promise<BillingResult<TwitchWaiver>>;
+  unlinkTwitch(accountId: string): Promise<BillingResult<TwitchWaiver>>;
   /** `null` when no active code by that name exists. */
   lookupPromotionCode(code: string): Promise<BillingResult<AppliedDiscount | null>>;
+  /** One 50-hour pack for the org's metered engines; refused on any other plan or while the subscription is not paying. */
+  startAwakePackCheckout(
+    request: AwakePackCheckoutRequest
+  ): Promise<BillingResult<{ url: string; checkoutId: string }>>;
   /** `accountId` is the org the caller acts for; another org's checkout answers `checkout_not_found`. */
   checkoutState(checkoutId: string, accountId: string): Promise<BillingResult<CheckoutView>>;
   /** What each plan sells for now; the plane is the only source of prices. */
@@ -348,6 +380,9 @@ export interface BillingClient {
   /** `userId` is the viewer; another person's checkout answers `checkout_not_found`. */
   sponsorshipCheckoutState(checkoutId: string, userId: string): Promise<BillingResult<SponsorshipCheckoutView>>;
 }
+
+const twitchWaiverPath = (accountId: string) => `/v1/billing/accounts/${encodeURIComponent(accountId)}/twitch-waiver`;
+const twitchLinkPath = (accountId: string) => `/v1/billing/accounts/${encodeURIComponent(accountId)}/twitch-link`;
 
 /** One `ensure` per org ever means one key per org. */
 export function ensureIdempotencyKey(accountId: string): string {
@@ -480,7 +515,7 @@ function errorFrom(text: string, status: number): BillingError {
 
 interface Call {
   owner: RouteOwner;
-  method: "GET" | "POST" | "PATCH";
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   path: string;
   body?: unknown;
   idempotencyKey?: string;
@@ -539,6 +574,19 @@ export class HttpBillingClient implements BillingClient {
         path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/marketplace-checkouts`,
         idempotencyKey: request.idempotencyKey,
         body: { intentId: request.intentId } satisfies Schemas["BillingMarketplaceCheckoutBody"],
+      },
+      checkoutOpenedSchema
+    );
+  }
+
+  startAwakePackCheckout(request: AwakePackCheckoutRequest) {
+    return this.sendForUrl(
+      {
+        owner: "org",
+        method: "POST",
+        path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/awake-pack-checkouts`,
+        idempotencyKey: request.idempotencyKey,
+        body: { packs: 1 } satisfies Schemas["BillingAwakePackCheckoutBody"],
       },
       checkoutOpenedSchema
     );
@@ -617,6 +665,44 @@ export class HttpBillingClient implements BillingClient {
     }
     const { scheduled } = result.value;
     return billingOk(scheduled === null ? null : { ...scheduled, at: Date.parse(scheduled.at) });
+  }
+
+  twitchWaiver(accountId: string) {
+    return this.sendTwitchWaiver({ owner: "org", method: "GET", path: twitchWaiverPath(accountId) });
+  }
+
+  linkTwitch(accountId: string, twitchUserId: string) {
+    return this.sendTwitchWaiver({
+      owner: "org",
+      method: "PUT",
+      path: twitchLinkPath(accountId),
+      body: { twitchUserId } satisfies Schemas["BillingTwitchLinkBody"],
+    });
+  }
+
+  unlinkTwitch(accountId: string) {
+    return this.sendTwitchWaiver({ owner: "org", method: "DELETE", path: twitchLinkPath(accountId) });
+  }
+
+  private async sendTwitchWaiver(call: Call): Promise<BillingResult<TwitchWaiver>> {
+    const result = await this.send(call, twitchWaiverWireSchema);
+    if (!result.ok) {
+      return result;
+    }
+    const { enabled, planWaivable, link, lastDecision } = result.value;
+    return billingOk({
+      enabled,
+      planWaivable,
+      link: link === null ? null : { grantState: link.grantState, linkedAt: Date.parse(link.linkedAt) },
+      lastDecision:
+        lastDecision === null
+          ? null
+          : {
+              outcome: lastDecision.outcome,
+              periodStart: Date.parse(lastDecision.periodStart),
+              decidedAt: Date.parse(lastDecision.decidedAt),
+            },
+    });
   }
 
   async lookupPromotionCode(code: string) {
