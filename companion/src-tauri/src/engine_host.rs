@@ -235,8 +235,11 @@ impl EngineSidecar {
     }
 
     fn debug_input(&self) -> EngineDebugInput {
+        // The guard must be gone before `session` takes the same lock; left
+        // in the struct literal it would live to the end of the function.
+        let status = lock(&self.views).status.borrow().clone();
         EngineDebugInput {
-            status: lock(&self.views).status.borrow().clone(),
+            status,
             session: self.session(),
             layout: self.launcher.layout.clone(),
         }
@@ -469,6 +472,23 @@ mod tests {
         assert!(engine.must_stop_before_exit());
         engine.stop().await;
         assert!(!engine.must_stop_before_exit());
+    }
+
+    #[tokio::test]
+    async fn test_local_engine_debug_input_does_not_deadlock() {
+        let engine = unstartable();
+        let input = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            tokio::task::spawn_blocking(move || {
+                let input = engine.debug_input();
+                (engine, input)
+            }),
+        )
+        .await
+        .expect("debug_input returned instead of waiting on its own lock")
+        .expect("the blocking task did not panic");
+        assert!(input.1.is_some());
+        input.0.stop().await;
     }
 
     #[tokio::test]
