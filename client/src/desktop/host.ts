@@ -38,6 +38,11 @@ export type {
   ShoutoutEntry,
   ShoutoutEntryId,
   ShoutoutQueueView,
+  StartupProgress,
+  StartupStage,
+  StartupStep,
+  StartupTrouble,
+  StepState,
   TestResult,
   WindowState,
 } from "@/desktop/generated/window";
