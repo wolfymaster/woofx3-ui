@@ -13,8 +13,9 @@ use super::{
     FinishAppLinkArgs, HostModeView, IntegrationsView, LinkedInstance, LocalEngineSession,
     ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RelayView,
     RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs,
-    TestEndpointArgs, TestResult, UseDiscoveredArgs, WindowState, COMMAND_NAMES,
-    INTEGRATIONS_EVENT, SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
+    StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState, TestEndpointArgs,
+    TestResult, UseDiscoveredArgs, WindowState, COMMAND_NAMES, INTEGRATIONS_EVENT,
+    SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
 };
 use crate::host::{
     HostModeKind, ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntry, ShoutoutEntryId,
@@ -87,6 +88,11 @@ pub fn window_bindings() -> String {
         declaration::<ModuleView>(&cfg),
         declaration::<IntegrationsView>(&cfg),
         declaration::<TestResult>(&cfg),
+        declaration::<StartupStage>(&cfg),
+        declaration::<StepState>(&cfg),
+        declaration::<StartupStep>(&cfg),
+        declaration::<StartupTrouble>(&cfg),
+        declaration::<StartupProgress>(&cfg),
         declaration::<LocalEngineSession>(&cfg),
         declaration::<ShoutoutEntryId>(&cfg),
         declaration::<ShoutoutChannel>(&cfg),

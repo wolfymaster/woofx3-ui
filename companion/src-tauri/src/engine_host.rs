@@ -222,7 +222,7 @@ impl EngineSidecar {
         let views = lock(&self.views);
         let engine = views.status.borrow();
         let session = views.session.borrow();
-        LocalEngineSession::from_engine(&engine.phase, &session, || self.launcher.layout.api_url())
+        LocalEngineSession::from_engine(&engine, &session, || self.launcher.layout.api_url())
     }
 
     async fn stop(&self) {
