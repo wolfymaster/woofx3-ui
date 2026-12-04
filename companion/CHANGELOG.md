@@ -1,5 +1,14 @@
 # woofx3 desktop changelog
 
+## [0.35.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.34.0...woofx3-v0.35.0) (2026-12-04)
+
+### Features
+
+* **desktop:** add the debug_snapshot host command ([b465614](https://github.com/wolfymaster/woofx3-ui/commit/b4656143516a80b6916ea9224921d019453a84a2))
+* **desktop:** collect a debug snapshot of the engine, its readiness and its logs ([df41f4f](https://github.com/wolfymaster/woofx3-ui/commit/df41f4fec2e4a8c49ea6adb040c59e514e488d0d))
+* **desktop:** open a developer overlay with Escape pressed seven times ([6d55190](https://github.com/wolfymaster/woofx3-ui/commit/6d55190dc3a03f2cdf65a7afa6c6dff19510d3a5))
+* **desktop:** put the starting screen on the sign-in background ([97d44cb](https://github.com/wolfymaster/woofx3-ui/commit/97d44cbf30b46f1aab5b17bf4a85dd5bdb77f85c))
+
 ## [0.34.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.33.0...woofx3-v0.34.0) (2026-12-04)
 
 ### Features
