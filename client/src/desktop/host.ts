@@ -44,6 +44,7 @@ export type {
   StartupTrouble,
   StepState,
   TestResult,
+  UpdateActivity,
   WindowState,
 } from "@/desktop/generated/window";
 

@@ -131,6 +131,42 @@ pub struct WindowState {
     #[serde(flatten)]
     pub state: CompanionState,
     pub update: Option<ReadyUpdate>,
+    pub activity: UpdateActivity,
+}
+
+/// What the updater is doing right now, apart from the update it holds ready.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum UpdateActivity {
+    Idle,
+    /// A newer release is being downloaded in the background. `percent` is
+    /// absent until the download says how large it is.
+    Downloading {
+        version: String,
+        percent: Option<u8>,
+    },
+    /// The app is stopping its engine and handing over to the installer, which
+    /// closes the app and starts the new version.
+    Installing {
+        version: String,
+    },
+}
+
+impl UpdateActivity {
+    /// The download's state after `downloaded` of `total` bytes. Never reads
+    /// 100 before the download has ended, which is when the activity goes
+    /// back to idle.
+    pub fn downloading(version: &str, downloaded: u64, total: Option<u64>) -> Self {
+        let percent = total.filter(|total| *total > 0).map(|total| {
+            let whole = downloaded.min(total).saturating_mul(100) / total;
+            u8::try_from(whole.min(99)).unwrap_or(99)
+        });
+        UpdateActivity::Downloading {
+            version: version.to_string(),
+            percent,
+        }
+    }
 }
 
 /// A newer release, downloaded and verified, that installs on Restart to
@@ -500,6 +536,22 @@ mod tests {
         );
         assert!(printed.contains("id"));
         assert!(!printed.contains("\"secret\""));
+    }
+
+    #[test]
+    fn test_update_activity_downloading_reports_whole_percent_below_100() {
+        let percent =
+            |downloaded, total| match UpdateActivity::downloading("1.2.3", downloaded, total) {
+                UpdateActivity::Downloading { percent, .. } => percent,
+                other => panic!("not downloading: {other:?}"),
+            };
+        assert_eq!(percent(0, Some(200)), Some(0));
+        assert_eq!(percent(50, Some(200)), Some(25));
+        assert_eq!(percent(199, Some(200)), Some(99));
+        assert_eq!(percent(200, Some(200)), Some(99));
+        assert_eq!(percent(500, Some(200)), Some(99));
+        assert_eq!(percent(10, None), None);
+        assert_eq!(percent(10, Some(0)), None);
     }
 
     #[test]

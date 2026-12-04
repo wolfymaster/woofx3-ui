@@ -15,10 +15,15 @@ export type CompanionState = { "kind": "starting" } | { "kind": "offline" } | { 
 export type ReadyUpdate = { productName: string, version: string, };
 
 /**
+ * What the updater is doing right now, apart from the update it holds ready.
+ */
+export type UpdateActivity = { "kind": "idle" } | { "kind": "downloading", version: string, percent: number | null, } | { "kind": "installing", version: string, };
+
+/**
  * Where the link stands, plus the update waiting to be installed, if any.
  * The link state's fields sit at the top level next to `update`.
  */
-export type WindowState = { update: ReadyUpdate | null, } & ({ "kind": "starting" } | { "kind": "offline" } | { "kind": "unpaired" } | { "kind": "paired", instanceName: string, cloudConnected: boolean, } | { "kind": "error", message: string, });
+export type WindowState = { update: ReadyUpdate | null, activity: UpdateActivity, } & ({ "kind": "starting" } | { "kind": "offline" } | { "kind": "unpaired" } | { "kind": "paired", instanceName: string, cloudConnected: boolean, } | { "kind": "error", message: string, });
 
 export type Availability = { "kind": "off" } | { "kind": "loading" } | { "kind": "ready" } | { "kind": "unavailable" } | { "kind": "failed", message: string, };
 

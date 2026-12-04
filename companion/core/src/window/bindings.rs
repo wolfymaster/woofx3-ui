@@ -14,7 +14,7 @@ use super::{
     ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RelayView,
     RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs,
     StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState, TestEndpointArgs,
-    TestResult, UseDiscoveredArgs, WindowState, COMMAND_NAMES, INTEGRATIONS_EVENT,
+    TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, COMMAND_NAMES, INTEGRATIONS_EVENT,
     SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
 };
 use crate::host::{
@@ -78,6 +78,7 @@ pub fn window_bindings() -> String {
     let declarations = [
         declaration::<CompanionState>(&cfg),
         declaration::<ReadyUpdate>(&cfg),
+        declaration::<UpdateActivity>(&cfg),
         declaration::<WindowState>(&cfg),
         declaration::<Availability>(&cfg),
         declaration::<RelayView>(&cfg),

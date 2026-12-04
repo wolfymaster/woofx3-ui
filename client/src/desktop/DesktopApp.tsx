@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { type HostModeView, hostMode } from "./host";
 import { ModeChooser } from "./ModeChooser";
+import { UpdateInstalling } from "./UpdateInstalling";
 
 // Each mode is its own chunk, so local mode never loads the hosted app or
 // creates its Convex client, and the hosted app never loads the direct
@@ -51,5 +52,10 @@ export default function DesktopApp() {
   if (!mode.view.chosen) {
     return <ModeChooser />;
   }
-  return <Suspense fallback={LOADING}>{mode.view.mode === "local" ? <LocalApp /> : <HostedApp />}</Suspense>;
+  return (
+    <>
+      <Suspense fallback={LOADING}>{mode.view.mode === "local" ? <LocalApp /> : <HostedApp />}</Suspense>
+      <UpdateInstalling />
+    </>
+  );
 }
