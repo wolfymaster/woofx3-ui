@@ -5,6 +5,20 @@
  */
 export type FieldOption = { value: string; label: string; group?: string };
 
+/**
+ * The options a manifest pins on a field followed by the ones a worker lists. A pinned option stays when
+ * the worker lists the same value, so the field never loses a choice the manifest promised, and it is offered
+ * before the worker answers or when it cannot.
+ */
+export function withPinnedOptions(
+  pinned: readonly FieldOption[] | undefined,
+  listed: readonly FieldOption[]
+): FieldOption[] {
+  const fixed = pinned ?? [];
+  const taken = new Set(fixed.map((option) => option.value));
+  return [...fixed, ...listed.filter((option) => !taken.has(option.value))];
+}
+
 export interface FieldOptionGroup {
   /** Null for options the worker listed without a group. */
   heading: string | null;
