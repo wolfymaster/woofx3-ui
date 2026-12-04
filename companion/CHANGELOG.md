@@ -1,5 +1,21 @@
 # woofx3 desktop changelog
 
+## [0.32.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.31.0...woofx3-v0.32.0) (2026-12-04)
+
+### Features
+
+* **awake-hours:** show the engine's power state with wake and sleep buttons ([07bb8c6](https://github.com/wolfymaster/woofx3-ui/commit/07bb8c68a50047c791a48b47d2d5351ecba22956))
+* **billing:** add the Basic plan tier ([0272734](https://github.com/wolfymaster/woofx3-ui/commit/02727349ed16d9ed5cef380a9ff622782ee9ced1))
+* **billing:** buy a 50-hour pack from the awake-hours card ([2669bbe](https://github.com/wolfymaster/woofx3-ui/commit/2669bbe79cd866d789dd2128c8e095ef8dbdf1d1))
+* **billing:** connect Twitch to waive the Basic plan for subscribers ([c77c40c](https://github.com/wolfymaster/woofx3-ui/commit/c77c40cc659295809cf5613b9bca7dea0fc0b812))
+* **events:** label feed rows by platform, else module name ([511fcf9](https://github.com/wolfymaster/woofx3-ui/commit/511fcf9664d62ad261ef83b4229ccbac109ee48a))
+* **marketplace:** browse and acquire by the engine's release ([1f521a9](https://github.com/wolfymaster/woofx3-ui/commit/1f521a9d3fb06d2a7dfe90e5338483b17ddb2baa))
+* **sleeping:** awake-hours meter on the engine page for Basic accounts ([a81d8a3](https://github.com/wolfymaster/woofx3-ui/commit/a81d8a3e94dc6c1387af14f760e1717617cf2c86))
+
+### Bug Fixes
+
+* **events:** type frame origin fields locally so CI types need not match ([5a7c52a](https://github.com/wolfymaster/woofx3-ui/commit/5a7c52ab110599b7c336c2241420e13c8df705ef))
+
 ## [0.31.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.30.0...woofx3-v0.31.0) (2026-12-03)
 
 ### Features
