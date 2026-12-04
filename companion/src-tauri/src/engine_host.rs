@@ -39,7 +39,7 @@ use woofx3_companion_core::host::{
 };
 
 use crate::lock;
-use woofx3_companion_core::window::{LocalEngineSession, SHOUTOUT_QUEUE_EVENT};
+use woofx3_companion_core::window::{EngineDebugInput, LocalEngineSession, SHOUTOUT_QUEUE_EVENT};
 
 /// The answer to a local-mode call on a host that runs no local engine.
 const NOT_LOCAL: &str = "This host runs no local engine.";
@@ -136,6 +136,15 @@ impl LocalEngine {
         }
     }
 
+    /// What the debug snapshot reads of the engine, or nothing when this
+    /// host runs none.
+    pub fn debug_input(&self) -> Option<EngineDebugInput> {
+        match self {
+            LocalEngine::Off => None,
+            LocalEngine::Supervised(sidecar) => Some(sidecar.debug_input()),
+        }
+    }
+
     /// Stops the engine, if there is one, and waits until it is gone.
     pub async fn stop(&self) {
         if let LocalEngine::Supervised(sidecar) = self {
@@ -223,6 +232,14 @@ impl EngineSidecar {
         let engine = views.status.borrow();
         let session = views.session.borrow();
         LocalEngineSession::from_engine(&engine, &session, || self.launcher.layout.api_url())
+    }
+
+    fn debug_input(&self) -> EngineDebugInput {
+        EngineDebugInput {
+            status: lock(&self.views).status.borrow().clone(),
+            session: self.session(),
+            layout: self.launcher.layout.clone(),
+        }
     }
 
     async fn stop(&self) {

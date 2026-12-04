@@ -249,6 +249,95 @@ export type OpenTwitchSignInArgs = { nonceHash: string, };
  */
 export type OpenExternalUrlArgs = { url: string, };
 
+export type DebugApp = { product: string, version: string, os: string, arch: string, mode: HostModeKind, 
+/**
+ * Whether the streamer chose the mode, or it is the build's default.
+ */
+modeChosen: boolean, };
+
+/**
+ * A service's status as the orchestrator reports it.
+ */
+export type DebugServiceStatus = "starting" | "healthy" | "unhealthy" | "stopped" | "skipped" | "completed";
+
+/**
+ * One service of the engine, as the orchestrator last reported it.
+ */
+export type DebugService = { name: string, status: DebugServiceStatus, };
+
+/**
+ * Where the engine stands, in the orchestrator's words.
+ */
+export type DebugPhase = "starting" | "migrating" | "ready" | "restarting" | "stopping" | "stopped";
+
+export type DebugEngine = { phase: DebugPhase, 
+/**
+ * Everything the host knows about the phase: the restart reason and
+ * delay, or why the engine stopped for good.
+ */
+detail: string | null, 
+/**
+ * Restarts since the last stable run.
+ */
+attempt: number | null, services: Array<DebugService>, 
+/**
+ * Set when the host could not kill the orchestrator's process tree, so
+ * services may still be running.
+ */
+killFailure: string | null, };
+
+/**
+ * What the engine's `/ready` answered.
+ */
+export type DebugReady = { ready: boolean, version: string | null, migrationsApplied: string | null, migrationsLatest: string | null, migrationsPending: number | null, dbProxy: boolean, barkloader: boolean, };
+
+export type DebugProbe = { "kind": "notLocal" } | { "kind": "answered", url: string, httpStatus: number, ready: DebugReady | null, body: string | null, } | { "kind": "failed", url: string, reason: string, };
+
+export type DebugPaths = { dataDir: string, logsDir: string, apiUrl: string, apiPort: number, };
+
+export type DebugSessionKind = "notLocal" | "starting" | "ready" | "failed" | "stopped";
+
+/**
+ * What the window's own session with the engine is, without its secret.
+ */
+export type DebugSession = { kind: DebugSessionKind, detail: string | null, };
+
+/**
+ * One record of a service's log.
+ */
+export type DebugLogLine = { time: string | null, 
+/**
+ * Lowercase, absent for a line that is not one of the engine's records.
+ */
+level: string | null, message: string, 
+/**
+ * The record's metadata as compact JSON.
+ */
+fields: string | null, };
+
+/**
+ * The tail of the newest log file of one service.
+ */
+export type DebugLogFile = { service: string, file: string, 
+/**
+ * Whether the file has lines before the ones shown.
+ */
+earlierOmitted: boolean, problem: string | null, lines: Array<DebugLogLine>, };
+
+export type DebugSnapshot = { 
+/**
+ * Epoch milliseconds when it was taken.
+ */
+takenAtMs: number, app: DebugApp, 
+/**
+ * Absent when this host runs no local engine.
+ */
+engine: DebugEngine | null, probe: DebugProbe, paths: DebugPaths | null, session: DebugSession, logs: Array<DebugLogFile>, 
+/**
+ * Why there are no logs, when the directory could not be listed.
+ */
+logsProblem: string | null, };
+
 export const STATE_EVENT = "companion://state";
 export const INTEGRATIONS_EVENT = "companion://integrations";
 export const SHOUTOUT_QUEUE_EVENT = "companion://shoutout-queue";
@@ -276,6 +365,7 @@ export const COMMANDS = {
   finish_app_link: "finish_app_link",
   open_twitch_sign_in: "open_twitch_sign_in",
   open_external_url: "open_external_url",
+  debug_snapshot: "debug_snapshot",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -303,6 +393,7 @@ export type CommandArgs = {
   finish_app_link: FinishAppLinkArgs;
   open_twitch_sign_in: OpenTwitchSignInArgs;
   open_external_url: OpenExternalUrlArgs;
+  debug_snapshot: null;
 };
 
 /** What each command resolves to. */
@@ -328,4 +419,5 @@ export type CommandResults = {
   finish_app_link: void;
   open_twitch_sign_in: void;
   open_external_url: void;
+  debug_snapshot: DebugSnapshot;
 };

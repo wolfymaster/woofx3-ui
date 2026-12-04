@@ -8,6 +8,8 @@
 mod bindings;
 mod command_args;
 mod command_names;
+mod debug;
+mod debug_collect;
 mod startup;
 #[cfg(test)]
 mod wire_tests;
@@ -23,6 +25,12 @@ pub use command_args::{
     OpenExternalUrlArgs, OpenTwitchSignInArgs, RemoveShoutoutArgs, ReorderShoutoutsArgs,
     SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs, UseDiscoveredArgs,
 };
+pub use debug::{
+    take_debug_snapshot, DebugApp, DebugEngine, DebugLogFile, DebugLogLine, DebugPaths, DebugPhase,
+    DebugProbe, DebugReady, DebugService, DebugServiceStatus, DebugSession, DebugSessionKind,
+    DebugSnapshot, EngineDebugInput,
+};
+pub use debug_collect::ReadyProbe;
 pub use startup::{StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState};
 
 /// The largest integer a JavaScript number holds exactly, 2^53 - 1

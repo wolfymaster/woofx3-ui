@@ -53,11 +53,12 @@ use update::Downloaded;
 use woofx3_companion_core::external_url::external_url;
 use woofx3_companion_core::twitch_sign_in::{convex_site_url, twitch_sign_in_url};
 use woofx3_companion_core::window::{
-    AppLinkStart, ChooseHostModeArgs, CompanionLinkStatus, CompanionState, ConfirmAddressArgs,
-    EnqueueShoutoutArgs, FinishAppLinkArgs, HostModeView, IntegrationsView, LocalEngineSession,
-    OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RemoveShoutoutArgs,
-    ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs,
-    TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, STATE_EVENT,
+    take_debug_snapshot, AppLinkStart, ChooseHostModeArgs, CompanionLinkStatus, CompanionState,
+    ConfirmAddressArgs, DebugApp, DebugSnapshot, EnqueueShoutoutArgs, FinishAppLinkArgs,
+    HostModeView, IntegrationsView, LocalEngineSession, OpenExternalUrlArgs, OpenTwitchSignInArgs,
+    ReadyProbe, ReadyUpdate, RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs,
+    SetSharePasswordArgs, TestEndpointArgs, TestResult, UpdateActivity, UseDiscoveredArgs,
+    WindowState, STATE_EVENT,
 };
 use woofx3_companion_core::AppIdentity;
 
@@ -72,6 +73,8 @@ pub struct Companion {
     version: String,
     cloud_link: CloudLink,
     engine: LocalEngine,
+    /// Asks the engine whether it is ready, for the debug snapshot.
+    ready_probe: ReadyProbe,
     /// The mode this run started in, and whether the streamer chose it.
     host: HostModeView,
     /// Where the mode is chosen; written once, by `choose_host_mode`.
@@ -338,6 +341,32 @@ async fn local_engine_session(
     Ok(companion.engine.session())
 }
 
+/// Everything the developer overlay shows about this run: the engine's
+/// phase, its `/ready` answer and the tails of its logs. Redacted for
+/// credentials, so it can be pasted into a bug report.
+#[tauri::command]
+async fn debug_snapshot(companion: State<'_, Arc<Companion>>) -> Result<DebugSnapshot, String> {
+    let app = DebugApp {
+        product: companion.identity.product_name().to_string(),
+        version: companion.version.clone(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        mode: companion.host.mode,
+        mode_chosen: companion.host.chosen,
+    };
+    let taken_at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|err| format!("the system clock is before 1970: {err}"))?
+        .as_millis() as u64;
+    Ok(take_debug_snapshot(
+        &companion.ready_probe,
+        app,
+        companion.engine.debug_input(),
+        taken_at_ms,
+    )
+    .await)
+}
+
 /// The local shoutout queue, in order, and why it is paused, if it is.
 /// Local mode only, like every shoutout command below.
 #[tauri::command]
@@ -584,6 +613,7 @@ pub fn run() {
                 credentials,
                 cloud_link: CloudLink::dormant(),
                 engine,
+                ready_probe: ReadyProbe::new()?,
                 host: HostModeView {
                     mode: HostModeKind::of(&host_config.mode),
                     chosen: host_config.chosen,
