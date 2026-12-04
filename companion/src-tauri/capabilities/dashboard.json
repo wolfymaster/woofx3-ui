@@ -26,6 +26,7 @@
     "allow-begin-app-link",
     "allow-finish-app-link",
     "allow-open-twitch-sign-in",
-    "allow-open-external-url"
+    "allow-open-external-url",
+    "allow-debug-snapshot"
   ]
 }
