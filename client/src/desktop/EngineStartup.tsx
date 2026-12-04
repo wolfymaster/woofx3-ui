@@ -36,11 +36,15 @@ function StepIcon({ state }: { state: StepState }) {
   }
 }
 
-/** What the desktop app shows while the engine it runs is not ready, and why if it is having trouble. */
+/**
+ * What the desktop app shows while the engine it runs is not ready, and why if it is having trouble.
+ * It sits on the sign-in screens' background (`auth-brand` pins the marketing palette and its glow), not on the
+ * person's chosen theme, which only applies once the dashboard is up.
+ */
 export function EngineStartup({ session }: { session: LocalEngineSession | undefined }) {
   const view = startupView(session, useWaited());
   return (
-    <div className="h-screen w-full flex items-center justify-center bg-background p-6">
+    <div className="auth-brand dark h-screen w-full flex items-center justify-center text-foreground p-6">
       <div className="text-center max-w-md space-y-4" data-testid="local-engine-startup">
         {view.busy && view.steps.length === 0 && (
           <Loader2 className="h-8 w-8 mx-auto animate-spin text-muted-foreground" />
