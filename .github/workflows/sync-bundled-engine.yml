@@ -84,5 +84,13 @@ jobs:
           # master has no required checks, so GitHub refuses auto-merge: wait for
           # every check on the pull request, which fails the run if one fails,
           # and merge only then.
+          # GitHub registers the pull request's checks a few seconds after it
+          # opens; `gh pr checks` exits 1 until then.
+          for _ in $(seq 1 12); do
+            if [ -n "$(gh pr checks "$BRANCH" --json name --jq '.[].name' 2>/dev/null)" ]; then
+              break
+            fi
+            sleep 10
+          done
           gh pr checks "$BRANCH" --watch --interval 30
           gh pr merge "$BRANCH" --merge
