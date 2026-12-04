@@ -1,23 +1,30 @@
 import { useEffect, useState } from "react";
 import { useLogger } from "@/lib/logger-context";
-import { appState, installUpdate, onAppStateChange, type ReadyUpdate } from "./host";
+import {
+  appState,
+  installUpdate,
+  onAppStateChange,
+  type ReadyUpdate,
+  type UpdateActivity,
+  type WindowState,
+} from "./host";
 
-/** Follows the update the host has downloaded and verified, if any. */
-export function useReadyUpdate(): ReadyUpdate | null {
+/** Follows one part of the host's app state, from the first read through every change after it. */
+function useAppStateSlice<T>(select: (state: WindowState) => T, initial: T): T {
   const logger = useLogger();
-  const [update, setUpdate] = useState<ReadyUpdate | null>(null);
+  const [value, setValue] = useState<T>(initial);
   useEffect(() => {
     let disposed = false;
     let eventSeen = false;
     // Subscribe before reading, so a change between the two is not lost.
     const unlisten = onAppStateChange((state) => {
       eventSeen = true;
-      setUpdate(state.update);
+      setValue(select(state));
     });
     appState().then(
       (state) => {
         if (!disposed && !eventSeen) {
-          setUpdate(state.update);
+          setValue(select(state));
         }
       },
       (err: unknown) => {
@@ -28,8 +35,22 @@ export function useReadyUpdate(): ReadyUpdate | null {
       disposed = true;
       void unlisten.then((stop) => stop());
     };
-  }, [logger]);
-  return update;
+  }, [logger, select]);
+  return value;
+}
+
+const selectUpdate = (state: WindowState): ReadyUpdate | null => state.update;
+const selectActivity = (state: WindowState): UpdateActivity => state.activity;
+const IDLE: UpdateActivity = { kind: "idle" };
+
+/** Follows the update the host has downloaded and verified, if any. */
+export function useReadyUpdate(): ReadyUpdate | null {
+  return useAppStateSlice(selectUpdate, null);
+}
+
+/** Follows what the updater is doing: downloading a release in the background, or handing over to the installer. */
+export function useUpdateActivity(): UpdateActivity {
+  return useAppStateSlice(selectActivity, IDLE);
 }
 
 /** Installs the ready update; a failed install leaves it ready and keeps the reason in `failure`. */
