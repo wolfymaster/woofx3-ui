@@ -6,6 +6,7 @@ import {
   parseFieldOptionsReply,
   selectedItemValue,
   selectItemValue,
+  withPinnedOptions,
 } from "./field-options";
 
 describe("parseFieldOptionsReply", () => {
@@ -124,5 +125,31 @@ describe("strict select item values", () => {
     expect(selectedItemValue("gone", groups)).toBe("");
     expect(selectedItemValue(undefined, groups)).toBe("");
     expect(optionValueOfItem("unknown", groups)).toBeUndefined();
+  });
+});
+
+describe("withPinnedOptions", () => {
+  const pinned = [
+    { value: "origin", label: "Where it was triggered" },
+    { value: "all", label: "Every platform" },
+  ];
+
+  test("offers the pinned options when the worker lists none", () => {
+    expect(withPinnedOptions(pinned, [])).toEqual(pinned);
+  });
+
+  test("lists the worker's options after the pinned ones", () => {
+    const listed = [{ value: "twitch", label: "Twitch" }];
+    expect(withPinnedOptions(pinned, listed).map((option) => option.value)).toEqual(["origin", "all", "twitch"]);
+  });
+
+  test("keeps one option for a value that is both pinned and listed", () => {
+    const merged = withPinnedOptions(pinned, [{ value: "all", label: "Everything" }]);
+    expect(merged).toEqual(pinned);
+  });
+
+  test("is the worker's list when nothing is pinned", () => {
+    const listed = [{ value: "twitch", label: "Twitch" }];
+    expect(withPinnedOptions(undefined, listed)).toEqual(listed);
   });
 });
