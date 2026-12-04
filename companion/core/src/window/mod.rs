@@ -8,12 +8,13 @@
 mod bindings;
 mod command_args;
 mod command_names;
+mod startup;
 #[cfg(test)]
 mod wire_tests;
 
 use serde::Serialize;
 
-use crate::host::{EnginePhase, HostModeKind, LocalSession, StopCause};
+use crate::host::{EnginePhase, EngineStatus, HostModeKind, LocalSession, StopCause};
 
 #[cfg(feature = "ts")]
 pub use bindings::{window_bindings, BINDINGS_FILE};
@@ -22,6 +23,7 @@ pub use command_args::{
     OpenExternalUrlArgs, OpenTwitchSignInArgs, RemoveShoutoutArgs, ReorderShoutoutsArgs,
     SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs, UseDiscoveredArgs,
 };
+pub use startup::{StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState};
 
 /// The largest integer a JavaScript number holds exactly, 2^53 - 1
 /// (`Number.MAX_SAFE_INTEGER`). The window's bindings type every integer
@@ -314,9 +316,8 @@ pub enum LocalEngineSession {
     /// Companion mode: this host runs no engine.
     NotLocal,
     /// The engine is starting, or this host is registering with it.
-    Starting,
-    /// The engine is migrating its database before its services start.
-    Migrating,
+    /// `progress` says which steps are done and whether it is having trouble.
+    Starting { progress: StartupProgress },
     #[serde(rename_all = "camelCase")]
     Ready {
         api_url: String,
@@ -335,12 +336,17 @@ impl LocalEngineSession {
     /// host's registration with it stands. The engine's own state comes
     /// first: registration waits for the engine and cannot say why.
     pub fn from_engine(
-        engine: &EnginePhase,
+        engine: &EngineStatus,
         session: &LocalSession,
         api_url: impl FnOnce() -> String,
     ) -> Self {
-        match engine {
-            EnginePhase::Migrating { .. } => return LocalEngineSession::Migrating,
+        let progress = || StartupProgress::from_engine(engine, session);
+        match &engine.phase {
+            EnginePhase::Migrating { .. } => {
+                return LocalEngineSession::Starting {
+                    progress: progress(),
+                }
+            }
             EnginePhase::Stopped(
                 StopCause::MigrationFailed { reason } | StopCause::ExitedOnItsOwn { reason },
             ) => {
@@ -355,7 +361,9 @@ impl LocalEngineSession {
             | EnginePhase::Stopped(StopCause::Requested) => {}
         }
         match session {
-            LocalSession::Starting => LocalEngineSession::Starting,
+            LocalSession::Starting => LocalEngineSession::Starting {
+                progress: progress(),
+            },
             LocalSession::Ready(credentials) => LocalEngineSession::Ready {
                 api_url: api_url(),
                 client_id: credentials.client_id.clone(),
@@ -373,8 +381,10 @@ impl std::fmt::Debug for LocalEngineSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LocalEngineSession::NotLocal => f.write_str("NotLocal"),
-            LocalEngineSession::Starting => f.write_str("Starting"),
-            LocalEngineSession::Migrating => f.write_str("Migrating"),
+            LocalEngineSession::Starting { progress } => f
+                .debug_struct("Starting")
+                .field("progress", progress)
+                .finish(),
             LocalEngineSession::Ready {
                 api_url, client_id, ..
             } => f
@@ -414,28 +424,28 @@ mod tests {
             (
                 EnginePhase::Migrating { attempt: 0 },
                 LocalSession::Starting,
-                LocalEngineSession::Migrating,
+                None,
             ),
             (
                 failed_migration.clone(),
                 LocalSession::Starting,
-                LocalEngineSession::Stopped {
+                Some(LocalEngineSession::Stopped {
                     reason: "the database migration failed".into(),
-                },
+                }),
             ),
             (
                 EnginePhase::Stopped(StopCause::ExitedOnItsOwn {
                     reason: "no services".into(),
                 }),
                 LocalSession::Starting,
-                LocalEngineSession::Stopped {
+                Some(LocalEngineSession::Stopped {
                     reason: "no services".into(),
-                },
+                }),
             ),
             (
                 EnginePhase::Starting { attempt: 1 },
                 LocalSession::Starting,
-                LocalEngineSession::Starting,
+                None,
             ),
             (
                 EnginePhase::Restarting {
@@ -444,29 +454,37 @@ mod tests {
                     reason: "crashed".into(),
                 },
                 LocalSession::Failed { reason: "r".into() },
-                LocalEngineSession::Failed { reason: "r".into() },
+                Some(LocalEngineSession::Failed { reason: "r".into() }),
             ),
             (
                 EnginePhase::Ready,
                 ready.clone(),
-                LocalEngineSession::Ready {
+                Some(LocalEngineSession::Ready {
                     api_url: api_url(),
                     client_id: "id".into(),
                     client_secret: "secret".into(),
-                },
+                }),
             ),
             (
                 EnginePhase::Stopped(StopCause::Requested),
                 LocalSession::Starting,
-                LocalEngineSession::Starting,
+                None,
             ),
         ];
-        for (engine, session, expected) in cases {
-            assert_eq!(
-                LocalEngineSession::from_engine(&engine, &session, api_url),
-                expected,
-                "{engine:?} {session:?}"
-            );
+        for (phase, session, expected) in cases {
+            let engine = EngineStatus {
+                phase,
+                services: Default::default(),
+                kill_failure: None,
+            };
+            let got = LocalEngineSession::from_engine(&engine, &session, api_url);
+            match expected {
+                Some(expected) => assert_eq!(got, expected, "{engine:?} {session:?}"),
+                None => assert!(
+                    matches!(got, LocalEngineSession::Starting { .. }),
+                    "{engine:?} {session:?} gave {got:?}"
+                ),
+            }
         }
     }
 

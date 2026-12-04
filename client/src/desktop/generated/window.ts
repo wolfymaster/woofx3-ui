@@ -87,11 +87,27 @@ relayAvailable: boolean, relay: RelayView, modules: Array<ModuleView>, };
 export type TestResult = { "kind": "ok", protocol: string | null, } | { "kind": "refused", reason: string, } | { "kind": "timedOut" };
 
 /**
+ * One step of the startup, in the order they happen.
+ */
+export type StartupStage = "data" | "features" | "dashboard";
+
+export type StepState = "waiting" | "working" | "done" | "problem";
+
+export type StartupStep = { stage: StartupStage, state: StepState, };
+
+/**
+ * Why startup is taking more than one go.
+ */
+export type StartupTrouble = { "kind": "retrying", attempt: number, detail: string | null, };
+
+export type StartupProgress = { steps: Array<StartupStep>, trouble: StartupTrouble | null, };
+
+/**
  * What the window needs to open its own capnweb session with the local
  * engine: the engine's `/api` URL and the client credentials this host
  * registered.
  */
-export type LocalEngineSession = { "kind": "notLocal" } | { "kind": "starting" } | { "kind": "migrating" } | { "kind": "ready", apiUrl: string, clientId: string, clientSecret: string, } | { "kind": "failed", reason: string, } | { "kind": "stopped", reason: string, };
+export type LocalEngineSession = { "kind": "notLocal" } | { "kind": "starting", progress: StartupProgress, } | { "kind": "ready", apiUrl: string, clientId: string, clientSecret: string, } | { "kind": "failed", reason: string, } | { "kind": "stopped", reason: string, };
 
 /**
  * An entry's id, unique for the life of the queue. A newtype, so serde
