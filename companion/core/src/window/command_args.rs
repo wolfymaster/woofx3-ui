@@ -5,6 +5,7 @@
 
 use serde::Deserialize;
 
+use crate::boot::UserCommand;
 use crate::host::{HostModeKind, ShoutoutChannel, ShoutoutEntryId};
 
 /// Turns an integration endpoint on or off. On needs an address,
@@ -99,6 +100,14 @@ pub struct OpenTwitchSignInArgs {
 #[serde(rename_all = "camelCase")]
 pub struct OpenExternalUrlArgs {
     pub url: String,
+}
+
+/// What the person chose on a boot screen. `quit` quits the app, which stops
+/// the engine through the boot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct BootCommandArgs {
+    pub command: UserCommand,
 }
 
 /// The instance the signed-in dashboard made this computer the companion

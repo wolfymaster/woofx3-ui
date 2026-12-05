@@ -179,6 +179,7 @@ mod tests {
                 .iter()
                 .map(|(name, status)| (name.to_string(), *status))
                 .collect::<BTreeMap<_, _>>(),
+            ports: None,
             kill_failure: None,
         }
     }

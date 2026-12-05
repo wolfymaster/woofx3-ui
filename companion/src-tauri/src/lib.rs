@@ -50,15 +50,16 @@ use engine_host::LocalEngine;
 use integrations::Integrations;
 use tray::Tray;
 use update::Downloaded;
+use woofx3_companion_core::boot::{BootView, UserCommand};
 use woofx3_companion_core::external_url::external_url;
 use woofx3_companion_core::twitch_sign_in::{convex_site_url, twitch_sign_in_url};
 use woofx3_companion_core::window::{
-    take_debug_snapshot, AppLinkStart, ChooseHostModeArgs, CompanionLinkStatus, CompanionState,
-    ConfirmAddressArgs, DebugApp, DebugSnapshot, EnqueueShoutoutArgs, FinishAppLinkArgs,
-    HostModeView, IntegrationsView, LocalEngineSession, OpenExternalUrlArgs, OpenTwitchSignInArgs,
-    ReadyProbe, ReadyUpdate, RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs,
-    SetSharePasswordArgs, TestEndpointArgs, TestResult, UpdateActivity, UseDiscoveredArgs,
-    WindowState, STATE_EVENT,
+    take_debug_snapshot, AppLinkStart, BootCommandArgs, ChooseHostModeArgs, CompanionLinkStatus,
+    CompanionState, ConfirmAddressArgs, DebugApp, DebugSnapshot, EnqueueShoutoutArgs,
+    FinishAppLinkArgs, HostModeView, IntegrationsView, LocalEngineSession, OpenExternalUrlArgs,
+    OpenTwitchSignInArgs, ReadyProbe, ReadyUpdate, RemoveShoutoutArgs, ReorderShoutoutsArgs,
+    SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs, TestResult, UpdateActivity,
+    UseDiscoveredArgs, WindowState, STATE_EVENT,
 };
 use woofx3_companion_core::AppIdentity;
 
@@ -365,6 +366,28 @@ async fn debug_snapshot(companion: State<'_, Arc<Companion>>) -> Result<DebugSna
         taken_at_ms,
     )
     .await)
+}
+
+/// Where the local engine's boot stands: the screen the window shows until
+/// the app opens. Local mode only.
+#[tauri::command]
+async fn boot_view(companion: State<'_, Arc<Companion>>) -> Result<BootView, String> {
+    companion.engine.boot_view()
+}
+
+/// The person's choice on a boot screen. Quitting quits the app: the exit
+/// hook hands the quit to the boot and holds the exit until the engine has
+/// stopped. Local mode only.
+#[tauri::command]
+async fn boot_command(
+    companion: State<'_, Arc<Companion>>,
+    args: BootCommandArgs,
+) -> Result<(), String> {
+    if args.command == UserCommand::Quit {
+        companion.app.exit(0);
+        return Ok(());
+    }
+    companion.engine.boot_command(args.command)
 }
 
 /// The local shoutout queue, in order, and why it is paused, if it is.
