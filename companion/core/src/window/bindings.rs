@@ -19,9 +19,10 @@ use super::{
     TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, COMMAND_NAMES, INTEGRATIONS_EVENT,
     SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
 };
+use crate::boot::{BootFailure, BootServiceView, BootView, ConflictNotice, PortConflict};
 use crate::host::{
-    HostModeKind, ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntry, ShoutoutEntryId,
-    ShoutoutQueueView,
+    HostModeKind, PortChange, PortDiagnosis, PortOwner, PortSource, ServiceStatus, ShoutoutChannel,
+    ShoutoutEnqueued, ShoutoutEntry, ShoutoutEntryId, ShoutoutQueueView,
 };
 use crate::AddressOrigin;
 
@@ -132,6 +133,16 @@ pub fn window_bindings() -> String {
         declaration::<DebugLogLine>(&cfg),
         declaration::<DebugLogFile>(&cfg),
         declaration::<DebugSnapshot>(&cfg),
+        declaration::<ServiceStatus>(&cfg),
+        declaration::<BootServiceView>(&cfg),
+        declaration::<PortConflict>(&cfg),
+        declaration::<PortSource>(&cfg),
+        declaration::<PortOwner>(&cfg),
+        declaration::<PortDiagnosis>(&cfg),
+        declaration::<PortChange>(&cfg),
+        declaration::<ConflictNotice>(&cfg),
+        declaration::<BootFailure>(&cfg),
+        declaration::<BootView>(&cfg),
     ];
     let events = [
         ("STATE_EVENT", STATE_EVENT),

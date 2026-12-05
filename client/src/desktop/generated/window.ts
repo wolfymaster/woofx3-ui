@@ -338,6 +338,99 @@ engine: DebugEngine | null, probe: DebugProbe, paths: DebugPaths | null, session
  */
 logsProblem: string | null, };
 
+/**
+ * A service's state as the orchestrator reports it. Must match
+ * `ServiceStatus.String` in the engine's build/orchestrator/main.go.
+ */
+export type ServiceStatus = "starting" | "healthy" | "unhealthy" | "stopped" | "skipped" | "completed";
+
+/**
+ * One service's last reported status.
+ */
+export type BootServiceView = { name: string, status: ServiceStatus, };
+
+/**
+ * The steps of a port conflict.
+ */
+export type PortConflict = "deciding" | "retrying" | "confirmingChange" | "changing" | "showingUrls";
+
+/**
+ * Where a pinned port came from. Must match the `source` values of the
+ * engine's `needs_decision` status event.
+ */
+export type PortSource = "env" | "dotenv" | "file" | "persisted";
+
+/**
+ * The process that holds a port.
+ */
+export type PortOwner = { name: string, pid: number | null, };
+
+/**
+ * Why a port cannot be bound, as the orchestrator diagnosed it.
+ */
+export type PortDiagnosis = { service: string, port: number, 
+/**
+ * The operating system's own account of the failure.
+ */
+error: string, 
+/**
+ * The platform's error number, when the orchestrator had one.
+ */
+errorCode: number | null, 
+/**
+ * Where the port came from; none when the orchestrator named a source
+ * this host does not know.
+ */
+source: PortSource | null, 
+/**
+ * The configuration key that pinned the port.
+ */
+key: string | null, 
+/**
+ * The process holding the port, when it could be identified.
+ */
+process: PortOwner | null, 
+/**
+ * The port lies in a range the system reserves, so no process owns it.
+ */
+reserved: boolean, 
+/**
+ * The orchestrator accepts `change_port` for this hold: only the saved
+ * browser source port can be replaced.
+ */
+changePortOffered: boolean, };
+
+/**
+ * A held port the orchestrator replaced.
+ */
+export type PortChange = { service: string, oldPort: number, newPort: number, };
+
+/**
+ * What the conflict view adds to the diagnosis after a step that did not
+ * resolve it.
+ */
+export type ConflictNotice = "freshDiagnosis" | "retryTimedOut" | "changeTimedOut";
+
+/**
+ * Why the boot failed.
+ */
+export type BootFailure = { "kind": "spawnFailed", reason: string, } | { "kind": "serviceFailed", service: string | null, message: string, diagnosis: PortDiagnosis | null, } | { "kind": "engineExited", reason: string, } | { "kind": "startupTimedOut" };
+
+export type BootView = { "kind": "starting", services: Array<BootServiceView>, } | { "kind": "portConflict", step: PortConflict, 
+/**
+ * The port the engine holds the boot on. Set throughout a
+ * conflict; none only for a boot assembled by hand.
+ */
+diagnosis: PortDiagnosis | null, notice: ConflictNotice | null, portChange: PortChange | null, 
+/**
+ * The browser source URLs to use from now on, at `showingUrls`.
+ */
+newSourceUrls: Array<string>, 
+/**
+ * The engine finished booting while the URLs were showing.
+ */
+engineReady: boolean, } | { "kind": "ready" } | { "kind": "degraded", downServices: Array<string>, } | { "kind": "failed", failure: BootFailure | null, } | { "kind": "stopping" } | { "kind": "stopped" };
+
 export const STATE_EVENT = "companion://state";
 export const INTEGRATIONS_EVENT = "companion://integrations";
 export const SHOUTOUT_QUEUE_EVENT = "companion://shoutout-queue";

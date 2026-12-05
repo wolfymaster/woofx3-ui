@@ -6,14 +6,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 use woofx3_companion_core::backoff::Backoff;
+use woofx3_companion_core::boot::{BootEvent, EngineEvent};
 use woofx3_companion_core::host::{
-    run_sidecar_with, EnginePhase, EngineStatus, ServiceStatus, SidecarOptions, SidecarSpec,
-    StopCause,
+    run_sidecar_with, EngineCommand, EnginePhase, EngineStatus, ServiceStatus, SidecarLink,
+    SidecarOptions, SidecarSpec, StatusEvent, StopCause,
 };
 
 const FAKE_ORCHESTRATOR: &str = env!("CARGO_BIN_EXE_fake-orchestrator");
@@ -117,7 +118,13 @@ fn start(spec: SidecarSpec, options: SidecarOptions) -> Running {
         }
     });
     let cancel = CancellationToken::new();
-    let task = tokio::spawn(run_sidecar_with(spec, options, status_tx, cancel.clone()));
+    let task = tokio::spawn(run_sidecar_with(
+        spec,
+        options,
+        status_tx,
+        SidecarLink::detached(),
+        cancel.clone(),
+    ));
     Running {
         status,
         phases,
@@ -565,4 +572,83 @@ async fn test_sidecar_restarts_when_the_migration_cannot_start() {
         .await
         .expect("stops in time")
         .expect("no panic");
+}
+
+/// Waits for the next event `wanted` accepts, returning the ones before it.
+async fn next_event(
+    events: &mut mpsc::UnboundedReceiver<BootEvent>,
+    what: &str,
+    wanted: impl Fn(&BootEvent) -> bool,
+) -> Vec<BootEvent> {
+    let mut before = Vec::new();
+    timeout(WITHIN, async {
+        loop {
+            let event = events
+                .recv()
+                .await
+                .unwrap_or_else(|| panic!("the sidecar ended before {what}"));
+            if wanted(&event) {
+                return;
+            }
+            before.push(event);
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("timed out waiting for {what}; got {before:?}"));
+    before
+}
+
+#[tokio::test]
+async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() {
+    let scratch = Scratch::new("hold");
+    let (events_tx, mut events) = mpsc::unbounded_channel();
+    let (commands, commands_rx) = mpsc::unbounded_channel();
+    let (status_tx, _status) = watch::channel(EngineStatus::starting());
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(run_sidecar_with(
+        spec(&scratch, "hold"),
+        options(),
+        status_tx,
+        SidecarLink {
+            events: events_tx,
+            commands: commands_rx,
+        },
+        cancel.clone(),
+    ));
+
+    let before = next_event(&mut events, "the hold", |event| {
+        matches!(
+            event,
+            BootEvent::Engine(EngineEvent::Status(StatusEvent::NeedsDecision(diagnosis)))
+                if diagnosis.change_port_offered
+        )
+    })
+    .await;
+    assert_eq!(before, [BootEvent::Engine(EngineEvent::Spawned)]);
+
+    commands
+        .send(EngineCommand::Retry)
+        .expect("the sidecar listens");
+    next_event(&mut events, "the hold to clear", |event| {
+        *event == BootEvent::Engine(EngineEvent::Status(StatusEvent::ConflictCleared))
+    })
+    .await;
+    next_event(&mut events, "ready", |event| {
+        matches!(
+            event,
+            BootEvent::Engine(EngineEvent::Status(StatusEvent::Ready { .. }))
+        )
+    })
+    .await;
+    assert_eq!(scratch.recorded("command"), [r#"{"command":"retry"}"#]);
+
+    cancel.cancel();
+    timeout(WITHIN, task)
+        .await
+        .expect("closing stdin still stops the orchestrator")
+        .expect("no panic");
+    next_event(&mut events, "the exit", |event| {
+        matches!(event, BootEvent::Engine(EngineEvent::Exited { .. }))
+    })
+    .await;
 }
