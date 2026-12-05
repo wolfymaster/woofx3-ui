@@ -33,8 +33,10 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
+use std::fmt;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
+use std::str::FromStr;
 use std::time::Duration;
 
 use rand::Rng;
@@ -108,6 +110,47 @@ impl Default for SidecarOptions {
             stable_after: Duration::from_secs(60),
             jitter: random_jitter,
         }
+    }
+}
+
+/// A command the host sends the orchestrator on its stdin. Must match the
+/// commands of the engine's supervisor protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineCommand {
+    /// Check the held port again.
+    Retry,
+    /// Replace the held browser source port with a free one, and save it.
+    ChangePort,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownEngineCommand(pub String);
+
+impl FromStr for EngineCommand {
+    type Err = UnknownEngineCommand;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "retry" => Ok(EngineCommand::Retry),
+            "change_port" => Ok(EngineCommand::ChangePort),
+            other => Err(UnknownEngineCommand(other.to_string())),
+        }
+    }
+}
+
+impl fmt::Display for EngineCommand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            EngineCommand::Retry => "retry",
+            EngineCommand::ChangePort => "change_port",
+        })
+    }
+}
+
+impl EngineCommand {
+    /// The line written to the orchestrator's stdin, newline included.
+    pub fn line(self) -> String {
+        format!("{}\n", serde_json::json!({ "command": self.to_string() }))
     }
 }
 
@@ -348,7 +391,7 @@ impl RunState {
                     current.services.insert(name, next);
                 });
             }
-            StatusEvent::Ready => {
+            StatusEvent::Ready { .. } => {
                 self.ready_at = Some(Instant::now());
                 status.send_modify(|current| {
                     if matches!(current.phase, EnginePhase::Starting { .. }) {
@@ -359,17 +402,22 @@ impl RunState {
             StatusEvent::Error {
                 service: None,
                 message,
+                ..
             } => self.fatal = Some(message),
             StatusEvent::Error {
                 service: Some(service),
                 message,
+                ..
             } if service == MIGRATE_STEP && self.migration_ran => {
                 self.migration_failure = Some(message)
             }
             StatusEvent::Error {
                 service: Some(_), ..
             }
-            | StatusEvent::Stopped => {}
+            | StatusEvent::Stopped
+            | StatusEvent::NeedsDecision(_)
+            | StatusEvent::ConflictCleared
+            | StatusEvent::PortChanged(_) => {}
         }
     }
 
@@ -697,6 +745,36 @@ fn wait_unreaped(pid: u32) -> std::io::Result<()> {
         if err.kind() != std::io::ErrorKind::Interrupted {
             return Err(err);
         }
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+
+    #[test]
+    fn test_engine_command_line_is_one_json_object_and_a_newline() {
+        let cases = [
+            (EngineCommand::Retry, "{\"command\":\"retry\"}\n"),
+            (EngineCommand::ChangePort, "{\"command\":\"change_port\"}\n"),
+        ];
+        for (command, line) in cases {
+            assert_eq!(command.line(), line, "{command}");
+            let value: serde_json::Value =
+                serde_json::from_str(line.trim_end()).expect("the line is JSON");
+            assert_eq!(value["command"], command.to_string());
+        }
+    }
+
+    #[test]
+    fn test_engine_command_round_trips_through_its_wire_name() {
+        for command in [EngineCommand::Retry, EngineCommand::ChangePort] {
+            assert_eq!(command.to_string().parse::<EngineCommand>(), Ok(command));
+        }
+        assert_eq!(
+            "stop".parse::<EngineCommand>(),
+            Err(UnknownEngineCommand("stop".to_string()))
+        );
     }
 }
 
