@@ -345,9 +345,17 @@ logsProblem: string | null, };
 export type ServiceStatus = "starting" | "healthy" | "unhealthy" | "stopped" | "skipped" | "completed";
 
 /**
- * One service's last reported status.
+ * One service's last reported status, and whether it failed.
  */
-export type BootServiceView = { name: string, status: ServiceStatus, };
+export type BootServiceView = { name: string, 
+/**
+ * None for a service that reported a failure and no status.
+ */
+status: ServiceStatus | null, 
+/**
+ * It reported a failure and has not been healthy since.
+ */
+failed: boolean, };
 
 /**
  * The steps of a port conflict.
@@ -358,7 +366,7 @@ export type PortConflict = "deciding" | "retrying" | "confirmingChange" | "chang
  * Where a pinned port came from. Must match the `source` values of the
  * engine's `needs_decision` status event.
  */
-export type PortSource = "env" | "dotenv" | "file" | "persisted";
+export type PortSource = "env" | "dotenv" | "file" | "persisted" | "dynamic";
 
 /**
  * The process that holds a port.
@@ -423,17 +431,25 @@ export type BootView = { "kind": "starting", services: Array<BootServiceView>, }
  */
 diagnosis: PortDiagnosis | null, notice: ConflictNotice | null, portChange: PortChange | null, 
 /**
- * The browser source URLs to use from now on, at `showingUrls`.
- */
-newSourceUrls: Array<string>, 
-/**
  * The engine finished booting while the URLs were showing.
  */
 engineReady: boolean, } | { "kind": "ready" } | { "kind": "degraded", downServices: Array<string>, } | { "kind": "failed", failure: BootFailure | null, } | { "kind": "stopping" } | { "kind": "stopped" };
 
+/**
+ * What the person asks for. The window sends these (`boot_command`).
+ */
+export type UserCommand = "retry" | "changePort" | "confirmChange" | "back" | "urlsAcknowledged" | "openDiagnostics" | "quit";
+
+/**
+ * What the person chose on a boot screen. `quit` quits the app, which stops
+ * the engine through the boot.
+ */
+export type BootCommandArgs = { command: UserCommand, };
+
 export const STATE_EVENT = "companion://state";
 export const INTEGRATIONS_EVENT = "companion://integrations";
 export const SHOUTOUT_QUEUE_EVENT = "companion://shoutout-queue";
+export const DEBUG_OVERLAY_EVENT = "companion://debug-overlay";
 
 /** Every command the window may call, by its name. */
 export const COMMANDS = {
@@ -459,6 +475,8 @@ export const COMMANDS = {
   open_twitch_sign_in: "open_twitch_sign_in",
   open_external_url: "open_external_url",
   debug_snapshot: "debug_snapshot",
+  boot_view: "boot_view",
+  boot_command: "boot_command",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -487,6 +505,8 @@ export type CommandArgs = {
   open_twitch_sign_in: OpenTwitchSignInArgs;
   open_external_url: OpenExternalUrlArgs;
   debug_snapshot: null;
+  boot_view: null;
+  boot_command: BootCommandArgs;
 };
 
 /** What each command resolves to. */
@@ -513,4 +533,6 @@ export type CommandResults = {
   open_twitch_sign_in: void;
   open_external_url: void;
   debug_snapshot: DebugSnapshot;
+  boot_view: BootView;
+  boot_command: void;
 };
