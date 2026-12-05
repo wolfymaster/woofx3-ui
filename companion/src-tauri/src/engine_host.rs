@@ -16,6 +16,12 @@
 //! window gets it only through `local_engine_session`, to open its own
 //! capnweb session with the engine.
 //!
+//! The engine's boot runs beside the sidecar as a state machine of its own
+//! (`woofx3_companion_core::boot`), fed by the sidecar's events. It answers a
+//! boot held on a port by writing commands to the orchestrator's stdin. Until
+//! the window renders its view, the boot's views and refusals are only
+//! logged, and the window opens the app from `local_engine_session`.
+//!
 //! In local mode this host also keeps the UI state that a cloud deployment's
 //! dashboard backend keeps and the engine has no business holding: the
 //! shoutout queue. It lives in memory for as long as the app runs, outlasts
@@ -27,15 +33,17 @@ use std::sync::Arc;
 
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
+use woofx3_companion_core::boot::{run_boot, BootContext, BootDriver, BootEvent, BootTimeouts};
 use woofx3_companion_core::clock::{Clock, SystemClock};
 use woofx3_companion_core::host::{
     orchestrator_spec, run_registration, run_shoutout_pacing, run_sidecar, CredentialRefusals,
-    CredentialStore, EngineGateway, EnginePhase, EngineStatus, GatewayTimeouts, HostError,
-    HttpEngineGateway, LocalEngineLayout, LocalEngineSettings, LocalSession, Registrar,
+    CredentialStore, EngineCommand, EngineGateway, EnginePhase, EngineStatus, GatewayTimeouts,
+    HostError, HttpEngineGateway, LocalEngineLayout, LocalEngineSettings, LocalSession, Registrar,
     RegistrationOptions, ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntryId, ShoutoutOptions,
-    ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch, SidecarSpec,
+    ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch, SidecarBootEffects, SidecarLink,
+    SidecarSpec,
 };
 
 use crate::lock;
@@ -297,8 +305,18 @@ impl Launcher {
         // credentials they act with.
         let refusals = CredentialRefusals::new();
         let cancel = CancellationToken::new();
-        let supervisor =
-            tauri::async_runtime::spawn(run_sidecar(self.spec.clone(), status_tx, cancel.clone()));
+        let (boot_events, boot_inbox) = mpsc::unbounded_channel();
+        let (engine_commands, engine_command_inbox) = mpsc::unbounded_channel();
+        let supervisor = tauri::async_runtime::spawn(run_sidecar(
+            self.spec.clone(),
+            status_tx,
+            SidecarLink {
+                events: boot_events,
+                commands: engine_command_inbox,
+            },
+            cancel.clone(),
+        ));
+        let boot = start_boot(boot_inbox, engine_commands, cancel.clone());
         let gateway = Arc::clone(&self.gateway) as Arc<dyn EngineGateway>;
         let registrar = Registrar::new(
             Arc::clone(&gateway),
@@ -328,19 +346,51 @@ impl Launcher {
         ));
         tauri::async_runtime::spawn(log_status(status.clone()));
         tauri::async_runtime::spawn(log_sessions(session.clone()));
+        let mut followers = vec![
+            ("engine registration", registration),
+            ("shoutout queue", shoutout_pacing),
+            ("shoutout queue events", shoutout_events),
+        ];
+        if let Some(boot) = boot {
+            followers.push(("engine boot", boot));
+        }
         (
             Views { status, session },
             Tasks {
                 cancel,
                 supervisor,
-                followers: vec![
-                    ("engine registration", registration),
-                    ("shoutout queue", shoutout_pacing),
-                    ("shoutout queue events", shoutout_events),
-                ],
+                followers,
             },
         )
     }
+}
+
+/// Runs the engine's boot on the sidecar's events until it is over or
+/// cancelled. None when it could not begin, which is logged.
+fn start_boot(
+    inbox: mpsc::UnboundedReceiver<BootEvent>,
+    engine_commands: mpsc::UnboundedSender<EngineCommand>,
+    cancel: CancellationToken,
+) -> Option<JoinHandle<()>> {
+    let driver = match BootDriver::start(
+        BootContext::default(),
+        BootTimeouts::default(),
+        Arc::new(SystemClock),
+        SidecarBootEffects::new(engine_commands),
+    ) {
+        Ok(driver) => driver,
+        Err(err) => {
+            eprintln!("[companion] the engine boot could not begin: {err}");
+            return None;
+        }
+    };
+    Some(tauri::async_runtime::spawn(run_boot(
+        driver,
+        inbox,
+        cancel,
+        |view| eprintln!("[companion] engine boot: {view:?}"),
+        |error| eprintln!("[companion] engine boot: {error}"),
+    )))
 }
 
 /// Sends the queue to the window now and after every change, until

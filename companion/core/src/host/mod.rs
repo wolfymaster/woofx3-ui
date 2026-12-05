@@ -3,6 +3,7 @@
 //! process, registering with the engine as its client, and the UI state the
 //! host keeps for its window in local mode (the shoutout queue).
 
+mod boot_effects;
 mod capnweb;
 pub mod config;
 mod engine;
@@ -15,6 +16,7 @@ pub mod shoutouts;
 pub mod sidecar;
 pub mod status;
 
+pub use boot_effects::SidecarBootEffects;
 pub use config::{
     choose_host_mode, HostConfig, HostMode, HostModeKind, LocalEngineSettings, HOST_CONFIG_FILE,
 };
