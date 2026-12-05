@@ -30,6 +30,10 @@
 //! way, and the engine must not start on a half-migrated database. A
 //! migration that could not even start migrated nothing, so it keeps the
 //! restart policy.
+//!
+//! The host also writes commands to the orchestrator's stdin, one JSON object
+//! per line ([`EngineCommand`]), to answer a boot held on a port. Writing
+//! never closes stdin, so closing it stays the stop request at any time.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
@@ -40,15 +44,16 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use rand::Rng;
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader, Lines};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout, Instant};
 use tokio_util::sync::CancellationToken;
 
 use super::status::{parse_status_line, ServiceStatus, StatusEvent, StatusLine};
 use crate::backoff::Backoff;
+use crate::boot::{BootEvent, EngineEvent};
 
 /// Selects the orchestrator's status output. Must match `statusModeEnv` and
 /// `statusModeStdoutJSONL` in the engine's build/orchestrator/supervision.go.
@@ -154,6 +159,31 @@ impl EngineCommand {
     }
 }
 
+/// What the sidecar tells a boot about the engine, and the commands it takes
+/// for the engine.
+pub struct SidecarLink {
+    /// Each spawn, status line and exit, into the boot's inbox. Sending
+    /// stops mattering once the receiver is gone, as when the boot is over.
+    pub events: mpsc::UnboundedSender<BootEvent>,
+    /// Written to the running orchestrator's stdin.
+    pub commands: mpsc::UnboundedReceiver<EngineCommand>,
+}
+
+impl SidecarLink {
+    /// A link nothing listens to and nothing sends commands on.
+    pub fn detached() -> Self {
+        let (events, _) = mpsc::unbounded_channel();
+        let (_, commands) = mpsc::unbounded_channel();
+        SidecarLink { events, commands }
+    }
+
+    fn report(&self, event: EngineEvent) {
+        // Fails only once the boot stopped listening, which it does when it
+        // is over; the engine keeps running without it.
+        let _unheard = self.events.send(BootEvent::Engine(event));
+    }
+}
+
 pub fn random_jitter() -> f64 {
     rand::rng().random_range(0.0..=1.0)
 }
@@ -221,9 +251,10 @@ pub enum StopCause {
 pub async fn run_sidecar(
     spec: SidecarSpec,
     status: watch::Sender<EngineStatus>,
+    link: SidecarLink,
     cancel: CancellationToken,
 ) {
-    run_sidecar_with(spec, SidecarOptions::default(), status, cancel).await;
+    run_sidecar_with(spec, SidecarOptions::default(), status, link, cancel).await;
 }
 
 /// Runs the orchestrator until `cancel` fires, then stops it and returns, or
@@ -233,6 +264,7 @@ pub async fn run_sidecar_with(
     spec: SidecarSpec,
     options: SidecarOptions,
     status: watch::Sender<EngineStatus>,
+    mut link: SidecarLink,
     cancel: CancellationToken,
 ) {
     let mut attempt: u32 = 0;
@@ -241,7 +273,8 @@ pub async fn run_sidecar_with(
             current.phase = EnginePhase::Starting { attempt };
             current.services.clear();
         });
-        let (reason, ready_for) = match run_once(&spec, &options, &status, &cancel).await {
+        let (reason, ready_for) = match run_once(&spec, &options, &status, &mut link, &cancel).await
+        {
             RunEnd::Stopped => break,
             RunEnd::ExitedCleanly { reason } => {
                 status.send_modify(|current| {
@@ -302,29 +335,45 @@ async fn run_once(
     spec: &SidecarSpec,
     options: &SidecarOptions,
     status: &watch::Sender<EngineStatus>,
+    link: &mut SidecarLink,
     cancel: &CancellationToken,
 ) -> RunEnd {
+    // A command answers the run that asked; a new run has asked nothing yet.
+    while link.commands.try_recv().is_ok() {}
     let mut process = match OrchestratorProcess::spawn(spec) {
         Ok(process) => process,
         Err(err) => {
+            let reason = format!("could not start {}: {err}", spec.program.display());
+            link.report(EngineEvent::SpawnFailed {
+                reason: reason.clone(),
+            });
             return RunEnd::Failed {
-                reason: format!("could not start {}: {err}", spec.program.display()),
+                reason,
                 ready_for: None,
             };
         }
     };
+    link.report(EngineEvent::Spawned);
     let mut run = RunState::default();
     let exited = tokio::select! {
         _ = cancel.cancelled() => None,
-        exited = process.follow(status, &mut run) => Some(exited),
+        exited = process.follow(status, &mut run, link, Commands::Accepted) => Some(exited),
     };
     let Some(exited) = exited else {
-        process.stop(options.stop_grace, status, &mut run).await;
+        process
+            .stop(options.stop_grace, status, &mut run, link)
+            .await;
+        link.report(EngineEvent::Exited {
+            reason: "stopped on request".to_string(),
+        });
         return RunEnd::Stopped;
     };
     let exit = process.finish(exited, status).await;
     let stderr_tail = process.stderr_tail().await;
     let reason = run.exit_reason(&exit, &stderr_tail);
+    link.report(EngineEvent::Exited {
+        reason: reason.clone(),
+    });
     if exit.as_ref().is_ok_and(ExitStatus::success) {
         return RunEnd::ExitedCleanly { reason };
     }
@@ -356,7 +405,7 @@ struct RunState {
 }
 
 impl RunState {
-    fn apply(&mut self, line: &str, status: &watch::Sender<EngineStatus>) {
+    fn apply(&mut self, line: &str, status: &watch::Sender<EngineStatus>, link: &SidecarLink) {
         let event = match parse_status_line(line) {
             Ok(StatusLine::Event(event)) => event,
             Ok(StatusLine::Unknown) => return,
@@ -365,6 +414,7 @@ impl RunState {
                 return;
             }
         };
+        link.report(EngineEvent::Status(event.clone()));
         match event {
             StatusEvent::Service {
                 name, status: next, ..
@@ -443,6 +493,14 @@ impl RunState {
     }
 }
 
+/// Whether a follow of the orchestrator writes the host's commands to it.
+/// None are written while it stops: its stdin is closed then.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Commands {
+    Accepted,
+    Refused,
+}
+
 struct OrchestratorProcess {
     child: Child,
     /// Where the orchestrator is in leaving. Its process group is only ever
@@ -511,21 +569,28 @@ impl OrchestratorProcess {
         &mut self,
         status: &watch::Sender<EngineStatus>,
         run: &mut RunState,
+        link: &mut SidecarLink,
+        commands: Commands,
     ) -> std::io::Result<()> {
+        let mut commands_open = commands == Commands::Accepted;
         let exited = loop {
             let reading = self.lines.is_some();
             tokio::select! {
                 exited = watch_exit(&mut self.child, &mut self.exit) => break exited,
                 line = next_line(&mut self.lines), if reading => {
                     if let Some(line) = line {
-                        run.apply(&line, status);
+                        run.apply(&line, status, link);
                     }
                 }
+                command = link.commands.recv(), if commands_open => match command {
+                    Some(command) => self.send(command).await,
+                    None => commands_open = false,
+                },
             }
         };
         let drained = timeout(OUTPUT_DRAIN, async {
             while let Some(line) = next_line(&mut self.lines).await {
-                run.apply(&line, status);
+                run.apply(&line, status, link);
             }
         })
         .await;
@@ -533,6 +598,21 @@ impl OrchestratorProcess {
             self.lines = None;
         }
         exited
+    }
+
+    /// Writes `command` to the orchestrator's stdin, keeping it open.
+    async fn send(&mut self, command: EngineCommand) {
+        let Some(stdin) = self.stdin.as_mut() else {
+            return;
+        };
+        let line = command.line();
+        // A write fails only when the orchestrator no longer reads its stdin,
+        // which happens as it exits; its exit is what the host acts on.
+        let _written = async {
+            stdin.write_all(line.as_bytes()).await?;
+            stdin.flush().await
+        }
+        .await;
     }
 
     /// After the orchestrator exited: kills whatever it left behind, then
@@ -569,10 +649,11 @@ impl OrchestratorProcess {
         grace: Duration,
         status: &watch::Sender<EngineStatus>,
         run: &mut RunState,
+        link: &mut SidecarLink,
     ) {
         status.send_modify(|current| current.phase = EnginePhase::Stopping);
         drop(self.stdin.take());
-        let exited = match timeout(grace, self.follow(status, run)).await {
+        let exited = match timeout(grace, self.follow(status, run, link, Commands::Refused)).await {
             Ok(exited) => exited,
             Err(_) => {
                 if let Err(err) = self.kill_tree() {

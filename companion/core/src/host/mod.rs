@@ -33,8 +33,8 @@ pub use shoutouts::{
     ShoutoutOptions, ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch,
 };
 pub use sidecar::{
-    run_sidecar, run_sidecar_with, EngineCommand, EnginePhase, EngineStatus, SidecarOptions,
-    SidecarSpec, StopCause,
+    run_sidecar, run_sidecar_with, EngineCommand, EnginePhase, EngineStatus, SidecarLink,
+    SidecarOptions, SidecarSpec, StopCause,
 };
 pub use status::{
     parse_status_line, EnginePorts, PortChange, PortDiagnosis, PortOwner, PortSource,

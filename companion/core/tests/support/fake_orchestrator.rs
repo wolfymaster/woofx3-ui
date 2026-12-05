@@ -22,13 +22,16 @@
 //!   reports and exits as the orchestrator does when a step fails.
 //! - `step-cannot-start:<name>`: the run-once step `name` cannot be started
 //!   (its binary is missing), reported and exited as the orchestrator does.
+//! - `hold`: holds the boot on the browser source port, records each command
+//!   line it reads as `command`, clears the hold on `retry` and reports
+//!   ready, then stops when stdin closes.
 //!
 //! With `FAKE_ORCHESTRATOR_RECORD` set, it appends what it was started with to
 //! that file, one `key=value` per line. The service pid is recorded as
 //! `service_pid`.
 
 use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -88,6 +91,7 @@ fn main() {
             ));
             ready_until_stdin_closes();
         }
+        ("hold", _) => hold_until_stdin_closes(),
         ("step-fails", step) => fail_step(step),
         ("step-cannot-start", step) => step_cannot_start(step),
         (other, _) => {
@@ -123,6 +127,24 @@ fn report_ready() {
 fn ready_until_stdin_closes() -> ! {
     report_ready();
     wait_for_stdin_to_close();
+    report_stopped();
+    std::process::exit(0);
+}
+
+fn hold_until_stdin_closes() -> ! {
+    status(
+        r#"{"event":"needs_decision","time":"t","service":"sceneManager","port":9101,"error":"address already in use","source":"persisted","key":"WOOFX3_SCENE_MANAGER_PORT","process":null,"reserved":false,"commands":["retry","change_port"]}"#,
+    );
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else {
+            break;
+        };
+        append_record(&format!("command={line}"));
+        if line == r#"{"command":"retry"}"# {
+            status(r#"{"event":"conflict_cleared","time":"t"}"#);
+            report_ready();
+        }
+    }
     report_stopped();
     std::process::exit(0);
 }
