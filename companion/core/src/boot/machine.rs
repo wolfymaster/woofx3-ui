@@ -232,6 +232,12 @@ fn transition(
                 restart_engine(context, effects);
                 Ok(Some(BootState::Preparing))
             }
+            // The sidecar starts a failed engine again on its own, after a
+            // backoff; the boot starts over with it.
+            BootEvent::Engine(EngineEvent::Spawned) => {
+                *context = BootContext::default();
+                Ok(Some(BootState::Starting))
+            }
             BootEvent::User(UserCommand::OpenDiagnostics) => {
                 effects.push(BootEffect::OpenDebugOverlay);
                 Ok(None)

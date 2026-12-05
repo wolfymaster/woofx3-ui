@@ -8,18 +8,20 @@ use std::any::TypeId;
 use ts_rs::{Config, TS};
 
 use super::{
-    AddressView, AppLinkStart, Availability, ChooseHostModeArgs, CompanionLinkStatus,
-    CompanionState, ConfirmAddressArgs, DebugApp, DebugEngine, DebugLogFile, DebugLogLine,
-    DebugPaths, DebugPhase, DebugProbe, DebugReady, DebugService, DebugServiceStatus, DebugSession,
-    DebugSessionKind, DebugSnapshot, DiscoveryView, EndpointView, EnqueueShoutoutArgs,
-    FinishAppLinkArgs, HostModeView, IntegrationsView, LinkedInstance, LocalEngineSession,
-    ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RelayView,
-    RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs,
-    StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState, TestEndpointArgs,
-    TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, COMMAND_NAMES, INTEGRATIONS_EVENT,
-    SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
+    AddressView, AppLinkStart, Availability, BootCommandArgs, ChooseHostModeArgs,
+    CompanionLinkStatus, CompanionState, ConfirmAddressArgs, DebugApp, DebugEngine, DebugLogFile,
+    DebugLogLine, DebugPaths, DebugPhase, DebugProbe, DebugReady, DebugService, DebugServiceStatus,
+    DebugSession, DebugSessionKind, DebugSnapshot, DiscoveryView, EndpointView,
+    EnqueueShoutoutArgs, FinishAppLinkArgs, HostModeView, IntegrationsView, LinkedInstance,
+    LocalEngineSession, ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate,
+    RelayView, RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs,
+    SetSharePasswordArgs, StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState,
+    TestEndpointArgs, TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, COMMAND_NAMES,
+    DEBUG_OVERLAY_EVENT, INTEGRATIONS_EVENT, SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
 };
-use crate::boot::{BootFailure, BootServiceView, BootView, ConflictNotice, PortConflict};
+use crate::boot::{
+    BootFailure, BootServiceView, BootView, ConflictNotice, PortConflict, UserCommand,
+};
 use crate::host::{
     HostModeKind, PortChange, PortDiagnosis, PortOwner, PortSource, ServiceStatus, ShoutoutChannel,
     ShoutoutEnqueued, ShoutoutEntry, ShoutoutEntryId, ShoutoutQueueView,
@@ -143,11 +145,14 @@ pub fn window_bindings() -> String {
         declaration::<ConflictNotice>(&cfg),
         declaration::<BootFailure>(&cfg),
         declaration::<BootView>(&cfg),
+        declaration::<UserCommand>(&cfg),
+        declaration::<BootCommandArgs>(&cfg),
     ];
     let events = [
         ("STATE_EVENT", STATE_EVENT),
         ("INTEGRATIONS_EVENT", INTEGRATIONS_EVENT),
         ("SHOUTOUT_QUEUE_EVENT", SHOUTOUT_QUEUE_EVENT),
+        ("DEBUG_OVERLAY_EVENT", DEBUG_OVERLAY_EVENT),
     ];
 
     let mut out = String::from(HEADER);

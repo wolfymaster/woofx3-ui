@@ -503,6 +503,14 @@ fn transitions() -> Vec<Case> {
             vec![KillEngine, SpawnEngine],
         ),
         case(
+            "failed spawned again on its own",
+            BootState::Failed,
+            healthy(),
+            spawned(),
+            BootState::Starting,
+            vec![ArmTimer(StartupTimeout)],
+        ),
+        case(
             "failed diagnostics",
             BootState::Failed,
             healthy(),
@@ -743,8 +751,10 @@ fn test_step_sets_the_conflict_notice_after_an_unresolved_step() {
 fn test_step_restart_starts_over() {
     let mut failed = optional_down();
     failed.failure = Some(BootFailure::StartupTimedOut);
-    let (boot, _) = step(&at(BootState::Failed, failed), &user(UserCommand::Retry)).expect("taken");
-    assert_eq!(boot.context, BootContext::default());
+    for event in [user(UserCommand::Retry), spawned()] {
+        let (boot, _) = step(&at(BootState::Failed, failed.clone()), &event).expect("taken");
+        assert_eq!(boot.context, BootContext::default(), "{}", event.name());
+    }
 }
 
 #[test]

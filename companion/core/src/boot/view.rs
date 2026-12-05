@@ -1,9 +1,11 @@
 //! What the window renders of the boot, derived from the boot alone.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 
 use super::machine::service_is_down;
-use super::state::{Boot, BootFailure, BootState, ConflictNotice, PortConflict};
+use super::state::{Boot, BootContext, BootFailure, BootState, ConflictNotice, PortConflict};
 use super::OPTIONAL_SERVICES;
 use crate::host::{PortChange, PortDiagnosis, ServiceStatus};
 
@@ -41,12 +43,32 @@ pub enum BootView {
     Stopped,
 }
 
-/// One service's last reported status.
+/// One service's last reported status, and whether it failed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BootServiceView {
     pub name: String,
-    pub status: ServiceStatus,
+    /// None for a service that reported a failure and no status.
+    pub status: Option<ServiceStatus>,
+    /// It reported a failure and has not been healthy since.
+    pub failed: bool,
+}
+
+/// Every service that reported a status or a failure, by name.
+fn service_views(context: &BootContext) -> Vec<BootServiceView> {
+    let names: BTreeSet<&String> = context
+        .services
+        .keys()
+        .chain(&context.failed_services)
+        .collect();
+    names
+        .into_iter()
+        .map(|name| BootServiceView {
+            name: name.clone(),
+            status: context.services.get(name).copied(),
+            failed: context.failed_services.contains(name),
+        })
+        .collect()
 }
 
 impl BootView {
@@ -54,14 +76,7 @@ impl BootView {
         let context = &boot.context;
         match boot.state {
             BootState::Preparing | BootState::Starting => BootView::Starting {
-                services: context
-                    .services
-                    .iter()
-                    .map(|(name, status)| BootServiceView {
-                        name: name.clone(),
-                        status: *status,
-                    })
-                    .collect(),
+                services: service_views(context),
             },
             BootState::PortConflict(step) => BootView::PortConflict {
                 step,
@@ -84,5 +99,42 @@ impl BootView {
             BootState::Stopping => BootView::Stopping,
             BootState::Stopped => BootView::Stopped,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_boot_view_lists_reported_and_failed_services() {
+        let mut context = BootContext::default();
+        context
+            .services
+            .insert("api".to_string(), ServiceStatus::Healthy);
+        context
+            .services
+            .insert("connectors".to_string(), ServiceStatus::Starting);
+        context.failed_services.insert("connectors".to_string());
+        context.failed_services.insert("sceneManager".to_string());
+        let view = BootView::of(&Boot {
+            state: BootState::Starting,
+            context,
+        });
+        let service = |name: &str, status, failed| BootServiceView {
+            name: name.to_string(),
+            status,
+            failed,
+        };
+        assert_eq!(
+            view,
+            BootView::Starting {
+                services: vec![
+                    service("api", Some(ServiceStatus::Healthy), false),
+                    service("connectors", Some(ServiceStatus::Starting), true),
+                    service("sceneManager", None, true),
+                ]
+            }
+        );
     }
 }
