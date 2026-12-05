@@ -17,7 +17,6 @@ mod effect;
 mod event;
 mod machine;
 mod state;
-mod urls;
 mod view;
 
 pub use driver::{run_boot, BootDriver, BootEffects, BootTimeouts};
@@ -25,5 +24,4 @@ pub use effect::BootEffect;
 pub use event::{BootEvent, BootTimer, EngineEvent, UserCommand};
 pub use machine::{start, step, BootError, OPTIONAL_SERVICES, REQUIRED_SERVICES};
 pub use state::{Boot, BootContext, BootFailure, BootState, ConflictNotice, PortConflict};
-pub use urls::compute_new_source_urls;
 pub use view::{BootServiceView, BootView};

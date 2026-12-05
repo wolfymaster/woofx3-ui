@@ -25,8 +25,6 @@ pub enum BootView {
         diagnosis: Option<PortDiagnosis>,
         notice: Option<ConflictNotice>,
         port_change: Option<PortChange>,
-        /// The browser source URLs to use from now on, at `showingUrls`.
-        new_source_urls: Vec<String>,
         /// The engine finished booting while the URLs were showing.
         engine_ready: bool,
     },
@@ -70,7 +68,6 @@ impl BootView {
                 diagnosis: context.conflict.clone(),
                 notice: context.notice,
                 port_change: context.port_change.clone(),
-                new_source_urls: context.new_source_urls.clone(),
                 engine_ready: context.ready_pending,
             },
             BootState::Ready => BootView::Ready,

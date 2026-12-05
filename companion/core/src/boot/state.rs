@@ -125,23 +125,9 @@ pub struct BootContext {
     pub notice: Option<ConflictNotice>,
     /// The browser source port the engine replaced: the old and new port.
     pub port_change: Option<PortChange>,
-    /// The browser source URLs in use before a port change.
-    pub browser_source_urls: Vec<String>,
-    /// `browser_source_urls` on the new port, one for each.
-    pub new_source_urls: Vec<String>,
     /// The engine reported ready while the new URLs were showing.
     pub ready_pending: bool,
     pub failure: Option<BootFailure>,
-}
-
-impl BootContext {
-    /// A fresh boot that knows which browser source URLs are in use.
-    pub fn with_browser_source_urls(browser_source_urls: Vec<String>) -> Self {
-        BootContext {
-            browser_source_urls,
-            ..BootContext::default()
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
