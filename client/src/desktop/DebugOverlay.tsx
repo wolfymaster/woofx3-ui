@@ -1,7 +1,6 @@
 import { AlertTriangle, Check, Copy, X } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { systemClock } from "@/lib/engine-session/system";
 import { cn } from "@/lib/utils";
 import {
   errorCount,
@@ -14,10 +13,8 @@ import {
   visibleLines,
 } from "./debug-view";
 import type { DebugSnapshot } from "./host";
+import { useCopy } from "./use-copy";
 import { useDebugSnapshot } from "./use-debug-snapshot";
-
-/** How long "Copied" stays on the copy button. */
-const COPIED_NOTICE_MS = 2000;
 
 const TONE_CLASS: Record<Tone, string> = {
   ok: "text-green-400",
@@ -178,28 +175,6 @@ function Report({ snapshot, errorsOnly }: { snapshot: DebugSnapshot; errorsOnly:
       </Section>
     </div>
   );
-}
-
-/** Copies `text`, and says so for a moment. */
-function useCopy(): { copied: boolean; failure: string | null; copy: (text: string) => void } {
-  const [copied, setCopied] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  useEffect(() => {
-    if (!copied) {
-      return;
-    }
-    return systemClock.schedule(COPIED_NOTICE_MS, () => setCopied(false));
-  }, [copied]);
-  const copy = useCallback((text: string) => {
-    navigator.clipboard.writeText(text).then(
-      () => {
-        setFailure(null);
-        setCopied(true);
-      },
-      (reason: unknown) => setFailure(reason instanceof Error ? reason.message : String(reason))
-    );
-  }, []);
-  return { copied, failure, copy };
 }
 
 /**
