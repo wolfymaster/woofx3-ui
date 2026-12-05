@@ -21,9 +21,10 @@ use crate::host::{EnginePhase, EngineStatus, HostModeKind, LocalSession, StopCau
 #[cfg(feature = "ts")]
 pub use bindings::{window_bindings, BINDINGS_FILE};
 pub use command_args::{
-    ChooseHostModeArgs, ConfirmAddressArgs, EnqueueShoutoutArgs, FinishAppLinkArgs,
-    OpenExternalUrlArgs, OpenTwitchSignInArgs, RemoveShoutoutArgs, ReorderShoutoutsArgs,
-    SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs, UseDiscoveredArgs,
+    BootCommandArgs, ChooseHostModeArgs, ConfirmAddressArgs, EnqueueShoutoutArgs,
+    FinishAppLinkArgs, OpenExternalUrlArgs, OpenTwitchSignInArgs, RemoveShoutoutArgs,
+    ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs,
+    UseDiscoveredArgs,
 };
 pub use debug::{
     take_debug_snapshot, DebugApp, DebugEngine, DebugLogFile, DebugLogLine, DebugPaths, DebugPhase,
@@ -204,6 +205,10 @@ pub const INTEGRATIONS_EVENT: &str = "companion://integrations";
 /// Carries the shoutout queue's view after every change. Local mode
 /// only.
 pub const SHOUTOUT_QUEUE_EVENT: &str = "companion://shoutout-queue";
+
+/// Asks the window to show its developer overlay, with no payload. Sent when
+/// the person asks the boot for diagnostics.
+pub const DEBUG_OVERLAY_EVENT: &str = "companion://debug-overlay";
 
 /// What the Integrations tab and the Status tab's relay row render. Sent on
 /// its own event, apart from `WindowState`, because it changes with every
@@ -519,6 +524,7 @@ mod tests {
             let engine = EngineStatus {
                 phase,
                 services: Default::default(),
+                ports: None,
                 kill_failure: None,
             };
             let got = LocalEngineSession::from_engine(&engine, &session, api_url);

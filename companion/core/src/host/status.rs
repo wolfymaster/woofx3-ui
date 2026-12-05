@@ -114,6 +114,9 @@ pub enum PortSource {
     File,
     /// The browser source port the engine picked once and saved.
     Persisted,
+    /// A port the engine picked itself for this run, which stayed taken
+    /// however often it picked again.
+    Dynamic,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,6 +131,7 @@ impl FromStr for PortSource {
             "dotenv" => Ok(PortSource::Dotenv),
             "file" => Ok(PortSource::File),
             "persisted" => Ok(PortSource::Persisted),
+            "dynamic" => Ok(PortSource::Dynamic),
             other => Err(UnknownPortSource(other.to_string())),
         }
     }
@@ -140,6 +144,7 @@ impl fmt::Display for PortSource {
             PortSource::Dotenv => "dotenv",
             PortSource::File => "file",
             PortSource::Persisted => "persisted",
+            PortSource::Dynamic => "dynamic",
         })
     }
 }
@@ -223,12 +228,15 @@ struct WireEvent {
     status: Option<String>,
     pid: Option<u32>,
     message: Option<String>,
-    ports: Option<EnginePorts>,
+    /// Read on its own, so a `ready` whose ports do not read is still ready.
+    ports: Option<serde_json::Value>,
     service: Option<String>,
     port: Option<u16>,
     error: Option<String>,
     error_code: Option<i64>,
-    source: Option<String>,
+    /// Read on its own, so a source this host does not know leaves the rest
+    /// of the diagnosis readable.
+    source: Option<serde_json::Value>,
     key: Option<String>,
     process: Option<PortOwner>,
     reserved: Option<bool>,
@@ -250,7 +258,11 @@ impl WireEvent {
             error: required(&self.event, "error", self.error.take())?,
             error_code: self.error_code,
             // An unknown source still leaves a diagnosis worth showing.
-            source: self.source.as_deref().and_then(|raw| raw.parse().ok()),
+            source: self
+                .source
+                .as_ref()
+                .and_then(serde_json::Value::as_str)
+                .and_then(|raw| raw.parse().ok()),
             key: self.key.take().filter(|key| !key.is_empty()),
             process: self.process.take(),
             reserved: self.reserved.unwrap_or(false),
@@ -292,7 +304,13 @@ pub fn parse_status_line(line: &str) -> Result<StatusLine, HostError> {
                 message: wire.message.filter(|message| !message.is_empty()),
             }
         }
-        "ready" => StatusEvent::Ready { ports: wire.ports },
+        // An engine whose ports this host cannot read is reached on the
+        // configured ones, as an engine that reports none is.
+        "ready" => StatusEvent::Ready {
+            ports: wire
+                .ports
+                .and_then(|ports| serde_json::from_value(ports).ok()),
+        },
         "stopped" => StatusEvent::Stopped,
         "error" => {
             let service = wire
@@ -609,6 +627,56 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_status_line_reads_what_a_newer_orchestrator_adds_to_the_port_events() {
+        let hold = |source| PortDiagnosis {
+            service: "barkloader".to_string(),
+            port: 41234,
+            error: "address already in use".to_string(),
+            error_code: None,
+            source,
+            key: None,
+            process: None,
+            reserved: false,
+            change_port_offered: false,
+        };
+        let cases: Vec<(&str, &str, StatusLine)> = vec![
+            (
+                "error on a dynamic port that stayed taken",
+                r#"{"event":"error","time":"t","name":"barkloader","message":"no free port","port":41234,"error":"address already in use","source":"dynamic"}"#,
+                StatusLine::Event(StatusEvent::Error {
+                    service: Some("barkloader".to_string()),
+                    message: "no free port".to_string(),
+                    diagnosis: Some(hold(Some(PortSource::Dynamic))),
+                }),
+            ),
+            (
+                "needs_decision from a source added later",
+                r#"{"event":"needs_decision","time":"t","service":"barkloader","port":41234,"error":"address already in use","source":"cloudConfig","commands":["retry"]}"#,
+                StatusLine::Event(StatusEvent::NeedsDecision(hold(None))),
+            ),
+            (
+                "needs_decision with a source that is not a string",
+                r#"{"event":"needs_decision","time":"t","service":"barkloader","port":41234,"error":"address already in use","source":{"kind":"file"}}"#,
+                StatusLine::Event(StatusEvent::NeedsDecision(hold(None))),
+            ),
+            (
+                "ready whose ports miss a name",
+                r#"{"event":"ready","time":"t","ports":{"api":40001}}"#,
+                StatusLine::Event(StatusEvent::Ready { ports: None }),
+            ),
+            (
+                "ready whose ports are not an object",
+                r#"{"event":"ready","time":"t","ports":"dynamic"}"#,
+                StatusLine::Event(StatusEvent::Ready { ports: None }),
+            ),
+        ];
+        for (case, line, expected) in cases {
+            let parsed = parse_status_line(line).unwrap_or_else(|err| panic!("{case}: {err}"));
+            assert_eq!(parsed, expected, "{case}");
+        }
+    }
+
+    #[test]
     fn test_parse_status_line_rejects_incomplete_port_events() {
         let cases = [
             (
@@ -663,6 +731,7 @@ mod tests {
             PortSource::Dotenv,
             PortSource::File,
             PortSource::Persisted,
+            PortSource::Dynamic,
         ] {
             assert_eq!(source.to_string().parse::<PortSource>(), Ok(source));
         }

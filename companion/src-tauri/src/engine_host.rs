@@ -17,10 +17,11 @@
 //! capnweb session with the engine.
 //!
 //! The engine's boot runs beside the sidecar as a state machine of its own
-//! (`woofx3_companion_core::boot`), fed by the sidecar's events. It answers a
-//! boot held on a port by writing commands to the orchestrator's stdin. Until
-//! the window renders its view, the boot's views and refusals are only
-//! logged, and the window opens the app from `local_engine_session`.
+//! (`woofx3_companion_core::boot`), fed by the sidecar's events and the
+//! person's choices (`boot_command`). It answers a boot held on a port by
+//! writing commands to the orchestrator's stdin, restarts a failed engine
+//! through the sidecar, and stops it on quit. The window reads its view
+//! (`boot_view`) and opens the app once the boot is ready or degraded.
 //!
 //! In local mode this host also keeps the UI state that a cloud deployment's
 //! dashboard backend keeps and the engine has no business holding: the
@@ -35,26 +36,35 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
-use woofx3_companion_core::boot::{run_boot, BootContext, BootDriver, BootEvent, BootTimeouts};
+use woofx3_companion_core::boot::{
+    run_boot, BootContext, BootDriver, BootEvent, BootTimeouts, BootView, UserCommand,
+};
 use woofx3_companion_core::clock::{Clock, SystemClock};
 use woofx3_companion_core::host::{
-    orchestrator_spec, run_registration, run_shoutout_pacing, run_sidecar, CredentialRefusals,
-    CredentialStore, EngineCommand, EngineGateway, EnginePhase, EngineStatus, GatewayTimeouts,
-    HostError, HttpEngineGateway, LocalEngineLayout, LocalEngineSettings, LocalSession, Registrar,
-    RegistrationOptions, ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntryId, ShoutoutOptions,
-    ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch, SidecarBootEffects, SidecarLink,
-    SidecarSpec,
+    orchestrator_spec, run_registration, run_shoutout_pacing, run_sidecar, BootWindow,
+    CredentialRefusals, CredentialStore, EngineGateway, EnginePhase, EngineStatus, GatewayTimeouts,
+    HostError, HttpEngineGateway, LocalEngineApi, LocalEngineLayout, LocalEngineSettings,
+    LocalSession, Registrar, RegistrationOptions, ShoutoutChannel, ShoutoutEnqueued,
+    ShoutoutEntryId, ShoutoutOptions, ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch,
+    SidecarBootEffects, SidecarLink, SidecarSpec,
 };
 
 use crate::lock;
-use woofx3_companion_core::window::{EngineDebugInput, LocalEngineSession, SHOUTOUT_QUEUE_EVENT};
+use woofx3_companion_core::window::{
+    EngineDebugInput, LocalEngineSession, DEBUG_OVERLAY_EVENT, SHOUTOUT_QUEUE_EVENT,
+};
 
 /// The answer to a local-mode call on a host that runs no local engine.
 const NOT_LOCAL: &str = "This host runs no local engine.";
 
+/// The answer to a boot command once the boot is over.
+const BOOT_OVER: &str = "The engine has finished starting.";
+
 /// Where the window hears that local-mode UI state changed.
 pub trait WindowEvents: Send + Sync + 'static {
     fn shoutout_queue_changed(&self, queue: &ShoutoutQueueView);
+    /// Asks the window to show its developer overlay.
+    fn open_debug_overlay(&self) -> Result<(), String>;
 }
 
 impl WindowEvents for AppHandle {
@@ -62,6 +72,20 @@ impl WindowEvents for AppHandle {
         if let Err(err) = self.emit(SHOUTOUT_QUEUE_EVENT, queue) {
             eprintln!("[companion] could not send the shoutout queue to the window: {err}");
         }
+    }
+
+    fn open_debug_overlay(&self) -> Result<(), String> {
+        self.emit(DEBUG_OVERLAY_EVENT, ())
+            .map_err(|err| format!("could not ask the window: {err}"))
+    }
+}
+
+/// The boot's window, which is the window the events go to.
+struct EventsBootWindow(Arc<dyn WindowEvents>);
+
+impl BootWindow for EventsBootWindow {
+    fn open_debug_overlay(&self) -> Result<(), String> {
+        self.0.open_debug_overlay()
     }
 }
 
@@ -88,13 +112,14 @@ impl LocalEngine {
         events: Arc<dyn WindowEvents>,
     ) -> Result<Self, HostError> {
         let bundled = resource_dir.join(BUNDLED_ENGINE_DIR);
-        let layout = LocalEngineLayout::under(app_local_data_dir, settings.api_port());
+        let layout = LocalEngineLayout::under(app_local_data_dir, settings.api_port);
         let spec = orchestrator_spec(settings.engine_dir(&bundled), &layout)?;
         let options = RegistrationOptions::default();
-        let gateway = HttpEngineGateway::new(layout.api_url(), GatewayTimeouts::default())?;
+        let api = LocalEngineApi::new(layout);
+        let gateway = HttpEngineGateway::new(Arc::new(api.clone()), GatewayTimeouts::default())?;
         Ok(LocalEngine::Supervised(Box::new(EngineSidecar::start(
             spec,
-            layout,
+            api,
             Arc::new(gateway),
             client_store,
             options,
@@ -134,6 +159,16 @@ impl LocalEngine {
     pub fn reorder_shoutouts(&self, ids: &[ShoutoutEntryId]) -> Result<(), String> {
         self.sidecar()?.launcher.shoutouts.reorder(ids);
         Ok(())
+    }
+
+    /// Where the engine's boot stands: the screen the window shows.
+    pub fn boot_view(&self) -> Result<BootView, String> {
+        Ok(self.sidecar()?.boot_view())
+    }
+
+    /// Hands the person's choice to the engine's boot.
+    pub fn boot_command(&self, command: UserCommand) -> Result<(), String> {
+        self.sidecar()?.boot_command(command)
     }
 
     /// What the window needs to open a session with the engine.
@@ -192,21 +227,30 @@ pub struct EngineSidecar {
 struct Views {
     status: watch::Receiver<EngineStatus>,
     session: watch::Receiver<LocalSession>,
+    boot: watch::Receiver<BootView>,
+    /// The boot's inbox, for the person's choices.
+    boot_inbox: mpsc::UnboundedSender<BootEvent>,
 }
 
 struct Tasks {
-    /// Stops every task.
-    cancel: CancellationToken,
+    /// Stops registration and the tasks that follow the session or the
+    /// window's state.
+    followers_stop: CancellationToken,
+    /// The sidecar's stop request, which the boot also sends when the person
+    /// quits.
+    engine_stop: CancellationToken,
+    /// Stops the boot, once the engine is gone.
+    boot_stop: CancellationToken,
     supervisor: JoinHandle<()>,
-    /// Registration and the tasks that follow the session or the window's
-    /// state, stopped before the supervisor so none acts on a dying engine.
+    /// Stopped before the supervisor so none acts on a dying engine.
     followers: Vec<(&'static str, JoinHandle<()>)>,
+    boot: Option<JoinHandle<()>>,
 }
 
 impl EngineSidecar {
     fn start(
         spec: SidecarSpec,
-        layout: LocalEngineLayout,
+        api: LocalEngineApi,
         gateway: Arc<HttpEngineGateway>,
         client_store: Arc<dyn CredentialStore>,
         options: RegistrationOptions,
@@ -216,7 +260,7 @@ impl EngineSidecar {
         let shoutouts = Arc::new(ShoutoutQueue::new(clock, ShoutoutOptions::default()));
         let launcher = Launcher {
             spec,
-            layout,
+            api,
             gateway,
             client_store,
             options,
@@ -235,11 +279,25 @@ impl EngineSidecar {
         lock(&self.views).status.borrow().phase.clone()
     }
 
+    fn boot_view(&self) -> BootView {
+        lock(&self.views).boot.borrow().clone()
+    }
+
+    /// Refused once the boot is over, when nothing takes the choice.
+    fn boot_command(&self, command: UserCommand) -> Result<(), String> {
+        lock(&self.views)
+            .boot_inbox
+            .send(BootEvent::User(command))
+            .map_err(|_| BOOT_OVER.to_string())
+    }
+
     fn session(&self) -> LocalEngineSession {
         let views = lock(&self.views);
         let engine = views.status.borrow();
         let session = views.session.borrow();
-        LocalEngineSession::from_engine(&engine, &session, || self.launcher.layout.api_url())
+        LocalEngineSession::from_engine(&engine, &session, || {
+            self.launcher.api.layout().api_url(engine.ports.as_ref())
+        })
     }
 
     fn debug_input(&self) -> EngineDebugInput {
@@ -249,28 +307,44 @@ impl EngineSidecar {
         EngineDebugInput {
             status,
             session: self.session(),
-            layout: self.launcher.layout.clone(),
+            layout: self.launcher.api.layout().clone(),
         }
     }
 
     async fn stop(&self) {
         let mut tasks = self.tasks.lock().await;
         let Some(Tasks {
-            cancel,
+            followers_stop,
+            engine_stop,
+            boot_stop,
             supervisor,
             followers,
+            boot,
         }) = tasks.take()
         else {
             return;
         };
-        cancel.cancel();
+        // The boot shows the engine stopping and sends the sidecar's stop
+        // request itself. A boot that is over, or one that quits without
+        // stopping the engine, is covered by the stop request below.
+        if self.boot_command(UserCommand::Quit).is_err() {
+            eprintln!("[companion] the engine boot is over; stopping the engine directly");
+        }
+        followers_stop.cancel();
         for (name, follower) in followers {
             if let Err(err) = follower.await {
                 eprintln!("[companion] the {name} ended abnormally: {err}");
             }
         }
+        engine_stop.cancel();
         if let Err(err) = supervisor.await {
             eprintln!("[companion] the engine supervisor ended abnormally: {err}");
+        }
+        boot_stop.cancel();
+        if let Some(boot) = boot {
+            if let Err(err) = boot.await {
+                eprintln!("[companion] the engine boot ended abnormally: {err}");
+            }
         }
     }
 
@@ -288,7 +362,9 @@ impl EngineSidecar {
 /// What every run of the engine is started from.
 struct Launcher {
     spec: SidecarSpec,
-    layout: LocalEngineLayout,
+    /// Where the engine keeps its state, and where the gateway finds its
+    /// api, following each run.
+    api: LocalEngineApi,
     gateway: Arc<HttpEngineGateway>,
     client_store: Arc<dyn CredentialStore>,
     options: RegistrationOptions,
@@ -300,28 +376,48 @@ struct Launcher {
 impl Launcher {
     fn launch(&self) -> (Views, Tasks) {
         let (status_tx, status) = watch::channel(EngineStatus::starting());
+        // Before registration waits on this run's status, so it never calls
+        // the api of the run before.
+        self.api.follow(status.clone());
         let (session_tx, session) = watch::channel(LocalSession::Starting);
         // Lets the workers tell registration the engine refused the
         // credentials they act with.
         let refusals = CredentialRefusals::new();
-        let cancel = CancellationToken::new();
+        let followers_stop = CancellationToken::new();
+        let engine_stop = CancellationToken::new();
+        let boot_stop = CancellationToken::new();
         let (boot_events, boot_inbox) = mpsc::unbounded_channel();
         let (engine_commands, engine_command_inbox) = mpsc::unbounded_channel();
+        let (engine_restarts, engine_restart_inbox) = mpsc::unbounded_channel();
         let supervisor = tauri::async_runtime::spawn(run_sidecar(
             self.spec.clone(),
             status_tx,
             SidecarLink {
-                events: boot_events,
+                events: boot_events.clone(),
                 commands: engine_command_inbox,
+                restarts: engine_restart_inbox,
             },
-            cancel.clone(),
+            engine_stop.clone(),
         ));
-        let boot = start_boot(boot_inbox, engine_commands, cancel.clone());
+        let (boot_view_tx, boot_view) = watch::channel(BootView::Starting {
+            services: Vec::new(),
+        });
+        let boot = start_boot(
+            boot_inbox,
+            SidecarBootEffects::new(
+                engine_commands,
+                engine_restarts,
+                engine_stop.clone(),
+                Arc::new(EventsBootWindow(Arc::clone(&self.events))),
+            ),
+            boot_view_tx,
+            boot_stop.clone(),
+        );
         let gateway = Arc::clone(&self.gateway) as Arc<dyn EngineGateway>;
         let registrar = Registrar::new(
             Arc::clone(&gateway),
             Arc::clone(&self.client_store),
-            self.layout.registration_token_file.clone(),
+            self.api.layout().registration_token_file.clone(),
         );
         let registration = tauri::async_runtime::spawn(run_registration(
             status.clone(),
@@ -329,7 +425,7 @@ impl Launcher {
             self.options.clone(),
             session_tx,
             refusals.clone(),
-            cancel.clone(),
+            followers_stop.clone(),
         ));
         let shoutout_pacing = tauri::async_runtime::spawn(run_shoutout_pacing(
             Arc::clone(&self.shoutouts),
@@ -337,50 +433,58 @@ impl Launcher {
             session.clone(),
             status.clone(),
             refusals,
-            cancel.clone(),
+            followers_stop.clone(),
         ));
         let shoutout_events = tauri::async_runtime::spawn(forward_shoutout_queue(
             self.shoutouts.subscribe(),
             Arc::clone(&self.events),
-            cancel.clone(),
+            followers_stop.clone(),
         ));
         tauri::async_runtime::spawn(log_status(status.clone()));
         tauri::async_runtime::spawn(log_sessions(session.clone()));
-        let mut followers = vec![
+        let followers = vec![
             ("engine registration", registration),
             ("shoutout queue", shoutout_pacing),
             ("shoutout queue events", shoutout_events),
         ];
-        if let Some(boot) = boot {
-            followers.push(("engine boot", boot));
-        }
         (
-            Views { status, session },
+            Views {
+                status,
+                session,
+                boot: boot_view,
+                boot_inbox: boot_events,
+            },
             Tasks {
-                cancel,
+                followers_stop,
+                engine_stop,
+                boot_stop,
                 supervisor,
                 followers,
+                boot,
             },
         )
     }
 }
 
-/// Runs the engine's boot on the sidecar's events until it is over or
-/// cancelled. None when it could not begin, which is logged.
+/// Runs the engine's boot on the sidecar's events and the person's choices
+/// until it is over or cancelled, sending each new view to `view`. None when
+/// it could not begin, which is logged and shown as a failed boot.
 fn start_boot(
     inbox: mpsc::UnboundedReceiver<BootEvent>,
-    engine_commands: mpsc::UnboundedSender<EngineCommand>,
+    effects: SidecarBootEffects,
+    view: watch::Sender<BootView>,
     cancel: CancellationToken,
 ) -> Option<JoinHandle<()>> {
     let driver = match BootDriver::start(
         BootContext::default(),
         BootTimeouts::default(),
         Arc::new(SystemClock),
-        SidecarBootEffects::new(engine_commands),
+        effects,
     ) {
         Ok(driver) => driver,
         Err(err) => {
             eprintln!("[companion] the engine boot could not begin: {err}");
+            view.send_replace(BootView::Failed { failure: None });
             return None;
         }
     };
@@ -388,7 +492,10 @@ fn start_boot(
         driver,
         inbox,
         cancel,
-        |view| eprintln!("[companion] engine boot: {view:?}"),
+        move |next| {
+            eprintln!("[companion] engine boot: {next:?}");
+            view.send_replace(next.clone());
+        },
         |error| eprintln!("[companion] engine boot: {error}"),
     )))
 }
@@ -466,6 +573,10 @@ mod tests {
 
     impl WindowEvents for NoWindow {
         fn shoutout_queue_changed(&self, _queue: &ShoutoutQueueView) {}
+
+        fn open_debug_overlay(&self) -> Result<(), String> {
+            Ok(())
+        }
     }
 
     fn channel(id: &str) -> ShoutoutChannel {
@@ -489,9 +600,10 @@ mod tests {
     fn unstartable() -> LocalEngine {
         let app_data =
             std::env::temp_dir().join(format!("woofx3-no-orchestrator-{}", uuid::Uuid::new_v4()));
-        let layout = LocalEngineLayout::under(&app_data, 1);
+        let layout = LocalEngineLayout::under(&app_data, Some(1));
         let options = RegistrationOptions::default();
-        let gateway = HttpEngineGateway::new(layout.api_url(), GatewayTimeouts::default())
+        let api = LocalEngineApi::new(layout);
+        let gateway = HttpEngineGateway::new(Arc::new(api.clone()), GatewayTimeouts::default())
             .expect("a gateway client");
         LocalEngine::Supervised(Box::new(EngineSidecar::start(
             SidecarSpec {
@@ -500,7 +612,7 @@ mod tests {
                 current_dir: std::env::temp_dir(),
                 env: Vec::new(),
             },
-            layout,
+            api,
             Arc::new(gateway),
             Arc::new(unused_client_store()),
             options,
@@ -563,6 +675,11 @@ mod tests {
             Err(NOT_LOCAL.to_string())
         );
         assert_eq!(engine.reorder_shoutouts(&[]), Err(NOT_LOCAL.to_string()));
+        assert_eq!(engine.boot_view(), Err(NOT_LOCAL.to_string()));
+        assert_eq!(
+            engine.boot_command(UserCommand::Retry),
+            Err(NOT_LOCAL.to_string())
+        );
     }
 
     #[tokio::test]

@@ -9,6 +9,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::boot::UserCommand;
 use crate::host::{ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntryId, ShoutoutQueueView};
 
 fn wire<T: Serialize>(value: &T) -> serde_json::Value {
@@ -262,4 +263,29 @@ fn test_window_wire_open_external_url_args() {
         serde_json::from_value::<OpenExternalUrlArgs>(json!({})).is_err(),
         "the url is required"
     );
+}
+
+/// What a boot screen sends for each choice the person makes.
+#[test]
+fn test_window_wire_boot_command_args() {
+    let cases = [
+        ("retry", UserCommand::Retry),
+        ("changePort", UserCommand::ChangePort),
+        ("confirmChange", UserCommand::ConfirmChange),
+        ("back", UserCommand::Back),
+        ("urlsAcknowledged", UserCommand::UrlsAcknowledged),
+        ("openDiagnostics", UserCommand::OpenDiagnostics),
+        ("quit", UserCommand::Quit),
+    ];
+    for (wire_name, command) in cases {
+        let read: BootCommandArgs =
+            serde_json::from_value(json!({ "command": wire_name })).expect("reads");
+        assert_eq!(read, BootCommandArgs { command }, "{wire_name}");
+    }
+    for unknown in [json!({ "command": "retry_services" }), json!({})] {
+        assert!(
+            serde_json::from_value::<BootCommandArgs>(unknown.clone()).is_err(),
+            "{unknown}"
+        );
+    }
 }

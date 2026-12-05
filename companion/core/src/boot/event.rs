@@ -1,6 +1,8 @@
 //! What moves the boot: the engine process, its status lines, the person,
 //! and the timers the states arm.
 
+use serde::Deserialize;
+
 use crate::host::StatusEvent;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,15 +26,16 @@ pub enum EngineEvent {
     Status(StatusEvent),
 }
 
-/// What the person asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What the person asks for. The window sends these (`boot_command`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub enum UserCommand {
     Retry,
     ChangePort,
     ConfirmChange,
     Back,
     UrlsAcknowledged,
-    RetryServices,
     OpenDiagnostics,
     Quit,
 }
@@ -68,7 +71,6 @@ impl BootEvent {
                 UserCommand::ConfirmChange => "user.confirm_change",
                 UserCommand::Back => "user.back",
                 UserCommand::UrlsAcknowledged => "user.urls_acknowledged",
-                UserCommand::RetryServices => "user.retry_services",
                 UserCommand::OpenDiagnostics => "user.open_diagnostics",
                 UserCommand::Quit => "user.quit",
             },

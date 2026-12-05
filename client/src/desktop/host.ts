@@ -1,8 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
 import {
   type AppLinkStart,
+  type BootView,
   COMMANDS,
   type CompanionLinkStatus,
+  DEBUG_OVERLAY_EVENT,
   type DebugSnapshot,
   type FinishAppLinkArgs,
   type HostModeKind,
@@ -17,13 +19,18 @@ import {
   type ShoutoutQueueView,
   STATE_EVENT,
   type TestResult,
+  type UserCommand,
   type WindowState,
 } from "@/desktop/generated/window";
 import { call } from "./invoke";
 
 export type {
   AppLinkStart,
+  BootFailure,
+  BootServiceView,
+  BootView,
   CompanionLinkStatus,
+  ConflictNotice,
   DebugApp,
   DebugEngine,
   DebugLogFile,
@@ -45,20 +52,22 @@ export type {
   IntegrationsView,
   LocalEngineSession,
   ModuleView,
+  PortChange,
+  PortConflict,
+  PortDiagnosis,
+  PortOwner,
+  PortSource,
   ReadyUpdate,
   RelayView,
+  ServiceStatus,
   ShoutoutChannel,
   ShoutoutEnqueued,
   ShoutoutEntry,
   ShoutoutEntryId,
   ShoutoutQueueView,
-  StartupProgress,
-  StartupStage,
-  StartupStep,
-  StartupTrouble,
-  StepState,
   TestResult,
   UpdateActivity,
+  UserCommand,
   WindowState,
 } from "@/desktop/generated/window";
 
@@ -82,6 +91,28 @@ export async function chooseHostMode(mode: HostModeKind): Promise<void> {
 /** What the webview needs to open its own capnweb session with the local engine. */
 export async function localEngineSession(): Promise<LocalEngineSession> {
   return call(COMMANDS.local_engine_session);
+}
+
+// ==================== The engine's boot ====================
+// Local mode only: the host runs the engine's boot as a state machine, and
+// the window shows its view until the app opens.
+
+/** Where the local engine's boot stands. */
+export async function bootView(): Promise<BootView> {
+  return call(COMMANDS.boot_view);
+}
+
+/**
+ * Hands the person's choice on a boot screen to the boot. Rejects once the boot is over. `quit` quits the app, so it
+ * may never resolve.
+ */
+export async function sendBootCommand(command: UserCommand): Promise<void> {
+  await call(COMMANDS.boot_command, { command });
+}
+
+/** Calls `handler` when the host asks the window to show its developer overlay. */
+export function onDebugOverlayRequested(handler: () => void): Promise<() => void> {
+  return listen<null>(DEBUG_OVERLAY_EVENT, () => handler());
 }
 
 /**

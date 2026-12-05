@@ -13,8 +13,8 @@ use tokio_util::sync::CancellationToken;
 use woofx3_companion_core::backoff::Backoff;
 use woofx3_companion_core::boot::{BootEvent, EngineEvent};
 use woofx3_companion_core::host::{
-    run_sidecar_with, EngineCommand, EnginePhase, EngineStatus, ServiceStatus, SidecarLink,
-    SidecarOptions, SidecarSpec, StatusEvent, StopCause,
+    run_sidecar_with, EngineCommand, EnginePhase, EngineStatus, RestartRequest, ServiceStatus,
+    SidecarLink, SidecarOptions, SidecarSpec, StatusEvent, StopCause,
 };
 
 const FAKE_ORCHESTRATOR: &str = env!("CARGO_BIN_EXE_fake-orchestrator");
@@ -99,6 +99,23 @@ struct Running {
 }
 
 fn start(spec: SidecarSpec, options: SidecarOptions) -> Running {
+    start_linked(spec, options, SidecarLink::detached())
+}
+
+/// A running supervisor that takes restart requests on the sender returned.
+fn start_restartable(
+    spec: SidecarSpec,
+    options: SidecarOptions,
+) -> (Running, mpsc::UnboundedSender<RestartRequest>) {
+    let (restart, restarts) = mpsc::unbounded_channel();
+    let link = SidecarLink {
+        restarts,
+        ..SidecarLink::detached()
+    };
+    (start_linked(spec, options, link), restart)
+}
+
+fn start_linked(spec: SidecarSpec, options: SidecarOptions, link: SidecarLink) -> Running {
     let (status_tx, status) = watch::channel(EngineStatus::starting());
     let phases = Arc::new(Mutex::new(Vec::new()));
     let mut recorder = status.clone();
@@ -122,7 +139,7 @@ fn start(spec: SidecarSpec, options: SidecarOptions) -> Running {
         spec,
         options,
         status_tx,
-        SidecarLink::detached(),
+        link,
         cancel.clone(),
     ));
     Running {
@@ -603,7 +620,7 @@ async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() 
     let scratch = Scratch::new("hold");
     let (events_tx, mut events) = mpsc::unbounded_channel();
     let (commands, commands_rx) = mpsc::unbounded_channel();
-    let (status_tx, _status) = watch::channel(EngineStatus::starting());
+    let (status_tx, mut status) = watch::channel(EngineStatus::starting());
     let cancel = CancellationToken::new();
     let task = tokio::spawn(run_sidecar_with(
         spec(&scratch, "hold"),
@@ -612,6 +629,7 @@ async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() 
         SidecarLink {
             events: events_tx,
             commands: commands_rx,
+            ..SidecarLink::detached()
         },
         cancel.clone(),
     ));
@@ -641,6 +659,12 @@ async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() 
     })
     .await;
     assert_eq!(scratch.recorded("command"), [r#"{"command":"retry"}"#]);
+    let ready = timeout(WITHIN, status.wait_for(is_ready))
+        .await
+        .expect("ready in time")
+        .expect("the sidecar runs")
+        .clone();
+    assert_eq!(ready.ports.map(|ports| ports.api), Some(41000));
 
     cancel.cancel();
     timeout(WITHIN, task)
@@ -651,4 +675,54 @@ async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() 
         matches!(event, BootEvent::Engine(EngineEvent::Exited { .. }))
     })
     .await;
+}
+
+#[tokio::test]
+async fn test_sidecar_restart_request_stops_and_starts_a_running_orchestrator() {
+    let scratch = Scratch::new("restart-running");
+    let (mut running, restart) = start_restartable(spec(&scratch, "ready"), options());
+    running.wait_for("ready", is_ready).await;
+    #[cfg(unix)]
+    let first: u32 = only(scratch.recorded("pid"), "pid").parse().expect("a pid");
+
+    restart.send(RestartRequest).expect("the sidecar listens");
+    running
+        .wait_for("the second run", |_| scratch.recorded("pid").len() == 2)
+        .await;
+    running.wait_for("ready again", is_ready).await;
+    #[cfg(unix)]
+    wait_until_gone(first).await;
+    assert!(
+        running.restart_attempts().is_empty(),
+        "a requested restart does not wait: {:?}",
+        running.phases()
+    );
+    assert!(running.phases().contains(&EnginePhase::Stopping));
+    running.stop().await;
+}
+
+#[tokio::test]
+async fn test_sidecar_restart_request_starts_a_sidecar_that_stopped_for_good() {
+    let scratch = Scratch::new("restart-stopped");
+    let (mut running, restart) =
+        start_restartable(spec(&scratch, "ready-then-exit-cleanly"), options());
+    running
+        .wait_for("the stop on its own", |status| {
+            matches!(
+                status.phase,
+                EnginePhase::Stopped(StopCause::ExitedOnItsOwn { .. })
+            )
+        })
+        .await;
+    assert!(!running.task.is_finished(), "it waits for a restart");
+
+    restart.send(RestartRequest).expect("the sidecar listens");
+    running
+        .wait_for("the second run", |_| scratch.recorded("pid").len() == 2)
+        .await;
+    drop(restart);
+    timeout(WITHIN, &mut running.task)
+        .await
+        .expect("with no one left to ask for a restart, it ends after stopping again")
+        .expect("the supervisor does not panic");
 }

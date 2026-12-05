@@ -24,9 +24,6 @@ const ALL_STATES: [BootState; 12] = [
     BootState::Stopped,
 ];
 
-const OLD_URL: &str = "http://127.0.0.1:9101/browser-source/abc?key=k3y";
-const NEW_URL: &str = "http://127.0.0.1:43211/browser-source/abc?key=k3y";
-
 fn diagnosis(change_port_offered: bool) -> PortDiagnosis {
     PortDiagnosis {
         service: "sceneManager".to_string(),
@@ -124,7 +121,6 @@ fn all_events() -> Vec<BootEvent> {
         user(UserCommand::ConfirmChange),
         user(UserCommand::Back),
         user(UserCommand::UrlsAcknowledged),
-        user(UserCommand::RetryServices),
         user(UserCommand::OpenDiagnostics),
         user(UserCommand::Quit),
         timer(BootTimer::StartupTimeout),
@@ -135,7 +131,7 @@ fn all_events() -> Vec<BootEvent> {
 }
 
 fn with_services(services: &[(&str, ServiceStatus)]) -> BootContext {
-    let mut context = BootContext::with_browser_source_urls(vec![OLD_URL.to_string()]);
+    let mut context = BootContext::default();
     for (name, status) in services {
         context.services.insert(name.to_string(), *status);
     }
@@ -201,7 +197,7 @@ fn case(
 
 use BootEffect::{
     ArmTimer, CloseEngineStdin, DisarmTimer, HandOffToApp, KillEngine, OpenDebugOverlay,
-    RestartOptionalServices, SendCommand, SpawnEngine,
+    SendCommand, SpawnEngine,
 };
 use BootTimer::{ChangeTimeout, RetryTimeout, StartupTimeout, StopGrace};
 
@@ -483,14 +479,6 @@ fn transitions() -> Vec<Case> {
             vec![],
         ),
         case(
-            "degraded retry services",
-            BootState::Degraded,
-            optional_down(),
-            user(UserCommand::RetryServices),
-            BootState::Starting,
-            vec![RestartOptionalServices, ArmTimer(StartupTimeout)],
-        ),
-        case(
             "degraded diagnostics",
             BootState::Degraded,
             optional_down(),
@@ -513,6 +501,14 @@ fn transitions() -> Vec<Case> {
             user(UserCommand::Retry),
             BootState::Preparing,
             vec![KillEngine, SpawnEngine],
+        ),
+        case(
+            "failed spawned again on its own",
+            BootState::Failed,
+            healthy(),
+            spawned(),
+            BootState::Starting,
+            vec![ArmTimer(StartupTimeout)],
         ),
         case(
             "failed diagnostics",
@@ -709,7 +705,6 @@ fn test_step_records_what_the_transitions_learn() {
     assert!(boot.context.failure.is_none());
 
     let (boot, _) = step(&at(CHANGING, healthy()), &port_changed()).expect("taken");
-    assert_eq!(boot.context.new_source_urls, [NEW_URL]);
     assert_eq!(
         boot.context
             .port_change
@@ -753,21 +748,18 @@ fn test_step_sets_the_conflict_notice_after_an_unresolved_step() {
 }
 
 #[test]
-fn test_step_restart_starts_over_with_only_the_browser_source_urls() {
+fn test_step_restart_starts_over() {
     let mut failed = optional_down();
     failed.failure = Some(BootFailure::StartupTimedOut);
-    let (boot, _) = step(&at(BootState::Failed, failed), &user(UserCommand::Retry)).expect("taken");
-    assert_eq!(
-        boot.context,
-        BootContext::with_browser_source_urls(vec![OLD_URL.to_string()])
-    );
+    for event in [user(UserCommand::Retry), spawned()] {
+        let (boot, _) = step(&at(BootState::Failed, failed.clone()), &event).expect("taken");
+        assert_eq!(boot.context, BootContext::default(), "{}", event.name());
+    }
 }
 
 #[test]
 fn test_step_walks_the_conflict_loop() {
-    let (mut boot, first) = start(BootContext::with_browser_source_urls(vec![
-        OLD_URL.to_string()
-    ]));
+    let (mut boot, first) = start(BootContext::default());
     assert_eq!(first, [SpawnEngine]);
     let mut walk = |event: BootEvent| {
         let (next, effects) = step(&boot, &event)
@@ -806,7 +798,6 @@ fn test_step_walks_the_conflict_loop() {
         walk(user(UserCommand::UrlsAcknowledged)),
         (BootState::Ready, vec![HandOffToApp { degraded: false }])
     );
-    assert_eq!(boot.context.new_source_urls, [NEW_URL]);
     assert!(matches!(
         step(&boot, &ready()),
         Err(BootError::Finished {

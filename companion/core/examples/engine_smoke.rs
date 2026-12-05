@@ -14,7 +14,7 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use woofx3_companion_core::host::{
     orchestrator_spec, run_sidecar, EnginePhase, EngineStatus, LocalEngineLayout, SidecarLink,
-    StopCause, DEFAULT_API_PORT,
+    StopCause,
 };
 
 /// A cold Windows runner migrates the database and starts every service on
@@ -46,7 +46,7 @@ async fn main() -> ExitCode {
     };
 
     let app_data = std::env::temp_dir().join(format!("woofx3-engine-smoke-{}", std::process::id()));
-    let layout = LocalEngineLayout::under(&app_data, DEFAULT_API_PORT);
+    let layout = LocalEngineLayout::under(&app_data, None);
     let mut outcome = ExitCode::SUCCESS;
     for run in RUNS {
         if let Err(reason) = start_until_ready(&engine_dir, &layout, ready_timeout).await {

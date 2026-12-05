@@ -8,7 +8,6 @@
 use super::effect::BootEffect;
 use super::event::{BootEvent, BootTimer, EngineEvent, UserCommand};
 use super::state::{Boot, BootContext, BootFailure, BootState, ConflictNotice, PortConflict};
-use super::urls::compute_new_source_urls;
 use crate::host::{EngineCommand, PortDiagnosis, ServiceStatus, StatusEvent};
 
 /// The services the app cannot run without. Must match service names in the
@@ -221,10 +220,6 @@ fn transition(
                 }
                 Ok(None)
             }
-            BootEvent::User(UserCommand::RetryServices) => {
-                effects.push(BootEffect::RestartOptionalServices);
-                Ok(Some(BootState::Starting))
-            }
             BootEvent::User(UserCommand::OpenDiagnostics) => {
                 effects.push(BootEffect::OpenDebugOverlay);
                 Ok(None)
@@ -236,6 +231,12 @@ fn transition(
             BootEvent::User(UserCommand::Retry) => {
                 restart_engine(context, effects);
                 Ok(Some(BootState::Preparing))
+            }
+            // The sidecar starts a failed engine again on its own, after a
+            // backoff; the boot starts over with it.
+            BootEvent::Engine(EngineEvent::Spawned) => {
+                *context = BootContext::default();
+                Ok(Some(BootState::Starting))
             }
             BootEvent::User(UserCommand::OpenDiagnostics) => {
                 effects.push(BootEffect::OpenDebugOverlay);
@@ -315,11 +316,6 @@ fn port_conflict(
             PortConflict::Changing,
             BootEvent::Engine(EngineEvent::Status(StatusEvent::PortChanged(change))),
         ) => {
-            context.new_source_urls = compute_new_source_urls(
-                &context.browser_source_urls,
-                change.old_port,
-                change.new_port,
-            );
             context.port_change = Some(change.clone());
             to(PortConflict::ShowingUrls)
         }
@@ -439,12 +435,10 @@ fn record_exit(context: &mut BootContext, reason: &str) {
     });
 }
 
-/// Kills whatever is left of the engine, and starts the boot over with only
-/// the browser source URLs it was given.
+/// Kills whatever is left of the engine, and starts the boot over.
 fn restart_engine(context: &mut BootContext, effects: &mut Vec<BootEffect>) {
     effects.push(BootEffect::KillEngine);
-    *context =
-        BootContext::with_browser_source_urls(std::mem::take(&mut context.browser_source_urls));
+    *context = BootContext::default();
 }
 
 #[cfg(test)]
