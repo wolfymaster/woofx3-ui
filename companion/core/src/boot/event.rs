@@ -32,7 +32,6 @@ pub enum UserCommand {
     ConfirmChange,
     Back,
     UrlsAcknowledged,
-    RetryServices,
     OpenDiagnostics,
     Quit,
 }
@@ -68,7 +67,6 @@ impl BootEvent {
                 UserCommand::ConfirmChange => "user.confirm_change",
                 UserCommand::Back => "user.back",
                 UserCommand::UrlsAcknowledged => "user.urls_acknowledged",
-                UserCommand::RetryServices => "user.retry_services",
                 UserCommand::OpenDiagnostics => "user.open_diagnostics",
                 UserCommand::Quit => "user.quit",
             },

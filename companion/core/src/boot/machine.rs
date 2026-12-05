@@ -220,10 +220,6 @@ fn transition(
                 }
                 Ok(None)
             }
-            BootEvent::User(UserCommand::RetryServices) => {
-                effects.push(BootEffect::RestartOptionalServices);
-                Ok(Some(BootState::Starting))
-            }
             BootEvent::User(UserCommand::OpenDiagnostics) => {
                 effects.push(BootEffect::OpenDebugOverlay);
                 Ok(None)

@@ -121,7 +121,6 @@ fn all_events() -> Vec<BootEvent> {
         user(UserCommand::ConfirmChange),
         user(UserCommand::Back),
         user(UserCommand::UrlsAcknowledged),
-        user(UserCommand::RetryServices),
         user(UserCommand::OpenDiagnostics),
         user(UserCommand::Quit),
         timer(BootTimer::StartupTimeout),
@@ -198,7 +197,7 @@ fn case(
 
 use BootEffect::{
     ArmTimer, CloseEngineStdin, DisarmTimer, HandOffToApp, KillEngine, OpenDebugOverlay,
-    RestartOptionalServices, SendCommand, SpawnEngine,
+    SendCommand, SpawnEngine,
 };
 use BootTimer::{ChangeTimeout, RetryTimeout, StartupTimeout, StopGrace};
 
@@ -478,14 +477,6 @@ fn transitions() -> Vec<Case> {
             service("connectors", ServiceStatus::Healthy),
             BootState::Degraded,
             vec![],
-        ),
-        case(
-            "degraded retry services",
-            BootState::Degraded,
-            optional_down(),
-            user(UserCommand::RetryServices),
-            BootState::Starting,
-            vec![RestartOptionalServices, ArmTimer(StartupTimeout)],
         ),
         case(
             "degraded diagnostics",

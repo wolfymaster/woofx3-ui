@@ -41,9 +41,6 @@ impl BootEffects for SidecarBootEffects {
                 Err(refused("the engine sidecar owns the process; not wired"))
             }
             BootEffect::OpenDebugOverlay => Err(refused("no window asks for it yet; not wired")),
-            BootEffect::RestartOptionalServices => {
-                Err(refused("the engine has no command for it; not wired"))
-            }
             BootEffect::ArmTimer(_) | BootEffect::DisarmTimer(_) => {
                 Err(refused("timers are the boot driver's own"))
             }
@@ -104,7 +101,6 @@ mod tests {
             BootEffect::CloseEngineStdin,
             BootEffect::KillEngine,
             BootEffect::OpenDebugOverlay,
-            BootEffect::RestartOptionalServices,
             BootEffect::ArmTimer(BootTimer::StartupTimeout),
             BootEffect::DisarmTimer(BootTimer::StartupTimeout),
         ] {

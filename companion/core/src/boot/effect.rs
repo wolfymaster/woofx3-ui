@@ -20,8 +20,6 @@ pub enum BootEffect {
         degraded: bool,
     },
     OpenDebugOverlay,
-    /// Start the optional services that are down again.
-    RestartOptionalServices,
 }
 
 impl BootEffect {
@@ -36,7 +34,6 @@ impl BootEffect {
             BootEffect::DisarmTimer(_) => "disarm a timer",
             BootEffect::HandOffToApp { .. } => "hand off to the app",
             BootEffect::OpenDebugOverlay => "open the debug overlay",
-            BootEffect::RestartOptionalServices => "restart the optional services",
         }
     }
 }
