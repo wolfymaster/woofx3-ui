@@ -519,6 +519,7 @@ mod tests {
             let engine = EngineStatus {
                 phase,
                 services: Default::default(),
+                ports: None,
                 kill_failure: None,
             };
             let got = LocalEngineSession::from_engine(&engine, &session, api_url);

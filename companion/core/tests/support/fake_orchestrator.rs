@@ -24,7 +24,8 @@
 //!   (its binary is missing), reported and exited as the orchestrator does.
 //! - `hold`: holds the boot on the browser source port, records each command
 //!   line it reads as `command`, clears the hold on `retry` and reports
-//!   ready, then stops when stdin closes.
+//!   ready with the ports it resolved ([`HOLD_PORTS`]), then stops when
+//!   stdin closes.
 //!
 //! With `FAKE_ORCHESTRATOR_RECORD` set, it appends what it was started with to
 //! that file, one `key=value` per line. The service pid is recorded as
@@ -107,7 +108,16 @@ fn status(line: &str) {
     stdout.flush().expect("stdout flushes");
 }
 
+/// The ports `hold` reports with `ready`.
+const HOLD_PORTS: &str = r#"{"api":41000,"barkloader":41001,"dbProxy":41002,"messagebusTcp":41003,"messagebusWebSocket":41004,"sceneManager":9101,"connectors":41005}"#;
+
 fn report_ready() {
+    report_ready_with(None);
+}
+
+/// Reports two services healthy and the engine ready, with `ports` when
+/// given, as an orchestrator that resolves its ports does.
+fn report_ready_with(ports: Option<&str>) {
     let pid = std::process::id();
     status(&format!(
         r#"{{"event":"service","time":"t","name":"api","status":"starting","pid":{pid}}}"#
@@ -121,7 +131,12 @@ fn report_ready() {
     status(&format!(
         r#"{{"event":"service","time":"t","name":"sceneManager","status":"healthy","pid":{pid}}}"#
     ));
-    status(r#"{"event":"ready","time":"t"}"#);
+    match ports {
+        Some(ports) => status(&format!(
+            r#"{{"event":"ready","time":"t","ports":{ports}}}"#
+        )),
+        None => status(r#"{"event":"ready","time":"t"}"#),
+    }
 }
 
 fn ready_until_stdin_closes() -> ! {
@@ -142,7 +157,7 @@ fn hold_until_stdin_closes() -> ! {
         append_record(&format!("command={line}"));
         if line == r#"{"command":"retry"}"# {
             status(r#"{"event":"conflict_cleared","time":"t"}"#);
-            report_ready();
+            report_ready_with(Some(HOLD_PORTS));
         }
     }
     report_stopped();

@@ -40,10 +40,10 @@ use woofx3_companion_core::clock::{Clock, SystemClock};
 use woofx3_companion_core::host::{
     orchestrator_spec, run_registration, run_shoutout_pacing, run_sidecar, CredentialRefusals,
     CredentialStore, EngineCommand, EngineGateway, EnginePhase, EngineStatus, GatewayTimeouts,
-    HostError, HttpEngineGateway, LocalEngineLayout, LocalEngineSettings, LocalSession, Registrar,
-    RegistrationOptions, ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntryId, ShoutoutOptions,
-    ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch, SidecarBootEffects, SidecarLink,
-    SidecarSpec,
+    HostError, HttpEngineGateway, LocalEngineApi, LocalEngineLayout, LocalEngineSettings,
+    LocalSession, Registrar, RegistrationOptions, ShoutoutChannel, ShoutoutEnqueued,
+    ShoutoutEntryId, ShoutoutOptions, ShoutoutQueue, ShoutoutQueueView, ShoutoutQueueWatch,
+    SidecarBootEffects, SidecarLink, SidecarSpec,
 };
 
 use crate::lock;
@@ -88,13 +88,14 @@ impl LocalEngine {
         events: Arc<dyn WindowEvents>,
     ) -> Result<Self, HostError> {
         let bundled = resource_dir.join(BUNDLED_ENGINE_DIR);
-        let layout = LocalEngineLayout::under(app_local_data_dir, settings.api_port());
+        let layout = LocalEngineLayout::under(app_local_data_dir, settings.api_port);
         let spec = orchestrator_spec(settings.engine_dir(&bundled), &layout)?;
         let options = RegistrationOptions::default();
-        let gateway = HttpEngineGateway::new(layout.api_url(), GatewayTimeouts::default())?;
+        let api = LocalEngineApi::new(layout);
+        let gateway = HttpEngineGateway::new(Arc::new(api.clone()), GatewayTimeouts::default())?;
         Ok(LocalEngine::Supervised(Box::new(EngineSidecar::start(
             spec,
-            layout,
+            api,
             Arc::new(gateway),
             client_store,
             options,
@@ -206,7 +207,7 @@ struct Tasks {
 impl EngineSidecar {
     fn start(
         spec: SidecarSpec,
-        layout: LocalEngineLayout,
+        api: LocalEngineApi,
         gateway: Arc<HttpEngineGateway>,
         client_store: Arc<dyn CredentialStore>,
         options: RegistrationOptions,
@@ -216,7 +217,7 @@ impl EngineSidecar {
         let shoutouts = Arc::new(ShoutoutQueue::new(clock, ShoutoutOptions::default()));
         let launcher = Launcher {
             spec,
-            layout,
+            api,
             gateway,
             client_store,
             options,
@@ -239,7 +240,9 @@ impl EngineSidecar {
         let views = lock(&self.views);
         let engine = views.status.borrow();
         let session = views.session.borrow();
-        LocalEngineSession::from_engine(&engine, &session, || self.launcher.layout.api_url())
+        LocalEngineSession::from_engine(&engine, &session, || {
+            self.launcher.api.layout().api_url(engine.ports.as_ref())
+        })
     }
 
     fn debug_input(&self) -> EngineDebugInput {
@@ -249,7 +252,7 @@ impl EngineSidecar {
         EngineDebugInput {
             status,
             session: self.session(),
-            layout: self.launcher.layout.clone(),
+            layout: self.launcher.api.layout().clone(),
         }
     }
 
@@ -288,7 +291,9 @@ impl EngineSidecar {
 /// What every run of the engine is started from.
 struct Launcher {
     spec: SidecarSpec,
-    layout: LocalEngineLayout,
+    /// Where the engine keeps its state, and where the gateway finds its
+    /// api, following each run.
+    api: LocalEngineApi,
     gateway: Arc<HttpEngineGateway>,
     client_store: Arc<dyn CredentialStore>,
     options: RegistrationOptions,
@@ -300,6 +305,9 @@ struct Launcher {
 impl Launcher {
     fn launch(&self) -> (Views, Tasks) {
         let (status_tx, status) = watch::channel(EngineStatus::starting());
+        // Before registration waits on this run's status, so it never calls
+        // the api of the run before.
+        self.api.follow(status.clone());
         let (session_tx, session) = watch::channel(LocalSession::Starting);
         // Lets the workers tell registration the engine refused the
         // credentials they act with.
@@ -321,7 +329,7 @@ impl Launcher {
         let registrar = Registrar::new(
             Arc::clone(&gateway),
             Arc::clone(&self.client_store),
-            self.layout.registration_token_file.clone(),
+            self.api.layout().registration_token_file.clone(),
         );
         let registration = tauri::async_runtime::spawn(run_registration(
             status.clone(),
@@ -489,9 +497,10 @@ mod tests {
     fn unstartable() -> LocalEngine {
         let app_data =
             std::env::temp_dir().join(format!("woofx3-no-orchestrator-{}", uuid::Uuid::new_v4()));
-        let layout = LocalEngineLayout::under(&app_data, 1);
+        let layout = LocalEngineLayout::under(&app_data, Some(1));
         let options = RegistrationOptions::default();
-        let gateway = HttpEngineGateway::new(layout.api_url(), GatewayTimeouts::default())
+        let api = LocalEngineApi::new(layout);
+        let gateway = HttpEngineGateway::new(Arc::new(api.clone()), GatewayTimeouts::default())
             .expect("a gateway client");
         LocalEngine::Supervised(Box::new(EngineSidecar::start(
             SidecarSpec {
@@ -500,7 +509,7 @@ mod tests {
                 current_dir: std::env::temp_dir(),
                 env: Vec::new(),
             },
-            layout,
+            api,
             Arc::new(gateway),
             Arc::new(unused_client_store()),
             options,

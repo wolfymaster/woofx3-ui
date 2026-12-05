@@ -2,6 +2,7 @@
 //! of its own, because it sets process-wide variables that tests running in
 //! parallel would also see.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -74,7 +75,7 @@ async fn test_http_engine_gateway_ignores_proxies_from_the_environment() {
         request: Duration::from_secs(5),
         twitch_call: Duration::from_secs(5),
     };
-    let verified = HttpEngineGateway::new(url, timeouts)
+    let verified = HttpEngineGateway::new(Arc::new(url), timeouts)
         .expect("a client")
         .verify(&credentials())
         .await;

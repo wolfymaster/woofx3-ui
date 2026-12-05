@@ -603,7 +603,7 @@ async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() 
     let scratch = Scratch::new("hold");
     let (events_tx, mut events) = mpsc::unbounded_channel();
     let (commands, commands_rx) = mpsc::unbounded_channel();
-    let (status_tx, _status) = watch::channel(EngineStatus::starting());
+    let (status_tx, mut status) = watch::channel(EngineStatus::starting());
     let cancel = CancellationToken::new();
     let task = tokio::spawn(run_sidecar_with(
         spec(&scratch, "hold"),
@@ -641,6 +641,12 @@ async fn test_sidecar_writes_commands_to_stdin_and_still_stops_when_it_closes() 
     })
     .await;
     assert_eq!(scratch.recorded("command"), [r#"{"command":"retry"}"#]);
+    let ready = timeout(WITHIN, status.wait_for(is_ready))
+        .await
+        .expect("ready in time")
+        .expect("the sidecar runs")
+        .clone();
+    assert_eq!(ready.ports.map(|ports| ports.api), Some(41000));
 
     cancel.cancel();
     timeout(WITHIN, task)

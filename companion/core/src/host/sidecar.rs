@@ -51,7 +51,7 @@ use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout, Instant};
 use tokio_util::sync::CancellationToken;
 
-use super::status::{parse_status_line, ServiceStatus, StatusEvent, StatusLine};
+use super::status::{parse_status_line, EnginePorts, ServiceStatus, StatusEvent, StatusLine};
 use crate::backoff::Backoff;
 use crate::boot::{BootEvent, EngineEvent};
 
@@ -194,6 +194,9 @@ pub fn random_jitter() -> f64 {
 pub struct EngineStatus {
     pub phase: EnginePhase,
     pub services: BTreeMap<String, ServiceStatus>,
+    /// The ports the current run reported with `ready`; none before it is
+    /// ready, or from an engine that does not report them.
+    pub ports: Option<EnginePorts>,
     /// The last time killing the orchestrator's process tree failed for a
     /// reason other than there being nothing left to kill. Services may then
     /// still be running.
@@ -205,6 +208,7 @@ impl EngineStatus {
         EngineStatus {
             phase: EnginePhase::Starting { attempt: 0 },
             services: BTreeMap::new(),
+            ports: None,
             kill_failure: None,
         }
     }
@@ -272,6 +276,7 @@ pub async fn run_sidecar_with(
         status.send_modify(|current| {
             current.phase = EnginePhase::Starting { attempt };
             current.services.clear();
+            current.ports = None;
         });
         let (reason, ready_for) = match run_once(&spec, &options, &status, &mut link, &cancel).await
         {
@@ -280,6 +285,7 @@ pub async fn run_sidecar_with(
                 status.send_modify(|current| {
                     current.phase = EnginePhase::Stopped(StopCause::ExitedOnItsOwn { reason });
                     current.services.clear();
+                    current.ports = None;
                 });
                 return;
             }
@@ -287,6 +293,7 @@ pub async fn run_sidecar_with(
                 status.send_modify(|current| {
                     current.phase = EnginePhase::Stopped(StopCause::MigrationFailed { reason });
                     current.services.clear();
+                    current.ports = None;
                 });
                 return;
             }
@@ -306,6 +313,7 @@ pub async fn run_sidecar_with(
             };
             // The run's services went with it.
             current.services.clear();
+            current.ports = None;
         });
         tokio::select! {
             _ = cancel.cancelled() => break,
@@ -441,9 +449,10 @@ impl RunState {
                     current.services.insert(name, next);
                 });
             }
-            StatusEvent::Ready { .. } => {
+            StatusEvent::Ready { ports } => {
                 self.ready_at = Some(Instant::now());
                 status.send_modify(|current| {
+                    current.ports = ports;
                     if matches!(current.phase, EnginePhase::Starting { .. }) {
                         current.phase = EnginePhase::Ready;
                     }

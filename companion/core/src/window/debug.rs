@@ -11,7 +11,8 @@ use serde::Serialize;
 use super::debug_collect::{read_logs, redact_text, ReadyProbe};
 use super::{LocalEngineSession, StartupProgress, StartupTrouble};
 use crate::host::{
-    EnginePhase, EngineStatus, HostModeKind, LocalEngineLayout, ServiceStatus, StopCause,
+    EnginePhase, EnginePorts, EngineStatus, HostModeKind, LocalEngineLayout, ServiceStatus,
+    StopCause,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -187,12 +188,13 @@ pub struct DebugPaths {
 }
 
 impl DebugPaths {
-    fn of(layout: &LocalEngineLayout) -> Self {
+    /// Where the engine is, on the ports it reported, if it reported any.
+    fn of(layout: &LocalEngineLayout, reported: Option<&EnginePorts>) -> Self {
         DebugPaths {
             data_dir: layout.data_dir.display().to_string(),
             logs_dir: layout.logs_dir().display().to_string(),
-            api_url: layout.api_url(),
-            api_port: layout.api_port,
+            api_url: layout.api_url(reported),
+            api_port: layout.api_port(reported),
         }
     }
 }
@@ -334,7 +336,7 @@ pub async fn take_debug_snapshot(
     };
     let logs_dir = engine.layout.logs_dir();
     let (probe, logs) = tokio::join!(
-        probe.check(engine.layout.api_port),
+        probe.check(engine.layout.api_port(engine.status.ports.as_ref())),
         tokio::task::spawn_blocking(move || read_logs(&logs_dir)),
     );
     let (logs, logs_problem) =
@@ -344,7 +346,7 @@ pub async fn take_debug_snapshot(
         app,
         engine: Some(DebugEngine::from_status(&engine.status)),
         probe,
-        paths: Some(DebugPaths::of(&engine.layout)),
+        paths: Some(DebugPaths::of(&engine.layout, engine.status.ports.as_ref())),
         session: DebugSession::of(&engine.session),
         logs,
         logs_problem,
@@ -365,6 +367,7 @@ mod tests {
                 ("db-proxy".to_string(), ServiceStatus::Healthy),
                 ("api".to_string(), ServiceStatus::Unhealthy),
             ]),
+            ports: None,
             kill_failure: None,
         }
     }

@@ -7,9 +7,14 @@
 
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use tokio::sync::watch;
 
 use super::config::orchestrator_file_name;
-use super::sidecar::SidecarSpec;
+use super::gateway::ApiEndpoint;
+use super::sidecar::{EngineStatus, SidecarSpec};
+use super::status::EnginePorts;
 use super::HostError;
 
 /// The directory sceneManager serves its static assets from, as the
@@ -69,7 +74,9 @@ fn scene_manager_origins() -> Vec<&'static str> {
 }
 
 /// The api port of an engine release (`apiPort` in the engine's
-/// build/config/.woofx3.json), used unless the host configuration names one.
+/// build/config/.woofx3.json), where the host looks for the api of an
+/// engine that does not report its ports, unless the host configuration
+/// pins one.
 pub const DEFAULT_API_PORT: u16 = 5050;
 
 /// Where a local engine keeps what it writes, and where it is reached.
@@ -80,20 +87,22 @@ pub struct LocalEngineLayout {
     /// Written by the engine on its first start (mode 0600, in a directory
     /// it creates 0700), and read by the host to register.
     pub registration_token_file: PathBuf,
-    pub api_port: u16,
+    /// The api port the host configuration pins, passed to the engine. Unset,
+    /// the engine's own configuration decides.
+    pub api_port_pin: Option<u16>,
 }
 
 impl LocalEngineLayout {
     /// The layout under the app's local data directory, which on Windows is
     /// under `%LOCALAPPDATA%` and so readable only by the user, as the token
     /// file needs.
-    pub fn under(app_local_data_dir: &Path, api_port: u16) -> Self {
+    pub fn under(app_local_data_dir: &Path, api_port_pin: Option<u16>) -> Self {
         LocalEngineLayout {
             data_dir: app_local_data_dir.join("engine"),
             registration_token_file: app_local_data_dir
                 .join("engine-secrets")
                 .join("registration-token"),
-            api_port,
+            api_port_pin,
         }
     }
 
@@ -103,27 +112,81 @@ impl LocalEngineLayout {
         self.data_dir.join("logs")
     }
 
-    /// The URL of the engine's capnweb `/api`.
-    pub fn api_url(&self) -> String {
-        format!("http://127.0.0.1:{}/api", self.api_port)
+    /// The api port of an engine that does not report its ports: the pinned
+    /// one, else the release's.
+    pub fn configured_api_port(&self) -> u16 {
+        self.api_port_pin.unwrap_or(DEFAULT_API_PORT)
+    }
+
+    /// The port the engine's api listens on: the one it reported with
+    /// `ready`, else the configured one.
+    pub fn api_port(&self, reported: Option<&EnginePorts>) -> u16 {
+        reported.map_or_else(|| self.configured_api_port(), |ports| ports.api)
+    }
+
+    /// The URL of the engine's capnweb `/api`, on [`Self::api_port`].
+    pub fn api_url(&self, reported: Option<&EnginePorts>) -> String {
+        format!("http://127.0.0.1:{}/api", self.api_port(reported))
     }
 
     fn env(&self) -> Vec<(OsString, OsString)> {
-        vec![
+        let mut env: Vec<(OsString, OsString)> = vec![
             (HOSTING_ENV.into(), HOSTING_LOCAL.into()),
             (DATA_DIR_ENV.into(), self.data_dir.clone().into_os_string()),
             (
                 REGISTRATION_TOKEN_FILE_ENV.into(),
                 self.registration_token_file.clone().into_os_string(),
             ),
-            (API_PORT_ENV.into(), self.api_port.to_string().into()),
             (ALLOWED_HOSTS_ENV.into(), allowlist(ALLOWED_HOSTS)),
             (ALLOWED_ORIGINS_ENV.into(), allowlist(ALLOWED_ORIGINS)),
             (
                 SCENE_MANAGER_ALLOWED_ORIGINS_ENV.into(),
                 allowlist(&scene_manager_origins()),
             ),
-        ]
+        ];
+        if let Some(port) = self.api_port_pin {
+            env.push((API_PORT_ENV.into(), port.to_string().into()));
+        }
+        env
+    }
+}
+
+/// The local engine's api, wherever the run started last reports it: on the
+/// port it reported with `ready`, else on the configured one. Shared by
+/// every caller of the api across engine restarts, so each new run is
+/// followed by calling [`LocalEngineApi::follow`] before anything waits on
+/// its status.
+#[derive(Clone)]
+pub struct LocalEngineApi {
+    layout: LocalEngineLayout,
+    status: Arc<Mutex<watch::Receiver<EngineStatus>>>,
+}
+
+impl LocalEngineApi {
+    /// Reaches the configured port until a run is followed.
+    pub fn new(layout: LocalEngineLayout) -> Self {
+        let (_, status) = watch::channel(EngineStatus::starting());
+        LocalEngineApi {
+            layout,
+            status: Arc::new(Mutex::new(status)),
+        }
+    }
+
+    pub fn layout(&self) -> &LocalEngineLayout {
+        &self.layout
+    }
+
+    /// Follows the run that reports on `status`.
+    pub fn follow(&self, status: watch::Receiver<EngineStatus>) {
+        *self.status.lock().unwrap_or_else(PoisonError::into_inner) = status;
+    }
+}
+
+impl ApiEndpoint for LocalEngineApi {
+    fn api_url(&self) -> String {
+        let status = self.status.lock().unwrap_or_else(PoisonError::into_inner);
+        let reported = status.borrow().ports;
+        self.layout.api_url(reported.as_ref())
     }
 }
 
@@ -244,13 +307,75 @@ mod tests {
     #[test]
     fn test_local_engine_layout_under_the_app_data_directory() {
         let app = PathBuf::from("/data/tv.woofx3.companion");
-        let layout = LocalEngineLayout::under(&app, 20200);
+        let layout = LocalEngineLayout::under(&app, Some(20200));
         assert_eq!(layout.data_dir, app.join("engine"));
         assert_eq!(
             layout.registration_token_file,
             app.join("engine-secrets").join("registration-token")
         );
-        assert_eq!(layout.api_url(), "http://127.0.0.1:20200/api");
+    }
+
+    fn reported(api: u16) -> EnginePorts {
+        EnginePorts {
+            api,
+            barkloader: 40002,
+            db_proxy: 40003,
+            messagebus_tcp: 40004,
+            messagebus_web_socket: 40005,
+            scene_manager: 9101,
+            connectors: 40006,
+        }
+    }
+
+    #[test]
+    fn test_local_engine_layout_api_url_prefers_the_reported_port() {
+        let app = PathBuf::from("/data/tv.woofx3.companion");
+        let cases = [
+            (
+                "unpinned, none reported",
+                None,
+                None,
+                "http://127.0.0.1:5050/api",
+            ),
+            (
+                "pinned, none reported",
+                Some(20200),
+                None,
+                "http://127.0.0.1:20200/api",
+            ),
+            (
+                "unpinned, reported",
+                None,
+                Some(41000),
+                "http://127.0.0.1:41000/api",
+            ),
+            (
+                "pinned, reported",
+                Some(20200),
+                Some(20200),
+                "http://127.0.0.1:20200/api",
+            ),
+        ];
+        for (case, pin, api, expected) in cases {
+            let layout = LocalEngineLayout::under(&app, pin);
+            let ports = api.map(reported);
+            assert_eq!(layout.api_url(ports.as_ref()), expected, "{case}");
+        }
+    }
+
+    #[test]
+    fn test_local_engine_api_follows_the_latest_run() {
+        let api = LocalEngineApi::new(LocalEngineLayout::under(Path::new("/data"), None));
+        assert_eq!(api.api_url(), "http://127.0.0.1:5050/api");
+
+        let (first_tx, first) = watch::channel(EngineStatus::starting());
+        api.follow(first);
+        first_tx.send_modify(|status| status.ports = Some(reported(41000)));
+        assert_eq!(api.api_url(), "http://127.0.0.1:41000/api");
+
+        let (_second_tx, second) = watch::channel(EngineStatus::starting());
+        api.follow(second);
+        assert_eq!(api.api_url(), "http://127.0.0.1:5050/api");
     }
 
     #[test]
@@ -260,7 +385,7 @@ mod tests {
         std::fs::write(&program, b"").expect("write");
         let layout = LocalEngineLayout::under(
             &std::env::temp_dir().join("woofx3-app-data"),
-            DEFAULT_API_PORT,
+            Some(DEFAULT_API_PORT),
         );
         let spec = orchestrator_spec(&dir, &layout).expect("found");
         assert_eq!(spec.program, program);
@@ -291,6 +416,12 @@ mod tests {
             assert_eq!(env_value(&spec, key), Some(value), "{key}");
         }
         assert_eq!(spec.env.len(), expected.len());
+
+        let unpinned =
+            LocalEngineLayout::under(&std::env::temp_dir().join("woofx3-app-data"), None);
+        let spec = orchestrator_spec(&dir, &unpinned).expect("found");
+        assert_eq!(env_value(&spec, "WOOFX3_API_PORT"), None);
+        assert_eq!(spec.env.len(), expected.len() - 1);
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
@@ -329,18 +460,18 @@ mod tests {
     fn test_orchestrator_spec_refuses_a_data_directory_it_cannot_use() {
         let dir = scratch("bad-data");
         std::fs::write(dir.join(orchestrator_file_name()), b"").expect("write");
-        let relative = LocalEngineLayout::under(Path::new("app"), DEFAULT_API_PORT);
+        let relative = LocalEngineLayout::under(Path::new("app"), None);
         assert!(matches!(
             orchestrator_spec(&dir, &relative),
             Err(HostError::DataDirNotAbsolute(_))
         ));
-        let inside = LocalEngineLayout::under(&dir, DEFAULT_API_PORT);
+        let inside = LocalEngineLayout::under(&dir, None);
         assert!(matches!(
             orchestrator_spec(&dir, &inside),
             Err(HostError::DataDirInsideEngine(_))
         ));
         // A layout whose data directory is `engine` under `app_dir`.
-        let under = |app_dir: &Path| LocalEngineLayout::under(app_dir, DEFAULT_API_PORT);
+        let under = |app_dir: &Path| LocalEngineLayout::under(app_dir, None);
         let name = dir.file_name().expect("a name");
         let around = dir.join("..").join(name).join("data");
         assert!(matches!(
@@ -385,7 +516,7 @@ mod tests {
         let dir = scratch("empty");
         let layout = LocalEngineLayout::under(
             &std::env::temp_dir().join("woofx3-app-data"),
-            DEFAULT_API_PORT,
+            Some(DEFAULT_API_PORT),
         );
         assert!(matches!(
             orchestrator_spec(&dir, &layout),
