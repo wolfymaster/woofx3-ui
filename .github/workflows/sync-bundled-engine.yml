@@ -2,8 +2,8 @@ name: sync bundled engine
 
 # Keeps companion/bundled-engine.json on the engine release the maintenance API
 # offers customers (what operators set in the backoffice), not on whatever the
-# engine repository tagged last. When they differ it opens a pull request that
-# moves the pin, waits for its CI, including the woofx3 installer job that starts
+# engine repository tagged last. When the offered release is newer than the pin
+# it opens a pull request that moves the pin, waits for its CI, including the woofx3 installer job that starts
 # the engine, and merges it only if every check passes. The merge pushes a
 # fix(desktop) commit, which the woofx3 release workflow turns into the next
 # release when it is run (fixes wait for a feat or a manual run; see

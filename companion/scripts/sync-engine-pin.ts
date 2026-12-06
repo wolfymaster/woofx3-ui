@@ -1,10 +1,11 @@
 import { join } from "node:path";
-import { engineZipUrl, parseEnginePin, parseOfferedVersion } from "./engine-payload";
+import { engineZipUrl, isNewerRelease, parseEnginePin, parseOfferedVersion } from "./engine-payload";
 
 // Moves bundled-engine.json to the engine release the maintenance API offers
 // customers, so the woofx3 app ships what hosted engines run and never a
 // release operators have not yet released to them. Prints the offered tag when
-// the pin changed and nothing when it already matches.
+// the pin moved forward and nothing otherwise: an offered release older than
+// the pin is left alone, so a pin raised by hand is never moved back.
 //
 //   MAINTENANCE_API_URL=https://... MAINTENANCE_API_KEY=... bun scripts/sync-engine-pin.ts
 
@@ -44,7 +45,7 @@ const offered = parseOfferedVersion(await offeredResponse.json());
 if (!offered.ok) {
   fail(offered.error);
 }
-if (offered.value === pin.value.version) {
+if (!isNewerRelease(offered.value, pin.value.version)) {
   process.exit(0);
 }
 
