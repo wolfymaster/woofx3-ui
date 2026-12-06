@@ -50,9 +50,9 @@ impl LocalEngineSettings {
 /// packaging in the engine's build/scripts/package.sh.
 pub fn orchestrator_file_name() -> &'static str {
     if cfg!(windows) {
-        "orchestrator.exe"
+        "woofx3.orchestrator.exe"
     } else {
-        "orchestrator"
+        "woofx3.orchestrator"
     }
 }
 

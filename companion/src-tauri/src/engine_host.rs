@@ -607,7 +607,7 @@ mod tests {
             .expect("a gateway client");
         LocalEngine::Supervised(Box::new(EngineSidecar::start(
             SidecarSpec {
-                program: app_data.join("orchestrator"),
+                program: app_data.join("woofx3.orchestrator"),
                 args: Vec::new(),
                 current_dir: std::env::temp_dir(),
                 env: Vec::new(),

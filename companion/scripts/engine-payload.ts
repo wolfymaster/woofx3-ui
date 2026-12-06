@@ -59,14 +59,14 @@ export function unwrapRelease(entries: Record<string, Uint8Array>): Checked<Map<
 }
 
 /**
- * What the shell relies on in a release: it runs `orchestrator.exe`, and
+ * What the shell relies on in a release: it runs `woofx3.orchestrator.exe`, and
  * only the orchestrator's run-once `migrate` step brings the database up to
  * date, so a release without it would never become ready.
  */
 export function payloadProblems(files: ReadonlyMap<string, Uint8Array>): string[] {
   const problems: string[] = [];
-  if (!files.has("orchestrator.exe")) {
-    problems.push("orchestrator.exe is missing");
+  if (!files.has("woofx3.orchestrator.exe")) {
+    problems.push("woofx3.orchestrator.exe is missing");
   }
   const servicesJson = files.get("services.json");
   if (servicesJson === undefined) {
