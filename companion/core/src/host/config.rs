@@ -10,13 +10,14 @@
 //! `engineDir` is the unpacked engine release (the orchestrator, its
 //! `services.json` and every service binary). Without it the host uses the
 //! engine bundled with the app. `apiPort` is the port the engine's api
-//! listens on, [`DEFAULT_API_PORT`] unless set.
+//! listens on, pinned and passed to the engine when set; unset, the engine
+//! decides and the host looks for it on [`crate::host::DEFAULT_API_PORT`] until the
+//! engine reports where it is.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::engine::DEFAULT_API_PORT;
 use super::HostError;
 
 /// The file the mode is read from, in the app's config directory.
@@ -39,10 +40,6 @@ pub struct LocalEngineSettings {
 }
 
 impl LocalEngineSettings {
-    pub fn api_port(&self) -> u16 {
-        self.api_port.unwrap_or(DEFAULT_API_PORT)
-    }
-
     /// The engine release to run: the configured one, else `bundled`.
     pub fn engine_dir<'a>(&'a self, bundled: &'a Path) -> &'a Path {
         self.engine_dir.as_deref().unwrap_or(bundled)
@@ -350,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn test_local_engine_settings_fall_back_to_the_bundle_and_default_port() {
+    fn test_local_engine_settings_fall_back_to_the_bundled_engine() {
         let bundled = absolute("bundled");
         let configured = absolute("configured");
         let unset = LocalEngineSettings {
@@ -358,12 +355,10 @@ mod tests {
             api_port: None,
         };
         assert_eq!(unset.engine_dir(&bundled), bundled.as_path());
-        assert_eq!(unset.api_port(), DEFAULT_API_PORT);
         let set = LocalEngineSettings {
             engine_dir: Some(configured.clone()),
             api_port: Some(20200),
         };
         assert_eq!(set.engine_dir(&bundled), configured.as_path());
-        assert_eq!(set.api_port(), 20200);
     }
 }

@@ -12,7 +12,7 @@ import { FeatureSourceProvider } from "@/lib/feature-source";
 import { MarketplaceModeProvider } from "@/lib/marketplace-mode";
 import { overlayPageRedirects } from "@/lib/setup-steps";
 import { ViewerNameProvider } from "@/lib/viewer-name";
-import { EngineStartup } from "./EngineStartup";
+import { BootGate } from "./boot/BootGate";
 import type { LocalEngineSession } from "./host";
 import { LocalShell } from "./LocalShell";
 import { localAdminAccess } from "./local-admin-access";
@@ -125,14 +125,14 @@ function LocalPages({ session }: { session: ReadySession }) {
 
 /**
  * The desktop app in local mode: the engine it runs on this computer, reached
- * directly, with no account. Waits for the host to have the engine ready and
- * registered, then shows the pages local mode serves.
+ * directly, with no account. Shows the engine's boot until it is ready and the
+ * host registered with it, then the pages local mode serves.
  */
 export default function LocalApp() {
   const session = useLocalEngineSession();
   return (
     <ErrorBoundary>
-      {session?.kind === "ready" ? <LocalPages session={session} /> : <EngineStartup session={session} />}
+      <BootGate session={session}>{(ready) => <LocalPages session={ready} />}</BootGate>
     </ErrorBoundary>
   );
 }

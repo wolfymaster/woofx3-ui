@@ -186,7 +186,7 @@ In local mode the companion is the desktop host for a woofx3 engine that runs on
 
 - Without the file the app runs in its installer's mode. With `{ "mode": "companion" }` it is the tray app described above and runs no engine.
 - `engineDir` is an unpacked engine release (the `woofx3-<version>-<os>-amd64.zip` an engine release attaches): the orchestrator, `services.json` and every service binary. It must be absolute. Without it, local mode runs the release bundled with the app in `engine/` under its resource directory. Only the desktop installer bundles one, so local mode from the companion installer needs `engineDir`.
-- `apiPort` is the port the engine's api listens on, 5050 (an engine release's own default) unless set.
+- `apiPort` pins the port the engine's api listens on, passed to the engine as `WOOFX3_API_PORT`. Unset, the engine chooses. Either way the companion reaches the api on the port the engine reports when it is ready, and before that on `apiPort`, or 5050 (an engine release's own default) when unset.
 - A file that is there but invalid (unknown mode or field, a relative `engineDir`, a release with no orchestrator) stops the companion at startup, so a typo never quietly turns local mode off. The reason appears in a message box and is appended to `startup-error.log` in the app's log directory (`%LOCALAPPDATA%\<identifier>\logs` on Windows).
 
 ### The engine sidecar
@@ -200,14 +200,42 @@ In local mode the companion runs the engine's orchestrator as its one sidecar pr
 - On Windows the orchestrator is started with `CREATE_NO_WINDOW`, which gives it the hidden console it needs to stop its services gracefully, and its job object ends every service when it exits. Elsewhere it is started in a process group of its own, and the group is killed whenever the orchestrator exits, so no service it left behind holds a port the next run needs. The exit is noticed without reaping the orchestrator, so the group id stays reserved until it has been killed and a kill can never reach an unrelated group. A supervisor that is dropped rather than stopped kills the tree as well.
 - When the orchestrator fails it is started again after a capped exponential backoff with jitter (1 second doubling to at most 60). A run that stayed ready for 60 seconds starts the backoff over.
 - When it exits cleanly without being asked (it has no enabled services, or something else stopped it), the sidecar stops for good with that reason rather than restarting it.
+- A restart request (the person's Retry on a failed boot) stops a running orchestrator gracefully and starts it again at once, skipping any backoff in progress. It also starts a sidecar that had stopped for good.
 - The orchestrator migrates the database first, as its run-once `migrate` step, before anything that opens the database starts. While the step runs, the engine's phase is migrating, and the dashboard's `local_engine_session` answers `starting` with the data step working. The step reports `completed` when it succeeds.
 - A failed migration is final. The orchestrator reports an error naming `migrate`, then its own error, and exits 1. Running it again would fail the same way, and the engine must not start on a half-migrated database, so the sidecar stops for good. `local_engine_session` then answers `stopped` with the reason, as it does after a clean exit nobody asked for. Any other failure keeps the restart policy.
 
-While the engine is not ready, `local_engine_session` answers `starting` with a `progress`: three steps in the order they happen (data, features, dashboard), each waiting, working, done or problem, and a `trouble` when the orchestrator has had to be started again (its attempt number, and its own account of why). `core/src/window/startup.rs` builds them from the services the orchestrator reports; a service it does not list there never holds a step up, and the dashboard's engine-ready answer closes every step. The startup screen (`client/src/desktop/EngineStartup.tsx`) words them in plain terms, says so when a start is slow, and keeps the orchestrator's own account behind "Details for support" rather than in the message.
+While the engine is not ready, `local_engine_session` answers `starting` with a `progress`: three steps in the order they happen (data, features, dashboard), each waiting, working, done or problem, and a `trouble` when the orchestrator has had to be started again (its attempt number, and its own account of why). `core/src/window/startup.rs` builds them from the services the orchestrator reports; a service it does not list there never holds a step up, and the dashboard's engine-ready answer closes every step. The developer overlay shows it; the window's boot screens follow the engine boot below.
+
+### The engine boot
+
+Booting the engine is a state machine of its own, apart from the running app (`core/src/boot/`). Its states are `preparing`, `starting`, `port_conflict` (with the steps `deciding`, `retrying`, `confirming_change`, `changing` and `showing_urls`), `ready`, `degraded`, `failed`, `stopping` and `stopped`. `step` takes one event (from the sidecar, the person, or a timer) and returns the next state and the effects to perform; an event the current state has no transition for is refused with a typed error, never dropped. `BootDriver` holds the state, keeps the timers the states arm (startup 300 seconds, retry and port change 15 each, stop grace 35), and passes every other effect to an executor. The window's view of it is `BootView` in the generated bindings.
+
+- The required services are db-proxy, api, message-bus and barkloader: a failure of one of them, or of the orchestrator itself, fails the boot. connectors and sceneManager are optional: with one of them down the app opens degraded, and becomes ready once it is healthy again.
+- A failed boot follows the sidecar: when the sidecar starts the orchestrator again on its own, the boot starts over.
+- An engine that resolves its ports may hold the boot on a port it cannot bind and report `needs_decision` with a diagnosis: the port, the OS error, where the port was configured, and the process holding it when known. The host answers on the orchestrator's stdin with one JSON line, `{"command":"retry"}` or, for the saved browser source port only, `{"command":"change_port"}`. Writing a command never closes stdin, so closing it stays the stop request. After a port change the boot waits for the person to acknowledge the new browser source URLs.
+- An older engine sends none of the port events, and its `ready` still parses.
+- The desktop host runs the boot beside the sidecar and logs its views and refusals. The sidecar owns the process; the boot's effects ask it to act. Closing stdin is the sidecar's stop request; the kill after the stop grace is the sidecar's own; Retry on a failed boot is a restart request; opening diagnostics emits `companion://debug-overlay`, which the window answers by opening the developer overlay.
+- Stopping the engine (quitting the app, or an update) hands the boot a quit, so the window shows woofx3 stopping, then stops the sidecar.
+
+#### Boot commands
+
+The window reads the boot with `boot_view`, asked every second until the boot is ready or stopped, and sends the person's choices with `boot_command` and one of `retry`, `changePort`, `confirmChange`, `back`, `urlsAcknowledged`, `openDiagnostics` or `quit`. A choice the current state has no transition for is refused, and the window logs it. `quit` quits the app. Both answer an error outside local mode, and `boot_command` does once the boot is over.
+
+#### Boot screens
+
+`client/src/desktop/boot/` turns the boot's view and the host's session into one screen (`boot-screen.ts`, an exhaustive mapping) and renders it (`BootGate.tsx`). The running app is mounted only once the boot is ready or degraded and the host has registered with the engine; until then the window shows, on the sign-in screens' background:
+
+- starting: each service the engine reported, as starting, running or failed, and a word when the start is slow;
+- a port conflict: in plain words what stops working (alerts and overlays in OBS, for the browser source port), the port, what the system said, who holds it (a process name and id, "reserved by Windows (Hyper-V, WSL or Docker)", or that it could not tell), the setting that pinned it, ways to resolve it, Retry, and "Use a different port" when the engine offers one;
+- confirming a port change: a warning that every browser source already in OBS stops working, with Continue and Go back;
+- changing the port, then the new browser source URLs: once the api answers, every active overlay token of a scene (`listOverlayTokens` and `listSceneSnapshots`, the calls the dashboard reads overlay URLs with), each with Copy, plus Copy all and "I have updated OBS", which sends `urlsAcknowledged`. A list that cannot be read is said plainly and still lets the person go on;
+- a failure: what happened in plain words, the engine's own account under "Details for support", Retry and Open diagnostics;
+- degraded: the app, under a banner that names the optional service that is down and opens diagnostics;
+- stopping.
 
 ### The developer overlay
 
-For a boot that sticks, pressing Escape seven times in a row (each within a second of the last) opens a full-window overlay on top of whatever the app shows, the startup screen included (`client/src/desktop/DebugOverlay.tsx`, mounted by `DesktopApp.tsx`). Escape or the close button closes it. It is for the person debugging, so it names services and shows raw engine text, and nothing in the viewer-facing screens mentions it.
+For a boot that sticks, pressing Escape seven times in a row (each within a second of the last) opens a full-window overlay on top of whatever the app shows, every boot screen included (`client/src/desktop/DebugOverlay.tsx`, mounted by `DesktopApp.tsx`). The boot screens' Open diagnostics opens it too. Escape or the close button closes it. It is for the person debugging, so it names services and shows raw engine text, and nothing in the viewer-facing screens mentions it.
 
 It refreshes every two seconds from the `debug_snapshot` command (`core/src/window/debug.rs`), which gathers:
 
@@ -226,7 +254,7 @@ The engine is configured as a local engine (`core/src/host/engine.rs`), followin
 | `WOOFX3_HOSTING` | `local`, so the engine advertises `engine.localMode` |
 | `WOOFX3_DATA_DIR` | `engine/` under the app's local data directory (`%LOCALAPPDATA%\<identifier>` on Windows) |
 | `WOOFX3_REGISTRATION_TOKEN_FILE` | `engine-secrets/registration-token` under the same directory. The engine writes a token there on its first start, readable only by the user |
-| `WOOFX3_API_PORT` | `apiPort` |
+| `WOOFX3_API_PORT` | `apiPort`, only when it is set |
 | `WOOFX3_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` |
 | `WOOFX3_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,tauri://localhost,http://tauri.localhost` |
 | `WOOFX3_SCENE_MANAGER_ALLOWED_ORIGINS` | The same list plus `null` |
@@ -242,7 +270,7 @@ Once the engine is ready, the companion becomes its client (`core/src/host/regis
 3. A failure (engine unreachable, token missing, registration refused, store unavailable) is retried with backoff for as long as the engine stays ready. Every time the engine becomes ready again after a restart, the credentials are checked again.
 4. Registering is the one step with an effect on the engine, which issues a new client each time. Credentials it issued are kept in memory until the credential store takes them, so a locked keychain makes the companion retry the store alone, not register again. Before each retry it checks them with `authenticate`; if the engine no longer knows them (its data was wiped meanwhile) they are dropped and the companion registers again, so the window never receives credentials the engine does not know.
 
-The capnweb calls are plain HTTP batch requests to `http://127.0.0.1:<apiPort>/api` (`core/src/host/capnweb.rs`, `gateway.rs`), with a 10-second timeout, or 20 seconds for the calls the engine forwards to Twitch, so the engine's own 10-second Twitch timeout answers first. Each call is a single request with no origin, which the engine allows. They never go through a proxy, whatever the environment or the OS says, since they carry the registration token and the client secret. A reply is decoded only where the companion reads it (`registerClient`'s credentials), so a field the engine adds to `getEngineInfo` cannot break the check. An `abort` from the engine, which ends the whole session, is reported with the engine's reason.
+The capnweb calls are plain HTTP batch requests to `http://127.0.0.1:<port>/api`, on the api port described under the companion file above (`core/src/host/capnweb.rs`, `gateway.rs`), with a 10-second timeout, or 20 seconds for the calls the engine forwards to Twitch, so the engine's own 10-second Twitch timeout answers first. Each call is a single request with no origin, which the engine allows. They never go through a proxy, whatever the environment or the OS says, since they carry the registration token and the client secret. A reply is decoded only where the companion reads it (`registerClient`'s credentials), so a field the engine adds to `getEngineInfo` cannot break the check. An `abort` from the engine, which ends the whole session, is reported with the engine's reason.
 
 The client secret stays in the Rust process and the credential store. The dashboard window asks for it with the `local_engine_session` command, wrapped in `client/src/desktop/host.ts`, which answers `notLocal` in companion mode, `starting` until registration succeeds, `failed` with the reason, or `ready` with the api URL, client id and client secret the window needs to open its own capnweb session.
 
