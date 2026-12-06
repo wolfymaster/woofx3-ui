@@ -1,5 +1,11 @@
 # woofx3 desktop changelog
 
+## [0.37.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.36.0...woofx3-v0.37.0) (2026-12-06)
+
+### Features
+
+* **companion:** bundle engine v0.92.0 and its woofx3.* executables ([1d93ef1](https://github.com/wolfymaster/woofx3-ui/commit/1d93ef1bd5818a088790cdaa3c77626062485fa8))
+
 ## [0.36.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.35.0...woofx3-v0.36.0) (2026-12-06)
 
 ### Features
