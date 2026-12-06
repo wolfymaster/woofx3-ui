@@ -97,3 +97,19 @@ export function parseOfferedVersion(raw: unknown): Checked<string> {
   }
   return { ok: true, value: version };
 }
+
+/**
+ * Whether engine release tag `a` is a newer release than `b`. Both are release
+ * tags like v1.2.3, compared by major, minor, then patch.
+ */
+export function isNewerRelease(a: string, b: string): boolean {
+  const parts = (tag: string): number[] => tag.slice(1).split(".").map(Number);
+  const left = parts(a);
+  const right = parts(b);
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) {
+      return left[i] > right[i];
+    }
+  }
+  return false;
+}
