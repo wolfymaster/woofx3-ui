@@ -1,5 +1,24 @@
 # woofx3 desktop changelog
 
+## [0.36.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.35.0...woofx3-v0.36.0) (2026-12-06)
+
+### Features
+
+* **companion:** model the local engine boot as a state machine ([73d60d3](https://github.com/wolfymaster/woofx3-ui/commit/73d60d32ba0387130caec269e28693cd55b8d8d1))
+* **companion:** parse the engine's port conflict status events ([8bd7f2b](https://github.com/wolfymaster/woofx3-ui/commit/8bd7f2bd573a82455091c60c575a9503cea2ae07))
+* **companion:** reach the engine's api on the port it reports ([92ef53c](https://github.com/wolfymaster/woofx3-ui/commit/92ef53cb3782aca5b3a2dcf9304949ac0d12484d))
+* **companion:** write engine commands to the orchestrator's stdin ([081dd8a](https://github.com/wolfymaster/woofx3-ui/commit/081dd8ac798c1f079c28c059a38a57cc30de3e16))
+* **desktop:** run the engine boot beside the sidecar ([47a9b62](https://github.com/wolfymaster/woofx3-ui/commit/47a9b624ce0668a24503bea54da669abd465602a))
+* **desktop:** show the engine boot's screens until the app can open ([617b6f9](https://github.com/wolfymaster/woofx3-ui/commit/617b6f969699fd515571635f5212273500317120))
+* **desktop:** wire the engine boot's choices to the window ([20946f0](https://github.com/wolfymaster/woofx3-ui/commit/20946f0cb61b587fe5a38862459831676392a426))
+
+### Bug Fixes
+
+* **companion:** read dynamic and unknown port sources and ports ([cabf30f](https://github.com/wolfymaster/woofx3-ui/commit/cabf30f4f8ab2758c97b888bbb586f65b7c76595))
+* **desktop:** bundle engine v0.90.2 ([0e1d895](https://github.com/wolfymaster/woofx3-ui/commit/0e1d895f1de00dcdf832046d4f9b0708d1e04a50))
+* **desktop:** stop the debug snapshot waiting on its own lock ([82e6c1c](https://github.com/wolfymaster/woofx3-ui/commit/82e6c1c6ddf1491f7f6a23728bf3915347e40113))
+* **ui:** offer a select field's pinned options beside the ones a worker lists ([b358d60](https://github.com/wolfymaster/woofx3-ui/commit/b358d60950323123698ce2824db071a41e75284d))
+
 ## [0.35.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.34.0...woofx3-v0.35.0) (2026-12-04)
 
 ### Features
