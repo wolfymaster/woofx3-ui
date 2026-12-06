@@ -352,7 +352,7 @@ jobs:
 
       # Tauri copies bundle resources next to the binary before packaging them.
       - name: Check the engine was bundled
-        run: test -f companion/src-tauri/target/release/engine/orchestrator.exe
+        run: test -f companion/src-tauri/target/release/engine/woofx3.orchestrator.exe
 
       # NSIS names the installer after the product, so this fails if the
       # build kept the companion's identity.

@@ -33,11 +33,11 @@ describe("unwrapRelease", () => {
   test("drops the top-level directory and the directory entries", () => {
     const files = unwrapRelease({
       "windows-amd64/": new Uint8Array(),
-      "windows-amd64/orchestrator.exe": bytes("o"),
+      "windows-amd64/woofx3.orchestrator.exe": bytes("o"),
       "windows-amd64/public/": new Uint8Array(),
       "windows-amd64/public/index.html": bytes("i"),
     });
-    expect(files.ok && [...files.value.keys()]).toEqual(["orchestrator.exe", "public/index.html"]);
+    expect(files.ok && [...files.value.keys()]).toEqual(["woofx3.orchestrator.exe", "public/index.html"]);
   });
 
   test("refuses more than one top-level entry", () => {
@@ -56,7 +56,7 @@ describe("payloadProblems", () => {
 
   test("a release with the orchestrator and a run-once migrate step is fine", () => {
     const files = new Map([
-      ["orchestrator.exe", bytes("")],
+      ["woofx3.orchestrator.exe", bytes("")],
       ["services.json", services([{ name: "api" }, migrate])],
     ]);
     expect(payloadProblems(files)).toEqual([]);
@@ -64,16 +64,16 @@ describe("payloadProblems", () => {
 
   test("a release whose migrate is only a tool is refused", () => {
     const files = new Map([
-      ["orchestrator.exe", bytes("")],
+      ["woofx3.orchestrator.exe", bytes("")],
       ["services.json", bytes(JSON.stringify({ services: [{ name: "api" }], tools: [{ name: "migrate" }] }))],
     ]);
     expect(payloadProblems(files)).toEqual([expect.stringContaining("no run-once migrate step")]);
   });
 
   test("names everything missing", () => {
-    expect(payloadProblems(new Map())).toEqual(["orchestrator.exe is missing", "services.json is missing"]);
+    expect(payloadProblems(new Map())).toEqual(["woofx3.orchestrator.exe is missing", "services.json is missing"]);
     expect(payloadProblems(new Map([["services.json", bytes("{")]]))).toEqual([
-      "orchestrator.exe is missing",
+      "woofx3.orchestrator.exe is missing",
       expect.stringContaining("services.json is not JSON"),
     ]);
   });
