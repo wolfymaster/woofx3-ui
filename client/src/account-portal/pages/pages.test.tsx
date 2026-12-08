@@ -26,8 +26,9 @@ interface ConvexAnswers {
 const ConvexAnswersContext = createContext<ConvexAnswers>({ members: null, meId: "owner-user" });
 const PRICES_READY = {
   state: "ready",
-  names: { starter: "Starter", pro: "Pro" },
+  names: { basic: "Basic", starter: "Starter", pro: "Pro" },
   prices: [
+    { plan: "basic", interval: "month", amountCents: 500, currency: "usd" },
     { plan: "starter", interval: "month", amountCents: 7_500, currency: "usd" },
     { plan: "starter", interval: "year", amountCents: 75_000, currency: "usd" },
     { plan: "pro", interval: "month", amountCents: 15_000, currency: "usd" },
@@ -43,12 +44,15 @@ const useTestSearch = () => search;
 const NEVER = Symbol("never");
 let actionAnswers: Record<string, unknown> = {};
 let askedActions: string[] = [];
-const actionFns = new Map<string, () => Promise<unknown>>();
+// The arguments of each action's last ask, by function name.
+let actionArgs: Record<string, unknown> = {};
+const actionFns = new Map<string, (args?: unknown) => Promise<unknown>>();
 function actionFor(name: string) {
   let fn = actionFns.get(name);
   if (fn === undefined) {
-    fn = async () => {
+    fn = async (args?: unknown) => {
       askedActions.push(name);
+      actionArgs[name] = args;
       const answer = name in actionAnswers ? actionAnswers[name] : [];
       if (answer === NEVER) {
         return new Promise(() => undefined);
@@ -181,6 +185,7 @@ beforeEach(() => {
   search = "";
   actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
   askedActions = [];
+  actionArgs = {};
 });
 
 function selection(role: "owner" | "admin"): OrganizationSelection {
@@ -310,7 +315,7 @@ describe("Overview engines", () => {
 
 describe("Plan changes", () => {
   const paying = (
-    plan: "starter" | "pro",
+    plan: "basic" | "starter" | "pro",
     interval: "month" | "year"
   ): NonNullable<MyOrganization["subscription"]> => ({
     plan,
@@ -384,7 +389,34 @@ describe("Plan changes", () => {
     expect(byTestId(renderer, "badge-current-pro").length).toBe(1);
     expect(byTestId(renderer, "badge-current-starter").length).toBe(0);
     expect(textOf(byTestId(renderer, "button-choose-pro")[0])).toBe("Your plan");
-    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Change to Starter");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Downgrade to Starter");
+    expect(textOf(byTestId(renderer, "button-choose-basic")[0])).toBe("Downgrade to Basic");
+  });
+
+  test("labels each other plan up or down from the one the organization pays for", async () => {
+    subscription = paying("basic", "month");
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "button-choose-basic")[0])).toBe("Your plan");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Upgrade to Starter");
+    expect(textOf(byTestId(renderer, "button-choose-pro")[0])).toBe("Upgrade to Pro");
+  });
+
+  test("Basic stays monthly while yearly billing is picked, and a move to it asks for the monthly price", async () => {
+    subscription = paying("starter", "year");
+    actionAnswers["billingCommands:previewPlanChange"] = DOWN_PREVIEW;
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "card-plan-basic")[0])).toContain("$5/mo");
+    expect(byTestId(renderer, "text-monthly-only-basic").length).toBe(1);
+    expect(byTestId(renderer, "text-monthly-only-starter").length).toBe(0);
+    await act(async () => {
+      byTestId(renderer, "button-choose-basic")[0].props.onClick();
+    });
+    await settle();
+    expect(actionArgs["billingCommands:previewPlanChange"]).toEqual({
+      accountId: ACCOUNT_ID,
+      plan: "basic",
+      interval: "month",
+    });
   });
 
   test("a move up shows what is charged now, line by line, before anything changes", async () => {
@@ -701,13 +733,50 @@ describe("Overview and Sponsorship pages", () => {
   test("the owner's Plans page shows the plan they are on and the choices", async () => {
     const renderer = await render("owner", <PlansPage />);
     expect(byTestId(renderer, "card-active-plan").length).toBe(1);
+    expect(byTestId(renderer, "button-choose-basic").length).toBe(1);
     expect(byTestId(renderer, "button-choose-starter").length).toBe(1);
     expect(byTestId(renderer, "button-choose-pro").length).toBe(1);
+  });
+
+  test("an organization exempt until a date reads the date and what follows, on its own plan only", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: Date.parse("2027-12-31T12:00:00Z"),
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    const renderer = await render("owner", <PlansPage />);
+    const [exemption] = text(renderer, "text-exemption");
+    expect(exemption).toMatch(/^Basic, free until .*2027\. After that, your woofx3 sleeps until you choose a plan\.$/);
+    expect(textOf(byTestId(renderer, "section-upgrade-options")[0])).not.toContain("free until");
+  });
+
+  test("an open-ended exemption says nothing about an end", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: null,
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    expect(byTestId(await render("owner", <PlansPage />), "text-exemption").length).toBe(0);
   });
 
   test("an organization with only self-hosted engines still sees every plan, with nothing to buy", async () => {
     engineHosting = "external";
     const renderer = await render("owner", <PlansPage />);
+    expect(byTestId(renderer, "card-plan-basic").length).toBe(1);
     expect(byTestId(renderer, "card-plan-starter").length).toBe(1);
     expect(byTestId(renderer, "card-plan-pro").length).toBe(1);
     expect(byTestId(renderer, "button-choose-pro").length).toBe(0);
@@ -715,13 +784,14 @@ describe("Overview and Sponsorship pages", () => {
 
   test("the plan chooser shows the plane's prices and plan names", async () => {
     const page = JSON.stringify((await render("owner", <PlansPage />)).toJSON());
+    expect(page).toContain("$5/mo");
     expect(page).toContain("$75/mo");
     expect(page).toContain("$150/mo");
     expect(page).not.toContain("price unavailable");
   });
 
   test("the plan chooser says price unavailable when the plane has no price to give", async () => {
-    actionAnswers["prices:list"] = { state: "unavailable", names: { starter: "Starter", pro: "Pro" } };
+    actionAnswers["prices:list"] = { state: "unavailable", names: { basic: "Basic", starter: "Starter", pro: "Pro" } };
     const page = JSON.stringify((await render("owner", <PlansPage />)).toJSON());
     expect(page).toContain("price unavailable");
     expect(page).not.toContain("/mo");

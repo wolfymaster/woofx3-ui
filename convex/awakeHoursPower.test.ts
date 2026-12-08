@@ -64,7 +64,7 @@ describe("waking and sleeping a Basic engine", () => {
     answer = { status: 409, body: { error: { code: "hours_exhausted", message: "no hours" } } };
     const attempt = f.owner.action(api.awakeHours.setPower, { instanceId: f.instanceId, power: "awake" });
     await expect(attempt).rejects.toThrow(/hours_exhausted/);
-    await expect(attempt).rejects.toThrow(/Buy more hours or upgrade to Starter/);
+    await expect(attempt).rejects.toThrow(/Buy more hours or upgrade your plan/);
   });
 
   test("a member who may only view the engine cannot change its power", async () => {
