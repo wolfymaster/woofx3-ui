@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuthActions, useConvexUser } from "@/hooks/use-convex-auth";
 import { useInstance } from "@/hooks/use-instance";
+import { AccountUsageBanner } from "./account-usage-banner";
 import { BackToDashboard } from "./back-to-dashboard";
 import {
   OrganizationProvider,
@@ -219,6 +220,7 @@ function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col h-screen w-full overflow-hidden bg-background">
       <PortalHeader nav={nav} location={location} />
+      <AccountUsageBanner />
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <SectionSidebar title="Account" items={nav} location={location} />
         <main className="flex-1 overflow-auto">

@@ -1,5 +1,6 @@
 import { atom, computed, map } from "nanostores";
 import { parseHiddenLayers, type RecapLayerId } from "./recap-timeline";
+import { parseDismissals, type UsageDismissals } from "./usage-banner";
 
 const STORAGE_KEYS = {
   sidebarCollapsed: "streamdeck-sidebar-collapsed",
@@ -10,6 +11,7 @@ const STORAGE_KEYS = {
   hideUnusedAlerts: "woofx3-hide-unused-alerts",
   paletteRecents: "woofx3-palette-recents",
   recapHiddenLayers: "woofx3-recap-hidden-layers",
+  usageBannerDismissals: "woofx3-usage-banner-dismissals",
 };
 
 export function getStoredValue<T>(key: string, defaultValue: T): T {
@@ -59,6 +61,12 @@ $hideUnusedAlerts.subscribe((value) => persistValue(STORAGE_KEYS.hideUnusedAlert
 const initialRecapHiddenLayers = parseHiddenLayers(getStoredValue<unknown>(STORAGE_KEYS.recapHiddenLayers, []));
 export const $recapHiddenLayers = atom<RecapLayerId[]>(initialRecapHiddenLayers);
 $recapHiddenLayers.subscribe((value) => persistValue(STORAGE_KEYS.recapHiddenLayers, value));
+
+// Awake-hours banner levels the person closed, per engine and billing period. Per-browser, like the other
+// chrome preferences here: a dismissal on one device does not reach another.
+const initialUsageDismissals = parseDismissals(getStoredValue<unknown>(STORAGE_KEYS.usageBannerDismissals, {}));
+export const $usageBannerDismissals = atom<UsageDismissals>(initialUsageDismissals);
+$usageBannerDismissals.subscribe((value) => persistValue(STORAGE_KEYS.usageBannerDismissals, value));
 
 const initialSidebarCollapsed = getStoredValue(STORAGE_KEYS.sidebarCollapsed, false);
 export const $sidebarCollapsed = atom<boolean>(initialSidebarCollapsed);
