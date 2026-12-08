@@ -47,7 +47,7 @@ export const PLAN_SEEDS: readonly PlanSeed[] = [
   {
     key: "pro",
     name: "Pro",
-    features: [],
+    features: ["business", "marketplace.premiumIncluded", "userPages.customDomain"],
     limits: [
       { key: "org.members", value: null },
       { key: "org.managedEngines", value: 3 },

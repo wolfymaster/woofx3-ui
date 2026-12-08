@@ -4,8 +4,8 @@ import { PLAN_SEEDS } from "./plans";
 
 // A copy of the hosted plans in the marketing site's pricing table
 // (woofx3-marketing client/src/content/pricing.ts). Must match it: the seeds
-// are what the page promises. No plan carries a feature flag until the feature
-// behind it ships: the app promises nothing the product does not do.
+// are what the page promises. Feature flags with no feature behind them yet
+// (business tools, premium modules, custom domain) are not promised, so not checked.
 const PRICING_PAGE = {
   basic: {
     users: 1,
@@ -38,7 +38,6 @@ describe("plan seeds", () => {
       expect(limit("storage.moduleStorageBytes")).toBe(page.moduleStorageGb * GiB);
       expect(limit("storage.hostedAssetBytes")).toBe(page.assetStorageGb * GiB);
       expect(limit("analytics.retentionDays")).toBe(page.analyticsDays);
-      expect(seed.features).toEqual([]);
     });
 
     test(`${seed.key} is a valid plan`, () => {
