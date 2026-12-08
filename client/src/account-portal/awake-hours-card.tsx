@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
@@ -9,53 +9,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
-import { useLogger } from "@/lib/logger-context";
 import { cn } from "@/lib/utils";
-import {
-  formatHours,
-  isPowerChanging,
-  PACK_HOURS,
-  POWER_IDLE_POLL_MS,
-  POWER_POLL_MS,
-  POWER_TEXT,
-  percentUsed,
-  powerRequest,
-  WARNING_TEXT,
-} from "./awake-hours-view";
+import { formatHours, PACK_HOURS, POWER_TEXT, percentUsed, powerRequest, WARNING_TEXT } from "./awake-hours-view";
 import { PLANS_PATH } from "./portal-pages";
+import { useAwakeHours } from "./use-awake-hours";
 
 /**
  * The hours a sleeping engine may be awake this month. Renders nothing for an
  * engine that has no hours meter, so other plans see no change.
  */
 export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) {
-  const readHours = useAction(api.awakeHours.read);
   const setPower = useAction(api.awakeHours.setPower);
   const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
-  const logger = useLogger();
-  const [reading, setReading] = useState<Awaited<ReturnType<typeof readHours>>>(null);
+  const { snapshot, setPowerState } = useAwakeHours(instanceId);
+  const reading = snapshot?.reading ?? null;
   const [changing, setChanging] = useState(false);
-  const inTransit = reading !== null && isPowerChanging(reading.powerState);
-  useEffect(() => {
-    let current = true;
-    const load = () =>
-      readHours({ instanceId }).then(
-        (next) => current && setReading(next),
-        (error: unknown) => logger.warn("Could not read the engine's awake hours", { error, instanceId })
-      );
-    load();
-    const timer = setInterval(load, inTransit ? POWER_POLL_MS : POWER_IDLE_POLL_MS);
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [readHours, instanceId, logger, inTransit]);
 
   async function requestPower(power: "awake" | "asleep") {
     setChanging(true);
     try {
       const { powerState: next } = await setPower({ instanceId, power });
-      setReading((prior) => (prior === null ? prior : { ...prior, powerState: next }));
+      setPowerState(next);
     } catch (error) {
       toast({ title: "Couldn't change your engine", description: actionErrorMessage(error), variant: "destructive" });
     } finally {
