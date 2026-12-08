@@ -6,7 +6,7 @@ import { useAction, useMutation } from "convex/react";
 import { Check, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { formatPrice, planName } from "@/billing/format";
-import { PLAN_DETAILS, TRIAL_DAYS, TRIAL_PLAN } from "@/billing/plan-details";
+import { ONBOARDING_OFFER, PLAN_DETAILS, TRIAL_DAYS, TRIAL_PLAN } from "@/billing/plan-details";
 import { useProviderRedirect } from "@/billing/provider-redirect";
 import { usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
@@ -88,6 +88,9 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
           <Button className="w-full" onClick={onStartTrial} data-testid="button-start-basic-trial">
             Start your {TRIAL_DAYS}-day free trial
           </Button>
+          <p className="text-xs text-muted-foreground" data-testid="text-twitch-offer">
+            {ONBOARDING_OFFER}
+          </p>
         </PlanCard>
         {(["starter", "pro"] as const).map((plan) => (
           <PlanCard
