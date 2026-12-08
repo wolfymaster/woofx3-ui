@@ -37,7 +37,6 @@ export class AwakeHoursSource {
     private readonly instanceId: Id<"instances">,
     private readonly read: ReadAwakeHours,
     private readonly onError: (error: unknown) => void,
-    private readonly onIdle: () => void = () => {},
     private readonly now: () => number = Date.now
   ) {}
 
@@ -52,7 +51,6 @@ export class AwakeHoursSource {
       this.listeners.delete(listener);
       if (this.listeners.size === 0) {
         this.stop();
-        this.onIdle();
       }
     };
   };
@@ -93,6 +91,8 @@ export class AwakeHoursSource {
 
   private stop(): void {
     this.stopped = true;
+    // A later visit starts empty rather than from an old reading.
+    this.snapshot = null;
     globalThis.document?.removeEventListener("visibilitychange", this.onVisible);
     if (this.timer !== null) {
       clearTimeout(this.timer);

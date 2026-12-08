@@ -7,12 +7,12 @@ import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { useAwakeHours } from "@/hooks/use-awake-hours";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
+import { formatHours, PACK_HOURS, POWER_TEXT, percentUsed, powerRequest, WARNING_TEXT } from "@/lib/awake-hours-view";
 import { cn } from "@/lib/utils";
-import { formatHours, PACK_HOURS, POWER_TEXT, percentUsed, powerRequest, WARNING_TEXT } from "./awake-hours-view";
 import { PLANS_PATH } from "./portal-pages";
-import { useAwakeHours } from "./use-awake-hours";
 
 /**
  * The hours a sleeping engine may be awake this month. Renders nothing for an

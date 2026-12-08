@@ -57,7 +57,6 @@ describe("AwakeHoursSource", () => {
         return reading(1000);
       },
       (error) => errors.push(error),
-      () => {},
       () => now
     );
     await source.refresh();
