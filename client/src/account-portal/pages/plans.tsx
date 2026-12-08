@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { type BillingView, billingView, checkoutRefusalAction } from "../billing-view";
 import { useOrganization } from "../organization-context";
 import { PlanChangeDialog, type PlanChangeTarget } from "../plan-change-dialog";
-import { planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
+import { exemptionText, planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
 import { TwitchWaiverCard } from "../twitch-waiver-card";
 
 const INTERVALS: Array<{ interval: BillingInterval; label: string; note?: string }> = [
@@ -273,6 +273,7 @@ function ActivePlan({
       ? view.subscription
       : null;
   const notice = subscription === null ? null : subscriptionNotice(subscription);
+  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names);
   const discount = organization.subscription?.discount ?? null;
   const plan = subscription?.plan ?? null;
 
@@ -301,6 +302,11 @@ function ActivePlan({
           </p>
         ) : null}
         {view.kind === "no_plan" ? <p className="text-center">Pick a plan below to get started.</p> : null}
+        {exemption ? (
+          <p className="text-center text-sm" data-testid="text-exemption">
+            {exemption}
+          </p>
+        ) : null}
         {items.length > 0 ? <BillingSummary items={items} /> : null}
         {notice ? <StatusBanner tone="warning">{notice}</StatusBanner> : null}
         {plan !== null ? <PlanHighlights items={PLAN_DETAILS[plan].highlights} /> : null}

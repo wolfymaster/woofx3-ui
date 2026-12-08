@@ -738,6 +738,41 @@ describe("Overview and Sponsorship pages", () => {
     expect(byTestId(renderer, "button-choose-pro").length).toBe(1);
   });
 
+  test("an organization exempt until a date reads the date and what follows, on its own plan only", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: Date.parse("2027-12-31T12:00:00Z"),
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    const renderer = await render("owner", <PlansPage />);
+    const [exemption] = text(renderer, "text-exemption");
+    expect(exemption).toMatch(/^Basic, free until .*2027\. After that, your woofx3 sleeps until you choose a plan\.$/);
+    expect(textOf(byTestId(renderer, "section-upgrade-options")[0])).not.toContain("free until");
+  });
+
+  test("an open-ended exemption says nothing about an end", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: null,
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    expect(byTestId(await render("owner", <PlansPage />), "text-exemption").length).toBe(0);
+  });
+
   test("an organization with only self-hosted engines still sees every plan, with nothing to buy", async () => {
     engineHosting = "external";
     const renderer = await render("owner", <PlansPage />);
