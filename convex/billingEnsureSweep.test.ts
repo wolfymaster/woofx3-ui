@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { ENSURE_SWEEP, runEnsureSweep } from "./billingCommands";
 import { billingErr } from "./lib/billingClient";
 import { FakeBillingClient } from "./lib/billingClient.fakes";
@@ -39,7 +39,11 @@ afterEach(() => {
 
 async function seedOrg(
   t: Backend,
-  options: { hosting?: "managed" | "external"; projection?: boolean; deleted?: boolean } = {}
+  options: {
+    hosting?: "managed" | "external";
+    projection?: Partial<Doc<"orgBilling">> | boolean;
+    deleted?: boolean;
+  } = {}
 ): Promise<Id<"accounts">> {
   return t.run(async (ctx) => {
     const ownerId = await ctx.db.insert("users", { name: "Owner" });
@@ -64,8 +68,8 @@ async function seedOrg(
         updatedAt: 1,
       });
     }
-    if (options.projection === true) {
-      await insertProjection(ctx, accountId);
+    if (options.projection !== undefined && options.projection !== false) {
+      await insertProjection(ctx, accountId, options.projection === true ? {} : options.projection);
     }
     return accountId;
   });
@@ -83,6 +87,15 @@ describe("ensureSweep", () => {
     await t.action(internal.billingCommands.ensureSweep, {});
     expect(ensured()).toEqual([missing]);
     expect(requests.filter((r) => r.path.endsWith("/ensure-miss"))).toEqual([]);
+  });
+
+  test("an exempt org is never given a trial", async () => {
+    const t = newBackend();
+    await seedOrg(t, {
+      projection: { tier: "basic", standing: "exempt", exemptUntil: Date.UTC(2027, 11, 31, 23, 59, 59) },
+    });
+    await t.action(internal.billingCommands.ensureSweep, {});
+    expect(ensured()).toEqual([]);
   });
 
   test("one failing org gets a miss reported and does not block the others", async () => {
