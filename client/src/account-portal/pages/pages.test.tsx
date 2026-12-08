@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Id } from "@convex/_generated/dataModel";
 import type { Invoice, Sponsorship } from "@convex/lib/billingClient";
 import type { MyOrganization, OrgMember } from "@convex/organizations";
@@ -237,6 +237,17 @@ function member(userId: string, role: OrgMember["role"], email?: string | null):
   };
 }
 
+const mounted: ReactTestRenderer[] = [];
+
+// Unmounting stops the shared awake-hours poll, so one test's reading never reaches the next.
+afterEach(async () => {
+  await act(async () => {
+    for (const renderer of mounted.splice(0)) {
+      renderer.unmount();
+    }
+  });
+});
+
 async function render(
   role: "owner" | "admin" | null,
   page: ReactNode,
@@ -277,6 +288,7 @@ async function render(
   if (renderer === undefined) {
     throw new Error("render: the renderer was not created");
   }
+  mounted.push(renderer);
   return renderer;
 }
 
@@ -674,6 +686,7 @@ describe("Engine dashboard", () => {
     expect(byTestId(asleep, "button-sleep-engine").length).toBe(0);
 
     actionAnswers["awakeHours:read"] = { meter, powerState: "waking" };
+    await act(async () => asleep.unmount());
     const waking = await renderDetail("owner");
     expect(text(waking, "text-power-state")).toEqual(["waking up"]);
     expect(byTestId(waking, "button-wake-engine").length + byTestId(waking, "button-sleep-engine").length).toBe(0);
