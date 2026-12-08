@@ -368,17 +368,38 @@ describe("Plan changes", () => {
       expect(byTestId(renderer, "card-twitch-waiver").length).toBe(0);
     });
 
-    test("invites an owner with no Twitch connected to connect it", async () => {
-      subscription = paying("starter", "month");
-      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: false, checkedAt: null };
+    test("invites a Basic owner with no Twitch connected to connect it", async () => {
+      subscription = paying("basic", "month");
+      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
       const renderer = await render("owner", <PlansPage />);
       expect(byTestId(renderer, "card-twitch-waiver").length).toBe(1);
       expect(textOf(byTestId(renderer, "button-connect-twitch-waiver")[0])).toBe("Connect Twitch");
       expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(0);
     });
 
-    test("tells an owner whose renewal was free, and offers to disconnect", async () => {
-      subscription = paying("starter", "month");
+    test.each(["starter", "pro"] as const)(
+      "is hidden from a %s owner whether or not Twitch is connected",
+      async (plan) => {
+        subscription = paying(plan, "month");
+        for (const status of ["not_linked", "waived"] as const) {
+          actionAnswers["billingWaiver:read"] = { status, planWaivable: false, checkedAt: null };
+          const renderer = await render("owner", <PlansPage />);
+          expect(byTestId(renderer, "card-twitch-waiver").length).toBe(0);
+        }
+      }
+    );
+
+    test("tells a connected Basic owner who does not subscribe, and offers to disconnect", async () => {
+      subscription = paying("basic", "month");
+      actionAnswers["billingWaiver:read"] = { status: "not_subscribed", planWaivable: true, checkedAt: 1 };
+      const renderer = await render("owner", <PlansPage />);
+      expect(text(renderer, "text-twitch-waiver")[0]).toContain("didn't find a subscription");
+      expect(byTestId(renderer, "button-connect-twitch-waiver").length).toBe(0);
+      expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(1);
+    });
+
+    test("tells a Basic owner whose month was free, and offers to disconnect", async () => {
+      subscription = paying("basic", "month");
       actionAnswers["billingWaiver:read"] = { status: "waived", planWaivable: true, checkedAt: 1 };
       const renderer = await render("owner", <PlansPage />);
       expect(text(renderer, "text-twitch-waiver")[0]).toContain("free");
@@ -387,7 +408,7 @@ describe("Plan changes", () => {
     });
 
     test("shows what went wrong when Twitch sends the person back with an error", async () => {
-      subscription = paying("starter", "month");
+      subscription = paying("basic", "month");
       search = "twitch_waiver=error&error=twitch_in_use";
       actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
       const renderer = await render("owner", <PlansPage />);

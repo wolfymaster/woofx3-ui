@@ -6,6 +6,10 @@ export const TRIAL_PLAN: PlanTier = "basic";
 /** Length of the Basic trial; the management plane owns the real value, this is the wording. */
 export const TRIAL_DAYS = 30;
 
+/** The line under Basic when choosing a plan, before an organization exists to connect Twitch to. */
+export const ONBOARDING_OFFER =
+  "Subscribed to the woofx3 Twitch channel? Basic is free. Once you've started, connect Twitch on the Plans page.";
+
 /** Basic is sold monthly only: the plane has no yearly Basic price and refuses a checkout for one. */
 const SOLD_YEARLY: Record<PlanTier, boolean> = { basic: false, starter: true, pro: true };
 

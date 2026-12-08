@@ -1,4 +1,4 @@
-import type { WaiverStatus } from "@convex/lib/twitchWaiver";
+import type { WaiverStatus, WaiverView } from "@convex/lib/twitchWaiver";
 
 /** What the card says and offers for each state; the plane's decisions never appear in a person's words but through these. */
 export interface WaiverText {
@@ -11,22 +11,25 @@ export interface WaiverText {
 
 const CHANNEL = "the woofx3 Twitch channel";
 
+/** What a free Basic plan covers and costs, in the words every state shares. */
+const MONTHLY_ONLY = "It applies to the monthly Basic plan, and we still ask for a card when you check out.";
+
 export const WAIVER_TEXT: Record<WaiverStatus, WaiverText> = {
   not_linked: {
-    title: "Free Basic plan for Twitch subscribers",
-    body: `Subscribe to ${CHANNEL}, at any tier (a gifted sub counts), and your Basic plan is free. Connect the Twitch account you subscribe with so we can check.`,
+    title: "Free Basic with a Twitch subscription",
+    body: `Subscribe to ${CHANNEL}, at any tier (a gifted sub counts), and your monthly Basic plan costs nothing. Connect the Twitch account you subscribe with so we can check. ${MONTHLY_ONLY}`,
     connectLabel: "Connect Twitch",
     canDisconnect: false,
   },
   linked: {
     title: "Twitch connected",
-    body: `When your Basic plan renews we check whether you subscribe to ${CHANNEL}. If you do, that month is free.`,
+    body: `We check whether you subscribe to ${CHANNEL} when you check out with the monthly Basic plan and each time it renews. When you do, that month is free. ${MONTHLY_ONLY}`,
     connectLabel: null,
     canDisconnect: true,
   },
   waived: {
     title: "Your Basic plan is free",
-    body: `You subscribe to ${CHANNEL}, so your Basic plan was free at its last renewal. We check again at every renewal.`,
+    body: `You subscribe to ${CHANNEL}, so your last Basic month was free. A free month stays free if your subscription ends, but from the next renewal we bill the card on file unless you subscribe again. We check at every renewal.`,
     connectLabel: null,
     canDisconnect: true,
   },
@@ -38,7 +41,7 @@ export const WAIVER_TEXT: Record<WaiverStatus, WaiverText> = {
   },
   not_subscribed: {
     title: "No Twitch subscription found",
-    body: `We didn't find a subscription to ${CHANNEL} when your Basic plan last renewed, so it was billed. Subscribe and your next renewal will be free.`,
+    body: `We didn't find a subscription to ${CHANNEL} when your Basic month was last billed, so it was charged to your card. Subscribe and your next renewal will be free.`,
     connectLabel: null,
     canDisconnect: true,
   },
@@ -56,9 +59,10 @@ export const WAIVER_TEXT: Record<WaiverStatus, WaiverText> = {
   },
 };
 
-/** Added when the organization is not on Basic: the connection is kept, and the plan decides whether it saves anything. */
-export const NOT_BASIC_NOTE =
-  "This applies to the Basic plan. Your organization is on another plan, so nothing changes yet.";
+/** Where the offer is shown: only to an organization on the plan the waiver applies to, so Starter and Pro never see it. */
+export function showsWaiverOffer(view: WaiverView | null): view is WaiverView {
+  return view !== null && view.planWaivable;
+}
 
 export const WAIVER_RETURN_TEXT = {
   linked: "Twitch is connected.",
