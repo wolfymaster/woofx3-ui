@@ -301,6 +301,28 @@ jobs:
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_API_KEY "$STAGING_KEY"
           bunx convex env set --preview-name "$CONVEX_NAME" OPS_API_SECRET "$STAGING_OPS_SECRET"
 
+      # Checkout returns and Stripe webhook events reach the preview only through the staging API's one return
+      # origin and one ops API URL, so each push moves them to this preview (docs/ops/previews.md, "Billing in a
+      # preview"). Pushes of different pull requests race here: the last one owns staging billing.
+      - name: Point the staging maintenance API at this preview
+        env:
+          STAGING_RAILWAY_TOKEN: ${{ secrets.STAGING_RAILWAY_TOKEN }}
+          STAGING_RAILWAY_PROJECT_ID: ${{ vars.STAGING_RAILWAY_PROJECT_ID }}
+          STAGING_RAILWAY_ENVIRONMENT_ID: ${{ vars.STAGING_RAILWAY_ENVIRONMENT_ID }}
+          STAGING_RAILWAY_SERVICE_ID: ${{ vars.STAGING_RAILWAY_SERVICE_ID }}
+          STAGING_MAINTENANCE_API_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
+          UI_URL: ${{ steps.preview.outputs.ui_url }}
+          CONVEX_SITE_URL: ${{ steps.convex.outputs.convex_site_url }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_RAILWAY_TOKEN STAGING_RAILWAY_PROJECT_ID STAGING_RAILWAY_ENVIRONMENT_ID STAGING_RAILWAY_SERVICE_ID STAGING_MAINTENANCE_API_URL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::warning::${name} is unset, so staging billing is not pointed at this preview: checkout returns and webhooks reach another preview"
+              exit 0
+            fi
+          done
+          woofx3-ui/scripts/preview-staging-billing.sh "$UI_URL" "$CONVEX_SITE_URL"
+
   teardown:
     name: Remove the preview
     if: >-
