@@ -1,7 +1,31 @@
-import type { PlanTier } from "@convex/lib/organization";
+import { type BillingInterval, PLAN_TIERS, type PlanTier } from "@convex/lib/organization";
 
-/** Length of the Starter trial; the management plane owns the real value, this is the wording. */
+/** The plan a new hosted organization tries for free; the management plane starts it, this is the wording. */
+export const TRIAL_PLAN: PlanTier = "basic";
+
+/** Length of the Basic trial; the management plane owns the real value, this is the wording. */
 export const TRIAL_DAYS = 30;
+
+/** Basic is sold monthly only: the plane has no yearly Basic price and refuses a checkout for one. */
+const SOLD_YEARLY: Record<PlanTier, boolean> = { basic: false, starter: true, pro: true };
+
+export function isSoldYearly(plan: PlanTier): boolean {
+  return SOLD_YEARLY[plan];
+}
+
+/** The interval a plan is billed at when `wanted` is picked: a monthly-only plan stays monthly. */
+export function billedInterval(plan: PlanTier, wanted: BillingInterval): BillingInterval {
+  return isSoldYearly(plan) ? wanted : "month";
+}
+
+/** Whether moving from one plan to another goes up or down; `PLAN_TIERS` lists them cheapest first. */
+export function planMove(from: PlanTier, to: PlanTier): "up" | "down" | "same" {
+  const step = PLAN_TIERS.indexOf(to) - PLAN_TIERS.indexOf(from);
+  if (step === 0) {
+    return "same";
+  }
+  return step > 0 ? "up" : "down";
+}
 
 export interface PlanDetails {
   tagline: string;
@@ -17,8 +41,11 @@ export const PLAN_DETAILS: Record<PlanTier, PlanDetails> = {
     audience: "Best for streamers who go live a few hours a day and want woofx3 hosted without an always-on price.",
     highlights: [
       "Everything in Desktop, run for you, so there's nothing to keep running on your PC",
-      "150 hours a month of running time, and more in 50-hour packs",
+      "150 awake hours every month, and more in 50-hour packs",
       "Wakes up when you go live, sleeps when you stop",
+      "Just you on the team",
+      "10 GB for modules and 20 GB for images, sounds and clips",
+      "7 days of stream stats",
     ],
   },
   starter: {
@@ -30,21 +57,18 @@ export const PLAN_DETAILS: Record<PlanTier, PlanDetails> = {
       "Up to 5 people on your team, each with their own sign-in",
       "A shared dashboard, so your mods see what you see",
       "Your own public page where viewers can find you",
-      "50 GB for modules and 100 GB for images, sounds and clips",
-      "30 days of stream stats",
+      "50 GB for modules and 100 GB for media",
+      "30 days of stream stats history (coming soon)",
     ],
   },
   pro: {
-    tagline: "For full-time streamers who run their channel like a business.",
-    audience: "Best for full-time streamers and larger teams who want every premium module and room to grow.",
+    tagline: "For full-time streamers with big teams and big libraries.",
+    audience: "Best for full-time streamers and larger teams who want room to grow.",
     highlights: [
       "Everything in Starter",
       "As many team members as you need",
-      "Every woofx3 premium module included",
-      "Your page on your own web address, like yourname.com",
-      "100 GB for modules and 500 GB for images, sounds and clips",
-      "90 days of stream stats, so you can spot trends over a season",
-      "Business tools for running your channel as a business",
+      "100 GB for modules and 500 GB for media",
+      "90 days of stream stats history (coming soon)",
     ],
   },
 };

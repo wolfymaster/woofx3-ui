@@ -24,8 +24,8 @@ export function percentUsed(meter: AwakeHoursMeter): number {
 }
 
 export const WARNING_TEXT: Record<Exclude<HoursWarning, "none">, string> = {
-  nearly_out: "You've used most of your hours this month. Your engine goes to sleep when they run out.",
-  out: "You're out of hours, so your engine is asleep until your hours reset or you add more.",
+  nearly_out: "You've used most of your hours this month. Your woofx3 goes to sleep when they run out.",
+  out: "You're out of hours, so your woofx3 is asleep until your hours reset or you add more.",
 };
 
 /** How often the card asks again while the engine is waking or going to sleep, so the change shows without a reload. */

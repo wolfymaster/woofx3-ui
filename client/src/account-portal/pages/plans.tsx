@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { AppliedDiscount, ScheduledPlanChange } from "@convex/lib/billingClient";
-import type { BillingInterval, PlanTier } from "@convex/lib/organization";
+import { type BillingInterval, PLAN_TIERS, type PlanTier } from "@convex/lib/organization";
 import type { OrgSubscription } from "@convex/organizations";
 import { useAction } from "convex/react";
 import { Check } from "lucide-react";
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearch } from "wouter";
 import { BillingSummary, type BillingSummaryItem } from "@/billing/billing-summary";
 import { describeDiscount, formatDay, formatPrice, planName } from "@/billing/format";
-import { PLAN_DETAILS } from "@/billing/plan-details";
+import { billedInterval, isSoldYearly, PLAN_DETAILS, planMove } from "@/billing/plan-details";
 import { ProviderRedirectButton, useProviderRedirect } from "@/billing/provider-redirect";
 import { StatusBanner } from "@/billing/status-banner";
 import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
@@ -28,10 +28,9 @@ import { cn } from "@/lib/utils";
 import { type BillingView, billingView, checkoutRefusalAction } from "../billing-view";
 import { useOrganization } from "../organization-context";
 import { PlanChangeDialog, type PlanChangeTarget } from "../plan-change-dialog";
-import { planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
+import { exemptionText, planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
 import { TwitchWaiverCard } from "../twitch-waiver-card";
 
-const PLAN_TIERS: PlanTier[] = ["starter", "pro"];
 const INTERVALS: Array<{ interval: BillingInterval; label: string; note?: string }> = [
   { interval: "month", label: "Monthly" },
   { interval: "year", label: "Yearly", note: "2 months free" },
@@ -43,11 +42,6 @@ function planSummary(subscription: OrgSubscription, { prices, names }: PlanPrice
     return planLabel(subscription, names);
   }
   return `${planLabel(subscription, names)} - ${formatPrice(prices, subscription.plan, subscription.interval)}`;
-}
-
-/** Every plan is listed whatever the organization has, so the one it is on can be compared with the rest. */
-function offeredPlans(): PlanTier[] {
-  return PLAN_TIERS;
 }
 
 /** Whether the plans are only shown: a self-hosted or complimentary organization has nothing to buy. */
@@ -78,7 +72,6 @@ function UpgradeOptions({
   const [code, setCode] = useState("");
   const [preview, setPreview] = useState<{ code: string; discount: AppliedDiscount | null } | null>(null);
   const { busy, go } = useProviderRedirect();
-  const plans = offeredPlans();
   const readOnly = isReadOnly(view);
   const changesExisting = view.kind === "provider_managed";
 
@@ -103,21 +96,30 @@ function UpgradeOptions({
     if (!changesExisting) {
       return `Choose ${planName(names, plan)}`;
     }
-    if (plan === current?.plan) {
-      return `Switch to ${interval === "year" ? "yearly" : "monthly"} billing`;
+    if (current === null) {
+      return `Choose ${planName(names, plan)}`;
     }
-    return `Change to ${planName(names, plan)}`;
+    switch (planMove(current.plan, plan)) {
+      case "same":
+        return `Switch to ${interval === "year" ? "yearly" : "monthly"} billing`;
+      case "up":
+        return `Upgrade to ${planName(names, plan)}`;
+      case "down":
+        return `Downgrade to ${planName(names, plan)}`;
+    }
   }
-  const isCurrent = (plan: PlanTier) => current !== null && plan === current.plan && interval === current.interval;
+  const isCurrent = (plan: PlanTier) =>
+    current !== null && plan === current.plan && billedInterval(plan, interval) === current.interval;
 
   function choose(plan: PlanTier) {
+    const billed = billedInterval(plan, interval);
     if (changesExisting) {
-      onChange({ plan, interval });
+      onChange({ plan, interval: billed });
       return;
     }
     return go(async () => {
       try {
-        return await startCheckout({ accountId: organization.accountId, plan, interval, promotionCode });
+        return await startCheckout({ accountId: organization.accountId, plan, interval: billed, promotionCode });
       } catch (error) {
         const action = checkoutRefusalAction(error);
         if (action === "open_portal") {
@@ -164,8 +166,8 @@ function UpgradeOptions({
           </Button>
         ))}
       </fieldset>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {plans.map((plan) => {
+      <div className="grid gap-4 xl:grid-cols-3">
+        {PLAN_TIERS.map((plan) => {
           const details = PLAN_DETAILS[plan];
           return (
             <Card
@@ -179,8 +181,15 @@ function UpgradeOptions({
                     {planName(names, plan)}
                     {isCurrent(plan) ? <Badge data-testid={`badge-current-${plan}`}>Current plan</Badge> : null}
                   </span>
-                  <span className="text-lg font-normal">{formatPrice(prices, plan, interval)}</span>
+                  <span className="text-lg font-normal">
+                    {formatPrice(prices, plan, billedInterval(plan, interval))}
+                  </span>
                 </CardTitle>
+                {isSoldYearly(plan) ? null : (
+                  <p className="text-xs text-muted-foreground" data-testid={`text-monthly-only-${plan}`}>
+                    Billed monthly only
+                  </p>
+                )}
                 <CardDescription>{details.tagline}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col justify-between gap-4">
@@ -264,6 +273,7 @@ function ActivePlan({
       ? view.subscription
       : null;
   const notice = subscription === null ? null : subscriptionNotice(subscription);
+  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names);
   const discount = organization.subscription?.discount ?? null;
   const plan = subscription?.plan ?? null;
 
@@ -292,6 +302,11 @@ function ActivePlan({
           </p>
         ) : null}
         {view.kind === "no_plan" ? <p className="text-center">Pick a plan below to get started.</p> : null}
+        {exemption ? (
+          <p className="text-center text-sm" data-testid="text-exemption">
+            {exemption}
+          </p>
+        ) : null}
         {items.length > 0 ? <BillingSummary items={items} /> : null}
         {notice ? <StatusBanner tone="warning">{notice}</StatusBanner> : null}
         {plan !== null ? <PlanHighlights items={PLAN_DETAILS[plan].highlights} /> : null}

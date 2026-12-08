@@ -31,7 +31,7 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
       const { powerState: next } = await setPower({ instanceId, power });
       setPowerState(next);
     } catch (error) {
-      toast({ title: "Couldn't change your engine", description: actionErrorMessage(error), variant: "destructive" });
+      toast({ title: "Couldn't change your woofx3", description: actionErrorMessage(error), variant: "destructive" });
     } finally {
       setChanging(false);
     }
@@ -47,12 +47,12 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
     <Card data-testid="card-awake-hours">
       <CardHeader>
         <CardTitle>Awake hours</CardTitle>
-        <CardDescription>Your engine sleeps when you're offline, and only awake time counts.</CardDescription>
+        <CardDescription>Your woofx3 sleeps when you're offline, and only awake time counts.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between gap-2 text-sm" data-testid="power-awake-hours">
           <span>
-            Your engine is{" "}
+            Your woofx3 is{" "}
             <strong data-testid="text-power-state">{POWER_TEXT[reading.powerState].toLowerCase()}</strong>
           </span>
           {request === null ? null : (
@@ -92,8 +92,8 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
               {WARNING_TEXT[meter.warning]}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button asChild size="sm" data-testid="button-upgrade-starter">
-                <Link href={PLANS_PATH}>Upgrade to Starter for unlimited hours</Link>
+              <Button asChild size="sm" data-testid="button-upgrade-plan">
+                <Link href={PLANS_PATH}>Upgrade for unlimited hours</Link>
               </Button>
               <ProviderRedirectButton
                 label={`Buy ${PACK_HOURS} more hours`}
