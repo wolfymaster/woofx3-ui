@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 import type { OrgRole } from "@convex/lib/organization";
 import { ORG_ACTIONS, orgCan } from "@convex/org/policy";
 import type { OrgCapabilities } from "@convex/organizations";
-import { ACCOUNT_PORTAL_PATH, isActivePage, type PortalPageId, portalPage, visiblePages } from "./portal-pages";
+import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
+import {
+  ACCOUNT_PORTAL_PATH,
+  isActivePage,
+  PLANS_PATH,
+  type PortalPageId,
+  portalPage,
+  visiblePages,
+} from "./portal-pages";
 
 function can(role: OrgRole): OrgCapabilities {
   return Object.fromEntries(ORG_ACTIONS.map((action) => [action, orgCan(role, action)])) as OrgCapabilities;
@@ -55,5 +63,11 @@ describe("isActivePage", () => {
     expect(isActivePage(`${ACCOUNT_PORTAL_PATH}/payments`, `${ACCOUNT_PORTAL_PATH}/payments`)).toBe(true);
     expect(isActivePage(`${ACCOUNT_PORTAL_PATH}/payments/42`, `${ACCOUNT_PORTAL_PATH}/payments`)).toBe(true);
     expect(isActivePage(`${ACCOUNT_PORTAL_PATH}/people`, `${ACCOUNT_PORTAL_PATH}/payments`)).toBe(false);
+  });
+});
+
+describe("usage banner", () => {
+  test("its plans link is the portal's plans page", () => {
+    expect(USAGE_BANNER_PLANS_PATH).toBe(PLANS_PATH);
   });
 });
