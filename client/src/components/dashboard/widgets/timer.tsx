@@ -255,7 +255,7 @@ function TimerBody({
         <Input
           value={setTo}
           onChange={(e) => setSetTo(e.target.value)}
-          placeholder="Set to m:ss"
+          placeholder="Set to 90s, 5m, 1h30m or 1:30"
           aria-label="Set the timer to"
           aria-invalid={setTo.trim() !== "" && setSeconds === null}
           className="h-8 min-w-0 text-sm"

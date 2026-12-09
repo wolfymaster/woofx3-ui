@@ -157,14 +157,30 @@ describe("formatDuration", () => {
 });
 
 describe("parseDuration", () => {
-  test("reads seconds, m:ss and h:mm:ss", () => {
+  test("a bare number is seconds", () => {
     expect(parseDuration("90")).toBe(90);
-    expect(parseDuration(" 1:30 ")).toBe(90);
+    expect(parseDuration(" 0 ")).toBe(0);
+  });
+
+  test("suffixed amounts add up, so minutes past 59 carry into hours", () => {
+    expect(parseDuration("90s")).toBe(90);
+    expect(parseDuration("5m")).toBe(300);
+    expect(parseDuration("180m")).toBe(10_800);
+    expect(parseDuration("2h")).toBe(7200);
+    expect(parseDuration("1h30m")).toBe(5400);
+    expect(parseDuration("1h 30m 15s")).toBe(5415);
+    expect(parseDuration("1.5h")).toBe(5400);
+    expect(parseDuration("2D")).toBe(172_800);
+  });
+
+  test("h:mm is hours and minutes, h:mm:ss adds seconds", () => {
+    expect(parseDuration(" 1:30 ")).toBe(5400);
+    expect(parseDuration("0:45")).toBe(2700);
     expect(parseDuration("1:02:30")).toBe(3750);
   });
 
   test("refuses anything else", () => {
-    for (const input of ["", "abc", "-5", "1.5", "1::2", "1:2:3:4"]) {
+    for (const input of ["", "abc", "-5", "1.5", "1::2", "1:2:3:4", "5x", "m", "5m3", "1h-2m", "1:xx"]) {
       expect(parseDuration(input)).toBeNull();
     }
   });

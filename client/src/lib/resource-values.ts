@@ -221,16 +221,38 @@ export function formatDuration(ms: number): string {
   return `${minutes}:${ss}`;
 }
 
+const DURATION_UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400 };
+const DURATION_TOKEN = /(\d+(?:\.\d+)?)([smhd])/gy;
+
 /**
- * Seconds from what a person types for a time: `90`, `1:30` or `1:02:30`.
- * Null for anything else, including a negative time.
+ * Seconds from what a person types for a time: a bare number of seconds
+ * (`90`), a run of suffixed amounts (`90s`, `180m`, `1h30m`, `1.5h`, `2d`),
+ * or a clock reading, `h:mm` (`1:30` is an hour and a half) or `h:mm:ss`.
+ * Suffixed amounts add up, so `180m` is three hours. Null for anything else,
+ * including a negative time.
  */
 export function parseDuration(input: string): number | null {
-  const parts = input.trim().split(":");
-  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) {
-    return null;
+  const text = input.trim().toLowerCase();
+  if (/^\d+$/.test(text)) {
+    return Number(text);
   }
-  return parts.reduce((total, part) => total * 60 + Number(part), 0);
+  if (text.includes(":")) {
+    const parts = text.split(":");
+    if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) {
+      return null;
+    }
+    const [hours, minutes, seconds = 0] = parts.map(Number);
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+  const compact = text.replace(/\s+/g, "");
+  DURATION_TOKEN.lastIndex = 0;
+  let total = 0;
+  let consumed = 0;
+  for (let match = DURATION_TOKEN.exec(compact); match !== null; match = DURATION_TOKEN.exec(compact)) {
+    total += Number(match[1]) * DURATION_UNIT_SECONDS[match[2]];
+    consumed = DURATION_TOKEN.lastIndex;
+  }
+  return compact !== "" && consumed === compact.length ? Math.round(total) : null;
 }
 
 /** A queue's entries, first in line first. */

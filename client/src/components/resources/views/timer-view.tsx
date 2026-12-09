@@ -119,7 +119,7 @@ function TimerPanel(props: ResourceDetailProps) {
           <Input
             value={setTo}
             onChange={(e) => setSetTo(e.target.value)}
-            placeholder="Set to m:ss"
+            placeholder="Set to 90s, 5m, 1h30m or 1:30"
             className="w-32"
             aria-invalid={setTo.trim() !== "" && setSeconds === null}
             data-testid="input-timer-set"

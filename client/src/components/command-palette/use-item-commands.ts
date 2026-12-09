@@ -372,12 +372,12 @@ export function useItemCommands(instance: Doc<"instances"> | null): PaletteComma
         action: {
           type: "prompt",
           prompt: {
-            placeholder: "Time left, e.g. 90, 1:30 or 1:02:30",
+            placeholder: "Time left, e.g. 90s, 5m, 1h30m or 1:30",
             submitLabel: (text) => `Set ${item.title} to ${text || "…"}`,
             run: async (text) => {
               const seconds = parseDuration(text);
               if (seconds === null) {
-                throw new Error("Type a time such as 90, 1:30 or 1:02:30");
+                throw new Error("Type a time such as 90s, 5m, 1h30m or 1:30");
               }
               await runResourceAction(row, moduleName, "timer.set", { seconds });
               return `${item.title} set to ${formatDuration(seconds * 1000)}`;
