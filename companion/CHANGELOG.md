@@ -1,5 +1,11 @@
 # woofx3 desktop changelog
 
+## [0.39.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.38.0...woofx3-v0.39.0) (2026-12-09)
+
+### Features
+
+* **timers:** show a timer change at once instead of waiting for the engine's value ([d91e90e](https://github.com/wolfymaster/woofx3-ui/commit/d91e90ec85e620055abc1db5c18490b08c63c7ed))
+
 ## [0.38.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.37.0...woofx3-v0.38.0) (2026-12-09)
 
 ### Features
