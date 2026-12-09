@@ -255,6 +255,29 @@ export function parseDuration(input: string): number | null {
   return compact !== "" && consumed === compact.length ? Math.round(total) : null;
 }
 
+export interface TimerChange {
+  /** The timer action that makes the change: `timer.add` for a signed amount, `timer.set` otherwise. */
+  actionId: "timer.set" | "timer.add";
+  /** The time to set, or the time to add (negative removes). */
+  seconds: number;
+}
+
+/**
+ * What a person typed into a timer's time box: `+1h` and `-90s` add or remove
+ * time from the timer as it stands, anything else `parseDuration` reads sets
+ * the time left. Null for anything else.
+ */
+export function parseTimerChange(input: string): TimerChange | null {
+  const text = input.trim();
+  const sign = text[0];
+  if (sign === "+" || sign === "-") {
+    const seconds = parseDuration(text.slice(1));
+    return seconds === null ? null : { actionId: "timer.add", seconds: sign === "-" ? -seconds : seconds };
+  }
+  const seconds = parseDuration(text);
+  return seconds === null ? null : { actionId: "timer.set", seconds };
+}
+
 /** A queue's entries, first in line first. */
 export function queueEntries(value: unknown): string[] {
   return Array.isArray(value) ? value.map(String) : [];

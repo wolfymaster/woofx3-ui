@@ -5,6 +5,7 @@ import {
   formatDuration,
   goalProgress,
   parseDuration,
+  parseTimerChange,
   queueAddRefusal,
   queueCapacity,
   queueEntries,
@@ -182,6 +183,25 @@ describe("parseDuration", () => {
   test("refuses anything else", () => {
     for (const input of ["", "abc", "-5", "1.5", "1::2", "1:2:3:4", "5x", "m", "5m3", "1h-2m", "1:xx"]) {
       expect(parseDuration(input)).toBeNull();
+    }
+  });
+});
+
+describe("parseTimerChange", () => {
+  test("a plain time sets the time left", () => {
+    expect(parseTimerChange("5m")).toEqual({ actionId: "timer.set", seconds: 300 });
+    expect(parseTimerChange("1:30")).toEqual({ actionId: "timer.set", seconds: 5400 });
+  });
+
+  test("a leading + or - adds or removes time", () => {
+    expect(parseTimerChange("+1h")).toEqual({ actionId: "timer.add", seconds: 3600 });
+    expect(parseTimerChange(" -90s ")).toEqual({ actionId: "timer.add", seconds: -90 });
+    expect(parseTimerChange("+1h30m")).toEqual({ actionId: "timer.add", seconds: 5400 });
+  });
+
+  test("refuses a sign with no time, or a time it cannot read", () => {
+    for (const input of ["", "+", "-", "+abc", "--5m", "+-5m", "abc"]) {
+      expect(parseTimerChange(input)).toBeNull();
     }
   });
 });

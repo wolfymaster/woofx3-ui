@@ -58,7 +58,7 @@ import { resourceName, resourceSettings } from "@/lib/resource-instance";
 import {
   counterValue,
   formatDuration,
-  parseDuration,
+  parseTimerChange,
   queueEntries,
   scheduleIntervalLabel,
   scheduleState,
@@ -372,15 +372,19 @@ export function useItemCommands(instance: Doc<"instances"> | null): PaletteComma
         action: {
           type: "prompt",
           prompt: {
-            placeholder: "Time left, e.g. 90s, 5m, 1h30m or 1:30",
-            submitLabel: (text) => `Set ${item.title} to ${text || "…"}`,
+            placeholder: "Time left, e.g. 5m, 1h30m or 1:30; +1h or -30s changes it",
+            submitLabel: (text) => `Change ${item.title} to ${text || "…"}`,
             run: async (text) => {
-              const seconds = parseDuration(text);
-              if (seconds === null) {
-                throw new Error("Type a time such as 90s, 5m, 1h30m or 1:30");
+              const change = parseTimerChange(text);
+              if (change === null) {
+                throw new Error("Type a time such as 5m, 1h30m or 1:30, or +1h or -30s to change it");
               }
-              await runResourceAction(row, moduleName, "timer.set", { seconds });
-              return `${item.title} set to ${formatDuration(seconds * 1000)}`;
+              await runResourceAction(row, moduleName, change.actionId, { seconds: change.seconds });
+              if (change.actionId === "timer.add") {
+                const verb = change.seconds < 0 ? "shortened" : "extended";
+                return `${item.title} ${verb} by ${formatDuration(Math.abs(change.seconds) * 1000)}`;
+              }
+              return `${item.title} set to ${formatDuration(change.seconds * 1000)}`;
             },
           },
         },
