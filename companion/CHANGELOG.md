@@ -1,5 +1,16 @@
 # woofx3 desktop changelog
 
+## [0.38.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.37.0...woofx3-v0.38.0) (2026-12-09)
+
+### Features
+
+* **timers:** accept s, m, h and d suffixes and h:mm when setting a time ([7785a18](https://github.com/wolfymaster/woofx3-ui/commit/7785a18768aba9a8cd62de2d11174d1b9c78ca8d))
+* **timers:** add or remove time with a leading + or - in the time box ([aac360d](https://github.com/wolfymaster/woofx3-ui/commit/aac360d4f133a92fc0b05583e5963ca42b7033dc))
+
+### Bug Fixes
+
+* **desktop:** never let the pin sync move the bundled engine back ([eebd319](https://github.com/wolfymaster/woofx3-ui/commit/eebd319b13cbaac6a9e262641a1f2b91081f5798))
+
 ## [0.37.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.36.0...woofx3-v0.37.0) (2026-12-06)
 
 ### Features
