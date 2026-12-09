@@ -162,6 +162,49 @@ export function timerProgressPercent(remainingMs: number, settings: Record<strin
   return durationMs > 0 ? Math.min(100, (remainingMs / durationMs) * 100) : 0;
 }
 
+export type TimerActionId = "timer.start" | "timer.pause" | "timer.reset" | "timer.add" | "timer.set";
+
+/**
+ * The value the timer module stores after `actionId` runs against `value` at
+ * `now`: a running timer as the moment it ends, a stopped one as what it has
+ * left. Mirrors the module's own update (start runs a finished timer from its
+ * full duration; add and set keep it running or stopped), so what the page
+ * shows ahead of the engine's answer is what the engine then stores.
+ */
+export function nextTimerValue(
+  actionId: TimerActionId,
+  value: unknown,
+  settings: Record<string, unknown>,
+  now: number,
+  seconds = 0
+): Record<string, unknown> {
+  const previous = timerState(value, settings, now);
+  const durationMs = timerDurationMs(settings);
+  let running = previous.running;
+  let remainingMs = previous.remainingMs;
+  switch (actionId) {
+    case "timer.start":
+      running = true;
+      remainingMs = previous.remainingMs > 0 ? previous.remainingMs : durationMs;
+      break;
+    case "timer.pause":
+      running = false;
+      break;
+    case "timer.reset":
+      running = false;
+      remainingMs = durationMs;
+      break;
+    case "timer.add":
+      remainingMs = previous.remainingMs + seconds * 1000;
+      break;
+    case "timer.set":
+      remainingMs = seconds * 1000;
+      break;
+  }
+  remainingMs = Math.max(0, Math.round(remainingMs));
+  return running ? { running: true, endsAt: now + remainingMs } : { running: false, remainingMs };
+}
+
 /** Seconds each quick-adjust button adds to a timer; negative takes time away. */
 export const TIMER_QUICK_ADJUSTMENTS: readonly number[] = [-30, 30, 60, 300];
 
