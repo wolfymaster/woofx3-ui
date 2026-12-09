@@ -4,6 +4,7 @@ import {
   counterValue,
   formatDuration,
   goalProgress,
+  nextTimerValue,
   parseDuration,
   parseTimerChange,
   queueAddRefusal,
@@ -203,6 +204,44 @@ describe("parseTimerChange", () => {
     for (const input of ["", "+", "-", "+abc", "--5m", "+-5m", "abc"]) {
       expect(parseTimerChange(input)).toBeNull();
     }
+  });
+});
+
+describe("nextTimerValue", () => {
+  const now = 1_790_000_000_000;
+  const settings = { duration: 300 };
+  const running = { running: true, endsAt: now + 120_000 };
+  const paused = { running: false, remainingMs: 45_000 };
+
+  test("start runs a stopped timer from what it has left, or from its full time once it has run out", () => {
+    expect(nextTimerValue("timer.start", paused, settings, now)).toEqual({ running: true, endsAt: now + 45_000 });
+    expect(nextTimerValue("timer.start", { running: false, remainingMs: 0 }, settings, now)).toEqual({
+      running: true,
+      endsAt: now + 300_000,
+    });
+    expect(nextTimerValue("timer.start", null, settings, now)).toEqual({ running: true, endsAt: now + 300_000 });
+  });
+
+  test("pause stops a running timer at what it has left", () => {
+    expect(nextTimerValue("timer.pause", running, settings, now)).toEqual({ running: false, remainingMs: 120_000 });
+  });
+
+  test("reset stops the timer at its full time", () => {
+    expect(nextTimerValue("timer.reset", running, settings, now)).toEqual({ running: false, remainingMs: 300_000 });
+  });
+
+  test("add and set keep a timer running or stopped as it was", () => {
+    expect(nextTimerValue("timer.add", running, settings, now, 60)).toEqual({ running: true, endsAt: now + 180_000 });
+    expect(nextTimerValue("timer.add", paused, settings, now, -30)).toEqual({ running: false, remainingMs: 15_000 });
+    expect(nextTimerValue("timer.set", running, settings, now, 10_800)).toEqual({
+      running: true,
+      endsAt: now + 10_800_000,
+    });
+    expect(nextTimerValue("timer.set", paused, settings, now, 90)).toEqual({ running: false, remainingMs: 90_000 });
+  });
+
+  test("taking away more time than is left stops at zero", () => {
+    expect(nextTimerValue("timer.add", paused, settings, now, -3600)).toEqual({ running: false, remainingMs: 0 });
   });
 });
 
