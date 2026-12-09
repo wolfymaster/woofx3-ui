@@ -10,7 +10,7 @@ import { useResourceAction } from "@/hooks/use-resource-action";
 import { useTimerState } from "@/hooks/use-timer-state";
 import {
   formatDuration,
-  parseDuration,
+  parseTimerChange,
   TIMER_QUICK_ADJUSTMENTS,
   timerProgressPercent,
   timerStatus,
@@ -38,7 +38,7 @@ function TimerPanel(props: ResourceDetailProps) {
   const [setTo, setSetTo] = useState("");
 
   const progress = timerProgressPercent(remainingMs, settings);
-  const setSeconds = parseDuration(setTo);
+  const change = parseTimerChange(setTo);
   const status = timerStatus(state);
   const counting = status === "Running";
 
@@ -107,8 +107,8 @@ function TimerPanel(props: ResourceDetailProps) {
           className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (setSeconds !== null) {
-              void run("timer.set", { seconds: setSeconds }).then((sent) => {
+            if (change !== null) {
+              void run(change.actionId, { seconds: change.seconds }).then((sent) => {
                 if (sent) {
                   setSetTo("");
                 }
@@ -119,12 +119,12 @@ function TimerPanel(props: ResourceDetailProps) {
           <Input
             value={setTo}
             onChange={(e) => setSetTo(e.target.value)}
-            placeholder="Set to m:ss"
+            placeholder="Set to 5m, +1h, -30s or 1:30"
             className="w-32"
-            aria-invalid={setTo.trim() !== "" && setSeconds === null}
+            aria-invalid={setTo.trim() !== "" && change === null}
             data-testid="input-timer-set"
           />
-          <Button type="submit" variant="outline" size="sm" disabled={setSeconds === null || pending !== null}>
+          <Button type="submit" variant="outline" size="sm" disabled={change === null || pending !== null}>
             Set
           </Button>
         </form>
