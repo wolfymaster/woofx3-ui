@@ -14,8 +14,7 @@ import {
   useResourceValues,
 } from "@/engine/hooks/use-module-resources";
 import type { ModuleResourceInstance } from "@/engine/types";
-import { useResourceAction } from "@/hooks/use-resource-action";
-import { useTimerState } from "@/hooks/use-timer-state";
+import { useTimerControls } from "@/hooks/use-timer-controls";
 import type { DashboardWidgetProps } from "@/lib/dashboard-widgets/types";
 import { resourceName, resourceSettings } from "@/lib/resource-instance";
 import {
@@ -159,9 +158,8 @@ function TimerBody({
   moduleName: string;
   value: unknown;
 }) {
-  const { run, pending } = useResourceAction({ instance: timer, moduleName });
   const settings = resourceSettings(timer);
-  const state = useTimerState(value, settings);
+  const { state, run, pending } = useTimerControls({ instance: timer, moduleName }, value, settings);
   const [setTo, setSetTo] = useState("");
 
   const status = timerStatus(state);
@@ -230,7 +228,7 @@ function TimerBody({
             variant="outline"
             className="h-7 px-2 text-xs tabular-nums"
             disabled={busy}
-            onClick={() => void run("timer.add", { seconds })}
+            onClick={() => void run("timer.add", seconds)}
             data-testid={`button-timer-widget-add-${seconds}`}
           >
             {seconds < 0 ? "−" : "+"}
@@ -244,7 +242,7 @@ function TimerBody({
         onSubmit={(e) => {
           e.preventDefault();
           if (change !== null) {
-            void run(change.actionId, { seconds: change.seconds }).then((sent) => {
+            void run(change.actionId, change.seconds).then((sent) => {
               if (sent) {
                 setSetTo("");
               }

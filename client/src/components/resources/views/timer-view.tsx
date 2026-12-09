@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { useResourceAction } from "@/hooks/use-resource-action";
+import { useTimerControls } from "@/hooks/use-timer-controls";
 import { useTimerState } from "@/hooks/use-timer-state";
 import {
   formatDuration,
@@ -32,8 +32,7 @@ function TimerClock({ value, settings }: ResourceDetailProps) {
 /** The timer's time left and what can be done to it, through the timer's own actions. */
 function TimerPanel(props: ResourceDetailProps) {
   const { instance, value, settings } = props;
-  const { run, pending } = useResourceAction(props);
-  const state = useTimerState(value, settings);
+  const { state, run, pending } = useTimerControls(props, value, settings);
   const { remainingMs } = state;
   const [setTo, setSetTo] = useState("");
 
@@ -96,7 +95,7 @@ function TimerPanel(props: ResourceDetailProps) {
             size="sm"
             className="tabular-nums"
             disabled={pending !== null}
-            onClick={() => void run("timer.add", { seconds })}
+            onClick={() => void run("timer.add", seconds)}
             data-testid={`button-timer-add-${seconds}`}
           >
             {seconds < 0 ? "−" : "+"}
@@ -108,7 +107,7 @@ function TimerPanel(props: ResourceDetailProps) {
           onSubmit={(e) => {
             e.preventDefault();
             if (change !== null) {
-              void run(change.actionId, { seconds: change.seconds }).then((sent) => {
+              void run(change.actionId, change.seconds).then((sent) => {
                 if (sent) {
                   setSetTo("");
                 }
