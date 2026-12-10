@@ -75,6 +75,7 @@ export const read = action({
 
 const POWER_REFUSAL_TEXT: Record<PowerRefusal, string> = {
   hours_exhausted: "You're out of awake hours this month. Buy more hours or upgrade your plan to wake your woofx3.",
+  subscription_required: "Your woofx3 needs a subscription to wake.",
   not_sleeping_tier: "This woofx3 doesn't sleep, so there's nothing to wake or put to sleep.",
   engine_not_ready: "Your woofx3 isn't ready yet. Try again once it has finished setting up.",
   engine_stopped: "Your woofx3 is stopped because its subscription isn't active.",
