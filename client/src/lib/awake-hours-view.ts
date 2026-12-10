@@ -33,6 +33,11 @@ export function formatTimeLeft(seconds: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
+/** The time used, worded like the time left (rounded down to the minute), so "0 hours used" never shows at 99%. */
+export function formatTimeUsed(seconds: number): string {
+  return `${formatTimeLeft(seconds)} used`;
+}
+
 /** How much of the hours are used, 0 to 100; unlimited hours never fill. */
 export function percentUsed(meter: AwakeHoursMeter): number {
   if (meter.totalSeconds === null) {

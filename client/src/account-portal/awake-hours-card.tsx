@@ -10,6 +10,7 @@ import { useEnginePower } from "@/hooks/use-engine-power";
 import {
   formatHours,
   formatTimeLeft,
+  formatTimeUsed,
   PACK_HOURS,
   POWER_TEXT,
   percentUsed,
@@ -74,7 +75,7 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
           )}
         </div>
         <div className="flex justify-between text-sm" data-testid="meter-awake-hours">
-          <span>{formatHours(meter.usedSeconds)} used</span>
+          <span>{formatTimeUsed(meter.usedSeconds)}</span>
           <span className="text-muted-foreground">
             {meter.remainingSeconds === null ? "Unlimited" : `${formatTimeLeft(meter.remainingSeconds)} left`}
           </span>
