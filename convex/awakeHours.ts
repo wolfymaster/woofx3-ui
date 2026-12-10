@@ -74,11 +74,12 @@ export const read = action({
 });
 
 const POWER_REFUSAL_TEXT: Record<PowerRefusal, string> = {
-  hours_exhausted: "You're out of awake hours this month. Buy more hours or upgrade to Starter to wake your engine.",
-  not_sleeping_tier: "This engine doesn't sleep, so there's nothing to wake or put to sleep.",
-  engine_not_ready: "Your engine isn't ready yet. Try again once it has finished setting up.",
-  engine_stopped: "Your engine is stopped because its subscription isn't active.",
-  engine_busy: "Your engine is busy right now. Try again in a moment.",
+  hours_exhausted: "You're out of awake hours this month. Buy more hours or upgrade your plan to wake your woofx3.",
+  subscription_required: "Your woofx3 needs a subscription to wake.",
+  not_sleeping_tier: "This woofx3 doesn't sleep, so there's nothing to wake or put to sleep.",
+  engine_not_ready: "Your woofx3 isn't ready yet. Try again once it has finished setting up.",
+  engine_stopped: "Your woofx3 is stopped because its subscription isn't active.",
+  engine_busy: "Your woofx3 is busy right now. Try again in a moment.",
 };
 
 /** Wakes a sleeping engine or puts an awake one to sleep, for those who may operate it. */

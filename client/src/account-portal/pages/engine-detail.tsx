@@ -14,14 +14,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { useAwakeHours } from "@/hooks/use-awake-hours";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
 import { useLogger } from "@/lib/logger-context";
 import { $currentInstanceId } from "@/lib/stores";
 import { cn } from "@/lib/utils";
+import { withTimeout } from "@/lib/with-timeout";
 import { AwakeHoursCard } from "../awake-hours-card";
-import { type EngineHealth, engineHealth, type HealthTone, TONE_CLASS } from "../engine-health";
+import { type EngineHealth, engineHealth, type HealthTone, isSettingUp, TONE_CLASS } from "../engine-health";
 import { isUnsettled, visibleModules } from "../engine-modules";
 import { formatAgo } from "../format-ago";
 import { useOrganization } from "../organization-context";
@@ -87,33 +89,54 @@ function Meter({
   );
 }
 
+/** How long the engine gets to answer a storage reading before the card gives up on it. */
+const STORAGE_READ_TIMEOUT_MS = 15_000;
+
 /** Storage and module storage read from the engine; each shows nothing for an engine that has no limit to report. */
-function Limits({ instanceId, hosted }: { instanceId: Id<"instances">; hosted: boolean }) {
+function Limits({
+  instanceId,
+  hosted,
+  settingUp,
+}: {
+  instanceId: Id<"instances">;
+  hosted: boolean;
+  settingUp: boolean;
+}) {
   const { organization } = useOrganization();
   const hostedStorageUsage = useAction(api.resources.hostedStorageUsage);
   const moduleStorageUsage = useAction(api.moduleStorage.usage);
   const logger = useLogger();
+  const { snapshot } = useAwakeHours(instanceId);
+  // Storage is read from the woofx3 itself, so a resting one cannot answer; the read repeats once it is awake.
+  const resting = snapshot !== null && snapshot.reading.powerState !== "awake";
   const [storage, setStorage] = useState<Awaited<ReturnType<typeof hostedStorageUsage>> | undefined>(undefined);
   const [moduleStorage, setModuleStorage] = useState<Awaited<ReturnType<typeof moduleStorageUsage>> | undefined>(
     undefined
   );
+  const [storageFailed, setStorageFailed] = useState(false);
   useEffect(() => {
-    if (!hosted) {
+    if (!hosted || settingUp || resting) {
       return;
     }
     let current = true;
-    hostedStorageUsage({ instanceId }).then(
+    setStorageFailed(false);
+    withTimeout(hostedStorageUsage({ instanceId }), STORAGE_READ_TIMEOUT_MS).then(
       (usage) => current && setStorage(usage),
-      (error: unknown) => logger.warn("Could not read the engine's storage", { error, instanceId })
+      (error: unknown) => {
+        logger.warn("Could not read the engine's storage", { error, instanceId });
+        if (current) {
+          setStorageFailed(true);
+        }
+      }
     );
-    moduleStorageUsage({ instanceId }).then(
+    withTimeout(moduleStorageUsage({ instanceId }), STORAGE_READ_TIMEOUT_MS).then(
       (usage) => current && setModuleStorage(usage),
       (error: unknown) => logger.warn("Could not read the engine's module storage", { error, instanceId })
     );
     return () => {
       current = false;
     };
-  }, [hostedStorageUsage, moduleStorageUsage, instanceId, hosted, logger]);
+  }, [hostedStorageUsage, moduleStorageUsage, instanceId, hosted, settingUp, resting, logger]);
 
   return (
     <Card data-testid="card-engine-limits">
@@ -127,7 +150,24 @@ function Limits({ instanceId, hosted }: { instanceId: Id<"instances">; hosted: b
             Self-hosted woofx3 keeps its own storage, so no plan limits apply.
           </p>
         ) : null}
-        {hosted && storage === undefined ? <p className="text-sm text-muted-foreground">Reading storage...</p> : null}
+        {hosted && settingUp ? (
+          <p className="text-sm text-muted-foreground" data-testid="text-storage-setting-up">
+            Setting up. Storage shows here once your woofx3 is running.
+          </p>
+        ) : null}
+        {hosted && !settingUp && resting && storage === undefined ? (
+          <p className="text-sm text-muted-foreground" data-testid="text-storage-asleep">
+            Storage shows here when your woofx3 is awake.
+          </p>
+        ) : null}
+        {hosted && !settingUp && !resting && storage === undefined && !storageFailed ? (
+          <p className="text-sm text-muted-foreground">Reading storage...</p>
+        ) : null}
+        {storageFailed && !resting ? (
+          <p className="text-sm text-muted-foreground" data-testid="text-storage-unavailable">
+            Couldn't read storage. Reload to try again.
+          </p>
+        ) : null}
         {storage ? (
           <Meter label="Storage" usedBytes={storage.usedBytes} limitBytes={storage.limitBytes} testId="meter-storage" />
         ) : null}
@@ -446,9 +486,9 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
           lastActivityAt={instance?.lastEngineActivityAt ?? null}
           url={instance?.url ?? null}
         />
-        <Limits instanceId={engine.instanceId} hosted={hosted} />
+        <Limits instanceId={engine.instanceId} hosted={hosted} settingUp={isSettingUp(engine.status)} />
       </div>
-      {hosted ? <AwakeHoursCard instanceId={engine.instanceId} /> : null}
+      {hosted ? <AwakeHoursCard instanceId={engine.instanceId} settingUp={isSettingUp(engine.status)} /> : null}
       <People instanceId={engine.instanceId} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Modules instanceId={engine.instanceId} />

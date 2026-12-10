@@ -71,7 +71,7 @@ function as(t: Backend, userId: Id<"users">) {
   return t.withIdentity({ subject: `${userId}|session` });
 }
 
-async function suspend(t: Backend, accountId: Id<"accounts">) {
+async function suspend(t: Backend, accountId: Id<"accounts">, exemptUntil: number | null = null) {
   await t.run(async (ctx) => {
     await ctx.db.insert("orgBilling", {
       accountId,
@@ -84,7 +84,7 @@ async function suspend(t: Backend, accountId: Id<"accounts">) {
       graceEndsAt: null,
       periodEnd: null,
       interval: null,
-      exemptUntil: null,
+      exemptUntil,
       spinDownAt: null,
       hasProviderSubscription: false,
       discount: null,
@@ -234,6 +234,7 @@ describe("access.entry", () => {
       kind: "suspended",
       instanceId: engine,
       reason: "no_payment_method",
+      exempt: false,
       canManageBilling: true,
       ownerName: "Wolfy",
     });
@@ -241,6 +242,18 @@ describe("access.entry", () => {
       kind: "suspended",
       canManageBilling: false,
       ownerName: "Wolfy",
+    });
+  });
+
+  test("a suspended org whose complimentary plan ended is marked exempt", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seed(t);
+    const engine = await addEngine(t, accountId, [ownerId]);
+    await suspend(t, accountId, 1_000);
+    expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: engine })).toMatchObject({
+      kind: "suspended",
+      reason: "no_payment_method",
+      exempt: true,
     });
   });
 

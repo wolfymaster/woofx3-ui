@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuthActions, useConvexUser } from "@/hooks/use-convex-auth";
 import { useInstance } from "@/hooks/use-instance";
+import { AccountUsageBanner } from "./account-usage-banner";
 import { BackToDashboard } from "./back-to-dashboard";
 import {
   OrganizationProvider,
@@ -98,7 +99,12 @@ function ScopeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5 font-medium" data-testid="button-switch-scope">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="gap-1.5 font-medium min-w-0 max-w-full"
+          data-testid="button-switch-scope"
+        >
           <CurrentIcon className="h-4 w-4 text-muted-foreground" />
           <span className="truncate">{currentLabel}</span>
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -162,7 +168,7 @@ function PortalHeader({ nav, location }: { nav: NavItem[]; location: string }) {
     <header className="h-14 bg-card border-b border-border flex items-center px-4 gap-3 shrink-0">
       <SectionMenu title="Account" items={nav} location={location} />
       <span className="font-semibold tracking-tight">woofx3</span>
-      <div className="flex items-center min-w-0 flex-1">
+      <div className="flex items-center min-w-0 flex-1 overflow-hidden">
         <ScopeSwitcher />
       </div>
       <BackToDashboard hasEngine={Boolean(instance)} />
@@ -214,6 +220,7 @@ function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col h-screen w-full overflow-hidden bg-background">
       <PortalHeader nav={nav} location={location} />
+      <AccountUsageBanner />
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <SectionSidebar title="Account" items={nav} location={location} />
         <main className="flex-1 overflow-auto">

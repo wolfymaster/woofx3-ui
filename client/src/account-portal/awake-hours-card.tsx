@@ -1,84 +1,66 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
-import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { toast } from "@/hooks/use-toast";
-import { actionErrorMessage } from "@/lib/action-error";
-import { useLogger } from "@/lib/logger-context";
-import { cn } from "@/lib/utils";
+import { useEnginePower } from "@/hooks/use-engine-power";
 import {
   formatHours,
-  isPowerChanging,
+  formatTimeLeft,
+  formatTimeUsed,
   PACK_HOURS,
-  POWER_IDLE_POLL_MS,
-  POWER_POLL_MS,
   POWER_TEXT,
   percentUsed,
   powerRequest,
   WARNING_TEXT,
-} from "./awake-hours-view";
+} from "@/lib/awake-hours-view";
+import { cn } from "@/lib/utils";
 import { PLANS_PATH } from "./portal-pages";
 
 /**
  * The hours a sleeping engine may be awake this month. Renders nothing for an
  * engine that has no hours meter, so other plans see no change.
  */
-export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) {
-  const readHours = useAction(api.awakeHours.read);
-  const setPower = useAction(api.awakeHours.setPower);
+export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"instances">; settingUp: boolean }) {
   const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
-  const logger = useLogger();
-  const [reading, setReading] = useState<Awaited<ReturnType<typeof readHours>>>(null);
-  const [changing, setChanging] = useState(false);
-  const inTransit = reading !== null && isPowerChanging(reading.powerState);
-  useEffect(() => {
-    let current = true;
-    const load = () =>
-      readHours({ instanceId }).then(
-        (next) => current && setReading(next),
-        (error: unknown) => logger.warn("Could not read the engine's awake hours", { error, instanceId })
-      );
-    load();
-    const timer = setInterval(load, inTransit ? POWER_POLL_MS : POWER_IDLE_POLL_MS);
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [readHours, instanceId, logger, inTransit]);
-
-  async function requestPower(power: "awake" | "asleep") {
-    setChanging(true);
-    try {
-      const { powerState: next } = await setPower({ instanceId, power });
-      setReading((prior) => (prior === null ? prior : { ...prior, powerState: next }));
-    } catch (error) {
-      toast({ title: "Couldn't change your engine", description: actionErrorMessage(error), variant: "destructive" });
-    } finally {
-      setChanging(false);
-    }
-  }
+  const { snapshot, changing, subscriptionRequired, requestPower } = useEnginePower(instanceId);
+  const reading = snapshot?.reading ?? null;
 
   if (reading === null) {
     return null;
   }
+  if (settingUp) {
+    return (
+      <Card data-testid="card-awake-hours">
+        <CardHeader>
+          <CardTitle>Awake hours</CardTitle>
+          <CardDescription>Your woofx3 sleeps when you're offline, and only awake time counts.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground" data-testid="text-awake-hours-setting-up">
+            Setting up. Your hours start counting once your woofx3 is running.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
   const { meter } = reading;
-  const request = powerRequest(reading.powerState);
+  // Out of hours a wake is refused, so the button would only fail; the buy and upgrade buttons below are the way forward.
+  const request = meter.warning === "out" && reading.powerState === "asleep" ? null : powerRequest(reading.powerState);
   const resets = new Date(meter.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" });
   return (
     <Card data-testid="card-awake-hours">
       <CardHeader>
         <CardTitle>Awake hours</CardTitle>
-        <CardDescription>Your engine sleeps when you're offline, and only awake time counts.</CardDescription>
+        <CardDescription>Your woofx3 sleeps when you're offline, and only awake time counts.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between gap-2 text-sm" data-testid="power-awake-hours">
           <span>
-            Your engine is{" "}
+            Your woofx3 is{" "}
             <strong data-testid="text-power-state">{POWER_TEXT[reading.powerState].toLowerCase()}</strong>
           </span>
           {request === null ? null : (
@@ -94,9 +76,9 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
           )}
         </div>
         <div className="flex justify-between text-sm" data-testid="meter-awake-hours">
-          <span>{formatHours(meter.usedSeconds)} used</span>
+          <span>{formatTimeUsed(meter.usedSeconds)}</span>
           <span className="text-muted-foreground">
-            {meter.remainingSeconds === null ? "Unlimited" : `${formatHours(meter.remainingSeconds)} left`}
+            {meter.remainingSeconds === null ? "Unlimited" : `${formatTimeLeft(meter.remainingSeconds)} left`}
           </span>
         </div>
         {meter.totalSeconds === null ? null : (
@@ -111,6 +93,14 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
             Includes {formatHours(meter.packSeconds)} from extra hours you added.
           </p>
         ) : null}
+        {subscriptionRequired ? (
+          <div className="space-y-2" data-testid="alert-subscription-required">
+            <p className="text-sm">Your woofx3 needs a subscription to wake.</p>
+            <Button asChild size="sm" data-testid="button-subscribe-to-wake">
+              <Link href={PLANS_PATH}>Subscribe</Link>
+            </Button>
+          </div>
+        ) : null}
         <p className="text-sm text-muted-foreground">Your hours reset on {resets}.</p>
         {meter.warning === "none" ? null : (
           <div className="space-y-2" data-testid={`alert-awake-hours-${meter.warning}`}>
@@ -118,8 +108,8 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
               {WARNING_TEXT[meter.warning]}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button asChild size="sm" data-testid="button-upgrade-starter">
-                <Link href={PLANS_PATH}>Upgrade to Starter for unlimited hours</Link>
+              <Button asChild size="sm" data-testid="button-upgrade-plan">
+                <Link href={PLANS_PATH}>Upgrade for unlimited hours</Link>
               </Button>
               <ProviderRedirectButton
                 label={`Buy ${PACK_HOURS} more hours`}

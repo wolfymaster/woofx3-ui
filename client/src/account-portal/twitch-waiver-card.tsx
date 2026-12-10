@@ -12,7 +12,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { useLogger } from "@/lib/logger-context";
 import { useOrganization } from "./organization-context";
 import { PLANS_PATH } from "./portal-pages";
-import { NOT_BASIC_NOTE, WAIVER_RETURN_TEXT, WAIVER_TEXT } from "./twitch-waiver-view";
+import { showsWaiverOffer, WAIVER_RETURN_TEXT, WAIVER_TEXT } from "./twitch-waiver-view";
 
 const RETURN_PARAM = "twitch_waiver";
 const ERROR_PARAM = "error";
@@ -36,8 +36,9 @@ function useWaiverReturn(): { linked: boolean; error: string | null } {
 
 /**
  * The Twitch-subscriber waiver of the Basic plan: whether this organization's
- * renewals are free, and the one-time connection that makes them so. Renders
- * nothing where the deployment waives nothing, or the plane cannot be reached.
+ * Basic months are free, and the one-time connection that makes them so.
+ * Renders nothing where the deployment waives nothing, the organization is on
+ * another plan, or the plane cannot be reached.
  */
 export function TwitchWaiverCard() {
   const { organization } = useOrganization();
@@ -87,7 +88,7 @@ export function TwitchWaiverCard() {
     }
   }, [unlink, accountId]);
 
-  if (view === null) {
+  if (!showsWaiverOffer(view)) {
     return null;
   }
   const text = WAIVER_TEXT[view.status];
@@ -108,7 +109,6 @@ export function TwitchWaiverCard() {
             {WAIVER_RETURN_TEXT.linked}
           </p>
         ) : null}
-        {view.planWaivable ? null : <p className="text-sm text-muted-foreground">{NOT_BASIC_NOTE}</p>}
         {view.status === "not_linked" ? (
           <p className="text-sm text-muted-foreground">
             We only ask Twitch whether you subscribe. We never see your password or post anything for you.

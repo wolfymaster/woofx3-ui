@@ -6,7 +6,7 @@ import { useAction, useMutation } from "convex/react";
 import { Check, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { formatPrice, planName } from "@/billing/format";
-import { PLAN_DETAILS, TRIAL_DAYS } from "@/billing/plan-details";
+import { ONBOARDING_OFFER, PLAN_DETAILS, TRIAL_DAYS, TRIAL_PLAN } from "@/billing/plan-details";
 import { useProviderRedirect } from "@/billing/provider-redirect";
 import { usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
@@ -23,14 +23,14 @@ const INTERVALS: Array<{ interval: BillingInterval; label: string; note?: string
 ];
 
 interface OnboardingPlansProps {
-  /** Starts the Starter trial and the engine build; nothing is made until it is called. */
+  /** Starts the Basic trial and the engine build; nothing is made until it is called. */
   onStartTrial: () => void;
 }
 
 /**
- * The first question of onboarding: which plan. Starter begins its free trial
- * with no card; Pro goes to checkout first and comes back to engine setup once
- * paid. An organization is only made when one of the two buttons is pressed.
+ * The first question of onboarding: which plan. Basic begins its free trial
+ * with no card; Starter and Pro go to checkout first and come back to engine
+ * setup once paid. An organization is only made when a button is pressed.
  */
 export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
   const logger = useLogger();
@@ -40,11 +40,11 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
   const [interval, setInterval] = useState<BillingInterval>("month");
   const { busy, go } = useProviderRedirect();
 
-  function buyPro() {
+  function buy(plan: "starter" | "pro") {
     return go(async () => {
       try {
         const accountId = await ensureMyAccount({});
-        return await startCheckout({ accountId, plan: "pro", interval });
+        return await startCheckout({ accountId, plan, interval });
       } catch (error) {
         logger.error("Could not start checkout", { error });
         toast({ title: "Couldn't start checkout. Try again.", variant: "destructive" });
@@ -62,7 +62,7 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
         </p>
       </div>
       <fieldset className="flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] p-1 w-fit mx-auto backdrop-blur-xl">
-        <legend className="sr-only">Billing period for Pro</legend>
+        <legend className="sr-only">Billing period for Starter and Pro</legend>
         {INTERVALS.map(({ interval: option, label, note }) => (
           <Button
             key={option}
@@ -78,28 +78,34 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
           </Button>
         ))}
       </fieldset>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
         <PlanCard
-          plan="starter"
-          title={planName(names, "starter")}
-          price={formatPrice(prices, "starter", interval)}
+          plan={TRIAL_PLAN}
+          title={planName(names, TRIAL_PLAN)}
+          price={formatPrice(prices, TRIAL_PLAN, "month")}
           highlight={`${TRIAL_DAYS}-day free trial, no card needed`}
         >
-          <Button className="w-full" onClick={onStartTrial} data-testid="button-start-starter-trial">
+          <Button className="w-full" onClick={onStartTrial} data-testid="button-start-basic-trial">
             Start your {TRIAL_DAYS}-day free trial
           </Button>
+          <p className="text-xs text-muted-foreground" data-testid="text-twitch-offer">
+            {ONBOARDING_OFFER}
+          </p>
         </PlanCard>
-        <PlanCard
-          plan="pro"
-          title={planName(names, "pro")}
-          price={formatPrice(prices, "pro", interval)}
-          highlight="Billed up front, no trial"
-          emphasised
-        >
-          <Button className="w-full" disabled={busy} onClick={buyPro} data-testid="button-buy-pro">
-            Buy now
-          </Button>
-        </PlanCard>
+        {(["starter", "pro"] as const).map((plan) => (
+          <PlanCard
+            key={plan}
+            plan={plan}
+            title={planName(names, plan)}
+            price={formatPrice(prices, plan, interval)}
+            highlight="Billed up front, no trial"
+            emphasised={plan === "pro"}
+          >
+            <Button className="w-full" disabled={busy} onClick={() => buy(plan)} data-testid={`button-buy-${plan}`}>
+              Buy now
+            </Button>
+          </PlanCard>
+        ))}
       </div>
     </div>
   );

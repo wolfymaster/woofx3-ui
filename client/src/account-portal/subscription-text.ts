@@ -12,7 +12,7 @@ const STATE_LABELS: Record<SubscriptionState, string> = {
 
 const INTERVAL_LABELS: Record<BillingInterval, string> = { month: "monthly", year: "yearly" };
 
-/** "Starter, monthly"; just the plan before a provider subscription sets the interval; "No plan" when none applies. */
+/** "Basic, monthly"; just the plan before a provider subscription sets the interval; "No plan" when none applies. */
 export function planLabel(subscription: OrgSubscription, names: Readonly<Record<string, string>>): string {
   if (subscription.plan === null) {
     return "No plan";
@@ -56,4 +56,16 @@ export function subscriptionNotice(subscription: OrgSubscription): string | null
     case "exempt":
       return null;
   }
+}
+
+/**
+ * "Basic, free until 31 Dec 2027. After that, your woofx3 sleeps until you choose a plan." for an organization
+ * exempt until a date; null for any other, an open-ended exemption included. Only the organization's own pages show
+ * it: a complimentary plan is never offered to anyone.
+ */
+export function exemptionText(subscription: OrgSubscription, names: Readonly<Record<string, string>>): string | null {
+  if (subscription.state !== "exempt" || subscription.exemptUntil === null || subscription.plan === null) {
+    return null;
+  }
+  return `${planName(names, subscription.plan)}, free until ${formatDay(subscription.exemptUntil)}. After that, your woofx3 sleeps until you choose a plan.`;
 }
