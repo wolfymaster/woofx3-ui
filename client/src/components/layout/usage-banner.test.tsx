@@ -52,9 +52,9 @@ function byTestId(renderer: ReturnType<typeof create>, id: string) {
 
 describe("UsageBannerView", () => {
   test.each([
-    [80, 120, "80%", "30 hours left"],
-    [80, 132, "88%", "18 hours left"],
-    [90, 135, "90%", "15 hours left"],
+    [80, 120, "80%", "30 h left"],
+    [80, 132, "88%", "18 h left"],
+    [90, 135, "90%", "15 h left"],
     [100, 150, "out of awake hours", "December 31"],
   ] as const)("level %p at %p hours says %p and %p", async (level, hours, first, second) => {
     const renderer = await render(level, hours);
@@ -64,6 +64,31 @@ describe("UsageBannerView", () => {
     expect(message).toContain(second);
     expect(byTestId(renderer, "button-usage-buy-hours").length).toBeGreaterThan(0);
     expect(byTestId(renderer, "button-usage-change-plan").length).toBeGreaterThan(0);
+  });
+
+  test("never says 0 while time remains, and does not round a pack's hours down", async () => {
+    for (const [remaining, expected] of [
+      [642, "10 min left"],
+      [179_943, "49 h 59 min left"],
+    ] as const) {
+      let renderer: ReturnType<typeof create> | undefined;
+      await act(async () => {
+        renderer = create(
+          <Router hook={memoryLocation({ path: "/" }).hook}>
+            <UsageBannerView
+              level={90}
+              meter={{ ...meter(0), remainingSeconds: remaining }}
+              instanceId={"instance-1" as Id<"instances">}
+              onDismiss={() => undefined}
+            />
+          </Router>
+        );
+      });
+      if (renderer === undefined) {
+        throw new Error("render: the renderer was not created");
+      }
+      expect(textOf(byTestId(renderer, "text-usage-banner")[0] as ReactTestInstance)).toContain(expected);
+    }
   });
 
   test("names the engine when an account has several", async () => {

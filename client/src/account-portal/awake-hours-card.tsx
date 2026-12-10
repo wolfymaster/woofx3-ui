@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useEnginePower } from "@/hooks/use-engine-power";
-import { formatHours, PACK_HOURS, POWER_TEXT, percentUsed, powerRequest, WARNING_TEXT } from "@/lib/awake-hours-view";
+import {
+  formatHours,
+  formatTimeLeft,
+  PACK_HOURS,
+  POWER_TEXT,
+  percentUsed,
+  powerRequest,
+  WARNING_TEXT,
+} from "@/lib/awake-hours-view";
 import { cn } from "@/lib/utils";
 import { PLANS_PATH } from "./portal-pages";
 
@@ -68,7 +76,7 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
         <div className="flex justify-between text-sm" data-testid="meter-awake-hours">
           <span>{formatHours(meter.usedSeconds)} used</span>
           <span className="text-muted-foreground">
-            {meter.remainingSeconds === null ? "Unlimited" : `${formatHours(meter.remainingSeconds)} left`}
+            {meter.remainingSeconds === null ? "Unlimited" : `${formatTimeLeft(meter.remainingSeconds)} left`}
           </span>
         </div>
         {meter.totalSeconds === null ? null : (
