@@ -540,6 +540,13 @@ describe("Plan changes", () => {
     expect(askedActions).toContain("billingCommands:changePlan");
   });
 
+  test("a Basic trial says choosing Basic starts paying now, and other plans keep their plain label", async () => {
+    subscription = { ...paying("basic", "month"), state: "trialing", hasProviderSubscription: false };
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "button-choose-basic")[0])).toBe("Start paying: $5/mo now, your trial ends");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Choose Starter");
+  });
+
   test("an organization still on its trial goes through checkout, not a plan change", async () => {
     subscription = { ...paying("starter", "month"), state: "trialing", hasProviderSubscription: false };
     const renderer = await render("owner", <PlansPage />);
