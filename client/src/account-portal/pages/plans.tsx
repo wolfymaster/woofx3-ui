@@ -93,6 +93,9 @@ function UpgradeOptions({
     if (isCurrent(plan)) {
       return "Your plan";
     }
+    if (isTrialPlan(plan)) {
+      return `Start paying: ${formatPrice(prices, plan, billedInterval(plan, interval))} now, your trial ends`;
+    }
     if (!changesExisting) {
       return `Choose ${planName(names, plan)}`;
     }
@@ -108,6 +111,8 @@ function UpgradeOptions({
         return `Downgrade to ${planName(names, plan)}`;
     }
   }
+  const isTrialPlan = (plan: PlanTier) =>
+    view.kind === "choose_plan" && view.subscription.state === "trialing" && view.subscription.plan === plan;
   const isCurrent = (plan: PlanTier) =>
     current !== null && plan === current.plan && billedInterval(plan, interval) === current.interval;
 
