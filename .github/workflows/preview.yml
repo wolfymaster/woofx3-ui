@@ -108,6 +108,19 @@ jobs:
             echo "::error::engine version '${engine_version}' is not an image tag"
             exit 1
           fi
+          # The maintenance API names the shared engine after the release: the
+          # tag lowercased, runs of other characters made hyphens. It accepts
+          # only a release (v0.92.0 -> v0-92-0) or a pull request build
+          # (pr-<n>-<sha7>) of at most 30 characters, and refuses the rest
+          # late, after Convex and the image are built. `latest` is resolved
+          # by the API.
+          if [[ -n "$engine_version" && "${engine_version,,}" != "latest" ]]; then
+            engine_slug="$(printf '%s' "${engine_version,,}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
+            if [[ ${#engine_slug} -gt 30 || ! ( "$engine_slug" =~ ^v[0-9]+(-[a-z0-9]+)*$ || "$engine_slug" =~ ^pr-[0-9]+-[a-z0-9-]+$ ) ]]; then
+              echo "::error::engine version '${engine_version}' is not a release the maintenance API accepts: write a release tag such as v0.92.0 (with the leading v), a pull request build such as pr-123-abc1234, latest, or none"
+              exit 1
+            fi
+          fi
           {
             echo "engine_version=${engine_version}"
             echo "image_tag=pr-${PR_NUMBER}-${HEAD_SHA::7}"
