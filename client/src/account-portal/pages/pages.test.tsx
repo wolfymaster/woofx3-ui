@@ -177,10 +177,12 @@ const { default: SponsorshipPage } = await import("./sponsorship");
 const ACCOUNT_ID = "account-1" as Id<"accounts">;
 
 let engineHosting: "managed" | "external" = "managed";
+let engineStatus: "registered" | "provisioning" = "registered";
 let subscription: MyOrganization["subscription"] = null;
 
 beforeEach(() => {
   engineHosting = "managed";
+  engineStatus = "registered";
   subscription = null;
   search = "";
   actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
@@ -213,7 +215,7 @@ function selection(role: "owner" | "admin"): OrganizationSelection {
         instanceId: "instance-1" as Id<"instances">,
         name: "Main",
         hosting: engineHosting,
-        status: "registered" as const,
+        status: engineStatus,
         canOpen: true,
         lastEngineActivityAt: Date.parse("2026-11-01T12:00:00Z"),
         linkedChannel: { platform: "twitch", name: "wolfy" },
@@ -658,7 +660,7 @@ describe("Engine dashboard", () => {
       current: "v1",
       releaseNotesUrl: null,
     };
-    actionAnswers["resources:hostedStorageUsage"] = {
+    actionAnswers["resources:hostedStorageUsage"] ??= {
       usedBytes: 1_000_000_000,
       limitBytes: 5_000_000_000,
       fileLimitBytes: null,
@@ -711,6 +713,34 @@ describe("Engine dashboard", () => {
     const waking = await renderDetail("owner");
     expect(text(waking, "text-power-state")).toEqual(["waking up"]);
     expect(byTestId(waking, "button-wake-engine").length + byTestId(waking, "button-sleep-engine").length).toBe(0);
+  });
+
+  test("an engine still being set up reads Setting up, with no meters to wait on", async () => {
+    engineStatus = "provisioning";
+    actionAnswers["awakeHours:read"] = {
+      meter: {
+        periodEnd: "2026-12-31T00:00:00.000Z",
+        usedSeconds: 0,
+        totalSeconds: 540_000,
+        packSeconds: 0,
+        remainingSeconds: 536_400,
+        warning: "none",
+      },
+      powerState: "awake",
+    };
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "text-awake-hours-setting-up").length).toBe(1);
+    expect(byTestId(renderer, "meter-awake-hours").length).toBe(0);
+    expect(byTestId(renderer, "text-power-state").length).toBe(0);
+    expect(byTestId(renderer, "text-storage-setting-up").length).toBe(1);
+    expect(askedActions).not.toContain("resources:hostedStorageUsage");
+  });
+
+  test("a storage reading that fails ends in a message instead of reading forever", async () => {
+    actionAnswers["resources:hostedStorageUsage"] = new Error("engine unreachable");
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "text-storage-unavailable").length).toBe(1);
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Reading storage");
   });
 
   test("an admin cannot rename the engine", async () => {

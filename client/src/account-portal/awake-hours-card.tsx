@@ -26,7 +26,7 @@ import { PLANS_PATH } from "./portal-pages";
  * The hours a sleeping engine may be awake this month. Renders nothing for an
  * engine that has no hours meter, so other plans see no change.
  */
-export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) {
+export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"instances">; settingUp: boolean }) {
   const setPower = useAction(api.awakeHours.setPower);
   const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const { snapshot, setPowerState } = useAwakeHours(instanceId);
@@ -50,6 +50,21 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
 
   if (reading === null) {
     return null;
+  }
+  if (settingUp) {
+    return (
+      <Card data-testid="card-awake-hours">
+        <CardHeader>
+          <CardTitle>Awake hours</CardTitle>
+          <CardDescription>Your woofx3 sleeps when you're offline, and only awake time counts.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground" data-testid="text-awake-hours-setting-up">
+            Setting up. Your hours start counting once your woofx3 is running.
+          </p>
+        </CardContent>
+      </Card>
+    );
   }
   const { meter } = reading;
   const request = powerRequest(reading.powerState);
