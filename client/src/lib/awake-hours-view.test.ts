@@ -5,7 +5,6 @@ import {
   formatHours,
   formatTimeLeft,
   formatTimeUsed,
-
   isHoursExhausted,
   isPowerChanging,
   isSubscriptionRequired,
@@ -97,6 +96,8 @@ describe("formatTimeUsed", () => {
     [149 * 3600 + 59 * 60 + 59, "149 h 59 min used"],
   ])("%p seconds is %p", (seconds, text) => {
     expect(formatTimeUsed(seconds)).toBe(text);
+  });
+});
 
 describe("isHoursExhausted", () => {
   it("is true for a wake refused for want of hours only", () => {
