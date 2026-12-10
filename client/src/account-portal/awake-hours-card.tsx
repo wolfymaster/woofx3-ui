@@ -1,24 +1,13 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction } from "convex/react";
-import { useState } from "react";
 import { Link } from "wouter";
 import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { useAwakeHours } from "@/hooks/use-awake-hours";
-import { toast } from "@/hooks/use-toast";
-import { actionErrorMessage } from "@/lib/action-error";
-import {
-  formatHours,
-  isSubscriptionRequired,
-  PACK_HOURS,
-  POWER_TEXT,
-  percentUsed,
-  powerRequest,
-  WARNING_TEXT,
-} from "@/lib/awake-hours-view";
+import { useEnginePower } from "@/hooks/use-engine-power";
+import { formatHours, PACK_HOURS, POWER_TEXT, percentUsed, powerRequest, WARNING_TEXT } from "@/lib/awake-hours-view";
 import { cn } from "@/lib/utils";
 import { PLANS_PATH } from "./portal-pages";
 
@@ -27,26 +16,9 @@ import { PLANS_PATH } from "./portal-pages";
  * engine that has no hours meter, so other plans see no change.
  */
 export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"instances">; settingUp: boolean }) {
-  const setPower = useAction(api.awakeHours.setPower);
   const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
-  const { snapshot, setPowerState } = useAwakeHours(instanceId);
+  const { snapshot, changing, subscriptionRequired, requestPower } = useEnginePower(instanceId);
   const reading = snapshot?.reading ?? null;
-  const [changing, setChanging] = useState(false);
-  const [subscriptionRequired, setSubscriptionRequired] = useState(false);
-
-  async function requestPower(power: "awake" | "asleep") {
-    setChanging(true);
-    try {
-      const { powerState: next } = await setPower({ instanceId, power });
-      setPowerState(next);
-      setSubscriptionRequired(false);
-    } catch (error) {
-      setSubscriptionRequired(isSubscriptionRequired(error));
-      toast({ title: "Couldn't change your woofx3", description: actionErrorMessage(error), variant: "destructive" });
-    } finally {
-      setChanging(false);
-    }
-  }
 
   if (reading === null) {
     return null;
