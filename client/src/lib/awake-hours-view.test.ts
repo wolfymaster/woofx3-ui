@@ -4,6 +4,7 @@ import { ConvexError } from "convex/values";
 import {
   formatHours,
   formatTimeLeft,
+  formatTimeUsed,
   isHoursExhausted,
   isPowerChanging,
   isSubscriptionRequired,
@@ -84,6 +85,17 @@ describe("isSubscriptionRequired", () => {
     [new Error("boom"), false],
   ])("%#", (error, expected) => {
     expect(isSubscriptionRequired(error)).toBe(expected);
+  });
+});
+
+describe("formatTimeUsed", () => {
+  it.each([
+    [0, "0 min used"],
+    [30, "less than 1 min used"],
+    [4140, "1 h 9 min used"],
+    [149 * 3600 + 59 * 60 + 59, "149 h 59 min used"],
+  ])("%p seconds is %p", (seconds, text) => {
+    expect(formatTimeUsed(seconds)).toBe(text);
   });
 });
 
