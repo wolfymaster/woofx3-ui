@@ -9,7 +9,7 @@ import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { Button } from "@/components/ui/button";
 import { useAwakeHoursOf } from "@/hooks/use-awake-hours";
 import { useInstance } from "@/hooks/use-instance";
-import { formatHours, PACK_HOURS } from "@/lib/awake-hours-view";
+import { formatTimeLeft, PACK_HOURS } from "@/lib/awake-hours-view";
 import { useBillingUi } from "@/lib/feature-source";
 import { $usageBannerDismissals } from "@/lib/stores";
 import { bannerLevel, closestToLimit, dismissLevel, type UsageLevel, usedPercent } from "@/lib/usage-banner";
@@ -57,7 +57,7 @@ export function UsageBannerView({ level, meter, instanceId, engineName, onDismis
   const message =
     level === 100
       ? `${subject} is out of awake hours, so it sleeps until your hours reset on ${resetDay(meter.periodEnd)}.`
-      : `${subject} has used ${percent}% of its awake hours, ${formatHours(meter.remainingSeconds ?? 0)} left. It sleeps when they run out.`;
+      : `${subject} has used ${percent}% of its awake hours, ${formatTimeLeft(meter.remainingSeconds ?? 0)} left. It sleeps when they run out.`;
   return (
     <output
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2 text-sm shrink-0", strip)}
