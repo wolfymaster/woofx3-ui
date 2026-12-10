@@ -754,6 +754,24 @@ describe("Engine dashboard", () => {
     expect(askedActions).not.toContain("resources:hostedStorageUsage");
   });
 
+  test("an asleep engine says when storage will show instead of failing to read it", async () => {
+    actionAnswers["awakeHours:read"] = {
+      meter: {
+        periodEnd: "2026-12-31T00:00:00.000Z",
+        usedSeconds: 0,
+        totalSeconds: 3600,
+        packSeconds: 0,
+        remainingSeconds: 3600,
+        warning: "none",
+      },
+      powerState: "asleep",
+    };
+    actionAnswers["resources:hostedStorageUsage"] = new Error("engine unreachable");
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "text-storage-asleep").length).toBe(1);
+    expect(byTestId(renderer, "text-storage-unavailable").length).toBe(0);
+  });
+
   test("a storage reading that fails ends in a message instead of reading forever", async () => {
     actionAnswers["resources:hostedStorageUsage"] = new Error("engine unreachable");
     const renderer = await renderDetail("owner");
