@@ -47,7 +47,8 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
     );
   }
   const { meter } = reading;
-  const request = powerRequest(reading.powerState);
+  // Out of hours a wake is refused, so the button would only fail; the buy and upgrade buttons below are the way forward.
+  const request = meter.warning === "out" && reading.powerState === "asleep" ? null : powerRequest(reading.powerState);
   const resets = new Date(meter.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" });
   return (
     <Card data-testid="card-awake-hours">

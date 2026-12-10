@@ -4,6 +4,7 @@ import { ConvexError } from "convex/values";
 import {
   formatHours,
   formatTimeLeft,
+  isHoursExhausted,
   isPowerChanging,
   isSubscriptionRequired,
   percentUsed,
@@ -83,5 +84,13 @@ describe("isSubscriptionRequired", () => {
     [new Error("boom"), false],
   ])("%#", (error, expected) => {
     expect(isSubscriptionRequired(error)).toBe(expected);
+  });
+});
+
+describe("isHoursExhausted", () => {
+  it("is true for a wake refused for want of hours only", () => {
+    expect(isHoursExhausted(new ConvexError({ code: "hours_exhausted" }))).toBe(true);
+    expect(isHoursExhausted(new ConvexError({ code: "subscription_required" }))).toBe(false);
+    expect(isHoursExhausted(new Error("hours_exhausted"))).toBe(false);
   });
 });

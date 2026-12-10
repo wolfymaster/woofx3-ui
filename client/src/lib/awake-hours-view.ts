@@ -49,6 +49,11 @@ export const WARNING_TEXT: Record<Exclude<HoursWarning, "none">, string> = {
   out: "You're out of hours, so your woofx3 is asleep until your hours reset or you add more.",
 };
 
+/** Whether a failed wake was refused because the month's awake hours are used up; waking cannot work until they reset or grow. */
+export function isHoursExhausted(error: unknown): boolean {
+  return error instanceof ConvexError && error.data?.code === "hours_exhausted";
+}
+
 /** Whether a failed wake was refused because the organization has to subscribe first; only a subscription lifts it. */
 export function isSubscriptionRequired(error: unknown): boolean {
   return error instanceof ConvexError && error.data?.code === "subscription_required";

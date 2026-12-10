@@ -1,11 +1,15 @@
+import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { MaintenancePowerState } from "@convex/lib/maintenanceClient";
+import { useAction } from "convex/react";
 import { Loader2, Moon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
+import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
 import { Button } from "@/components/ui/button";
 import { useEnginePower } from "@/hooks/use-engine-power";
+import { PACK_HOURS } from "@/lib/awake-hours-view";
 
 const HEADLINE: Record<Exclude<MaintenancePowerState, "awake">, string> = {
   asleep: "Your woofx3 is asleep",
@@ -17,11 +21,20 @@ interface AsleepEngineProps {
   powerState: Exclude<MaintenancePowerState, "awake">;
   changing: boolean;
   subscriptionRequired: boolean;
+  /** Set when the month's hours are used up: waking cannot work, so the card offers more hours instead. */
+  outOfHours?: { instanceId: Id<"instances">; periodEnd: string } | null;
   onWake: () => void;
 }
 
 /** Shown in place of an engine's pages while it is asleep, so nobody stares at a dashboard that can never load. */
-export function AsleepEngine({ powerState, changing, subscriptionRequired, onWake }: AsleepEngineProps) {
+export function AsleepEngine({
+  powerState,
+  changing,
+  subscriptionRequired,
+  outOfHours = null,
+  onWake,
+}: AsleepEngineProps) {
+  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const waking = powerState === "waking";
   return (
     <div className="max-w-lg mx-auto p-6">
@@ -39,13 +52,27 @@ export function AsleepEngine({ powerState, changing, subscriptionRequired, onWak
             <p className="text-muted-foreground">
               {waking
                 ? "This takes up to a minute. Your dashboard opens by itself when it's ready."
-                : powerState === "asleep"
-                  ? "It sleeps when you're offline to save your hours. Wake it to use your dashboard."
-                  : "It will be asleep in a moment."}
+                : outOfHours !== null
+                  ? `You're out of awake hours this month. Your hours reset on ${new Date(outOfHours.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" })}, or you can add more now.`
+                  : powerState === "asleep"
+                    ? "It sleeps when you're offline to save your hours. Wake it to use your dashboard."
+                    : "It will be asleep in a moment."}
             </p>
           </div>
         </div>
-        {powerState === "asleep" ? (
+        {outOfHours !== null && powerState === "asleep" ? (
+          <div className="flex flex-wrap gap-2" data-testid="actions-asleep-out-of-hours">
+            <ProviderRedirectButton
+              label={`Buy ${PACK_HOURS} hours`}
+              // A new key per click: the plane replays the answer for a key it has seen.
+              open={() => startPackCheckout({ instanceId: outOfHours.instanceId, idempotencyKey: crypto.randomUUID() })}
+              testId="button-asleep-buy-hours"
+            />
+            <Button asChild size="sm" variant="outline" data-testid="button-asleep-see-plans">
+              <Link href={USAGE_BANNER_PLANS_PATH}>See plans</Link>
+            </Button>
+          </div>
+        ) : powerState === "asleep" ? (
           <Button className="w-full" disabled={changing} onClick={onWake} data-testid="button-wake-engine-screen">
             Wake it up
           </Button>
@@ -65,16 +92,17 @@ export function AsleepEngine({ powerState, changing, subscriptionRequired, onWak
 
 /** Shows the asleep screen while a sleeping-tier engine is not awake, and the page once it is. */
 export function EngineSleepGate({ instanceId, children }: { instanceId: Id<"instances">; children: ReactNode }) {
-  const { snapshot, changing, subscriptionRequired, requestPower } = useEnginePower(instanceId);
-  const powerState = snapshot?.reading.powerState;
-  if (powerState === undefined || powerState === "awake") {
+  const { snapshot, changing, subscriptionRequired, hoursExhausted, requestPower } = useEnginePower(instanceId);
+  if (!snapshot || snapshot.reading.powerState === "awake") {
     return <>{children}</>;
   }
+  const { powerState, meter } = snapshot.reading;
   return (
     <AsleepEngine
       powerState={powerState}
       changing={changing}
       subscriptionRequired={subscriptionRequired}
+      outOfHours={hoursExhausted || meter.warning === "out" ? { instanceId, periodEnd: meter.periodEnd } : null}
       onWake={() => requestPower("awake")}
     />
   );
