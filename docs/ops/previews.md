@@ -89,6 +89,7 @@ These live in the `preview` GitHub Environment (**Settings → Environments → 
 | `ENGINE_VERSION` | variable | Optional. The engine release previews get when their description names none (`latest` when unset) |
 | `STAGING_MAINTENANCE_API_URL` | variable | The staging maintenance API (fake engine providers, Stripe test keys). Set on the preview's Convex deployment as `MAINTENANCE_API_URL` |
 | `STAGING_MAINTENANCE_API_KEY` | secret | Staging API key with `billing:read`, `billing:write`, `engines:read`, `engines:write`, `email:send` and `engine-events:write`. Set on the Convex deployment as `MAINTENANCE_API_KEY`, which billing uses for both owners until `MAINTENANCE_BILLING_ORG_KEY` and `MAINTENANCE_BILLING_USER_KEY` are set |
+| `STAGING_MAINTENANCE_WEBHOOK_SECRET` | secret | the callback secret of that same API client, printed once by `keys:create`. The staging API signs every engine callback with it and the preview rejects the callbacks (HTTP 401) when it differs, which leaves a new engine at "Setting up" |
 | `STAGING_OPS_API_SECRET` | secret | The secret the staging API presents to a preview's ops API. Set on the Convex deployment as `OPS_API_SECRET` |
 
 Other Convex environment variables a preview needs (`AUTH_TWITCH_*`, JWT keys, storage configuration, and the two OAuth variables below) come from the Convex project's default environment variables for preview deployments, set in the Convex dashboard.
@@ -103,10 +104,10 @@ Billing in a preview runs against the **staging** maintenance API (`https://main
 
 | What | Where it comes from | Set by |
 |------|---------------------|--------|
-| `MAINTENANCE_API_URL`, `MAINTENANCE_API_KEY`, `OPS_API_SECRET` on the preview's Convex deployment | the three `STAGING_*` entries of the `preview` environment (table above) | the workflow's "Point the preview deployment at the staging maintenance API" step, on every push, so a Convex data reset or a new deployment is repaired by the next push |
+| `MAINTENANCE_API_URL`, `MAINTENANCE_API_KEY`, `OPS_API_SECRET`, `MAINTENANCE_WEBHOOK_SECRET` on the preview's Convex deployment | the four `STAGING_*` entries of the `preview` environment (table below); the step fails when the webhook secret is unset | the workflow's "Point the preview deployment at the staging maintenance API" step, on every push, so a Convex data reset or a new deployment is repaired by the next push |
 | `STRIPE_SECRET_KEY` (`sk_test_` or `rk_test_`), `STRIPE_WEBHOOK_SECRET` (the test endpoint's `whsec_`) | staging Railway variables | once, by the owner |
 | `STRIPE_TAX_ENABLED=false` | staging Railway variable | the workflow (see below), and once by the owner. The test-mode sandbox has no Stripe Tax setup, and Checkout refuses automatic tax there |
-| `BILLING_PORTAL_URL` (the preview's address plus `/account/`) and `OPS_API_URL` (its Convex site URL) | staging Railway variables | the workflow's "Point the staging maintenance API at this preview" step, on every push |
+| `BILLING_PORTAL_URL` (the preview's address plus `/account/`), `OPS_API_URL` (its Convex site URL) and `ENGINE_UI_URL` (the preview's address, the dashboard origin engines created from now on admit) | staging Railway variables | the workflow's "Point the staging maintenance API at this preview" step, on every push |
 | Stripe webhook | the test-mode endpoint points at `https://maintenance.woofx3.com/v1/billing/webhooks/stripe` and lists the 17 events of the maintenance README | once, by the owner |
 
 The staging service holds one return origin and one ops API URL, so **one preview at a time** completes a hosted checkout and receives billing updates: the last preview pushed. Push the preview you are testing (or re-run its workflow) after another preview has been pushed. The step runs `scripts/preview-staging-billing.sh`, which writes the variables through Railway's API and waits for the redeployed service to answer `/healthz`.
@@ -121,6 +122,7 @@ In the `preview` GitHub environment:
 |------|------|-------|
 | `STAGING_MAINTENANCE_API_URL` | variable | `https://maintenance.woofx3.com` |
 | `STAGING_MAINTENANCE_API_KEY` | secret | a staging API key with `billing:read`, `billing:write`, `engines:read`, `engines:write`, `email:send`, `engine-events:write` (`bun run keys:create` in woofx3-maintenance against the staging database) |
+| `STAGING_MAINTENANCE_WEBHOOK_SECRET` | secret | the callback secret of that same API client, printed once by `keys:create`. The staging API signs every engine callback with it and the preview rejects the callbacks (HTTP 401) when it differs, which leaves a new engine at "Setting up" |
 | `STAGING_OPS_API_SECRET` | secret | the staging service's `OPS_API_SECRET` (read it from Railway; it must be the same value) |
 | `STAGING_RAILWAY_TOKEN` | secret | a Railway **project token** for the woofx3 project's staging environment (Project settings, Tokens) |
 | `STAGING_RAILWAY_PROJECT_ID` | variable | `40e17f42-42ac-4005-8b4a-3359bacec30e` |

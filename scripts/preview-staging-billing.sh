@@ -3,9 +3,10 @@
 #
 #   preview-staging-billing.sh <ui-url> <convex-site-url>
 #
-# The staging API holds a single return origin (BILLING_PORTAL_URL) and a single ops API URL (OPS_API_URL), the places
-# checkout sends the buyer back to and where Stripe webhook events become billing state. A preview's Convex site URL
-# changes on every push, so the last preview pushed owns them: this runs after every push. Railway redeploys the
+# The staging API holds a single return origin (BILLING_PORTAL_URL), a single ops API URL (OPS_API_URL) and a single
+# dashboard origin for the engines it creates (ENGINE_UI_URL), the places checkout sends the buyer back to, where Stripe
+# webhook events become billing state, and the only origin a new engine's browser clients are admitted from. A preview's
+# Convex site URL changes on every push, so the last preview pushed owns them: this runs after every push. Railway redeploys the
 # service when its variables change, so it then waits for the service to answer.
 #
 # Environment:
@@ -32,11 +33,12 @@ request="$(jq -n \
   --arg service "${STAGING_RAILWAY_SERVICE_ID:?STAGING_RAILWAY_SERVICE_ID is required}" \
   --arg portal "${ui_url%/}/account/" \
   --arg ops "${convex_site_url%/}" \
+  --arg engineUi "${ui_url%/}" \
   '{
     query: "mutation($input: VariableCollectionUpsertInput!) { variableCollectionUpsert(input: $input) }",
     variables: { input: {
       projectId: $project, environmentId: $environment, serviceId: $service,
-      variables: { BILLING_PORTAL_URL: $portal, OPS_API_URL: $ops, STRIPE_TAX_ENABLED: "false" }
+      variables: { BILLING_PORTAL_URL: $portal, OPS_API_URL: $ops, ENGINE_UI_URL: $engineUi, STRIPE_TAX_ENABLED: "false" }
     } }
   }')"
 

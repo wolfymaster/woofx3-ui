@@ -302,17 +302,26 @@ jobs:
           STAGING_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
           STAGING_KEY: ${{ secrets.STAGING_MAINTENANCE_API_KEY }}
           STAGING_OPS_SECRET: ${{ secrets.STAGING_OPS_API_SECRET }}
+          STAGING_WEBHOOK_SECRET: ${{ secrets.STAGING_MAINTENANCE_WEBHOOK_SECRET }}
         run: |
           set -euo pipefail
           if [[ -z "$STAGING_URL" || -z "$STAGING_KEY" || -z "$STAGING_OPS_SECRET" ]]; then
             echo "::warning::STAGING_MAINTENANCE_API_URL, STAGING_MAINTENANCE_API_KEY or STAGING_OPS_API_SECRET is unset, so billing is unavailable in this preview"
             exit 0
           fi
+          # Without the callback secret the staging API's step and ready callbacks are all rejected with 401 and an
+          # engine created from this preview never leaves "Setting up", so stop here rather than deploy a dead preview.
+          if [[ -z "$STAGING_WEBHOOK_SECRET" ]]; then
+            echo "::error::STAGING_MAINTENANCE_WEBHOOK_SECRET is unset: set the callback secret of the API client behind STAGING_MAINTENANCE_API_KEY in the preview environment"
+            exit 1
+          fi
           echo "::add-mask::$STAGING_KEY"
           echo "::add-mask::$STAGING_OPS_SECRET"
+          echo "::add-mask::$STAGING_WEBHOOK_SECRET"
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_API_URL "$STAGING_URL"
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_API_KEY "$STAGING_KEY"
           bunx convex env set --preview-name "$CONVEX_NAME" OPS_API_SECRET "$STAGING_OPS_SECRET"
+          bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_WEBHOOK_SECRET "$STAGING_WEBHOOK_SECRET"
 
       # Checkout returns and Stripe webhook events reach the preview only through the staging API's one return
       # origin and one ops API URL, so each push moves them to this preview (docs/ops/previews.md, "Billing in a
