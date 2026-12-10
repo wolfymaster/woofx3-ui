@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   formatHours,
+  formatTimeLeft,
   isSubscriptionRequired,
   PACK_HOURS,
   POWER_TEXT,
@@ -96,7 +97,7 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
         <div className="flex justify-between text-sm" data-testid="meter-awake-hours">
           <span>{formatHours(meter.usedSeconds)} used</span>
           <span className="text-muted-foreground">
-            {meter.remainingSeconds === null ? "Unlimited" : `${formatHours(meter.remainingSeconds)} left`}
+            {meter.remainingSeconds === null ? "Unlimited" : `${formatTimeLeft(meter.remainingSeconds)} left`}
           </span>
         </div>
         {meter.totalSeconds === null ? null : (

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import type { AwakeHoursMeter } from "@convex/lib/awakeHours";
 import { ConvexError } from "convex/values";
-import { formatHours, isPowerChanging, isSubscriptionRequired, percentUsed, powerRequest } from "./awake-hours-view";
+import {
+  formatHours,
+  formatTimeLeft,
+  isPowerChanging,
+  isSubscriptionRequired,
+  percentUsed,
+  powerRequest,
+} from "./awake-hours-view";
 
 const meter = (used: number, total: number | null): AwakeHoursMeter => ({
   periodEnd: "2026-12-31T00:00:00.000Z",
@@ -20,6 +27,21 @@ describe("formatHours", () => {
     [7200 + 59, "2 hours"],
   ])("%p seconds is %p", (seconds, text) => {
     expect(formatHours(seconds)).toBe(text);
+  });
+});
+
+describe("formatTimeLeft", () => {
+  it.each([
+    [0, "0 min"],
+    [1, "less than 1 min"],
+    [59, "less than 1 min"],
+    [60, "1 min"],
+    [2700, "45 min"],
+    [3600, "1 h"],
+    [9900, "2 h 45 min"],
+    [149.98 * 3600, "149 h 58 min"],
+  ])("%p seconds is %p", (seconds, text) => {
+    expect(formatTimeLeft(seconds)).toBe(text);
   });
 });
 

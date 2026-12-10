@@ -13,6 +13,26 @@ export function formatHours(seconds: number): string {
   return hours === 1 ? "1 hour" : `${hours} hours`;
 }
 
+const SECONDS_PER_MINUTE = 60;
+
+/**
+ * Time that is left, in hours and minutes (minutes only under an hour). Rounds the remaining
+ * time down to the minute so it never promises more than is there, and never says zero while
+ * any is left.
+ */
+export function formatTimeLeft(seconds: number): string {
+  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
+  if (minutes === 0) {
+    return seconds > 0 ? "less than 1 min" : "0 min";
+  }
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) {
+    return `${rest} min`;
+  }
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
 /** How much of the hours are used, 0 to 100; unlimited hours never fill. */
 export function percentUsed(meter: AwakeHoursMeter): number {
   if (meter.totalSeconds === null) {
