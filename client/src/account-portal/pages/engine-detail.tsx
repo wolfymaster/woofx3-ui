@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { useAwakeHours } from "@/hooks/use-awake-hours";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -105,13 +106,16 @@ function Limits({
   const hostedStorageUsage = useAction(api.resources.hostedStorageUsage);
   const moduleStorageUsage = useAction(api.moduleStorage.usage);
   const logger = useLogger();
+  const { snapshot } = useAwakeHours(instanceId);
+  // Storage is read from the woofx3 itself, so a resting one cannot answer; the read repeats once it is awake.
+  const resting = snapshot !== null && snapshot.reading.powerState !== "awake";
   const [storage, setStorage] = useState<Awaited<ReturnType<typeof hostedStorageUsage>> | undefined>(undefined);
   const [moduleStorage, setModuleStorage] = useState<Awaited<ReturnType<typeof moduleStorageUsage>> | undefined>(
     undefined
   );
   const [storageFailed, setStorageFailed] = useState(false);
   useEffect(() => {
-    if (!hosted || settingUp) {
+    if (!hosted || settingUp || resting) {
       return;
     }
     let current = true;
@@ -132,7 +136,7 @@ function Limits({
     return () => {
       current = false;
     };
-  }, [hostedStorageUsage, moduleStorageUsage, instanceId, hosted, settingUp, logger]);
+  }, [hostedStorageUsage, moduleStorageUsage, instanceId, hosted, settingUp, resting, logger]);
 
   return (
     <Card data-testid="card-engine-limits">
@@ -151,10 +155,15 @@ function Limits({
             Setting up. Storage shows here once your woofx3 is running.
           </p>
         ) : null}
-        {hosted && !settingUp && storage === undefined && !storageFailed ? (
+        {hosted && !settingUp && resting && storage === undefined ? (
+          <p className="text-sm text-muted-foreground" data-testid="text-storage-asleep">
+            Storage shows here when your woofx3 is awake.
+          </p>
+        ) : null}
+        {hosted && !settingUp && !resting && storage === undefined && !storageFailed ? (
           <p className="text-sm text-muted-foreground">Reading storage...</p>
         ) : null}
-        {storageFailed ? (
+        {storageFailed && !resting ? (
           <p className="text-sm text-muted-foreground" data-testid="text-storage-unavailable">
             Couldn't read storage. Reload to try again.
           </p>
