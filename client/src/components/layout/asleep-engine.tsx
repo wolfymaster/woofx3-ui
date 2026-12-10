@@ -22,7 +22,7 @@ interface AsleepEngineProps {
   changing: boolean;
   subscriptionRequired: boolean;
   /** Set when the month's hours are used up: waking cannot work, so the card offers more hours instead. */
-  outOfHours?: { instanceId: Id<"instances">; periodEnd: string } | null;
+  outOfHours?: { periodEnd: string; buyHours: () => Promise<{ url: string } | null> } | null;
   onWake: () => void;
 }
 
@@ -34,7 +34,6 @@ export function AsleepEngine({
   outOfHours = null,
   onWake,
 }: AsleepEngineProps) {
-  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const waking = powerState === "waking";
   return (
     <div className="max-w-lg mx-auto p-6">
@@ -64,8 +63,7 @@ export function AsleepEngine({
           <div className="flex flex-wrap gap-2" data-testid="actions-asleep-out-of-hours">
             <ProviderRedirectButton
               label={`Buy ${PACK_HOURS} hours`}
-              // A new key per click: the plane replays the answer for a key it has seen.
-              open={() => startPackCheckout({ instanceId: outOfHours.instanceId, idempotencyKey: crypto.randomUUID() })}
+              open={outOfHours.buyHours}
               testId="button-asleep-buy-hours"
             />
             <Button asChild size="sm" variant="outline" data-testid="button-asleep-see-plans">
@@ -92,6 +90,7 @@ export function AsleepEngine({
 
 /** Shows the asleep screen while a sleeping-tier engine is not awake, and the page once it is. */
 export function EngineSleepGate({ instanceId, children }: { instanceId: Id<"instances">; children: ReactNode }) {
+  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const { snapshot, changing, subscriptionRequired, hoursExhausted, requestPower } = useEnginePower(instanceId);
   if (!snapshot || snapshot.reading.powerState === "awake") {
     return <>{children}</>;
@@ -102,7 +101,15 @@ export function EngineSleepGate({ instanceId, children }: { instanceId: Id<"inst
       powerState={powerState}
       changing={changing}
       subscriptionRequired={subscriptionRequired}
-      outOfHours={hoursExhausted || meter.warning === "out" ? { instanceId, periodEnd: meter.periodEnd } : null}
+      outOfHours={
+        hoursExhausted || meter.warning === "out"
+          ? {
+              periodEnd: meter.periodEnd,
+              // A new key per click: the plane replays the answer for a key it has seen.
+              buyHours: () => startPackCheckout({ instanceId, idempotencyKey: crypto.randomUUID() }),
+            }
+          : null
+      }
       onWake={() => requestPower("awake")}
     />
   );
