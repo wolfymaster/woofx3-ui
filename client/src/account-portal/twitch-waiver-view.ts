@@ -17,7 +17,7 @@ const MONTHLY_ONLY = "It applies to the monthly Basic plan, and we still ask for
 export const WAIVER_TEXT: Record<WaiverStatus, WaiverText> = {
   not_linked: {
     title: "Free Basic with a Twitch subscription",
-    body: `Subscribe to ${CHANNEL}, at any tier (a gifted sub counts), and your monthly Basic plan costs nothing. Connect the Twitch account you subscribe with so we can check. ${MONTHLY_ONLY}`,
+    body: `Subscribe to ${CHANNEL}, at any tier (a gifted sub counts), and your monthly Basic plan costs nothing. Connect the Twitch account you subscribe with so we can check at checkout and again at each renewal. ${MONTHLY_ONLY}`,
     connectLabel: "Connect Twitch",
     canDisconnect: false,
   },

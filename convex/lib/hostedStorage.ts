@@ -97,7 +97,7 @@ export function hostedUploadRefusal(limits: HostedStorageLimits, usedBytes: numb
   }
   if (limits.totalBytes !== null && usedBytes + size > limits.totalBytes) {
     const left = Math.max(0, limits.totalBytes - usedBytes);
-    return `Uploading this would exceed this engine's ${formatStorageBytes(limits.totalBytes)} of media storage (${formatStorageBytes(left)} left). Delete media you no longer need, or upgrade your plan in Billing for more room.`;
+    return `Uploading this would exceed this engine's ${formatStorageBytes(limits.totalBytes)} of media storage (${formatStorageBytes(left)} left). Delete media you no longer need, or upgrade your plan for more room.`;
   }
   return null;
 }

@@ -53,7 +53,7 @@ describe("hostedStorage.reserve on Basic", () => {
     });
     expect(reserved).toEqual({
       refusal:
-        "Uploading this would exceed this engine's 20 GB of media storage (1 MB left). Delete media you no longer need, or upgrade your plan in Billing for more room.",
+        "Uploading this would exceed this engine's 20 GB of media storage (1 MB left). Delete media you no longer need, or upgrade your plan for more room.",
     });
   });
 
@@ -67,7 +67,7 @@ describe("hostedStorage.reserve on Basic", () => {
       size: 1,
     });
     expect(reserved).toHaveProperty("refusal");
-    expect((reserved as { refusal: string }).refusal).toContain("upgrade your plan in Billing");
+    expect((reserved as { refusal: string }).refusal).toContain("upgrade your plan");
   });
 
   test("an upload that fits is reserved", async () => {
