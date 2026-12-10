@@ -45,3 +45,9 @@ describe("who is offered free Basic", () => {
     expect(ONBOARDING_OFFER).not.toMatch(/year|2027|grandfather/i);
   });
 });
+
+describe("every offer says the subscription is checked again at renewal", () => {
+  test.each(["not_linked", "linked"] as const)("%s", (status) => {
+    expect(WAIVER_TEXT[status].body).toMatch(/(each renewal|each time it renews)/);
+  });
+});

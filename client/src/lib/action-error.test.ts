@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ConvexError } from "convex/values";
-import { actionErrorMessage, convexRequestId } from "./action-error";
+import { actionErrorMessage, convexRequestId, isPlanLimitRefusal } from "./action-error";
 
 describe("actionErrorMessage", () => {
   test("uses a ConvexError's string data", () => {
@@ -39,5 +39,17 @@ describe("convexRequestId", () => {
     ["Network down", null],
   ])("%s", (message, requestId) => {
     expect(convexRequestId(new Error(message))).toBe(requestId);
+  });
+});
+
+describe("isPlanLimitRefusal", () => {
+  test.each([
+    [new ConvexError({ code: "managed_engine_limit", message: "x" }), true],
+    [new ConvexError({ code: "seats_full", message: "x" }), true],
+    [new ConvexError({ code: "no_customer", message: "x" }), false],
+    [new ConvexError("plain"), false],
+    [new Error("boom"), false],
+  ])("%#", (error, expected) => {
+    expect(isPlanLimitRefusal(error)).toBe(expected);
   });
 });

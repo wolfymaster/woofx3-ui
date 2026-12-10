@@ -4,7 +4,7 @@ import { suggestSlug, USERNAME_PREFIX } from "@shared/engine-slug";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { SlugStatus, slugSubmittable, useSlugAvailability } from "@/components/onboarding/slug-availability";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,8 +17,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, isPlanLimitRefusal } from "@/lib/action-error";
 import { $currentInstanceId } from "@/lib/stores";
+import { PLANS_PATH } from "./portal-pages";
 
 type Hosting = "managed" | "external";
 
@@ -51,6 +52,7 @@ export function NewEngineDialog({
   const [url, setUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planLimited, setPlanLimited] = useState(false);
   const managedAvailable = managedEngines?.available === true;
   const chosenHosting: Hosting = managedAvailable ? hosting : "external";
   const check = useSlugAvailability(chosenHosting === "managed" ? slug : "");
@@ -94,6 +96,7 @@ export function NewEngineDialog({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    setPlanLimited(false);
     setSubmitting(true);
     try {
       const instanceId = chosenHosting === "managed" ? await createManaged() : await createExternal();
@@ -102,6 +105,7 @@ export function NewEngineDialog({
       }
     } catch (err) {
       setError(actionErrorMessage(err));
+      setPlanLimited(isPlanLimitRefusal(err));
     } finally {
       setSubmitting(false);
     }
@@ -206,6 +210,13 @@ export function NewEngineDialog({
             )}
 
             {(error ?? check.checkError) && <p className="text-sm text-destructive">{error ?? check.checkError}</p>}
+            {planLimited && (
+              <Button asChild variant="outline" size="sm" data-testid="link-see-plans">
+                <Link href={PLANS_PATH} onClick={() => setOpen(false)}>
+                  See plans
+                </Link>
+              </Button>
+            )}
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>

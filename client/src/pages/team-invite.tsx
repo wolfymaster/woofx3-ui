@@ -6,16 +6,18 @@ import { ArrowLeft, Copy, Link as LinkIcon, Loader2, Mail, Search, UserPlus } fr
 import { useState } from "react";
 import { Link } from "wouter";
 import { PageHeader } from "@/components/layout/page-header";
+import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
 import { TwitchUserCard } from "@/components/twitch/twitch-user-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToastAction } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useInstance } from "@/hooks/use-instance";
 import { toast } from "@/hooks/use-toast";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, isPlanLimitRefusal } from "@/lib/action-error";
 import { teamInviteAccess } from "@/lib/team-invite-access";
 
 type InviteMethod = "twitch" | "email";
@@ -94,7 +96,16 @@ export default function TeamInvite({
       setLink(inviteUrl(token));
       toast({ title: "Invitation created", description: "Share the link with your teammate." });
     } catch (err) {
-      toast({ title: "Could not invite", description: actionErrorMessage(err), variant: "destructive" });
+      toast({
+        title: "Could not invite",
+        description: actionErrorMessage(err),
+        variant: "destructive",
+        action: isPlanLimitRefusal(err) ? (
+          <ToastAction altText="See plans" asChild>
+            <Link href={USAGE_BANNER_PLANS_PATH}>See plans</Link>
+          </ToastAction>
+        ) : undefined,
+      });
     } finally {
       setSubmitting(false);
     }
