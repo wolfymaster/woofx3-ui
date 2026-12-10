@@ -455,7 +455,9 @@ export default function PlansPage() {
           </p>
         ) : null}
         <ActivePlan view={view} planPrices={planPrices} checkoutNotice={checkoutNotice} />
-        {view.kind === "provider_managed" || view.kind === "choose_plan" ? <TwitchWaiverCard /> : null}
+        {view.kind === "provider_managed" || view.kind === "choose_plan" || view.kind === "no_plan" ? (
+          <TwitchWaiverCard />
+        ) : null}
         <UpgradeOptions {...planPrices} view={view} onChange={setPending} />
       </div>
       {pending === null ? null : (

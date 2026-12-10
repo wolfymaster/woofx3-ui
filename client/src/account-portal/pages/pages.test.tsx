@@ -377,6 +377,17 @@ describe("Plan changes", () => {
       expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(0);
     });
 
+    test.each([
+      ["no plan yet", null],
+      ["a Basic trial", { ...paying("basic", "month"), state: "trialing", hasProviderSubscription: false }],
+      ["an active Basic plan", paying("basic", "month")],
+    ] as const)("invites an owner on %s to connect Twitch", async (_state, plan) => {
+      subscription = plan;
+      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
+      const renderer = await render("owner", <PlansPage />);
+      expect(byTestId(renderer, "card-twitch-waiver").length).toBe(1);
+    });
+
     test.each(["starter", "pro"] as const)(
       "is hidden from a %s owner whether or not Twitch is connected",
       async (plan) => {
