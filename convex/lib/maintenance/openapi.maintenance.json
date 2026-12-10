@@ -2148,6 +2148,7 @@
               "billing_suspended",
               "run_ready",
               "hours_exhausted",
+              "subscription_lapsed",
               null
             ],
             "type": [
@@ -2943,6 +2944,42 @@
           "lastError",
           "retryAt",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "EventTransportReconcile": {
+        "properties": {
+          "failed": {
+            "description": "Requests that threw; parked as failed handoffs.",
+            "type": "integer"
+          },
+          "requested": {
+            "type": "integer"
+          },
+          "skipped": {
+            "properties": {
+              "batch_limit": {
+                "type": "integer"
+              },
+              "open_handoff": {
+                "type": "integer"
+              },
+              "proxy_not_configured": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "open_handoff",
+              "proxy_not_configured",
+              "batch_limit"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "requested",
+          "failed",
+          "skipped"
         ],
         "type": "object"
       },
@@ -9185,7 +9222,7 @@
     },
     "/v1/admin/engines/{engineId}/wake": {
       "post": {
-        "description": "Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.",
+        "description": "Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `subscription_required` (its exemption ended with no subscription) succeeds once the organization subscribes; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.",
         "parameters": [
           {
             "in": "path",
@@ -10126,6 +10163,59 @@
           }
         ],
         "summary": "Engines' moves to or from the PlatformProxy: failed ones first, then the most recently touched"
+      }
+    },
+    "/v1/admin/event-transport-handoffs/reconcile": {
+      "post": {
+        "description": "The handoff loop does this on its own every pass; this runs one pass on demand. An engine already being moved or parked is skipped and counted by reason. Repeating it changes nothing once every engine has a handoff.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTransportReconcile"
+                }
+              }
+            },
+            "description": "What the pass did"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope or owner not allowed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand off every engine whose event transport differs from its plan tier's, now"
       }
     },
     "/v1/admin/event-transport-handoffs/{id}/rearm": {
@@ -14550,7 +14640,6 @@
                             "version_not_offered",
                             "engine_upgrade_through_read_both",
                             "event_proxy_unavailable",
-                            "engine_too_old_for_proxy",
                             "already_current",
                             "slug_taken",
                             "engine_deprovisioning"
@@ -15511,7 +15600,7 @@
     },
     "/v1/engines/{id}/wake": {
       "post": {
-        "description": "Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.",
+        "description": "Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `subscription_required` (the exemption ended and the organization has not subscribed), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.",
         "parameters": [
           {
             "in": "path",
@@ -15690,7 +15779,8 @@
                             "engine_not_ready",
                             "engine_busy",
                             "engine_stopped",
-                            "hours_exhausted"
+                            "hours_exhausted",
+                            "subscription_required"
                           ],
                           "type": "string"
                         },
