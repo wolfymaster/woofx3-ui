@@ -243,7 +243,6 @@ const REDEPLOY_409_CODES = {
   engine_deleted: false,
   engine_upgrade_through_read_both: false,
   event_proxy_unavailable: false,
-  engine_too_old_for_proxy: false,
   slug_taken: false,
   engine_deprovisioning: false,
 } as const satisfies Record<RedeployCode, boolean>;
@@ -346,6 +345,7 @@ type PowerRefusalCode =
 /** The maintenance API's reasons for declining a wake or a sleep, each leaving the engine as it was. */
 export const POWER_REFUSALS = {
   hours_exhausted: true,
+  subscription_required: true,
   not_sleeping_tier: true,
   engine_not_ready: true,
   engine_stopped: true,

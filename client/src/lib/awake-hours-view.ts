@@ -1,5 +1,6 @@
 import type { AwakeHoursMeter, HoursWarning } from "@convex/lib/awakeHours";
 import type { MaintenancePowerState } from "@convex/lib/maintenanceClient";
+import { ConvexError } from "convex/values";
 
 const SECONDS_PER_HOUR = 3600;
 
@@ -27,6 +28,11 @@ export const WARNING_TEXT: Record<Exclude<HoursWarning, "none">, string> = {
   nearly_out: "You've used most of your hours this month. Your woofx3 goes to sleep when they run out.",
   out: "You're out of hours, so your woofx3 is asleep until your hours reset or you add more.",
 };
+
+/** Whether a failed wake was refused because the organization has to subscribe first; only a subscription lifts it. */
+export function isSubscriptionRequired(error: unknown): boolean {
+  return error instanceof ConvexError && error.data?.code === "subscription_required";
+}
 
 /** How often the card asks again while the engine is waking or going to sleep, so the change shows without a reload. */
 export const POWER_POLL_MS = 5000;

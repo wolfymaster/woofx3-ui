@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { AwakeHoursMeter } from "@convex/lib/awakeHours";
-import { formatHours, isPowerChanging, percentUsed, powerRequest } from "./awake-hours-view";
+import { ConvexError } from "convex/values";
+import { formatHours, isPowerChanging, isSubscriptionRequired, percentUsed, powerRequest } from "./awake-hours-view";
 
 const meter = (used: number, total: number | null): AwakeHoursMeter => ({
   periodEnd: "2026-12-31T00:00:00.000Z",
@@ -49,5 +50,16 @@ describe("power states", () => {
       "waking",
       "sleeping",
     ]);
+  });
+});
+
+describe("isSubscriptionRequired", () => {
+  it.each([
+    [new ConvexError({ code: "subscription_required", message: "x" }), true],
+    [new ConvexError({ code: "hours_exhausted", message: "x" }), false],
+    [new ConvexError("plain"), false],
+    [new Error("boom"), false],
+  ])("%#", (error, expected) => {
+    expect(isSubscriptionRequired(error)).toBe(expected);
   });
 });

@@ -10,7 +10,15 @@ import { Progress } from "@/components/ui/progress";
 import { useAwakeHours } from "@/hooks/use-awake-hours";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
-import { formatHours, PACK_HOURS, POWER_TEXT, percentUsed, powerRequest, WARNING_TEXT } from "@/lib/awake-hours-view";
+import {
+  formatHours,
+  isSubscriptionRequired,
+  PACK_HOURS,
+  POWER_TEXT,
+  percentUsed,
+  powerRequest,
+  WARNING_TEXT,
+} from "@/lib/awake-hours-view";
 import { cn } from "@/lib/utils";
 import { PLANS_PATH } from "./portal-pages";
 
@@ -24,13 +32,16 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
   const { snapshot, setPowerState } = useAwakeHours(instanceId);
   const reading = snapshot?.reading ?? null;
   const [changing, setChanging] = useState(false);
+  const [subscriptionRequired, setSubscriptionRequired] = useState(false);
 
   async function requestPower(power: "awake" | "asleep") {
     setChanging(true);
     try {
       const { powerState: next } = await setPower({ instanceId, power });
       setPowerState(next);
+      setSubscriptionRequired(false);
     } catch (error) {
+      setSubscriptionRequired(isSubscriptionRequired(error));
       toast({ title: "Couldn't change your woofx3", description: actionErrorMessage(error), variant: "destructive" });
     } finally {
       setChanging(false);
@@ -84,6 +95,14 @@ export function AwakeHoursCard({ instanceId }: { instanceId: Id<"instances"> }) 
           <p className="text-sm text-muted-foreground" data-testid="text-awake-packs">
             Includes {formatHours(meter.packSeconds)} from extra hours you added.
           </p>
+        ) : null}
+        {subscriptionRequired ? (
+          <div className="space-y-2" data-testid="alert-subscription-required">
+            <p className="text-sm">Your woofx3 needs a subscription to wake.</p>
+            <Button asChild size="sm" data-testid="button-subscribe-to-wake">
+              <Link href={PLANS_PATH}>Subscribe</Link>
+            </Button>
+          </div>
         ) : null}
         <p className="text-sm text-muted-foreground">Your hours reset on {resets}.</p>
         {meter.warning === "none" ? null : (

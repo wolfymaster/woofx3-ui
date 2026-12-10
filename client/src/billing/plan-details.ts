@@ -48,7 +48,7 @@ export const PLAN_DETAILS: Record<PlanTier, PlanDetails> = {
       "150 awake hours every month, and more in 50-hour packs",
       "Wakes up when you go live, sleeps when you stop",
       "Just you on the team",
-      "10 GB for modules and 20 GB for images, sounds and clips",
+      "10 GB for modules and 20 GB for media",
       "7 days of stream stats",
     ],
   },
