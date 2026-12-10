@@ -16,6 +16,13 @@ const REASON_TEXT: Record<SuspendedEntry["reason"], string> = {
   operator: "woofx3 support paused it.",
 };
 
+const SUBSCRIPTION_NEEDED_TEXT = "Your woofx3 needs a subscription to wake.";
+
+/** The line under the lock: an organization whose complimentary plan ended is asked to subscribe, whatever the stored reason. */
+export function suspensionText(entry: Pick<SuspendedEntry, "reason" | "exempt">): string {
+  return entry.exempt ? SUBSCRIPTION_NEEDED_TEXT : REASON_TEXT[entry.reason];
+}
+
 /**
  * The whole content area while a hosted engine's organization is suspended.
  * The owner can reactivate from Billing; everyone else is told who can. The
@@ -30,7 +37,7 @@ export function SuspendedEngine({ entry }: { entry: SuspendedEntry }) {
           <PauseCircle className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
           <div className="space-y-1 text-sm">
             <p className="font-medium">Your subscription isn't active</p>
-            <p className="text-muted-foreground">{REASON_TEXT[entry.reason]}</p>
+            <p className="text-muted-foreground">{suspensionText(entry)}</p>
             {!entry.canManageBilling && (
               <p className="text-muted-foreground">Ask the owner, {owner}, to reactivate it.</p>
             )}
@@ -38,7 +45,7 @@ export function SuspendedEngine({ entry }: { entry: SuspendedEntry }) {
         </div>
         {entry.canManageBilling && !IS_DESKTOP && (
           <Button asChild className="w-full" data-testid="button-reactivate">
-            <Link href={BILLING_PATH}>Reactivate</Link>
+            <Link href={BILLING_PATH}>{entry.exempt ? "Subscribe" : "Reactivate"}</Link>
           </Button>
         )}
       </div>
