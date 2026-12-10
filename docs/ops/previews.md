@@ -62,6 +62,10 @@ The engine release comes from, in order:
 
 `engine-version: none` in the description gives the preview no engine, and onboarding in it asks for an engine URL as usual.
 
+The value must be a release tag with its leading `v` (`v0.92.0`, not `0.92.0`), a pull request build (`pr-<n>-<sha7>`), `latest` or `none`. The maintenance API names the shared engine after the tag, lowercased with each run of other characters made a hyphen (`v0.92.0` → `v0-92-0`), and that name must be at most 30 characters and look like `v<number>…` or `pr-<number>-…`. The workflow checks this first and fails before building anything, with the accepted forms in the error.
+
+A preview's creation request is cached by the maintenance API for its pull request and image tag. If the first run was refused, fixing the description is not enough to retry with the same tag: push a new commit, which gives a new image tag.
+
 `latest` means the release the maintenance API pins for customers. Any image tag the engine repository publishes works, including its own pull request builds (`pr-<n>-<sha7>`).
 
 Engines are **shared by release**: every preview naming `v0.3.1` uses the one engine at `v0-3-1.woofx3.com`, which registers each preview as its own client. Changing the release in the description moves the preview to the other engine on the next run, removing the line moves it to the default, and `none` unpairs it.
