@@ -1,5 +1,35 @@
 # woofx3 desktop changelog
 
+## [0.40.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.39.0...woofx3-v0.40.0) (2026-12-13)
+
+### Features
+
+* **account:** tell an exempt organization until when it is free ([33adff4](https://github.com/wolfymaster/woofx3-ui/commit/33adff4b116a5460c18a38e4a93e693229ff2fba))
+* **billing:** offer Basic in the plan chooser and on the Plans page ([11383c1](https://github.com/wolfymaster/woofx3-ui/commit/11383c149631dbb916675bae01d23559d568a2ae))
+* **billing:** offer free Basic with a Twitch subscription to Basic orgs only ([59a2218](https://github.com/wolfymaster/woofx3-ui/commit/59a221851b56cc4043890a90accc1dedbe1087e9))
+* **engine:** asleep screen with wake button in place of a dead dashboard ([4ae9123](https://github.com/wolfymaster/woofx3-ui/commit/4ae9123e2ad69f5f4e7e5414b6302ac2987da0e5))
+* **ui:** subscription wording for the wake refusal and an ended complimentary plan ([9f4f1b4](https://github.com/wolfymaster/woofx3-ui/commit/9f4f1b435278bff316a448ca00ccdfcaae76bae5))
+* **usage:** banners at 80, 90 and 100 percent of awake hours ([030375e](https://github.com/wolfymaster/woofx3-ui/commit/030375e03a348ae6837d0dafd336425f2b59fb12))
+
+### Bug Fixes
+
+* **account:** keep the org switcher clear of the back link on phones ([6529db7](https://github.com/wolfymaster/woofx3-ui/commit/6529db7315b120f9837b98e7231f03e8f204c877))
+* **account:** show Setting up and a storage error state on an engine that never connected ([da07a15](https://github.com/wolfymaster/woofx3-ui/commit/da07a15a8d9272a03c0f7b724f7591a2cceb3ad5))
+* **awake-hours:** share one bounded-age poll between consumers of the meter ([ef9a3cd](https://github.com/wolfymaster/woofx3-ui/commit/ef9a3cd8805bd559f14f30f98cbc015874a3ec85))
+* **awake-hours:** show time left in hours and minutes without rounding up ([6920556](https://github.com/wolfymaster/woofx3-ui/commit/692055690d6f89f69e7494a1592fae706943b283))
+* **billing:** offer the Twitch waiver to an organization with no plan yet ([42b4d6b](https://github.com/wolfymaster/woofx3-ui/commit/42b4d6b8fe89d1708bcbcb2fcc11564240e04d35))
+* **billing:** say a Basic trial's Basic button starts paying now ([5a25453](https://github.com/wolfymaster/woofx3-ui/commit/5a25453f7daec5c8cdf30068cdf3e02c8965473f))
+* **billing:** stop promising Pro features that do not exist yet ([19630ec](https://github.com/wolfymaster/woofx3-ui/commit/19630ec1d039e91887ac710114e31823e1946503))
+* **billing:** stop the billing banner flashing on each minute tick ([e6c8fd9](https://github.com/wolfymaster/woofx3-ui/commit/e6c8fd90eff5763921420dcba774aa00da0233b4))
+* **copy:** say Basic trial and woofx3 in trial and sleeping-state copy ([fe6cd6e](https://github.com/wolfymaster/woofx3-ui/commit/fe6cd6e74ed00b454dd74ac70c88236d852b27c2))
+* **engine:** limits panel waits for an asleep woofx3 instead of failing ([97ac90c](https://github.com/wolfymaster/woofx3-ui/commit/97ac90c13449212f1255621c13553df3139b31fa))
+* **modules:** cap the size of an uploaded module archive ([5d54866](https://github.com/wolfymaster/woofx3-ui/commit/5d54866af54b1c35029de2bf8974745bf9d6043b))
+* **plans:** plain limit messages with a See plans link, renewal check in Twitch offer ([838ef11](https://github.com/wolfymaster/woofx3-ui/commit/838ef114ef5ab097ecc45d0d271d6c90aa88d071))
+* **ui:** keep the asleep gate test free of module mocks ([34f21bc](https://github.com/wolfymaster/woofx3-ui/commit/34f21bc72130e2458c11ca93423d96dda23a1f5d))
+* **ui:** repair merged awake-hours test file ([2ba41c6](https://github.com/wolfymaster/woofx3-ui/commit/2ba41c619a4b007dc030717ca176c17e0aedbdea))
+* **ui:** show awake hours used in hours and minutes ([0fee4d0](https://github.com/wolfymaster/woofx3-ui/commit/0fee4d0138c8e9740d640951b8fc2cac8c0637f0))
+* **ui:** show out-of-hours message on the asleep gate and hide wake ([4fe0729](https://github.com/wolfymaster/woofx3-ui/commit/4fe072915ff14a2e7656dcf6de5a53eb4821a1f6))
+
 ## [0.39.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.38.0...woofx3-v0.39.0) (2026-12-09)
 
 ### Features
