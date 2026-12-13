@@ -1315,6 +1315,27 @@ export default defineSchema({
     fetchedAt: v.number(),
   }).index("by_instance", ["instanceId"]),
 
+  // platformAccess: what the instance's engine last reported from
+  // getPlatformAccess(): each chat platform's state and the linked account's
+  // scopes. Read with the caller's own role by platformAccess.get, so every
+  // action control resolves from one stored answer. Written by
+  // platformAccess.refresh, which the dashboard calls when its live
+  // connection comes up and on a cadence, since no event reports a platform
+  // changing state.
+  platformAccess: defineTable({
+    instanceId: v.id("instances"),
+    platforms: v.array(
+      v.object({
+        id: v.string(),
+        state: v.string(),
+        linked: v.boolean(),
+        scopes: v.array(v.string()),
+        actions: v.array(v.string()),
+      })
+    ),
+    fetchedAt: v.number(),
+  }).index("by_instance", ["instanceId"]),
+
   workflowGroups: defineTable({
     instanceId: v.id("instances"),
     engineGroupId: v.string(),

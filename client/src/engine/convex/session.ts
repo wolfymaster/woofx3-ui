@@ -11,6 +11,9 @@ import { startVisibleInterval } from "@/lib/visible-interval";
 import { $engineReachable, ENGINE_PROBE_INTERVAL_MS } from "./engine-reachable";
 import { useInstanceAction, useScopeInstanceId } from "./scope";
 
+/** How often platform state is read while the tab is visible; the direct gateway reads on the same cadence. */
+const ACCESS_FACTS_REFRESH_MS = 60_000;
+
 // There is no connection to the engine from the browser: Convex holds the
 // instance's credentials and makes every call, so "live" here means probing
 // that the engine answers and reading its capabilities once it does.
@@ -18,6 +21,7 @@ import { useInstanceAction, useScopeInstanceId } from "./scope";
 function useLiveConnection(): void {
   useEngineProbe();
   useCapabilitiesRefresh();
+  useAccessFactsRefresh();
 }
 
 /** A function that asks Convex whether the engine answers and records the result. */
@@ -87,12 +91,35 @@ function useOrganizationAccess(): Live<OrganizationAccess | null> {
   return useQuery(api.organizations.capabilitiesForInstance, instanceId ? { instanceId } : "skip");
 }
 
-/**
- * The hosted gateway does not report access facts yet, so every gated control
- * stays hidden on a hosted engine.
- */
+/** The stored facts with the caller's role; null until the engine has reported them. */
 function useAccessFacts(): Live<AccessFacts | null> {
-  return null;
+  const instanceId = useScopeInstanceId();
+  return useQuery(api.platformAccess.get, instanceId ? { instanceId } : "skip");
+}
+
+/**
+ * Asks the engine for platform state when the connection comes up and then
+ * while the tab is visible, because no event reports a platform changing
+ * state. Mounted once, with the live connection; every control reads the
+ * stored answer.
+ */
+function useAccessFactsRefresh(): void {
+  const logger = useLogger();
+  const instanceId = useScopeInstanceId();
+  const connected = useStore($engineReachable);
+  const refresh = useInstanceAction(api.platformAccess.refresh);
+
+  useEffect(() => {
+    if (!connected || instanceId === null) {
+      return;
+    }
+    const ask = () =>
+      refresh({}).catch((error: unknown) => {
+        logger.warn("Could not read the engine platform access; controls keep the last answer", { error });
+      });
+    void ask();
+    return startVisibleInterval(() => void ask(), ACCESS_FACTS_REFRESH_MS, $documentVisible);
+  }, [connected, instanceId, refresh, logger]);
 }
 
 export const convexSessionGateway: SessionGateway = {
