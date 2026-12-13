@@ -1,5 +1,24 @@
 # woofx3 desktop changelog
 
+## [0.42.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.41.0...woofx3-v0.42.0) (2026-12-13)
+
+### Features
+
+* **convex:** serve access facts with the caller's role on hosted engines ([a5fa86b](https://github.com/wolfymaster/woofx3-ui/commit/a5fa86bb70a5ec1189e56f87c03b281af3f74691))
+* **engine:** carry account age and bio on a Twitch viewer lookup ([f21461a](https://github.com/wolfymaster/woofx3-ui/commit/f21461a1622dac61af85c39255732df989b4c0e4))
+* **engine:** resolve action access from one cached facts bundle ([8706612](https://github.com/wolfymaster/woofx3-ui/commit/8706612d02aba3dc30df7f2be7113a7df41f8687))
+* **events:** open a viewer popover from the event feed ([6506fd3](https://github.com/wolfymaster/woofx3-ui/commit/6506fd36920be84bb8ab3b3d81477f3022284e09))
+* **events:** read the viewer behind an event from the event rules ([8b3713e](https://github.com/wolfymaster/woofx3-ui/commit/8b3713ea07cb3f939931e3f2a096e6407610c625))
+* **lib:** describe how old an account is ([f2e7842](https://github.com/wolfymaster/woofx3-ui/commit/f2e7842df5a86f97bf1d7bd15ea392b81c0d4351))
+* **moderation:** gate the Moderation widget on the shared access facts ([f8e3027](https://github.com/wolfymaster/woofx3-ui/commit/f8e302777a26c4ed0594b6707cc76a3b13ebe9fb))
+* **widgets:** gate announce, pin, stream info and ad breaks on the access facts ([6f77920](https://github.com/wolfymaster/woofx3-ui/commit/6f779203cbee3e7d056a81a479b44bd68b2868e5))
+
+### Bug Fixes
+
+* **events:** keep TanStack Query in the direct adapter and fetch the rules in every dashboard build ([b7c5d78](https://github.com/wolfymaster/woofx3-ui/commit/b7c5d78ae1f2a83cb6fd9be47e0b45e0c74d1052))
+* **events:** mount the viewer popover in the desktop local shell ([93e3c1d](https://github.com/wolfymaster/woofx3-ui/commit/93e3c1dc500742cbbcd8f9801eed9e98fc157e99))
+* **events:** type the profile state so its data narrows ([ff59e2b](https://github.com/wolfymaster/woofx3-ui/commit/ff59e2b3aa8d764f6482842cbb854ddbc71d4f01))
+
 ## [0.41.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.40.0...woofx3-v0.41.0) (2026-12-13)
 
 ### Features
