@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accountMembers from "../accountMembers.js";
+import type * as accountRemoval from "../accountRemoval.js";
 import type * as accounts from "../accounts.js";
 import type * as actionDefinitions from "../actionDefinitions.js";
 import type * as activityPanel from "../activityPanel.js";
@@ -67,6 +68,7 @@ import type * as instanceLiveState from "../instanceLiveState.js";
 import type * as instances from "../instances.js";
 import type * as integrationCredentials from "../integrationCredentials.js";
 import type * as invitations from "../invitations.js";
+import type * as lib_accountRemoval from "../lib/accountRemoval.js";
 import type * as lib_actionRateLimits from "../lib/actionRateLimits.js";
 import type * as lib_alertQueueResults from "../lib/alertQueueResults.js";
 import type * as lib_awakeHours from "../lib/awakeHours.js";
@@ -152,6 +154,7 @@ import type * as lib_marketplaceEntitlement from "../lib/marketplaceEntitlement.
 import type * as lib_marketplaceInstallIdentity from "../lib/marketplaceInstallIdentity.js";
 import type * as lib_marketplaceInstallRecords from "../lib/marketplaceInstallRecords.js";
 import type * as lib_marketplaceLicense from "../lib/marketplaceLicense.js";
+import type * as lib_moduleArchive from "../lib/moduleArchive.js";
 import type * as lib_moduleDisplayName from "../lib/moduleDisplayName.js";
 import type * as lib_moduleKey from "../lib/moduleKey.js";
 import type * as lib_notifications from "../lib/notifications.js";
@@ -350,6 +353,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accountMembers: typeof accountMembers;
+  accountRemoval: typeof accountRemoval;
   accounts: typeof accounts;
   actionDefinitions: typeof actionDefinitions;
   activityPanel: typeof activityPanel;
@@ -407,6 +411,7 @@ declare const fullApi: ApiFromModules<{
   instances: typeof instances;
   integrationCredentials: typeof integrationCredentials;
   invitations: typeof invitations;
+  "lib/accountRemoval": typeof lib_accountRemoval;
   "lib/actionRateLimits": typeof lib_actionRateLimits;
   "lib/alertQueueResults": typeof lib_alertQueueResults;
   "lib/awakeHours": typeof lib_awakeHours;
@@ -492,6 +497,7 @@ declare const fullApi: ApiFromModules<{
   "lib/marketplaceInstallIdentity": typeof lib_marketplaceInstallIdentity;
   "lib/marketplaceInstallRecords": typeof lib_marketplaceInstallRecords;
   "lib/marketplaceLicense": typeof lib_marketplaceLicense;
+  "lib/moduleArchive": typeof lib_moduleArchive;
   "lib/moduleDisplayName": typeof lib_moduleDisplayName;
   "lib/moduleKey": typeof lib_moduleKey;
   "lib/notifications": typeof lib_notifications;
