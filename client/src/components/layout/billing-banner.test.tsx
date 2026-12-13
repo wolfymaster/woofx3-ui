@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -9,10 +9,29 @@ const trialEnding = { kind: "trial_ending", dateIso: "2026-12-20T00:00:00.000Z",
 let queryResult: unknown;
 let clock = 0;
 
-mock.module("convex/react", () => ({ useQuery: () => queryResult }));
-mock.module("@/hooks/use-instance", () => ({ useInstance: () => ({ optimisticInstanceId: "instance-1" }) }));
-mock.module("@/hooks/use-minute-clock", () => ({ useMinuteClock: () => clock }));
-mock.module("@/lib/feature-source", () => ({ useBillingUi: () => ({ visible: true }) }));
+// bun's mock.module is process-wide: capture the real modules now and put them back in afterAll,
+// or later test files in the same run see these fakes.
+const real = {
+  convex: { ...(await import("convex/react")) },
+  instance: { ...(await import("@/hooks/use-instance")) },
+  clock: { ...(await import("@/hooks/use-minute-clock")) },
+  feature: { ...(await import("@/lib/feature-source")) },
+};
+
+mock.module("convex/react", () => ({ ...real.convex, useQuery: () => queryResult }));
+mock.module("@/hooks/use-instance", () => ({
+  ...real.instance,
+  useInstance: () => ({ optimisticInstanceId: "instance-1" }),
+}));
+mock.module("@/hooks/use-minute-clock", () => ({ ...real.clock, useMinuteClock: () => clock }));
+mock.module("@/lib/feature-source", () => ({ ...real.feature, useBillingUi: () => ({ visible: true }) }));
+
+afterAll(() => {
+  mock.module("convex/react", () => real.convex);
+  mock.module("@/hooks/use-instance", () => real.instance);
+  mock.module("@/hooks/use-minute-clock", () => real.clock);
+  mock.module("@/lib/feature-source", () => real.feature);
+});
 
 const { BillingBanner } = await import("@/components/layout/billing-banner");
 
