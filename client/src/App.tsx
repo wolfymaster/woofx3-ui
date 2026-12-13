@@ -13,6 +13,7 @@ import { USER_PAGE_PATH } from "@/components/layout/nav-config";
 import { OnboardingGuard } from "@/components/layout/onboarding-guard";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { UserPopover } from "@/components/user-popover/user-popover";
 import { hostedEngineGateway, InstanceEngineScope } from "@/engine/boot/hosted";
 import { EngineGatewayProvider } from "@/engine/context";
 import { AdminAccessProvider } from "@/lib/admin-access";
@@ -461,6 +462,7 @@ function App() {
                         <DesktopLocalConnectionsGuide />
                       </Suspense>
                     )}
+                    <UserPopover />
                     <Toaster />
                   </TooltipProvider>
                 </FeatureSourceProvider>

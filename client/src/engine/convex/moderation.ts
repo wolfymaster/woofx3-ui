@@ -1,37 +1,17 @@
 import { api } from "@convex/_generated/api";
-import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback } from "react";
 import type { ModerationGateway } from "@/engine/gateway";
-import type {
-  BlockedTerm,
-  ChatSettings,
-  ChatSettingsPatch,
-  ModeratedUser,
-  ModerationAccess,
-  ReadOptions,
-} from "@/engine/types";
+import type { BlockedTerm, ChatSettings, ChatSettingsPatch, ModeratedUser } from "@/engine/types";
 import { withPlainError } from "./errors";
-import { useMappedValue } from "./mapped";
-import { useInstanceAction, useScopeInstanceId } from "./scope";
+import { useInstanceAction } from "./scope";
 
 // Convex decides who may moderate from the caller's role and the link's
 // scopes, then asks Twitch through the instance's engine.
 
-type AccessRow = NonNullable<FunctionReturnType<typeof api.moderation.access>>;
 type BlockedTermRow = FunctionReturnType<typeof api.moderation.addBlockedTerm>;
 type ModeratedUserRow = FunctionReturnType<typeof api.moderation.banUser>;
 type ChatSettingsRow = FunctionReturnType<typeof api.moderation.getChatSettings>;
-
-export function toModerationAccess(access: AccessRow): ModerationAccess {
-  return {
-    addBlockedTerm: access.addBlockedTerm,
-    removeBlockedTerm: access.removeBlockedTerm,
-    timeout: access.timeout,
-    ban: access.ban,
-    chatSettings: access.chatSettings,
-  };
-}
 
 function toBlockedTerm(term: BlockedTermRow): BlockedTerm {
   return { id: term.id, text: term.text, createdAt: term.createdAt, expiresAt: term.expiresAt };
@@ -50,12 +30,6 @@ export function toChatSettings(settings: ChatSettingsRow): ChatSettings {
     slowModeWaitTime: settings.slowModeWaitTime,
     subscriberMode: settings.subscriberMode,
   };
-}
-
-function useAccess({ enabled = true }: ReadOptions = {}) {
-  const instanceId = useScopeInstanceId();
-  const access = useQuery(api.moderation.access, enabled && instanceId ? { instanceId } : "skip");
-  return useMappedValue(access, toModerationAccess);
 }
 
 function useBlockedTermsRequest() {
@@ -123,7 +97,6 @@ function useUpdateChatSettingsRequest() {
 }
 
 export const convexModerationGateway: ModerationGateway = {
-  useAccess,
   useBlockedTermsRequest,
   useAddBlockedTermRequest,
   useRemoveBlockedTermRequest,

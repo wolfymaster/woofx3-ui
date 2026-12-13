@@ -286,6 +286,7 @@ import type * as organizations from "../organizations.js";
 import type * as pageIntros from "../pageIntros.js";
 import type * as pins from "../pins.js";
 import type * as plans from "../plans.js";
+import type * as platformAccess from "../platformAccess.js";
 import type * as platformRealtime from "../platformRealtime.js";
 import type * as previewEngine from "../previewEngine.js";
 import type * as prices from "../prices.js";
@@ -629,6 +630,7 @@ declare const fullApi: ApiFromModules<{
   pageIntros: typeof pageIntros;
   pins: typeof pins;
   plans: typeof plans;
+  platformAccess: typeof platformAccess;
   platformRealtime: typeof platformRealtime;
   previewEngine: typeof previewEngine;
   prices: typeof prices;

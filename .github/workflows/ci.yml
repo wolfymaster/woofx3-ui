@@ -43,6 +43,7 @@ jobs:
             shared/clients/typescript/api
             shared/clients/typescript/scene
             shared/common/typescript/cloudevents
+            shared/common/contracts/eventrules
           sparse-checkout-cone-mode: true
 
       - uses: oven-sh/setup-bun@v2

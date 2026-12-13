@@ -111,6 +111,7 @@ export const INSTANCE_ENTRIES: readonly SweepEntry[] = [
   byInstance("by_instance", "setupImports"),
   byInstance("by_instance", "workflows"),
   byInstance("by_instance", "engineCapabilities"),
+  byInstance("by_instance", "platformAccess"),
   byInstance("by_instance", "workflowGroups"),
   byInstance("by_instance_status", "workflowHealth"),
   byInstance("by_instance", "workflowHealthSyncs"),

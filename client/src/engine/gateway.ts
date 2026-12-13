@@ -11,6 +11,7 @@ import type {
   LogPage,
   LogQuery,
 } from "@woofx3/api";
+import type { AccessFacts } from "@woofx3/api/action-access";
 import type {
   AdSchedule,
   AdSnoozeResult,
@@ -86,7 +87,6 @@ import type {
   MarketplacePageRequest,
   MarketplaceSearchQuery,
   ModeratedUser,
-  ModerationAccess,
   ModerationActionRecord,
   ModerationConfig,
   ModuleArchiveInstall,
@@ -887,6 +887,13 @@ export interface SessionGateway {
   useCapabilities(): Live<readonly string[]>;
   /** What the caller may do in the organization that owns the scope's instance: null when they are not in it. */
   useOrganizationAccess(): Live<OrganizationAccess | null>;
+  /**
+   * The facts every action control resolves against (see `resolveAccess`):
+   * the caller's role and each platform's link, scopes and state. One cached
+   * answer per engine, kept current by pushes and refetched on reconnect.
+   * Undefined while loading; null when the engine cannot report it.
+   */
+  useAccessFacts(): Live<AccessFacts | null>;
 }
 
 /**
@@ -1003,11 +1010,9 @@ export interface AdBreaksGateway {
 /**
  * Blocked terms, timeouts and bans, and chat modes. Who may do what depends
  * on the caller's role and the link's scopes; every request enforces it, and
- * `useAccess` reports it so a screen can disable and explain.
+ * a screen offers only what the session's access facts allow.
  */
 export interface ModerationGateway {
-  /** Null when the caller cannot see the instance. */
-  useAccess(options?: ReadOptions): Live<ModerationAccess | null>;
   useBlockedTermsRequest(): () => Promise<BlockedTermList>;
   useAddBlockedTermRequest(): (text: string) => Promise<BlockedTerm>;
   useRemoveBlockedTermRequest(): (termId: string) => Promise<void>;

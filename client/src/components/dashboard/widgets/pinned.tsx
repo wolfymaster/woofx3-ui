@@ -5,6 +5,7 @@ import { WidgetOverlay } from "@/components/dashboard/widget-overlay";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useEngineScope } from "@/engine/context";
+import { useActionAccess } from "@/engine/hooks/use-action-access";
 import {
   useCurrentPinRequest,
   usePinHistory,
@@ -13,7 +14,6 @@ import {
   useRepinRequest,
   useUnpinRequest,
 } from "@/engine/hooks/use-pins";
-import { useTwitchLink } from "@/engine/hooks/use-twitch-link";
 import type { CurrentPin, PinHistoryEntryId } from "@/engine/types";
 import { useAttendedInterval } from "@/hooks/use-attended-interval";
 import { useToast } from "@/hooks/use-toast";
@@ -24,7 +24,6 @@ import { TRY_AGAIN } from "@/lib/copy";
 // is history: things worth pinning again, kept because the same message tends
 // to come back stream after stream.
 
-const PIN_MANAGE_SCOPE = "moderator:manage:chat_messages";
 const MAX_MESSAGE_LENGTH = 500;
 /** Twitch pushes nothing when a pin changes, so the current pin is polled. */
 const PIN_REFRESH_MS = 60_000;
@@ -37,7 +36,7 @@ export function PinnedWidget() {
   const { instanceId } = useEngineScope();
   const { toast } = useToast();
 
-  const twitchLink = useTwitchLink();
+  const access = useActionAccess("twitch", "chat.pin");
   const history = usePinHistory();
 
   const currentPinRequest = useCurrentPinRequest();
@@ -52,7 +51,7 @@ export function PinnedWidget() {
 
   // Reading the current pin needs only the read scope, which existing links
   // already carry — so the pin is visible even when pinning is not yet allowed.
-  const canPin = !!twitchLink?.scopes.includes(PIN_MANAGE_SCOPE);
+  const canPin = access === "ready";
 
   const refreshCurrent = useCallback(() => {
     if (!instanceId) {
@@ -125,7 +124,7 @@ export function PinnedWidget() {
     void run(() => unpin(current.messageId), "Couldn't unpin that");
   };
 
-  if (twitchLink === null) {
+  if (access === "not-linked") {
     return (
       <div className="h-full flex flex-col items-center justify-center p-4 text-center">
         <Radio className="h-8 w-8 text-muted-foreground/50 mb-3" />
@@ -189,7 +188,7 @@ export function PinnedWidget() {
               {draft.length}/{MAX_MESSAGE_LENGTH}
             </span>
           </div>
-          {!canPin && twitchLink !== undefined && <TwitchConnectNotice to="pin messages" reconnect />}
+          {access === "needs-reconnect" && <TwitchConnectNotice to="pin messages" reconnect />}
           <p className="text-[10px] text-muted-foreground">Pinning also posts the message in chat from your account.</p>
         </section>
 

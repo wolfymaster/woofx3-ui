@@ -1714,15 +1714,6 @@ export interface AdSnoozeResult {
 /** A moderation action the widget offers, each with its own role rule and Twitch scope. */
 export type ModerationCapability = "addBlockedTerm" | "removeBlockedTerm" | "timeout" | "ban" | "chatSettings";
 
-/**
- * Whether the caller can use a capability now: `not-linked` (no Twitch link),
- * `not-allowed` (their role may not), `needs-reconnect` (the link lacks the
- * scope) or `ready`.
- */
-export type ModerationCapabilityStatus = "ready" | "not-linked" | "not-allowed" | "needs-reconnect";
-
-export type ModerationAccess = Record<ModerationCapability, ModerationCapabilityStatus>;
-
 /** A term Twitch's AutoMod holds back in the channel's chat. Times are ISO-8601; null when Twitch sent none. */
 export interface BlockedTerm {
   id: string;
@@ -1810,6 +1801,10 @@ export interface TwitchChannel {
   profileImageUrl: string | null;
   /** `partner`, `affiliate`, or empty for neither. */
   broadcasterType: string | null;
+  /** When the account was created, as an ISO-8601 timestamp; null when Twitch sent none. */
+  createdAt: string | null;
+  /** The channel's bio; null when empty. */
+  description: string | null;
 }
 
 /** Whom to look up on Twitch: by login as a person types it (`@SomeOne`), or by user id. */
