@@ -37,6 +37,7 @@ import { directPageIntrosGateway } from "./page-intros";
 import { directPinsGateway } from "./pins";
 import { directRequestsGateway } from "./requests";
 import { directScenesGateway } from "./scenes";
+import { directSessionGateway } from "./session";
 import { directShoutoutsGateway } from "./shoutouts";
 import { directStatusGateway } from "./status";
 import { directStreamInfoGateway } from "./stream-info";
@@ -1475,6 +1476,14 @@ describe("adBreaks", () => {
 });
 
 describe("moderation", () => {
+  const TWITCH_FACTS = (linked: boolean, scopes: string[]) => ({
+    id: "twitch" as const,
+    state: "connected" as const,
+    linked,
+    scopes,
+    actions: ["moderation.timeout", "moderation.ban"],
+  });
+
   const ALL = [
     "moderator:manage:blocked_terms",
     "moderator:manage:banned_users",
@@ -1482,14 +1491,15 @@ describe("moderation", () => {
     "moderator:read:chat_settings",
   ];
 
-  test("access follows the link's scopes, and is read again when the link changes", async () => {
+  test("access facts follow the link's scopes, and are read again when the link changes", async () => {
     const { runtime, state, engine } = await connected();
-    const moderation = directModerationGateway(runtime);
-    const read = renderDirect(() => moderation.useAccess());
-    await read.until((value) => value !== undefined, "the access");
-    expect(read.current()?.ban).toBe("not-linked");
+    state.platformAccess = { platforms: [TWITCH_FACTS(false, [])] };
+    const read = renderDirect(() => directSessionGateway(runtime).useAccessFacts());
+    await read.until((value) => value !== undefined, "the facts");
+    expect(read.current()?.platforms[0]?.linked).toBe(false);
 
     linkTwitch(state, ["moderator:manage:banned_users"]);
+    state.platformAccess = { platforms: [TWITCH_FACTS(true, ["moderator:manage:banned_users"])] };
     await engine.pushEvent(
       makeCallbackEnvelope(
         { type: EngineEventType.TWITCH_LINK_CHANGED, revision: 2, linked: true, userId: "b-1", authFailedAt: null },
@@ -1497,14 +1507,8 @@ describe("moderation", () => {
         "e-1"
       )
     );
-    await read.until((value) => value?.ban === "ready", "the new link");
-    expect(read.current()).toEqual({
-      addBlockedTerm: "needs-reconnect",
-      removeBlockedTerm: "needs-reconnect",
-      timeout: "ready",
-      ban: "ready",
-      chatSettings: "needs-reconnect",
-    });
+    await read.until((value) => value?.platforms[0]?.linked === true, "the new link");
+    expect(read.current()?.platforms[0]?.scopes).toEqual(["moderator:manage:banned_users"]);
     read.unmount();
   });
 

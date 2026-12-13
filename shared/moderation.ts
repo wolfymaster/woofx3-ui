@@ -38,39 +38,6 @@ export const CAPABILITY_RULES: Record<ModerationCapability, CapabilityRule> = {
   chatSettings: { scope: MODERATION_SCOPES.chatSettings, roles: ["owner", "admin"] },
 };
 
-export type CapabilityStatus = "ready" | "not-linked" | "not-allowed" | "needs-reconnect";
-
-export function capabilityStatus(
-  capability: ModerationCapability,
-  role: InstanceRole,
-  scopes: readonly string[] | null
-): CapabilityStatus {
-  if (scopes === null) {
-    return "not-linked";
-  }
-  const rule = CAPABILITY_RULES[capability];
-  if (!rule.roles.includes(role)) {
-    return "not-allowed";
-  }
-  if (!scopes.includes(rule.scope)) {
-    return "needs-reconnect";
-  }
-  return "ready";
-}
-
-export function moderationAccess(
-  role: InstanceRole,
-  scopes: readonly string[] | null
-): Record<ModerationCapability, CapabilityStatus> {
-  return {
-    addBlockedTerm: capabilityStatus("addBlockedTerm", role, scopes),
-    removeBlockedTerm: capabilityStatus("removeBlockedTerm", role, scopes),
-    timeout: capabilityStatus("timeout", role, scopes),
-    ban: capabilityStatus("ban", role, scopes),
-    chatSettings: capabilityStatus("chatSettings", role, scopes),
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Input validation
 // ---------------------------------------------------------------------------

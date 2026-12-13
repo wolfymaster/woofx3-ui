@@ -13,6 +13,11 @@ const DISABLED_REASONS: Record<Exclude<AccessStatus, "ready" | "not-allowed" | "
   unavailable: "This platform is not connected to the engine right now.",
 };
 
+/** Whether a control is left out: the caller may not, the platform cannot, or the facts are not known. */
+export function isHiddenAccess(status: AccessStatus | null): status is null | "not-allowed" | "unsupported" {
+  return status === null || status === "not-allowed" || status === "unsupported";
+}
+
 export interface CapabilityActionState {
   disabled: boolean;
   /** Why the control is disabled; null when it is not. */
@@ -42,7 +47,7 @@ export function CapabilityAction({ platform, action, children }: CapabilityActio
 }
 
 export function CapabilityActionView({ status, children }: CapabilityActionViewProps) {
-  if (status === null || status === "not-allowed" || status === "unsupported") {
+  if (isHiddenAccess(status)) {
     return null;
   }
   if (status === "ready") {

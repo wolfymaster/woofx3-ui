@@ -77,11 +77,11 @@ export const get = query({
 export const refresh = action({
   args: { instanceId: v.id("instances") },
   handler: async (ctx, { instanceId }): Promise<void> => {
+    const bundle = await requireInstanceContext(ctx, instanceId);
     const capabilities = await ctx.runQuery(internal.engineCapabilities.forInstance, { instanceId });
     if (!capabilities?.includes(ENGINE_CAPABILITIES.platformsAccess)) {
       return;
     }
-    const bundle = await requireInstanceContext(ctx, instanceId);
     const { platforms } = await createEngineRpcSession<EngineApi>(
       bundle.url,
       bundle.clientId,

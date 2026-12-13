@@ -354,11 +354,6 @@ describe("requests answer with the gateway's records", () => {
 
 describe("reads", () => {
   const reads: Array<{ name: string; read: (enabled: boolean) => unknown; query: string }> = [
-    {
-      name: "moderation access",
-      read: (enabled) => convexModerationGateway.useAccess({ enabled }),
-      query: "moderation:access",
-    },
     { name: "pin history", read: (enabled) => convexPinsGateway.useHistory({ enabled }), query: "pins:listHistory" },
     {
       name: "shoutout queue",
