@@ -11,6 +11,7 @@ import type {
   LogPage,
   LogQuery,
 } from "@woofx3/api";
+import type { AccessFacts } from "@woofx3/api/action-access";
 import type {
   AdSchedule,
   AdSnoozeResult,
@@ -887,6 +888,13 @@ export interface SessionGateway {
   useCapabilities(): Live<readonly string[]>;
   /** What the caller may do in the organization that owns the scope's instance: null when they are not in it. */
   useOrganizationAccess(): Live<OrganizationAccess | null>;
+  /**
+   * The facts every action control resolves against (see `resolveAccess`):
+   * the caller's role and each platform's link, scopes and state. One cached
+   * answer per engine, kept current by pushes and refetched on reconnect.
+   * Undefined while loading; null when the engine cannot report it.
+   */
+  useAccessFacts(): Live<AccessFacts | null>;
 }
 
 /**

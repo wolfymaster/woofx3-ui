@@ -68,3 +68,49 @@ describe("the caller's organization access", () => {
     reader.unmount();
   });
 });
+
+describe("access facts", () => {
+  const TWITCH = {
+    id: "twitch" as const,
+    state: "connected" as const,
+    linked: true,
+    scopes: ["moderator:manage:banned_users"],
+    actions: ["moderation.timeout", "moderation.ban"],
+  };
+
+  test("are the engine's platforms with the owner's role, read once for any number of controls", async () => {
+    const { runtime, engine, state } = await connected();
+    state.platformAccess = { platforms: [TWITCH] };
+    const gateway = directSessionGateway(runtime);
+
+    const first = renderDirect(() => gateway.useAccessFacts());
+    const second = renderDirect(() => gateway.useAccessFacts());
+    const facts = await first.until((value) => value !== undefined, "the facts");
+    await second.until((value) => value !== undefined, "the second reader's facts");
+
+    expect(facts).toEqual({ role: "owner", platforms: [TWITCH] });
+    expect(state.callsOf("getPlatformAccess")).toHaveLength(1);
+    expect(engine.capabilityReads).toBeGreaterThan(0);
+    first.unmount();
+    second.unmount();
+  });
+
+  test("are null, and the engine is not asked, when it does not advertise them", async () => {
+    const { runtime, engine, state } = await connected();
+    engine.capabilities = [];
+    const reader = renderDirect(() => directSessionGateway(runtime).useAccessFacts());
+
+    expect(await reader.until((value) => value !== undefined, "the answer")).toBeNull();
+    expect(state.callsOf("getPlatformAccess")).toHaveLength(0);
+    reader.unmount();
+  });
+
+  test("are null when the engine cannot answer, without failing the page", async () => {
+    const { runtime, state } = await connected();
+    state.platformAccess = new Error("platform gateway did not answer");
+    const reader = renderDirect(() => directSessionGateway(runtime).useAccessFacts());
+
+    expect(await reader.until((value) => value !== undefined, "the answer")).toBeNull();
+    reader.unmount();
+  });
+});

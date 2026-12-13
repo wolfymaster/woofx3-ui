@@ -6,6 +6,7 @@
 export const directKeys = {
   session: {
     capabilities: () => ["session", "capabilities"] as const,
+    platformAccess: () => ["session", "platformAccess"] as const,
   },
   status: {
     all: ["status"] as const,
