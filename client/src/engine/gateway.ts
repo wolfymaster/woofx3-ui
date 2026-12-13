@@ -87,7 +87,6 @@ import type {
   MarketplacePageRequest,
   MarketplaceSearchQuery,
   ModeratedUser,
-  ModerationAccess,
   ModerationActionRecord,
   ModerationConfig,
   ModuleArchiveInstall,
@@ -1011,11 +1010,9 @@ export interface AdBreaksGateway {
 /**
  * Blocked terms, timeouts and bans, and chat modes. Who may do what depends
  * on the caller's role and the link's scopes; every request enforces it, and
- * `useAccess` reports it so a screen can disable and explain.
+ * a screen offers only what the session's access facts allow.
  */
 export interface ModerationGateway {
-  /** Null when the caller cannot see the instance. */
-  useAccess(options?: ReadOptions): Live<ModerationAccess | null>;
   useBlockedTermsRequest(): () => Promise<BlockedTermList>;
   useAddBlockedTermRequest(): (text: string) => Promise<BlockedTerm>;
   useRemoveBlockedTermRequest(): (termId: string) => Promise<void>;

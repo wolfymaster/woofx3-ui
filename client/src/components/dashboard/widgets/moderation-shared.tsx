@@ -1,6 +1,6 @@
+import type { AccessStatus } from "@woofx3/api/action-access";
 import type { ReactNode } from "react";
 import { TwitchConnectNotice } from "@/components/common/twitch-connect-notice";
-import type { ModerationCapabilityStatus } from "@/engine/types";
 
 const PERMISSION_NAMES = {
   addBlockedTerm: "block terms",
@@ -10,17 +10,14 @@ const PERMISSION_NAMES = {
   chatSettings: "change chat modes",
 } as const;
 
-/** Why a section's controls are disabled, or nothing when they are not. */
+/** Why a section's controls are disabled, or nothing when they are enabled or left out. */
 export function CapabilityNote({
   status,
   capability,
 }: {
-  status: ModerationCapabilityStatus;
+  status: AccessStatus | null;
   capability: keyof typeof PERMISSION_NAMES;
 }) {
-  if (status === "ready") {
-    return null;
-  }
   const action = PERMISSION_NAMES[capability];
   const testId = `moderation-note-${capability}`;
   if (status === "needs-reconnect") {
@@ -30,18 +27,21 @@ export function CapabilityNote({
       </div>
     );
   }
-  if (status === "not-allowed") {
+  if (status === "not-linked") {
+    return (
+      <div data-testid={testId}>
+        <TwitchConnectNotice to="use this" />
+      </div>
+    );
+  }
+  if (status === "unavailable") {
     return (
       <p className="text-xs text-muted-foreground" data-testid={testId}>
-        Only owners and admins can {action}.
+        Twitch is not connected to the engine right now.
       </p>
     );
   }
-  return (
-    <div data-testid={testId}>
-      <TwitchConnectNotice to="use this" />
-    </div>
-  );
+  return null;
 }
 
 export function SectionHeading({ children }: { children: ReactNode }) {

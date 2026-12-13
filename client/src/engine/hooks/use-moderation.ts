@@ -1,10 +1,4 @@
 import { useEngineGateway } from "@/engine/context";
-import type { ReadOptions } from "@/engine/types";
-
-/** What the caller may moderate now, per capability; null when they cannot see the instance. */
-export function useModerationAccess(options?: ReadOptions) {
-  return useEngineGateway().moderation.useAccess(options);
-}
 
 export function useBlockedTermsRequest() {
   return useEngineGateway().moderation.useBlockedTermsRequest();
