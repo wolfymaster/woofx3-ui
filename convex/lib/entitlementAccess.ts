@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { logger } from "../logger";
 import { billingFor, type OrgBilling } from "../org/billing";
 import {
   addOnFeatures,
@@ -10,16 +11,16 @@ import {
   resolveEntitlements,
 } from "./entitlements";
 
-/** The plan row for a tier. A tier with no row is an operator setup error, so it throws. */
-async function tierPlan(ctx: QueryCtx, key: string): Promise<Doc<"plans">> {
-  const plan = await ctx.db
+/**
+ * The plan row for a tier, or null when the tier has none. Reads must not
+ * fail on a missing row (one org on an unseeded tier would break every list
+ * that reads all orgs), so the caller degrades to the code defaults.
+ */
+async function tierPlan(ctx: QueryCtx, key: string): Promise<Doc<"plans"> | null> {
+  return ctx.db
     .query("plans")
     .withIndex("by_key", (q) => q.eq("key", key))
     .unique();
-  if (plan === null) {
-    throw new Error(`No plan row for tier "${key}"; seed it with plans:upsert (docs/patterns/entitlements.md)`);
-  }
-  return plan;
 }
 
 /**
@@ -27,6 +28,7 @@ async function tierPlan(ctx: QueryCtx, key: string): Promise<Doc<"plans">> {
  * management plane, its tier's plan applies in a usable standing and none
  * applies while suspended, with the overrides the projection carries. An org
  * without one has no plan: the code defaults for limits, and no paid features.
+ * A tier with no plan row is treated the same way, and logged.
  */
 export async function entitlementsFor(ctx: QueryCtx, billing: OrgBilling | null): Promise<Entitlements> {
   if (billing === null) {
@@ -34,6 +36,11 @@ export async function entitlementsFor(ctx: QueryCtx, billing: OrgBilling | null)
   }
   const { summary } = billing;
   const plan = summary.plan !== null && isUsable(summary) ? await tierPlan(ctx, summary.plan) : null;
+  if (plan === null && summary.plan !== null && isUsable(summary)) {
+    logger.warn("entitlementsFor: no plan row for tier, using code defaults; seed it with plans:upsert", {
+      tier: summary.plan,
+    });
+  }
   return resolveEntitlements(plan, billing.overrides, ENTITLEMENT_CATALOG, {
     subscription: summary,
     grantedFeatures: addOnFeatures(summary, billing.addOns),
