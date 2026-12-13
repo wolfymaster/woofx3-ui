@@ -1664,6 +1664,8 @@ describe("supporter lookups", () => {
       displayName: "SomeOne",
       profileImageUrl: null,
       broadcasterType: "affiliate",
+      createdAt: null,
+      description: null,
     };
     expect(await lookUp({ login: "@SomeOne" })).toEqual(someone);
     expect(await lookUp({ twitchUserId: "v-1" })).toEqual(someone);

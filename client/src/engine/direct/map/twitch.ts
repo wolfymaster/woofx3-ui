@@ -47,6 +47,8 @@ export function toTwitchChannel(user: TwitchUser): TwitchChannel {
     displayName: user.displayName,
     profileImageUrl: user.profileImageUrl ?? null,
     broadcasterType: user.broadcasterType ?? null,
+    createdAt: user.createdAt ?? null,
+    description: user.description ?? null,
   };
 }
 
