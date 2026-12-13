@@ -4,7 +4,6 @@ import {
   lengthCounter,
   MAX_MARKER_DESCRIPTION_LENGTH,
   MAX_PRESET_NAME_LENGTH,
-  STREAM_INFO_SCOPE,
   titleCounter,
 } from "@shared/stream-info";
 import { Bookmark, Check, Flag, Loader2, Radio, RotateCcw, Save, Trash2 } from "lucide-react";
@@ -12,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TwitchConnectNotice } from "@/components/common/twitch-connect-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useActionAccess } from "@/engine/hooks/use-action-access";
 import {
   useCreateStreamMarkerRequest,
   useRemoveStreamInfoPresetRequest,
@@ -20,7 +20,6 @@ import {
   useStreamInfoRequest,
   useUpdateStreamInfoRequest,
 } from "@/engine/hooks/use-stream-info";
-import { useTwitchLink } from "@/engine/hooks/use-twitch-link";
 import type { StreamInfo, StreamInfoChanges, StreamInfoPresetId } from "@/engine/types";
 import { useAttendedInterval } from "@/hooks/use-attended-interval";
 import { useToast } from "@/hooks/use-toast";
@@ -57,10 +56,9 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 export function StreamInfoWidget() {
-  const twitchLink = useTwitchLink();
-  const canManage = !!twitchLink?.scopes.includes(STREAM_INFO_SCOPE);
+  const access = useActionAccess("twitch", "stream.info.manage");
 
-  if (twitchLink === null) {
+  if (access === "not-linked") {
     return (
       <div className="flex h-full flex-col items-center justify-center p-4 text-center">
         <Radio className="mb-3 h-8 w-8 text-muted-foreground/50" />
@@ -68,7 +66,7 @@ export function StreamInfoWidget() {
       </div>
     );
   }
-  if (twitchLink !== undefined && !canManage) {
+  if (access === "needs-reconnect") {
     return (
       <div className="flex h-full flex-col items-center justify-center p-4 text-center">
         <Radio className="mb-3 h-8 w-8 text-muted-foreground/50" />
@@ -76,10 +74,18 @@ export function StreamInfoWidget() {
       </div>
     );
   }
-  if (twitchLink === undefined) {
+  if (access === undefined) {
     return (
       <div className="flex h-full items-center justify-center">
         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (access !== "ready") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center p-4 text-center">
+        <Radio className="mb-3 h-8 w-8 text-muted-foreground/50" />
+        <p className="text-sm text-muted-foreground">Stream info is not available right now.</p>
       </div>
     );
   }

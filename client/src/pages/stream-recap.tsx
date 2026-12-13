@@ -10,9 +10,9 @@ import { RecapTimeline } from "@/components/stream-recap/recap-timeline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEngineScope } from "@/engine/context";
+import { useActionAccess } from "@/engine/hooks/use-action-access";
 import { useRecap } from "@/engine/hooks/use-stream-recap";
 import { useSendAnnouncementRequest } from "@/engine/hooks/use-twitch-chat";
-import { useTwitchLink } from "@/engine/hooks/use-twitch-link";
 import type { StreamRecap, StreamRecapSession, StreamRecapTotals } from "@/engine/types";
 import { useOpenSessionRefresh } from "@/hooks/use-open-session-refresh";
 import { useRecapClips } from "@/hooks/use-recap-clips";
@@ -34,8 +34,6 @@ import {
 import { formatLiveDuration, formatViewerFigure, liveDurationMs, summarySegments } from "@/lib/session-summary";
 import { buildThankYouMessage, buildViewerSeries, segmentTimeline, type TimelineSegment } from "@/lib/stream-recap";
 import { STREAM_RECAPS_PATH, sessionIdFromParam } from "@/lib/stream-recap-route";
-
-const ANNOUNCEMENT_SCOPE = "moderator:manage:announcements";
 
 const DATE_FORMAT: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric", year: "numeric" };
 const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
@@ -345,7 +343,7 @@ function SupportersCard({
 }
 
 function RecapBody({ row, sessionId }: { row: StreamRecap; sessionId: string }) {
-  const twitchLink = useTwitchLink();
+  const announceAccess = useActionAccess("twitch", "chat.announce");
   // Keyed on any open session, not only a live one: the snapshot taken after
   // the stream goes offline carries its last minutes, which the chart and
   // leaderboards should then pick up too.
@@ -380,7 +378,7 @@ function RecapBody({ row, sessionId }: { row: StreamRecap; sessionId: string }) 
     markers: markerLayerStatus(markers),
   });
   const timeline = useMemo(() => segmentTimeline(segments), [segments]);
-  const canAnnounce = !!twitchLink?.scopes.includes(ANNOUNCEMENT_SCOPE);
+  const canAnnounce = announceAccess === "ready";
 
   const title = body ? new Date(body.session.startedAt).toLocaleDateString(undefined, DATE_FORMAT) : "Stream recap";
   const description =
