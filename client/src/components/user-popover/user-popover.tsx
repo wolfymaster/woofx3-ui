@@ -59,13 +59,7 @@ function ViewerPanel({ subject }: { subject: EventSubject }) {
   );
 }
 
-function ProfileBody({
-  profile,
-  platform,
-}: {
-  profile: Pick<UseQueryResult<TwitchChannel | null>, "isPending" | "isError" | "error" | "data">;
-  platform: string;
-}) {
+function ProfileBody({ profile, platform }: { profile: UseQueryResult<TwitchChannel | null>; platform: string }) {
   if (profile.isPending) {
     return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
   }
