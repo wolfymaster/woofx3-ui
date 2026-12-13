@@ -1,5 +1,11 @@
 # woofx3 desktop changelog
 
+## [0.41.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.40.0...woofx3-v0.41.0) (2026-12-13)
+
+### Features
+
+* **desktop:** show the app's own version in the status bar ([4082209](https://github.com/wolfymaster/woofx3-ui/commit/4082209ca5481921f9abc999bb917d27e4594e50))
+
 ## [0.40.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.39.0...woofx3-v0.40.0) (2026-12-13)
 
 ### Features
