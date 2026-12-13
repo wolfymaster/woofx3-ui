@@ -153,7 +153,9 @@ export const searchAccounts = internalQuery({
             .paginate({ numItems: PAGE_SIZE, cursor });
     return {
       page: await Promise.all(
-        result.page.filter((account) => account.removingAt === undefined).map((account) => toAccountSummary(ctx, account))
+        result.page
+          .filter((account) => account.removingAt === undefined)
+          .map((account) => toAccountSummary(ctx, account))
       ),
       cursor: result.isDone ? null : result.continueCursor,
     };

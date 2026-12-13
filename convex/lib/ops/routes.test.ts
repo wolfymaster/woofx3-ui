@@ -89,6 +89,15 @@ describe("matchOpsRoute", () => {
     expect(matchOpsRoute("POST", "/api/ops/accounts/k1/billing-projection-reset/x")).toBeNull();
   });
 
+  it("names the organization removal, as a POST only", () => {
+    expect(matchOpsRoute("POST", "/api/ops/accounts/k1/remove")).toEqual({
+      method: "POST",
+      name: "accounts.remove",
+      accountId: "k1",
+    });
+    expect(matchOpsRoute("GET", "/api/ops/accounts/k1/remove")).toBeNull();
+  });
+
   it("names each notification write", () => {
     expect(matchOpsRoute("POST", "/api/ops/notifications")).toEqual({ method: "POST", name: "notifications.create" });
     expect(matchOpsRoute("POST", "/api/ops/notifications/n1/delete")).toEqual({

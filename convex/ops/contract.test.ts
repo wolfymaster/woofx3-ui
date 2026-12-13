@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { newBackend } from "../lib/convexTest.testing";
+import { callerSecretEnv } from "../lib/ops/callers";
 import { buildOpsOpenApi, OPS_ROUTES, type OpsRouteSpec } from "../lib/ops/contract";
 
 /**
@@ -40,6 +41,7 @@ function answerProblems(name: string, answer: unknown): string[] {
 
 const SECRET = "l".repeat(43);
 const SECRET_ENV = "OPS_API_SECRET";
+const BACKOFFICE_SECRET = "contract-test-backoffice-".padEnd(43, "x");
 
 /** Routes with no case here: the maintenance API answers them, and tests of the action stub it. */
 const NOT_EXERCISED: readonly string[] = ["engines.act"];
@@ -163,12 +165,12 @@ describe("the ops API answers what its contract says", () => {
     const { userId, accountId, instanceId } = await seed(t);
     const exercised = new Set<string>();
 
-    async function call(name: string, path: string, body?: unknown, expectedStatus = 200) {
+    async function call(name: string, path: string, body?: unknown, expectedStatus = 200, secret = SECRET) {
       const route = spec(name);
       const response = await t.fetch(path, {
         method: route.method,
         headers: {
-          Authorization: `Bearer ${SECRET}`,
+          Authorization: `Bearer ${secret}`,
           "X-Woofx3-Actor": "ops@example.com",
           "X-Woofx3-Reason": "test",
           "Content-Type": "application/json",
@@ -260,6 +262,10 @@ describe("the ops API answers what its contract says", () => {
     };
     await call("accounts.billingProjection", `/api/ops/accounts/${accountId}/billing-projection`, projection);
     await call("accounts.billingProjectionReset", `/api/ops/accounts/${accountId}/billing-projection-reset`, {});
+    // Only the backoffice may remove an organization, not even the legacy secret.
+    process.env[callerSecretEnv("backoffice")] = BACKOFFICE_SECRET;
+    await call("accounts.remove", `/api/ops/accounts/${accountId}/remove`, {}, 200, BACKOFFICE_SECRET);
+    delete process.env[callerSecretEnv("backoffice")];
 
     const missed = (OPS_ROUTES as readonly OpsRouteSpec[])
       .map((route) => route.name)
