@@ -59,7 +59,7 @@ const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
 /**
  * The internet-facing maintenance billing process holds only what billing
  * itself calls: identity reads, an org's referral, the projection push and notices, and the
- * Twitch scopes the tier-change handoff reads. A leak of its secret cannot act on engines or
+ * engine reads the tier-change handoff makes (the engine row for its live flag, Twitch scopes, awake hours). A leak of its secret cannot act on engines or
  * reset a projection.
  */
 const BILLING_SCOPES: readonly OpsRouteName[] = [
@@ -68,6 +68,7 @@ const BILLING_SCOPES: readonly OpsRouteName[] = [
   "accounts.referral",
   "accounts.billingProjection",
   "notifications.create",
+  "engines.byMaintenanceId",
   "engines.twitchLinks",
   "engines.awakeHours",
 ];

@@ -18,7 +18,7 @@ A narrow HTTP API under `/api/ops/`, served by `convex/ops/http.ts`, that the ba
 
       | Caller | Env | Routes |
       | --- | --- | --- |
-      | `billing` | `OPS_API_SECRET_BILLING` | `users.get`, `accounts.get`, `accounts.referral`, `accounts.billingProjection`, `notifications.create` |
+      | `billing` | `OPS_API_SECRET_BILLING` | `users.get`, `accounts.get`, `accounts.referral`, `accounts.billingProjection`, `notifications.create`, `engines.byMaintenanceId`, `engines.twitchLinks`, `engines.awakeHours` |
       | `backoffice` | `OPS_API_SECRET_BACKOFFICE` | every read, `engines.act`, `instances.setStorageLimits`, `instances.setAwakeHours`, `notifications.*`, `featureFlags.*`, `referralCodes.*`, `accounts.billingProjectionReset` |
       | `legacy` | `OPS_API_SECRET` | every route; logged as deprecated on each request |
 
