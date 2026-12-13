@@ -105,7 +105,7 @@ export const getUser = internalQuery({
     const accounts = [];
     for (const membership of accountMemberships) {
       const account = await ctx.db.get(membership.accountId);
-      if (account) {
+      if (account && account.removingAt === undefined) {
         accounts.push({ accountId: account._id, name: account.name, role: membership.role });
       }
     }
@@ -152,7 +152,11 @@ export const searchAccounts = internalQuery({
             .withSearchIndex("search_name", (index) => index.search("name", term))
             .paginate({ numItems: PAGE_SIZE, cursor });
     return {
-      page: await Promise.all(result.page.map((account) => toAccountSummary(ctx, account))),
+      page: await Promise.all(
+        result.page
+          .filter((account) => account.removingAt === undefined)
+          .map((account) => toAccountSummary(ctx, account))
+      ),
       cursor: result.isDone ? null : result.continueCursor,
     };
   },
@@ -163,7 +167,7 @@ export const getAccount = internalQuery({
   handler: async (ctx, args): Promise<AccountDetailDto | null> => {
     const accountId = ctx.db.normalizeId("accounts", args.accountId);
     const account = accountId ? await ctx.db.get(accountId) : null;
-    if (!accountId || !account) {
+    if (!accountId || !account || account.removingAt !== undefined) {
       return null;
     }
     const memberRows = await ctx.db

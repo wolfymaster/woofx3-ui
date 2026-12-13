@@ -338,6 +338,17 @@ export const opsHandler = httpAction(async (ctx, request) => {
       });
       return outcome.ok ? ok(outcome.result) : error(outcome.status, outcome.code, outcome.message);
     }
+    case "accounts.remove": {
+      // authenticateOps required a reason for this write.
+      return ok(
+        await ctx.runMutation(internal.accountRemoval.begin, {
+          accountId: route.accountId,
+          caller: auth.caller.name,
+          actor: auth.actor,
+          reason: auth.reason ?? "",
+        })
+      );
+    }
     case "audit.list": {
       const actor = url.searchParams.get("actor") ?? undefined;
       const target = url.searchParams.get("target") ?? undefined;

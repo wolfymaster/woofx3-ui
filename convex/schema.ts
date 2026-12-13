@@ -140,6 +140,10 @@ export default defineSchema({
     name: v.string(),
     ownerId: v.id("users"),
     createdAt: v.number(),
+    // Set when an operator removes the organization: from then on it has no
+    // members, appears in no listing and grants nothing, while
+    // accountRemoval.sweep deletes what belongs to it and then the row itself.
+    removingAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerId"])
     .searchIndex("search_name", { searchField: "name" }),
@@ -1521,7 +1525,9 @@ export default defineSchema({
     userId: v.optional(v.id("users")),
     data: v.any(),
     createdAt: v.number(),
-  }).index("by_state", ["state"]),
+  })
+    .index("by_state", ["state"])
+    .index("by_instance", ["instanceId"]),
 
   // notifications: in-app messages to users, written once and delivered to
   // each recipient as a userNotifications row. Content lives only here, so a

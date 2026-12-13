@@ -1083,6 +1083,14 @@ export const OPS_ROUTES = [
     response: z.object({ previousVersion: z.number().int(), version: z.literal(0) }),
     errors: { 404: ["not_found", "no_projection"] },
   },
+  {
+    name: "accounts.remove",
+    method: "POST",
+    path: "/api/ops/accounts/{accountId}/remove",
+    summary:
+      "Removes the organization and everything that belongs to it, for good. It stops granting access at once and is deleted in the background, so a repeat while that runs, or one for an organization already gone (`removed: false`), succeeds. Users' own accounts are kept.",
+    response: z.object({ removed: z.boolean() }),
+  },
 ] as const satisfies readonly OpsRouteSpec[];
 
 /**

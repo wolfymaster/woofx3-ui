@@ -22,11 +22,15 @@ mock.module("convex/react", () => ({
   useMutation: (mutation: Parameters<typeof getFunctionName>[0]) => (args: unknown) => {
     const name = getFunctionName(mutation);
     calls.push({ name, args });
-    return Promise.resolve(name === "moduleRepository:generateUploadUrl" ? UPLOAD_URL : { delivered: true });
+    if (name === "moduleRepository:generateUploadUrl") {
+      return Promise.resolve(UPLOAD_URL);
+    }
+    return Promise.resolve(delivery);
   },
 }));
 
 const UPLOAD_URL = "https://storage.test/upload";
+let delivery: { delivered: true } | { delivered: false; refusal: string } = { delivered: true };
 
 const { convexModulesGateway } = await import("./modules");
 
@@ -35,6 +39,7 @@ const instanceId = TEST_INSTANCE_ID;
 beforeEach(() => {
   calls.length = 0;
   result = null;
+  delivery = { delivered: true };
 });
 
 describe("modules.useLicensedInstallRequest", () => {
@@ -195,5 +200,29 @@ describe("modules.useArchiveInstallRequest", () => {
       globalThis.fetch = realFetch;
     }
     expect(calls.map((call) => call.name)).toEqual(["moduleRepository:generateUploadUrl"]);
+  });
+
+  test("an archive over the size cap is refused before it is uploaded", async () => {
+    answerUploadsWith(Response.json({ storageId: "storage-1" }));
+    try {
+      const installArchive = renderInScope(() => convexModulesGateway.useArchiveInstallRequest());
+      const huge = { byteLength: 100 * 1024 * 1024 * 1024 } as Uint8Array;
+      await expect(installArchive({ ...install, archive: huge })).rejects.toThrow("limited to 50 MB");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect(calls).toEqual([]);
+    expect(uploads).toEqual([]);
+  });
+
+  test("an archive the server refuses surfaces its message", async () => {
+    answerUploadsWith(Response.json({ storageId: "storage-1" }));
+    delivery = { delivered: false, refusal: "too big" };
+    try {
+      const installArchive = renderInScope(() => convexModulesGateway.useArchiveInstallRequest());
+      await expect(installArchive(install)).rejects.toThrow("too big");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
