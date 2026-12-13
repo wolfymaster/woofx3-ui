@@ -1,3 +1,5 @@
+import type { AccessFacts } from "@woofx3/api/action-access";
+import { ENGINE_CAPABILITIES } from "@woofx3/api/capabilities";
 import { useEffect } from "react";
 import type { SessionGateway } from "@/engine/gateway";
 import type { OrganizationAccess } from "@/engine/types";
@@ -14,6 +16,38 @@ function capabilitiesRead(runtime: DirectRuntime): EngineRead<readonly string[]>
     queryKey: k.session.capabilities(),
     queryFn: async () =>
       (await runtime.call("getEngineCapabilities", (api) => api.getEngineCapabilities())).capabilities,
+  };
+}
+
+/**
+ * No event reports a platform going up or down, so the facts are also read
+ * on this cadence while a control is mounted; reconnects and link changes
+ * refresh them sooner.
+ */
+const ACCESS_FACTS_REFETCH_MS = 60_000;
+
+/**
+ * Null when the engine predates the read or cannot answer it right now (the
+ * gateway has no platforms, say): controls then stay hidden rather than the
+ * page failing, and the next refresh asks again. Whoever runs a direct
+ * engine owns it, so the role is not asked of anyone.
+ */
+function accessFactsRead(runtime: DirectRuntime): EngineRead<AccessFacts | null> {
+  return {
+    queryKey: k.session.platformAccess(),
+    queryFn: async () => {
+      const capabilities = await runtime.queryClient.fetchQuery(capabilitiesRead(runtime));
+      if (!capabilities.includes(ENGINE_CAPABILITIES.platformsAccess)) {
+        return null;
+      }
+      try {
+        const access = await runtime.call("getPlatformAccess", (api) => api.getPlatformAccess());
+        return { ...access, role: "owner" };
+      } catch (error) {
+        runtime.logger.warn("session: the engine could not report platform access", { error });
+        return null;
+      }
+    },
   };
 }
 
@@ -43,5 +77,7 @@ export function directSessionGateway(runtime: DirectRuntime): SessionGateway {
     useConnected: () => useConnected(runtime),
     useCapabilities: () => useEngineQuery(runtime, capabilitiesRead(runtime)),
     useOrganizationAccess: () => OWN_ENGINE_ACCESS,
+    useAccessFacts: () =>
+      useEngineQuery(runtime, accessFactsRead(runtime), { refetchIntervalMs: ACCESS_FACTS_REFETCH_MS }),
   };
 }

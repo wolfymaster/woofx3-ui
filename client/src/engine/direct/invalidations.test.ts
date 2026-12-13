@@ -55,9 +55,9 @@ describe("INVALIDATIONS", () => {
       [k.databases.database("woofx3:database:games")],
     ],
     [
-      "a change to the Twitch link refreshes the link the Twitch namespaces read",
+      "a change to the Twitch link refreshes the link and the access facts built on it",
       makeCallbackEnvelope({ type: EngineEventType.TWITCH_LINK_CHANGED, revision: 2, linked: false }),
-      [k.twitch.link()],
+      [k.twitch.link(), k.session.platformAccess()],
     ],
     [
       "a stream going offline refreshes the live state and the recaps",

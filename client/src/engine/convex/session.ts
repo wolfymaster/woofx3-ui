@@ -1,5 +1,6 @@
 import { api } from "@convex/_generated/api";
 import { useStore } from "@nanostores/react";
+import type { AccessFacts } from "@woofx3/api/action-access";
 import { useQuery } from "convex/react";
 import { useCallback, useEffect } from "react";
 import type { SessionGateway } from "@/engine/gateway";
@@ -86,10 +87,19 @@ function useOrganizationAccess(): Live<OrganizationAccess | null> {
   return useQuery(api.organizations.capabilitiesForInstance, instanceId ? { instanceId } : "skip");
 }
 
+/**
+ * The hosted gateway does not report access facts yet, so every gated control
+ * stays hidden on a hosted engine.
+ */
+function useAccessFacts(): Live<AccessFacts | null> {
+  return null;
+}
+
 export const convexSessionGateway: SessionGateway = {
   useLiveConnection,
   useReconnectRequest: useProbeRequest,
   useConnected,
   useCapabilities,
   useOrganizationAccess,
+  useAccessFacts,
 };
