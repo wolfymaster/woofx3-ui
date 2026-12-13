@@ -2668,6 +2668,107 @@
         "summary": "Who referred the org's owner, or 404 when the owner arrived without a valid referral link. Audited."
       }
     },
+    "/api/ops/accounts/{accountId}/remove": {
+      "post": {
+        "operationId": "accounts.remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Woofx3-Actor",
+            "required": true,
+            "schema": {
+              "description": "The operator the caller acts for.",
+              "maxLength": 320,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Woofx3-Reason",
+            "required": true,
+            "schema": {
+              "description": "Why, as percent-encoded UTF-8 (encodeURIComponent), at most 500 characters.",
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "removed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "removed"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The result, under `data`."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: actor_required, invalid_reason, reason_too_long, reason_required."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: unauthorized."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error codes: forbidden_route."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Removes the organization and everything that belongs to it, for good. It stops granting access at once and is deleted in the background, so a repeat while that runs, or one for an organization already gone (`removed: false`), succeeds. Users' own accounts are kept."
+      }
+    },
     "/api/ops/audit": {
       "get": {
         "operationId": "audit.list",
