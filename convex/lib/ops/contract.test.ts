@@ -112,6 +112,25 @@ describe("caller scopes", () => {
     }
   });
 
+  test("give billing the engine read its handoff makes, and no route that acts or writes engines", () => {
+    const billing = OPS_CALLERS.find((caller) => caller.name === "billing");
+    expect(billing).toBeDefined();
+    expect(billing?.scopes.has("engines.byMaintenanceId")).toBe(true);
+    for (const forbidden of [
+      "engines.act",
+      "engines.list",
+      "instances.setStorageLimits",
+      "instances.setAwakeHours",
+      "accounts.billingProjectionReset",
+      "featureFlags.update",
+    ] as const) {
+      expect({ route: forbidden, allowed: billing?.scopes.has(forbidden) }).toEqual({
+        route: forbidden,
+        allowed: false,
+      });
+    }
+  });
+
   test("cover every route, unless it is deliberately in none", () => {
     const scoped = new Set(OPS_CALLERS.flatMap((caller) => [...caller.scopes]));
     const unscoped = [...names].filter((name) => !scoped.has(name));
