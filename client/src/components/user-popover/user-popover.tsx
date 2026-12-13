@@ -1,5 +1,4 @@
 import { useStore } from "@nanostores/react";
-import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Gavel, Loader2, Megaphone, Timer } from "lucide-react";
 import { useState } from "react";
 import { CapabilityAction } from "@/components/capability-action";
@@ -7,10 +6,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useBanUserRequest, useTimeoutUserRequest } from "@/engine/hooks/use-moderation";
-import { useTwitchViewerRequest } from "@/engine/hooks/use-supporters";
 import { useSendShoutoutRequest } from "@/engine/hooks/use-twitch-chat";
 import type { TwitchChannel } from "@/engine/types";
 import { useToast } from "@/hooks/use-toast";
+import { useViewerProfile, type ViewerProfile } from "@/hooks/use-viewer-profile";
 import { describeAccountAge } from "@/lib/account-age";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { EventSubject } from "@/lib/event-subject";
@@ -37,13 +36,9 @@ export function UserPopover() {
 }
 
 function ViewerPanel({ subject }: { subject: EventSubject }) {
-  const lookUp = useTwitchViewerRequest();
-  const profile = useQuery({
-    queryKey: ["user-popover", "profile", subject.platform, subject.viewer.id],
-    queryFn: () => lookUp({ twitchUserId: subject.viewer.id }),
-    staleTime: PROFILE_STALE_MS,
-  });
-  const name = profile.data?.displayName ?? subject.viewer.login ?? "Viewer";
+  const profile = useViewerProfile(subject);
+  const found = profile.status === "found" ? profile.channel : null;
+  const name = found?.displayName ?? subject.viewer.login ?? "Viewer";
 
   return (
     <>
@@ -53,27 +48,24 @@ function ViewerPanel({ subject }: { subject: EventSubject }) {
       </SheetHeader>
       <div className="mt-4 space-y-4">
         <ProfileBody profile={profile} platform={subject.platform} />
-        <ViewerActions subject={subject} login={profile.data?.login ?? subject.viewer.login} />
+        <ViewerActions subject={subject} login={found?.login ?? subject.viewer.login} />
       </div>
     </>
   );
 }
 
-function ProfileBody({ profile, platform }: { profile: UseQueryResult<TwitchChannel | null>; platform: string }) {
-  if (profile.isPending) {
-    return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+function ProfileBody({ profile, platform }: { profile: ViewerProfile; platform: string }) {
+  switch (profile.status) {
+    case "loading":
+      return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+    case "failed":
+      return <p className="text-sm text-destructive">{actionErrorMessage(profile.error)}</p>;
+    case "missing":
+      return <p className="text-sm text-muted-foreground">This account was not found on {platform}.</p>;
+    case "found":
+      return <Profile channel={profile.channel} />;
   }
-  if (profile.isError) {
-    return <p className="text-sm text-destructive">{actionErrorMessage(profile.error)}</p>;
-  }
-  if (profile.data === null) {
-    return <p className="text-sm text-muted-foreground">This account was not found on {platform}.</p>;
-  }
-  return <Profile channel={profile.data} />;
 }
-
-/** A viewer's profile changes rarely; reopening within this window reads the cache. */
-const PROFILE_STALE_MS = 60_000;
 
 function Profile({ channel }: { channel: TwitchChannel }) {
   const age = channel.createdAt === null ? null : describeAccountAge(channel.createdAt, Date.now());
