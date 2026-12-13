@@ -7,6 +7,7 @@ import { engineBuildStalled } from "./lib/firstRun";
 import type { LifecycleReason } from "./lib/organization";
 import { getInstanceMembership } from "./lib/teamAccess";
 import { billingFor, suspensionOf } from "./org/billing";
+import { ownedAccountOf } from "./org/membership";
 import { orgCan, orgRoleOf } from "./org/policy";
 
 // Bounds the read of a user's engine memberships; a user is on a handful.
@@ -159,10 +160,7 @@ export const entry = query({
       settings?.defaultInstanceId
     );
     if (engine === null) {
-      const owned = await ctx.db
-        .query("accounts")
-        .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-        .first();
+      const owned = await ownedAccountOf(ctx, userId);
       return { kind: "createEngine", accountId: owned?._id ?? null };
     }
     return (

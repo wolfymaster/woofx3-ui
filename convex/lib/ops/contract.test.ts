@@ -122,6 +122,7 @@ describe("caller scopes", () => {
       "instances.setStorageLimits",
       "instances.setAwakeHours",
       "accounts.billingProjectionReset",
+      "accounts.remove",
       "featureFlags.update",
     ] as const) {
       expect({ route: forbidden, allowed: billing?.scopes.has(forbidden) }).toEqual({

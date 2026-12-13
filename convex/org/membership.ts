@@ -39,13 +39,17 @@ export async function orgMembersPage(
     .paginate(paginationOpts);
 }
 
-/** The org the user owns, or null when they have none. */
+/** The org the user owns, or null when they have none. An org being removed no longer counts. */
 export async function ownedAccountOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"accounts"> | null> {
-  return ctx.db
+  const owned = await ctx.db
     .query("accounts")
     .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-    .first();
+    .take(OWNED_ACCOUNTS_READ);
+  return owned.find((account) => account.removingAt === undefined) ?? null;
 }
+
+/** A user owns one org; the extra rows allow for ones being removed. */
+const OWNED_ACCOUNTS_READ = 10;
 
 /** The user's org memberships. An owner has one for each org they own. */
 export async function membershipsOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"accountMembers">[]> {

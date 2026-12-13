@@ -100,6 +100,14 @@ describe("ops caller scopes", () => {
     expect([401, 403]).not.toContain(response.status);
   });
 
+  test("only the backoffice may remove an organization", async () => {
+    const path = "/api/ops/accounts/a1/remove";
+    expect(await forbiddenCode(await call(newBackend(), "POST", path, SECRETS.billing))).toBe("forbidden_route");
+    expect(await forbiddenCode(await call(newBackend(), "POST", path, SECRETS.billingNext))).toBe("forbidden_route");
+    expect(await forbiddenCode(await call(newBackend(), "POST", path, SECRETS.legacy))).toBe("forbidden_route");
+    expect([401, 403]).not.toContain((await call(newBackend(), "POST", path, SECRETS.backoffice)).status);
+  });
+
   test("backoffice may not read a referral", async () => {
     const response = await call(newBackend(), "GET", "/api/ops/accounts/a1/referral", SECRETS.backoffice);
     expect(await forbiddenCode(response)).toBe("forbidden_route");
