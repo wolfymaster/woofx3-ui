@@ -17,7 +17,13 @@ const CATALOG = Catalog.static();
  * no gateway for. `origin` is the platform the event arrived from when the
  * log or push said.
  */
-export function eventSubject(event: { type: string; data: unknown }, origin: string | null): EventSubject | null {
+export function eventSubject(
+  event: { type: string | null; data: unknown },
+  origin: string | null
+): EventSubject | null {
+  if (event.type === null) {
+    return null;
+  }
   // An origin that is a module, not a platform, says nothing about where the viewer is.
   const platform = isPlatformId(origin) ? origin : "";
   const facts = classify(CATALOG, { type: event.type, platform, data: event.data });
