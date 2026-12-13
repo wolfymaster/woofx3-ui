@@ -1,5 +1,5 @@
 import { useStore } from "@nanostores/react";
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Gavel, Loader2, Megaphone, Timer } from "lucide-react";
 import { useState } from "react";
 import { CapabilityAction } from "@/components/capability-action";
@@ -52,19 +52,30 @@ function ViewerPanel({ subject }: { subject: EventSubject }) {
         <SheetDescription>{subject.platform === "twitch" ? "Twitch" : subject.platform}</SheetDescription>
       </SheetHeader>
       <div className="mt-4 space-y-4">
-        {profile.isPending ? (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        ) : profile.isError ? (
-          <p className="text-sm text-destructive">{actionErrorMessage(profile.error)}</p>
-        ) : profile.data === null ? (
-          <p className="text-sm text-muted-foreground">This account was not found on {subject.platform}.</p>
-        ) : (
-          <Profile channel={profile.data} />
-        )}
+        <ProfileBody profile={profile} platform={subject.platform} />
         <ViewerActions subject={subject} login={profile.data?.login ?? subject.viewer.login} />
       </div>
     </>
   );
+}
+
+function ProfileBody({
+  profile,
+  platform,
+}: {
+  profile: Pick<UseQueryResult<TwitchChannel | null>, "isPending" | "isError" | "error" | "data">;
+  platform: string;
+}) {
+  if (profile.isPending) {
+    return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+  }
+  if (profile.isError) {
+    return <p className="text-sm text-destructive">{actionErrorMessage(profile.error)}</p>;
+  }
+  if (profile.data === null) {
+    return <p className="text-sm text-muted-foreground">This account was not found on {platform}.</p>;
+  }
+  return <Profile channel={profile.data} />;
 }
 
 /** A viewer's profile changes rarely; reopening within this window reads the cache. */
