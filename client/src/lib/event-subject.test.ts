@@ -35,6 +35,10 @@ describe("eventSubject", () => {
     expect(eventSubject({ type, data }, origin)).toEqual(want as never);
   });
 
+  test("an event with no type has no subject", () => {
+    expect(eventSubject({ type: null, data: { userId: "1" } }, "twitch")).toBeNull();
+  });
+
   test.each([
     ["an anonymous cheer", "bits.cheered", { userId: "42", userName: "kit", isAnonymous: true }],
     ["an event with no actor in the rules", "hype_train.started", { userId: "42" }],

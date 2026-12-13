@@ -1801,6 +1801,10 @@ export interface TwitchChannel {
   profileImageUrl: string | null;
   /** `partner`, `affiliate`, or empty for neither. */
   broadcasterType: string | null;
+  /** When the account was created, as an ISO-8601 timestamp; null when Twitch sent none. */
+  createdAt: string | null;
+  /** The channel's bio; null when empty. */
+  description: string | null;
 }
 
 /** Whom to look up on Twitch: by login as a person types it (`@SomeOne`), or by user id. */

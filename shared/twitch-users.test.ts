@@ -24,6 +24,8 @@ describe("twitchUserFromHelix", () => {
           display_name: "SomeOne",
           profile_image_url: "https://static-cdn.jtvnw.net/a.png",
           broadcaster_type: "affiliate",
+          created_at: "2019-04-02T10:00:00Z",
+          description: "hello",
         },
       ],
     };
@@ -33,6 +35,8 @@ describe("twitchUserFromHelix", () => {
       displayName: "SomeOne",
       profileImageUrl: "https://static-cdn.jtvnw.net/a.png",
       broadcasterType: "affiliate",
+      createdAt: "2019-04-02T10:00:00Z",
+      description: "hello",
     });
   });
 
@@ -48,6 +52,12 @@ describe("twitchUserFromHelix", () => {
     });
     expect(user?.displayName).toBe("someone");
     expect(user?.profileImageUrl).toBeUndefined();
+  });
+
+  test("leaves out an empty bio and a missing creation time", () => {
+    const user = twitchUserFromHelix({ data: [{ id: "1", login: "someone", description: "", created_at: "" }] });
+    expect(user?.description).toBeUndefined();
+    expect(user?.createdAt).toBeUndefined();
   });
 });
 
