@@ -55,7 +55,7 @@ export async function membershipsOf(ctx: QueryCtx, userId: Id<"users">): Promise
     .collect();
 }
 
-export const SEATS_FULL = "Your plan's seats are all taken. Upgrade or remove someone to invite more people";
+export const SEATS_FULL = "Your plan's seats are all taken. Upgrade your plan or remove someone to invite more people.";
 
 /** Whether the org has no seat left for one more person (see orgSeatLimit). */
 export async function orgSeatsFull(ctx: QueryCtx, accountId: Id<"accounts">): Promise<boolean> {

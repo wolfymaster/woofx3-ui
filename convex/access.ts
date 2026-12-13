@@ -26,6 +26,8 @@ export type DashboardEntry =
       kind: "suspended";
       instanceId: Id<"instances">;
       reason: LifecycleReason;
+      /** The organization was on a complimentary plan that has ended, so the lock asks for a subscription. */
+      exempt: boolean;
       canManageBilling: boolean;
       ownerName: string | null;
     };
@@ -130,6 +132,7 @@ async function suspendedEntry(
     kind: "suspended",
     instanceId: engine._id,
     reason,
+    exempt: suspension.summary.exemptUntil !== null,
     canManageBilling: orgCan(await orgRoleOf(ctx, account, userId), "manageBilling"),
     ownerName: owner?.name ?? null,
   };

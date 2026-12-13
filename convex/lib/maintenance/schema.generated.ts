@@ -3233,7 +3233,7 @@ export interface paths {
         put?: never;
         /**
          * Wake a sleeping-tier engine, or note that its stream came online
-         * @description Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.
+         * @description Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `subscription_required` (its exemption ended with no subscription) succeeds once the organization subscribes; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.
          */
         post: {
             parameters: {
@@ -3986,6 +3986,72 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/event-transport-handoffs/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand off every engine whose event transport differs from its plan tier's, now
+         * @description The handoff loop does this on its own every pass; this runs one pass on demand. An engine already being moved or parked is skipped and counted by reason. Repeating it changes nothing once every engine has a handoff.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the pass did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EventTransportReconcile"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope or owner not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7676,7 +7742,7 @@ export interface paths {
                         "application/json": {
                             error: {
                                 /** @enum {string} */
-                                code: "idempotency_key_reused" | "no_offered_release" | "engine_deleted" | "run_in_progress" | "engine_not_ready" | "version_not_offered" | "engine_upgrade_through_read_both" | "event_proxy_unavailable" | "engine_too_old_for_proxy" | "already_current" | "slug_taken" | "engine_deprovisioning";
+                                code: "idempotency_key_reused" | "no_offered_release" | "engine_deleted" | "run_in_progress" | "engine_not_ready" | "version_not_offered" | "engine_upgrade_through_read_both" | "event_proxy_unavailable" | "already_current" | "slug_taken" | "engine_deprovisioning";
                                 message: string;
                             };
                         };
@@ -8344,7 +8410,7 @@ export interface paths {
         put?: never;
         /**
          * Wake the owner's sleeping-tier engine
-         * @description Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.
+         * @description Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `subscription_required` (the exemption ended and the organization has not subscribed), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.
          */
         post: {
             parameters: {
@@ -8444,7 +8510,7 @@ export interface paths {
                         "application/json": {
                             error: {
                                 /** @enum {string} */
-                                code: "not_sleeping_tier" | "engine_not_ready" | "engine_busy" | "engine_stopped" | "hours_exhausted";
+                                code: "not_sleeping_tier" | "engine_not_ready" | "engine_busy" | "engine_stopped" | "hours_exhausted" | "subscription_required";
                                 message: string;
                             };
                         };
@@ -9470,7 +9536,7 @@ export interface components {
              * @description Why the engine entered its power state; null until it has changed once.
              * @enum {string|null}
              */
-            powerReason: "sleep_rule" | "manual_sleep" | "host_stopped" | "wake_stream_online" | "wake_dashboard" | "wake_edge_page" | "engine_healthy" | "wake_timeout" | "wake_failed" | "billing_suspended" | "run_ready" | "hours_exhausted" | null;
+            powerReason: "sleep_rule" | "manual_sleep" | "host_stopped" | "wake_stream_online" | "wake_dashboard" | "wake_edge_page" | "engine_healthy" | "wake_timeout" | "wake_failed" | "billing_suspended" | "run_ready" | "hours_exhausted" | "subscription_lapsed" | null;
             /**
              * @description Whether the engine runs: awake, going to sleep, asleep or waking. An engine off the sleeping tier is always awake.
              * @enum {string}
@@ -9695,6 +9761,16 @@ export interface components {
             target: "direct" | "proxy";
             /** Format: date-time */
             updatedAt: string;
+        };
+        EventTransportReconcile: {
+            /** @description Requests that threw; parked as failed handoffs. */
+            failed: number;
+            requested: number;
+            skipped: {
+                batch_limit: number;
+                open_handoff: number;
+                proxy_not_configured: number;
+            };
         };
         FleetEngine: components["schemas"]["Engine"] & {
             latestRun: {

@@ -81,3 +81,19 @@ describe("isHoursLimit", () => {
     expect(isHoursLimit(value)).toBe(expected);
   });
 });
+
+describe("a pack on top of the allowance", () => {
+  it("leaves allowance plus pack minus used, exactly", () => {
+    const meter = awakeHoursMeter(
+      {
+        periodEnd: "2026-12-31T00:00:00.000Z",
+        includedSeconds: 3600,
+        usedSeconds: 3657,
+        packSeconds: 180_000,
+        exhausted: false,
+      },
+      1
+    );
+    expect(meter.remainingSeconds).toBe(179_943);
+  });
+});

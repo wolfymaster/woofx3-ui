@@ -111,8 +111,9 @@ describe("hostedUploadRefusal", () => {
 
   it("refuses an upload that would pass the total, saying what is left", () => {
     const refusal = hostedUploadRefusal(limits, GiB - MiB, 2 * MiB);
-    expect(refusal).toContain("1 GB of asset storage");
-    expect(refusal).toContain("1 MB left");
+    expect(refusal).toBe(
+      "Uploading this would exceed this engine's 1 GB of media storage (1 MB left). Delete media you no longer need, or upgrade your plan for more room."
+    );
   });
 
   it("says nothing is left when usage already exceeds the limit", () => {

@@ -57,6 +57,7 @@ import { SetupInstallBanner } from "./setup-install-banner";
 import { StatusBarCenterMount, StatusBarSlotProvider } from "./status-bar-slot";
 import { ThemeMenuSub } from "./theme-menu";
 import { TwitchReconnectBanner } from "./twitch-reconnect-banner";
+import { EngineUsageBanner } from "./usage-banner";
 import { UtilityNav } from "./utility-nav";
 
 // IS_DESKTOP is a build constant, so the web build carries none of it.
@@ -289,6 +290,7 @@ export function BroadcastShell({ children }: BroadcastShellProps) {
           </Suspense>
         )}
         <AppHeader sectionNav={sectionNav} />
+        <EngineUsageBanner />
         <TwitchReconnectBanner />
         <EngineUpgradingBanner />
         <EngineStartingBanner />

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useLocation, useRoute } from "wouter";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
+import { EngineSleepGate } from "@/components/layout/asleep-engine";
 import { StartingDashboard } from "@/components/layout/starting-dashboard";
 import { SuspendedEngine } from "@/components/layout/suspended-engine";
 import { AskAdminToConnectTwitch } from "@/components/setup/twitch-step";
@@ -54,7 +55,8 @@ function ContentPlaceholder({ onDashboard }: { onDashboard: boolean }) {
  * one the server chose. A hosted engine whose organization is suspended shows
  * the suspended page instead of its content. A managed engine still being
  * built is entered too, but its pages wait behind `StartingDashboard` until it
- * registers, so nothing asks an engine that does not exist yet. Someone who only uses another
+ * registers, so nothing asks an engine that does not exist yet. A sleeping-tier engine that is
+ * not awake shows the asleep screen with a wake button instead of a dashboard that cannot load. Someone who only uses another
  * account's engine, such as a moderator who does not stream, is never sent to
  * onboarding.
  *
@@ -119,7 +121,8 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, isChecking, entry, needsTwitch, setup, location, navigate]);
 
-  let content: ReactNode = children;
+  let content: ReactNode =
+    enteredEngine && instance ? <EngineSleepGate instanceId={instance._id}>{children}</EngineSleepGate> : children;
   if (isChecking) {
     content = <ContentPlaceholder onDashboard={onDashboard} />;
   } else if (needsEngine) {

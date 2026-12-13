@@ -1,5 +1,6 @@
 import { CreditCard, Sparkles } from "lucide-react";
 import { Link } from "wouter";
+import { TRIAL_DAYS } from "@/billing/plan-details";
 import { Button } from "@/components/ui/button";
 
 const BILLING_PATH = "/account";
@@ -13,7 +14,7 @@ export function TrialNote({ endsAt }: { endsAt: number }) {
   return (
     <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="text-trial-note">
       <Sparkles className="h-4 w-4 shrink-0" />
-      30-day Starter trial, no card needed. It ends {day(endsAt)}.
+      {TRIAL_DAYS}-day Basic trial, no card needed. It ends {day(endsAt)}.
     </p>
   );
 }

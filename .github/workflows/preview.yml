@@ -108,6 +108,19 @@ jobs:
             echo "::error::engine version '${engine_version}' is not an image tag"
             exit 1
           fi
+          # The maintenance API names the shared engine after the release: the
+          # tag lowercased, runs of other characters made hyphens. It accepts
+          # only a release (v0.92.0 -> v0-92-0) or a pull request build
+          # (pr-<n>-<sha7>) of at most 30 characters, and refuses the rest
+          # late, after Convex and the image are built. `latest` is resolved
+          # by the API.
+          if [[ -n "$engine_version" && "${engine_version,,}" != "latest" ]]; then
+            engine_slug="$(printf '%s' "${engine_version,,}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
+            if [[ ${#engine_slug} -gt 30 || ! ( "$engine_slug" =~ ^v[0-9]+(-[a-z0-9]+)*$ || "$engine_slug" =~ ^pr-[0-9]+-[a-z0-9-]+$ ) ]]; then
+              echo "::error::engine version '${engine_version}' is not a release the maintenance API accepts: write a release tag such as v0.92.0 (with the leading v), a pull request build such as pr-123-abc1234, latest, or none"
+              exit 1
+            fi
+          fi
           {
             echo "engine_version=${engine_version}"
             echo "image_tag=pr-${PR_NUMBER}-${HEAD_SHA::7}"
@@ -289,17 +302,48 @@ jobs:
           STAGING_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
           STAGING_KEY: ${{ secrets.STAGING_MAINTENANCE_API_KEY }}
           STAGING_OPS_SECRET: ${{ secrets.STAGING_OPS_API_SECRET }}
+          STAGING_WEBHOOK_SECRET: ${{ secrets.STAGING_MAINTENANCE_WEBHOOK_SECRET }}
         run: |
           set -euo pipefail
           if [[ -z "$STAGING_URL" || -z "$STAGING_KEY" || -z "$STAGING_OPS_SECRET" ]]; then
             echo "::warning::STAGING_MAINTENANCE_API_URL, STAGING_MAINTENANCE_API_KEY or STAGING_OPS_API_SECRET is unset, so billing is unavailable in this preview"
             exit 0
           fi
+          # Without the callback secret the staging API's step and ready callbacks are all rejected with 401 and an
+          # engine created from this preview never leaves "Setting up", so stop here rather than deploy a dead preview.
+          if [[ -z "$STAGING_WEBHOOK_SECRET" ]]; then
+            echo "::error::STAGING_MAINTENANCE_WEBHOOK_SECRET is unset: set the callback secret of the API client behind STAGING_MAINTENANCE_API_KEY in the preview environment"
+            exit 1
+          fi
           echo "::add-mask::$STAGING_KEY"
           echo "::add-mask::$STAGING_OPS_SECRET"
+          echo "::add-mask::$STAGING_WEBHOOK_SECRET"
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_API_URL "$STAGING_URL"
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_API_KEY "$STAGING_KEY"
           bunx convex env set --preview-name "$CONVEX_NAME" OPS_API_SECRET "$STAGING_OPS_SECRET"
+          bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_WEBHOOK_SECRET "$STAGING_WEBHOOK_SECRET"
+
+      # Checkout returns and Stripe webhook events reach the preview only through the staging API's one return
+      # origin and one ops API URL, so each push moves them to this preview (docs/ops/previews.md, "Billing in a
+      # preview"). Pushes of different pull requests race here: the last one owns staging billing.
+      - name: Point the staging maintenance API at this preview
+        env:
+          STAGING_RAILWAY_TOKEN: ${{ secrets.STAGING_RAILWAY_TOKEN }}
+          STAGING_RAILWAY_PROJECT_ID: ${{ vars.STAGING_RAILWAY_PROJECT_ID }}
+          STAGING_RAILWAY_ENVIRONMENT_ID: ${{ vars.STAGING_RAILWAY_ENVIRONMENT_ID }}
+          STAGING_RAILWAY_SERVICE_ID: ${{ vars.STAGING_RAILWAY_SERVICE_ID }}
+          STAGING_MAINTENANCE_API_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
+          UI_URL: ${{ steps.preview.outputs.ui_url }}
+          CONVEX_SITE_URL: ${{ steps.convex.outputs.convex_site_url }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_RAILWAY_TOKEN STAGING_RAILWAY_PROJECT_ID STAGING_RAILWAY_ENVIRONMENT_ID STAGING_RAILWAY_SERVICE_ID STAGING_MAINTENANCE_API_URL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::warning::${name} is unset, so staging billing is not pointed at this preview: checkout returns and webhooks reach another preview"
+              exit 0
+            fi
+          done
+          woofx3-ui/scripts/preview-staging-billing.sh "$UI_URL" "$CONVEX_SITE_URL"
 
   teardown:
     name: Remove the preview

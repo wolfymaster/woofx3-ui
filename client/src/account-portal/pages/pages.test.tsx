@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Id } from "@convex/_generated/dataModel";
 import type { Invoice, Sponsorship } from "@convex/lib/billingClient";
 import type { MyOrganization, OrgMember } from "@convex/organizations";
@@ -26,8 +26,9 @@ interface ConvexAnswers {
 const ConvexAnswersContext = createContext<ConvexAnswers>({ members: null, meId: "owner-user" });
 const PRICES_READY = {
   state: "ready",
-  names: { starter: "Starter", pro: "Pro" },
+  names: { basic: "Basic", starter: "Starter", pro: "Pro" },
   prices: [
+    { plan: "basic", interval: "month", amountCents: 500, currency: "usd" },
     { plan: "starter", interval: "month", amountCents: 7_500, currency: "usd" },
     { plan: "starter", interval: "year", amountCents: 75_000, currency: "usd" },
     { plan: "pro", interval: "month", amountCents: 15_000, currency: "usd" },
@@ -43,12 +44,15 @@ const useTestSearch = () => search;
 const NEVER = Symbol("never");
 let actionAnswers: Record<string, unknown> = {};
 let askedActions: string[] = [];
-const actionFns = new Map<string, () => Promise<unknown>>();
+// The arguments of each action's last ask, by function name.
+let actionArgs: Record<string, unknown> = {};
+const actionFns = new Map<string, (args?: unknown) => Promise<unknown>>();
 function actionFor(name: string) {
   let fn = actionFns.get(name);
   if (fn === undefined) {
-    fn = async () => {
+    fn = async (args?: unknown) => {
       askedActions.push(name);
+      actionArgs[name] = args;
       const answer = name in actionAnswers ? actionAnswers[name] : [];
       if (answer === NEVER) {
         return new Promise(() => undefined);
@@ -173,14 +177,17 @@ const { default: SponsorshipPage } = await import("./sponsorship");
 const ACCOUNT_ID = "account-1" as Id<"accounts">;
 
 let engineHosting: "managed" | "external" = "managed";
+let engineStatus: "registered" | "provisioning" = "registered";
 let subscription: MyOrganization["subscription"] = null;
 
 beforeEach(() => {
   engineHosting = "managed";
+  engineStatus = "registered";
   subscription = null;
   search = "";
   actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
   askedActions = [];
+  actionArgs = {};
 });
 
 function selection(role: "owner" | "admin"): OrganizationSelection {
@@ -208,7 +215,7 @@ function selection(role: "owner" | "admin"): OrganizationSelection {
         instanceId: "instance-1" as Id<"instances">,
         name: "Main",
         hosting: engineHosting,
-        status: "registered" as const,
+        status: engineStatus,
         canOpen: true,
         lastEngineActivityAt: Date.parse("2026-11-01T12:00:00Z"),
         linkedChannel: { platform: "twitch", name: "wolfy" },
@@ -231,6 +238,17 @@ function member(userId: string, role: OrgMember["role"], email?: string | null):
     engines: [],
   };
 }
+
+const mounted: ReactTestRenderer[] = [];
+
+// Unmounting stops the shared awake-hours poll, so one test's reading never reaches the next.
+afterEach(async () => {
+  await act(async () => {
+    for (const renderer of mounted.splice(0)) {
+      renderer.unmount();
+    }
+  });
+});
 
 async function render(
   role: "owner" | "admin" | null,
@@ -272,6 +290,7 @@ async function render(
   if (renderer === undefined) {
     throw new Error("render: the renderer was not created");
   }
+  mounted.push(renderer);
   return renderer;
 }
 
@@ -310,7 +329,7 @@ describe("Overview engines", () => {
 
 describe("Plan changes", () => {
   const paying = (
-    plan: "starter" | "pro",
+    plan: "basic" | "starter" | "pro",
     interval: "month" | "year"
   ): NonNullable<MyOrganization["subscription"]> => ({
     plan,
@@ -351,17 +370,49 @@ describe("Plan changes", () => {
       expect(byTestId(renderer, "card-twitch-waiver").length).toBe(0);
     });
 
-    test("invites an owner with no Twitch connected to connect it", async () => {
-      subscription = paying("starter", "month");
-      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: false, checkedAt: null };
+    test("invites a Basic owner with no Twitch connected to connect it", async () => {
+      subscription = paying("basic", "month");
+      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
       const renderer = await render("owner", <PlansPage />);
       expect(byTestId(renderer, "card-twitch-waiver").length).toBe(1);
       expect(textOf(byTestId(renderer, "button-connect-twitch-waiver")[0])).toBe("Connect Twitch");
       expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(0);
     });
 
-    test("tells an owner whose renewal was free, and offers to disconnect", async () => {
-      subscription = paying("starter", "month");
+    test.each([
+      ["no plan yet", null],
+      ["a Basic trial", { ...paying("basic", "month"), state: "trialing", hasProviderSubscription: false }],
+      ["an active Basic plan", paying("basic", "month")],
+    ] as const)("invites an owner on %s to connect Twitch", async (_state, plan) => {
+      subscription = plan;
+      actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
+      const renderer = await render("owner", <PlansPage />);
+      expect(byTestId(renderer, "card-twitch-waiver").length).toBe(1);
+    });
+
+    test.each(["starter", "pro"] as const)(
+      "is hidden from a %s owner whether or not Twitch is connected",
+      async (plan) => {
+        subscription = paying(plan, "month");
+        for (const status of ["not_linked", "waived"] as const) {
+          actionAnswers["billingWaiver:read"] = { status, planWaivable: false, checkedAt: null };
+          const renderer = await render("owner", <PlansPage />);
+          expect(byTestId(renderer, "card-twitch-waiver").length).toBe(0);
+        }
+      }
+    );
+
+    test("tells a connected Basic owner who does not subscribe, and offers to disconnect", async () => {
+      subscription = paying("basic", "month");
+      actionAnswers["billingWaiver:read"] = { status: "not_subscribed", planWaivable: true, checkedAt: 1 };
+      const renderer = await render("owner", <PlansPage />);
+      expect(text(renderer, "text-twitch-waiver")[0]).toContain("didn't find a subscription");
+      expect(byTestId(renderer, "button-connect-twitch-waiver").length).toBe(0);
+      expect(byTestId(renderer, "button-disconnect-twitch-waiver").length).toBe(1);
+    });
+
+    test("tells a Basic owner whose month was free, and offers to disconnect", async () => {
+      subscription = paying("basic", "month");
       actionAnswers["billingWaiver:read"] = { status: "waived", planWaivable: true, checkedAt: 1 };
       const renderer = await render("owner", <PlansPage />);
       expect(text(renderer, "text-twitch-waiver")[0]).toContain("free");
@@ -370,7 +421,7 @@ describe("Plan changes", () => {
     });
 
     test("shows what went wrong when Twitch sends the person back with an error", async () => {
-      subscription = paying("starter", "month");
+      subscription = paying("basic", "month");
       search = "twitch_waiver=error&error=twitch_in_use";
       actionAnswers["billingWaiver:read"] = { status: "not_linked", planWaivable: true, checkedAt: null };
       const renderer = await render("owner", <PlansPage />);
@@ -384,7 +435,34 @@ describe("Plan changes", () => {
     expect(byTestId(renderer, "badge-current-pro").length).toBe(1);
     expect(byTestId(renderer, "badge-current-starter").length).toBe(0);
     expect(textOf(byTestId(renderer, "button-choose-pro")[0])).toBe("Your plan");
-    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Change to Starter");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Downgrade to Starter");
+    expect(textOf(byTestId(renderer, "button-choose-basic")[0])).toBe("Downgrade to Basic");
+  });
+
+  test("labels each other plan up or down from the one the organization pays for", async () => {
+    subscription = paying("basic", "month");
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "button-choose-basic")[0])).toBe("Your plan");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Upgrade to Starter");
+    expect(textOf(byTestId(renderer, "button-choose-pro")[0])).toBe("Upgrade to Pro");
+  });
+
+  test("Basic stays monthly while yearly billing is picked, and a move to it asks for the monthly price", async () => {
+    subscription = paying("starter", "year");
+    actionAnswers["billingCommands:previewPlanChange"] = DOWN_PREVIEW;
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "card-plan-basic")[0])).toContain("$5/mo");
+    expect(byTestId(renderer, "text-monthly-only-basic").length).toBe(1);
+    expect(byTestId(renderer, "text-monthly-only-starter").length).toBe(0);
+    await act(async () => {
+      byTestId(renderer, "button-choose-basic")[0].props.onClick();
+    });
+    await settle();
+    expect(actionArgs["billingCommands:previewPlanChange"]).toEqual({
+      accountId: ACCOUNT_ID,
+      plan: "basic",
+      interval: "month",
+    });
   });
 
   test("a move up shows what is charged now, line by line, before anything changes", async () => {
@@ -462,6 +540,13 @@ describe("Plan changes", () => {
     });
     await settle();
     expect(askedActions).toContain("billingCommands:changePlan");
+  });
+
+  test("a Basic trial says choosing Basic starts paying now, and other plans keep their plain label", async () => {
+    subscription = { ...paying("basic", "month"), state: "trialing", hasProviderSubscription: false };
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "button-choose-basic")[0])).toBe("Start paying: $5/mo now, your trial ends");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Choose Starter");
   });
 
   test("an organization still on its trial goes through checkout, not a plan change", async () => {
@@ -593,7 +678,7 @@ describe("Engine dashboard", () => {
       current: "v1",
       releaseNotesUrl: null,
     };
-    actionAnswers["resources:hostedStorageUsage"] = {
+    actionAnswers["resources:hostedStorageUsage"] ??= {
       usedBytes: 1_000_000_000,
       limitBytes: 5_000_000_000,
       fileLimitBytes: null,
@@ -642,9 +727,56 @@ describe("Engine dashboard", () => {
     expect(byTestId(asleep, "button-sleep-engine").length).toBe(0);
 
     actionAnswers["awakeHours:read"] = { meter, powerState: "waking" };
+    await act(async () => asleep.unmount());
     const waking = await renderDetail("owner");
     expect(text(waking, "text-power-state")).toEqual(["waking up"]);
     expect(byTestId(waking, "button-wake-engine").length + byTestId(waking, "button-sleep-engine").length).toBe(0);
+  });
+
+  test("an engine still being set up reads Setting up, with no meters to wait on", async () => {
+    engineStatus = "provisioning";
+    actionAnswers["awakeHours:read"] = {
+      meter: {
+        periodEnd: "2026-12-31T00:00:00.000Z",
+        usedSeconds: 0,
+        totalSeconds: 540_000,
+        packSeconds: 0,
+        remainingSeconds: 536_400,
+        warning: "none",
+      },
+      powerState: "awake",
+    };
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "text-awake-hours-setting-up").length).toBe(1);
+    expect(byTestId(renderer, "meter-awake-hours").length).toBe(0);
+    expect(byTestId(renderer, "text-power-state").length).toBe(0);
+    expect(byTestId(renderer, "text-storage-setting-up").length).toBe(1);
+    expect(askedActions).not.toContain("resources:hostedStorageUsage");
+  });
+
+  test("an asleep engine says when storage will show instead of failing to read it", async () => {
+    actionAnswers["awakeHours:read"] = {
+      meter: {
+        periodEnd: "2026-12-31T00:00:00.000Z",
+        usedSeconds: 0,
+        totalSeconds: 3600,
+        packSeconds: 0,
+        remainingSeconds: 3600,
+        warning: "none",
+      },
+      powerState: "asleep",
+    };
+    actionAnswers["resources:hostedStorageUsage"] = new Error("engine unreachable");
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "text-storage-asleep").length).toBe(1);
+    expect(byTestId(renderer, "text-storage-unavailable").length).toBe(0);
+  });
+
+  test("a storage reading that fails ends in a message instead of reading forever", async () => {
+    actionAnswers["resources:hostedStorageUsage"] = new Error("engine unreachable");
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "text-storage-unavailable").length).toBe(1);
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Reading storage");
   });
 
   test("an admin cannot rename the engine", async () => {
@@ -701,13 +833,50 @@ describe("Overview and Sponsorship pages", () => {
   test("the owner's Plans page shows the plan they are on and the choices", async () => {
     const renderer = await render("owner", <PlansPage />);
     expect(byTestId(renderer, "card-active-plan").length).toBe(1);
+    expect(byTestId(renderer, "button-choose-basic").length).toBe(1);
     expect(byTestId(renderer, "button-choose-starter").length).toBe(1);
     expect(byTestId(renderer, "button-choose-pro").length).toBe(1);
+  });
+
+  test("an organization exempt until a date reads the date and what follows, on its own plan only", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: Date.parse("2027-12-31T12:00:00Z"),
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    const renderer = await render("owner", <PlansPage />);
+    const [exemption] = text(renderer, "text-exemption");
+    expect(exemption).toMatch(/^Basic, free until .*2027\. After that, your woofx3 sleeps until you choose a plan\.$/);
+    expect(textOf(byTestId(renderer, "section-upgrade-options")[0])).not.toContain("free until");
+  });
+
+  test("an open-ended exemption says nothing about an end", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: null,
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    expect(byTestId(await render("owner", <PlansPage />), "text-exemption").length).toBe(0);
   });
 
   test("an organization with only self-hosted engines still sees every plan, with nothing to buy", async () => {
     engineHosting = "external";
     const renderer = await render("owner", <PlansPage />);
+    expect(byTestId(renderer, "card-plan-basic").length).toBe(1);
     expect(byTestId(renderer, "card-plan-starter").length).toBe(1);
     expect(byTestId(renderer, "card-plan-pro").length).toBe(1);
     expect(byTestId(renderer, "button-choose-pro").length).toBe(0);
@@ -715,13 +884,14 @@ describe("Overview and Sponsorship pages", () => {
 
   test("the plan chooser shows the plane's prices and plan names", async () => {
     const page = JSON.stringify((await render("owner", <PlansPage />)).toJSON());
+    expect(page).toContain("$5/mo");
     expect(page).toContain("$75/mo");
     expect(page).toContain("$150/mo");
     expect(page).not.toContain("price unavailable");
   });
 
   test("the plan chooser says price unavailable when the plane has no price to give", async () => {
-    actionAnswers["prices:list"] = { state: "unavailable", names: { starter: "Starter", pro: "Pro" } };
+    actionAnswers["prices:list"] = { state: "unavailable", names: { basic: "Basic", starter: "Starter", pro: "Pro" } };
     const page = JSON.stringify((await render("owner", <PlansPage />)).toJSON());
     expect(page).toContain("price unavailable");
     expect(page).not.toContain("/mo");
