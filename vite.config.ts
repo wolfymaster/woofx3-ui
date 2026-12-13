@@ -61,6 +61,10 @@ export default defineConfig(async ({ mode }) => {
           replacement: path.resolve(import.meta.dirname, "../woofx3/shared/clients/typescript/scene") + "/$1/index.ts",
         },
         {
+          find: /^@woofx3\/eventrules$/,
+          replacement: path.resolve(import.meta.dirname, "../woofx3/shared/common/contracts/eventrules/index.ts"),
+        },
+        {
           find: /^@woofx3\/api$/,
           replacement: path.resolve(import.meta.dirname, "../woofx3/shared/clients/typescript/api/index.ts"),
         },
