@@ -43,7 +43,7 @@ export interface CapabilityActionProps extends Omit<CapabilityActionViewProps, "
  * down, and enabled otherwise.
  */
 export function CapabilityAction({ platform, action, children }: CapabilityActionProps) {
-  return <CapabilityActionView status={useActionAccess(platform, action)}>{children}</CapabilityActionView>;
+  return <CapabilityActionView status={useActionAccess(platform, action) ?? null}>{children}</CapabilityActionView>;
 }
 
 export function CapabilityActionView({ status, children }: CapabilityActionViewProps) {

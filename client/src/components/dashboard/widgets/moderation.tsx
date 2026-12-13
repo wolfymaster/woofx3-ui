@@ -13,11 +13,11 @@ import { UserActionsSection } from "./moderation-user-actions";
 
 export function ModerationWidget() {
   const facts = useEngineGateway().session.useAccessFacts();
-  const addTerm = useActionAccess("twitch", "moderation.blockedTerms.add");
-  const removeTerm = useActionAccess("twitch", "moderation.blockedTerms.remove");
-  const timeout = useActionAccess("twitch", "moderation.timeout");
-  const ban = useActionAccess("twitch", "moderation.ban");
-  const chatSettings = useActionAccess("twitch", "moderation.chatSettings");
+  const addTerm = useActionAccess("twitch", "moderation.blockedTerms.add") ?? null;
+  const removeTerm = useActionAccess("twitch", "moderation.blockedTerms.remove") ?? null;
+  const timeout = useActionAccess("twitch", "moderation.timeout") ?? null;
+  const ban = useActionAccess("twitch", "moderation.ban") ?? null;
+  const chatSettings = useActionAccess("twitch", "moderation.chatSettings") ?? null;
 
   if (facts === undefined) {
     return (
