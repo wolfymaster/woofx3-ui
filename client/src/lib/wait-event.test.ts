@@ -104,6 +104,14 @@ describe("resolveWaitEvent", () => {
     expect(waitEventName(choice, "hug")).toBe("command.hug.invoked");
     expect(waitEventName(choice, "")).toBe("command.*.invoked");
   });
+
+  test.each(["a.b", "a b", "a*", "*"])("waitEventName keeps the pattern for %j, which is not one word", (value) => {
+    const choice = resolveWaitEvent("command.*.invoked", catalog)?.choice;
+    if (!choice) {
+      throw new Error("chat command not resolved");
+    }
+    expect(waitEventName(choice, value)).toBe("command.*.invoked");
+  });
 });
 
 describe("splitWaitConditions", () => {
@@ -255,6 +263,16 @@ describe("eventMatchesPattern", () => {
     ["command.*.invoked", "command.hug.created", false],
     ["command.*.invoked", "command.invoked", false],
     ["command.*.invoked", "bits.cheered", false],
+    ["command.*.invoked", "command.a.b.invoked", false],
+    ["chat.command.*", "chat.command.hug", true],
+    ["chat.command.*", "chat.command.a.b", false],
+    ["chat.command.*", "chat.command", false],
+    ["*", "hug", true],
+    ["*", "a.b", false],
+    ["a.*.*", "a.b.c", true],
+    ["a.*.*", "a.b.c.d", false],
+    ["a+b.*", "a+b.hug", true],
+    ["a+b.*", "aab.hug", false],
     ["bits.cheered", "bits.cheered", false],
   ])("%s against %s", (pattern, event, expected) => {
     expect(eventMatchesPattern(pattern, event)).toBe(expected);
