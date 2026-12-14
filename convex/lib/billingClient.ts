@@ -120,6 +120,16 @@ const appliedDiscountSchema: z.ZodType<AppliedDiscount> = z.object({
   code: z.string().nullable(),
   /** Epoch milliseconds. */
   endsAt: z.number().nullable(),
+  /** What the discount is limited to; null when it covers everything. */
+  products: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.enum(["plan:basic", "plan:starter", "plan:pro", "sponsorship"]).nullable(),
+        label: z.string().nullable(),
+      })
+    )
+    .nullable(),
 });
 
 export type InvoiceStatus = Schemas["BillingInvoice"]["status"];
