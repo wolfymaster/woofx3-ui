@@ -38,3 +38,18 @@ export const recordEngineAction = internalMutation({
     await recordOpsAudit(ctx, { caller, actor, action, target, reason, result });
   },
 });
+
+/** Records an operator's write that ran outside one mutation (an action that mailed or revoked), once it has finished. */
+export const recordWrite = internalMutation({
+  args: {
+    caller: v.string(),
+    actor: v.string(),
+    action: v.string(),
+    target: v.string(),
+    reason: v.string(),
+    result: v.string(),
+  },
+  handler: async (ctx, { caller, actor, action, target, reason, result }) => {
+    await recordOpsAudit(ctx, { caller, actor, action, target, reason, result });
+  },
+});

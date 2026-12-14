@@ -124,6 +124,8 @@ describe("ops DTOs", () => {
       providers: [{ provider: "twitch", providerAccountId: "123" }],
       createdAt: 1,
       lastSessionAt: 5,
+      emailIsVerified: false,
+      hasPassword: false,
     });
     expect(provisioningDto(provisioning).upgrade?.toVersion).toBe("2");
   });
