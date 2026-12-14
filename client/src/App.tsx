@@ -66,6 +66,7 @@ const Alerts = lazy(() => import("@/pages/alerts"));
 const Assets = lazy(() => import("@/pages/assets"));
 const AcceptInvite = lazy(() => import("@/pages/auth/accept-invite"));
 const Login = lazy(() => import("@/pages/auth/login"));
+const ForgotPassword = lazy(() => import("@/pages/auth/forgot-password"));
 const Onboarding = lazy(() => import("@/pages/auth/onboarding"));
 const Register = lazy(() => import("@/pages/auth/register"));
 const TwitchCallback = lazy(() => import("@/pages/auth/twitch-callback"));
@@ -217,6 +218,7 @@ function AppRoutes() {
     <Switch>
       {/* Auth routes — accessible without authentication */}
       <Route path="/auth/login" component={Login} />
+      <Route path="/auth/forgot-password" component={ForgotPassword} />
       <Route path="/auth/register" component={Register} />
       <Route path="/auth/twitch/callback" component={TwitchCallback} />
       <Route path={DESKTOP_SIGN_IN_PAGE_PATH} component={TwitchDesktopSignIn} />
