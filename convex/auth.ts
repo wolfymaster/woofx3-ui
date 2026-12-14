@@ -3,6 +3,7 @@ import { Password } from "@convex-dev/auth/providers/Password";
 import { type ConvexCredentialsConfig, convexAuth, createAccount } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { hashOpaqueToken, isOpaqueToken } from "./lib/oauthHandoff";
+import { passwordResetProvider } from "./lib/passwordReset";
 import { requireSignUpChallenge } from "./lib/signUpChallenge";
 import { logger } from "./logger";
 
@@ -15,7 +16,9 @@ import { logger } from "./logger";
  * and the Twitch provider are not checked.
  */
 function passwordWithSignUpChallenge(): ConvexCredentialsConfig {
-  const password = (Password() as ConvexCredentialsConfig & { options?: ConvexCredentialsConfig }).options;
+  const password = (
+    Password({ reset: passwordResetProvider() }) as ConvexCredentialsConfig & { options?: ConvexCredentialsConfig }
+  ).options;
   if (password === undefined) {
     throw new Error("Convex Auth's Password provider no longer keeps its callbacks under options");
   }
