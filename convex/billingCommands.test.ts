@@ -367,6 +367,20 @@ describe("plan changes", () => {
       code: "payment_declined",
       message: "Your card was declined. Update your payment method in Manage billing and try again.",
     });
+    answers["/plan-change"] = {
+      status: 409,
+      body: { error: { code: "payment_authentication_required", message: "plane words" } },
+    };
+    expect(await errorData(owner.action(api.billingCommands.changePlan, { accountId, ...target }))).toEqual({
+      code: "payment_authentication_required",
+      message:
+        "Your bank needs to confirm this payment, which can't be done here. Pay with another card in Manage billing and try again.",
+    });
+    answers["/plan-change"] = { status: 409, body: { error: { code: "checkouts_paused", message: "plane words" } } };
+    expect(await errorData(owner.action(api.billingCommands.changePlan, { accountId, ...target }))).toEqual({
+      code: "checkouts_paused",
+      message: "New subscriptions are paused right now. Please try again later.",
+    });
     answers["/plan-change"] = { status: 409, body: { error: { code: "not_subscribed", message: "plane words" } } };
     expect(await errorData(owner.action(api.billingCommands.changePlan, { accountId, ...target }))).toEqual({
       code: "not_subscribed",

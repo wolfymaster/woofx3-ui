@@ -50,6 +50,7 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   not_configured: "Billing is not configured on this deployment.",
   unknown_discount: "That promotion code can't be used.",
   promotion_code_not_found: "That promotion code doesn't exist or is no longer active.",
+  promotion_code_not_applicable: "That promotion code doesn't apply to what you chose.",
   invalid_return_url: "That page can't be used to return from billing.",
   intent_not_found: "We could not find that purchase for this account. Click Buy again to start over.",
   intent_not_payable: "That price has ended. Click Buy again for a fresh one.",
@@ -71,6 +72,9 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
     "Your payment method needs attention, or this subscription is ending. Fix that in Manage billing first.",
   already_on_plan: "The account is already on that plan.",
   payment_declined: "Your card was declined. Update your payment method in Manage billing and try again.",
+  payment_authentication_required:
+    "Your bank needs to confirm this payment, which can't be done here. Pay with another card in Manage billing and try again.",
+  checkouts_paused: "New subscriptions are paused right now. Please try again later.",
   sponsorship_not_found: "We could not find that sponsorship.",
   sponsorship_canceled: "This sponsorship has ended. Start a new one instead.",
   sponsorship_not_recurring: "A one-time sponsorship has nothing to change or cancel.",
