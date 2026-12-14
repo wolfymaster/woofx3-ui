@@ -346,6 +346,23 @@ jobs:
           done
           woofx3-ui/scripts/preview-staging-billing.sh "$UI_URL" "$CONVEX_SITE_URL"
 
+      # A preview starts with no feature flags; it takes staging's so it behaves as staging is set up.
+      - name: Copy staging's feature flags
+        working-directory: woofx3-ui
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+          CONVEX_NAME: ${{ steps.preview.outputs.convex_name }}
+          STAGING_OPS_API_URL: ${{ vars.STAGING_OPS_API_URL }}
+          STAGING_OPS_API_PREVIEWS_SECRET: ${{ secrets.STAGING_OPS_API_PREVIEWS_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$STAGING_OPS_API_URL" || -z "$STAGING_OPS_API_PREVIEWS_SECRET" ]]; then
+            echo "::warning::STAGING_OPS_API_URL or STAGING_OPS_API_PREVIEWS_SECRET is unset, so this preview has no feature flags"
+            exit 0
+          fi
+          echo "::add-mask::$STAGING_OPS_API_PREVIEWS_SECRET"
+          bun scripts/preview-staging-flags.ts "$CONVEX_NAME"
+
   teardown:
     name: Remove the preview
     if: >-
