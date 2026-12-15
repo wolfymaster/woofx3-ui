@@ -6,7 +6,7 @@ name: Release (production)
 # Does nothing when no commit since the last ui-v* tag calls for a release.
 #
 # The desktop app has its own tags and config (woofx3-release.yml,
-# .releaserc.json). Plugins and the tag format are given on the command line
+# .releaserc.json), and its stable release is run alongside this one. Plugins and the tag format are given on the command line
 # because semantic-release would otherwise load .releaserc.json and release the
 # desktop app.
 on:
@@ -70,4 +70,15 @@ jobs:
     with:
       environment: production
       ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit
+
+  # The desktop app's stable release moves with production: it takes the next
+  # version, which betas published from master count towards.
+  desktop:
+    name: Release desktop app
+    permissions:
+      contents: write
+    uses: ./.github/workflows/woofx3-release.yml
+    with:
+      channel: stable
     secrets: inherit

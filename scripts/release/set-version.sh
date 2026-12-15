@@ -10,9 +10,9 @@ set -euo pipefail
 version="${1:?usage: set-version.sh <version>}"
 config="$(git rev-parse --show-toplevel)/companion/src-tauri/tauri.woofx3.conf.json"
 
-semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[1-9][0-9]*)?$'
 if [[ ! "$version" =~ $semver ]]; then
-    echo "not a release version: ${version}" >&2
+    echo "not a release or beta version: ${version}" >&2
     exit 1
 fi
 
