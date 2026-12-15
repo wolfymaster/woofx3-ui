@@ -84,6 +84,8 @@ const BILLING_SCOPES: readonly OpsRouteName[] = [
 export const OPS_CALLERS: readonly OpsCaller[] = [
   namedCaller("billing", BILLING_SCOPES),
   namedCaller("backoffice", BACKOFFICE_SCOPES),
+  // Held by CI so a preview deployment can copy staging's flags; it can read nothing else.
+  namedCaller("previews", ["featureFlags.list"]),
   {
     name: "legacy",
     envPrefix: OPS_SECRET_ENV_BASE,
