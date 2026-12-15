@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { internal } from "../_generated/api";
 import { newBackend } from "../lib/convexTest.testing";
 
+const CLOCK_TICK_MS = 5;
+
 // Goes through the operator entry point in docs/ops/deploy.md rather than the
 // migration function, so a component that the installed `convex` cannot run
 // fails here instead of on the production CLI.
@@ -24,6 +26,10 @@ describe("migrations/index:run", () => {
     );
     expect(rows.map((row) => [row.userId, row.role])).toEqual([[ownerId, "owner"]]);
 
+    // The migrations component reports "already done" only once the clock has
+    // moved past the millisecond the migration finished in; without a wait the
+    // rerun can land in that same millisecond and read "completed with this batch".
+    await Bun.sleep(CLOCK_TICK_MS);
     expect(await t.mutation(internal.migrations.index.run, args)).toMatchObject({
       Status: "Migration already done.",
       processed: 1,
