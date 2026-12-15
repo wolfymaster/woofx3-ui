@@ -57,6 +57,9 @@ env:
   # companion/src-tauri/tauri.woofx3.conf.json, as
   # companion/scripts/product-configs.test.ts checks.
   LATEST_TAG: woofx3-latest
+  # The same for betas, read only by apps whose WOOFX3_UPDATE_CHANNEL is
+  # beta. Must match BETA_FEED in companion/src-tauri/src/update.rs.
+  BETA_TAG: woofx3-beta
   # The overlay that turns the companion's build into the desktop app's,
   # relative to companion/.
   DESKTOP_CONFIG: src-tauri/tauri.woofx3.conf.json
@@ -274,7 +277,7 @@ jobs:
 
       # semantic-release exits cleanly without releasing when master moved on
       # since the dry run, or when a rerun finds the tag already published.
-      # Only the second may go on to update installed apps (stable only). After a push, the
+      # Only the second may go on to update installed apps (the feed differs by channel). After a push, the
       # first is routine: the run for the newer push, queued behind this one,
       # sees the same feature and releases these commits with its own. A
       # manual run has no such follow-up if the newer push holds only fixes,
@@ -319,7 +322,7 @@ jobs:
       # need no API call and so are not subject to the API's rate limit for
       # anonymous clients.
       - name: Write latest.json for this release
-        if: steps.check.outputs.released == 'true' && env.CHANNEL == 'stable'
+        if: steps.check.outputs.released == 'true'
         run: |
           set -euo pipefail
           installer="woofx3_${VERSION}_x64-setup.exe"
@@ -345,24 +348,26 @@ jobs:
       # woofx3-latest is a prerelease so it can never become the
       # repository's "latest release": other releases in this repository must
       # not be able to change what installed desktop apps update to.
-      - name: Publish latest.json to woofx3-latest
-        if: steps.check.outputs.released == 'true' && env.CHANNEL == 'stable'
+      - name: Publish latest.json to the channel's feed
+        if: steps.check.outputs.released == 'true'
+        env:
+          FEED_TAG: ${{ env.CHANNEL == 'stable' && env.LATEST_TAG || env.BETA_TAG }}
         run: |
           set -euo pipefail
-          if gh release view "$LATEST_TAG" > /dev/null 2>&1; then
-            current="$(gh release download "$LATEST_TAG" --pattern latest.json --output - | jq -r '.version' || true)"
+          if gh release view "$FEED_TAG" > /dev/null 2>&1; then
+            current="$(gh release download "$FEED_TAG" --pattern latest.json --output - | jq -r '.version' || true)"
             newest="$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n 1)"
             if [[ -n "$current" && "$current" != "$VERSION" && "$newest" != "$VERSION" ]]; then
-              echo "::error::${LATEST_TAG} already points at ${current}, which is newer than ${VERSION}"
+              echo "::error::${FEED_TAG} already points at ${current}, which is newer than ${VERSION}"
               exit 1
             fi
           else
-            gh release create "$LATEST_TAG" \
+            gh release create "$FEED_TAG" \
               --prerelease \
               --latest=false \
               --target "$GITHUB_SHA" \
               --title "woofx3 updates" \
               --notes "Not a release to download. Installed copies of woofx3 read latest.json here to find their next update."
           fi
-          gh release edit "$LATEST_TAG" --prerelease
-          gh release upload "$LATEST_TAG" latest.json --clobber
+          gh release edit "$FEED_TAG" --prerelease
+          gh release upload "$FEED_TAG" latest.json --clobber

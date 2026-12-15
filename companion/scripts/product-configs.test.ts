@@ -70,10 +70,14 @@ function feedTag(config: Json): string {
 
 /** The `LATEST_TAG` a release workflow publishes latest.json to. */
 function workflowLatestTag(workflow: string): string {
+  return workflowTag(workflow, "LATEST_TAG");
+}
+
+function workflowTag(workflow: string, name: string): string {
   const text = readFileSync(join(REPO_DIR, ".github", "workflows", workflow), "utf8");
-  const match = text.match(/^ {2}LATEST_TAG: (\S+)$/m);
+  const match = text.match(new RegExp(`^ {2}${name}: (\\S+)$`, "m"));
   if (!match) {
-    throw new Error(`${workflow} sets no LATEST_TAG`);
+    throw new Error(`${workflow} sets no ${name}`);
   }
   return match[1];
 }
@@ -102,6 +106,12 @@ describe("the desktop app's Tauri config", () => {
     expect(workflowLatestTag("woofx3-release.yml")).toBe("woofx3-latest");
     expect(feedTag(companion)).toBe("companion-latest");
     expect(workflowLatestTag("companion-release.yml")).toBe("companion-latest");
+  });
+
+  test("beta builds read the feed woofx3-release.yml publishes betas to", () => {
+    const rust = readFileSync(join(REPO_DIR, "companion", "src-tauri", "src", "update.rs"), "utf8");
+    const feed = rust.match(/BETA_FEED: &str =\s*"https:\/\/github\.com\/wolfymaster\/woofx3-ui\/releases\/download\/([^/]+)\/latest\.json"/);
+    expect(feed?.[1]).toBe(workflowTag("woofx3-release.yml", "BETA_TAG"));
   });
 
   test("verifies updates with the companion's updater key", () => {
