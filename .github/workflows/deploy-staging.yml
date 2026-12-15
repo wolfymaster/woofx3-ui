@@ -1,0 +1,29 @@
+name: Deploy (staging)
+
+# Every master commit that passes CI goes to staging. Production is released
+# by hand: see release.yml.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  deploy:
+    # `branches: [master]` matches a head branch by name only, so a pull request
+    # from a fork's master would pass it. Require a push to this repository.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      # workflow_run runs in the context of the default branch's latest commit,
+      # so the commit CI tested has to be named explicitly.
+      ref: ${{ github.event.workflow_run.head_sha }}
+    secrets: inherit

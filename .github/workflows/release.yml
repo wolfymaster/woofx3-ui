@@ -1,0 +1,73 @@
+name: Release (production)
+
+# Run by hand (Actions -> Release (production) -> Run workflow). semantic-release
+# versions master from its conventional commits, tags the head as ui-v<version>
+# and publishes a GitHub release; that tag is then deployed to production.
+# Does nothing when no commit since the last ui-v* tag calls for a release.
+#
+# The desktop app has its own tags and config (woofx3-release.yml,
+# .releaserc.json). Plugins and the tag format are given on the command line
+# because semantic-release would otherwise load .releaserc.json and release the
+# desktop app.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-ui
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "1.3.14"
+
+jobs:
+  release:
+    name: Version and tag
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install release dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Run semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          bunx semantic-release
+          --branches master
+          --tag-format 'ui-v${version}'
+          --plugins @semantic-release/commit-analyzer @semantic-release/release-notes-generator @semantic-release/github
+
+      # Empty when semantic-release found nothing to release.
+      - name: Find the new tag
+        id: tag
+        run: echo "tag=$(git tag --points-at HEAD --list 'ui-v*')" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy to production
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit
