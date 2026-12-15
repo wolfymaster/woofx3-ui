@@ -56,7 +56,9 @@ impl FromStr for UpdateChannel {
         match value {
             "stable" => Ok(UpdateChannel::Stable),
             "beta" => Ok(UpdateChannel::Beta),
-            other => Err(format!("{CHANNEL_VAR} is {other:?}, expected stable or beta")),
+            other => Err(format!(
+                "{CHANNEL_VAR} is {other:?}, expected stable or beta"
+            )),
         }
     }
 }

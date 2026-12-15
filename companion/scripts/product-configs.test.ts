@@ -110,7 +110,9 @@ describe("the desktop app's Tauri config", () => {
 
   test("beta builds read the feed woofx3-release.yml publishes betas to", () => {
     const rust = readFileSync(join(REPO_DIR, "companion", "src-tauri", "src", "update.rs"), "utf8");
-    const feed = rust.match(/BETA_FEED: &str =\s*"https:\/\/github\.com\/wolfymaster\/woofx3-ui\/releases\/download\/([^/]+)\/latest\.json"/);
+    const feed = rust.match(
+      /BETA_FEED: &str =\s*"https:\/\/github\.com\/wolfymaster\/woofx3-ui\/releases\/download\/([^/]+)\/latest\.json"/
+    );
     expect(feed?.[1]).toBe(workflowTag("woofx3-release.yml", "BETA_TAG"));
   });
 
