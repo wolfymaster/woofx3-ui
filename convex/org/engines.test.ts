@@ -94,6 +94,14 @@ describe("the managed engine limit", () => {
     await expect(reserve(t, org)).rejects.toMatchObject(refused(limit, limit));
   });
 
+  test("the refusal speaks of woofx3 and the plan, with no engine or Billing wording", async () => {
+    const t = newBackend();
+    const org = await seedOrg(t, { tier: "starter", managed: 1 });
+    await expect(prepare(t, org)).rejects.toMatchObject({
+      data: { message: "Your plan includes 1 hosted woofx3. Upgrade your plan to add another." },
+    });
+  });
+
   test.each([
     ["Starter", "starter", 0],
     ["Pro", "pro", 2],

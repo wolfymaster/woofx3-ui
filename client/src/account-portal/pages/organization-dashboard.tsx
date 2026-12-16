@@ -5,12 +5,12 @@ import { Link } from "wouter";
 import { formatDay, formatPrice, formatSeats, planName } from "@/billing/format";
 import { PaymentsTable } from "@/billing/payments-table";
 import { StatusBanner } from "@/billing/status-banner";
-import { usePlanPrices } from "@/billing/use-plan-prices";
+import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { invoiceRows } from "../payment-rows";
 import { PLANS_PATH, portalPage } from "../portal-pages";
-import { stateLabel, subscriptionNotice } from "../subscription-text";
+import { exemptionText, stateLabel, subscriptionNotice } from "../subscription-text";
 import { useInvoices } from "../use-invoices";
 import { EngineList } from "./engine-list";
 
@@ -48,8 +48,8 @@ function runningEngines(engines: MyOrganization["engines"]): number {
 }
 
 /** What the organization's billing owner sees at a glance: plan, next bill, engines, seats, and the last payments. */
-function BillingStats({ organization }: { organization: MyOrganization }) {
-  const { prices, names } = usePlanPrices();
+function BillingStats({ organization, planPrices }: { organization: MyOrganization; planPrices: PlanPrices }) {
+  const { prices, names } = planPrices;
   const { subscription, seats, engines } = organization;
   const plan = subscription?.plan ?? null;
   const price = plan !== null && subscription?.interval ? formatPrice(prices, plan, subscription.interval) : undefined;
@@ -112,9 +112,17 @@ function RecentPayments({ organization }: { organization: MyOrganization }) {
 
 /** The organization's overview: how it stands (plan, billing, seats), its engines, and what it last paid. */
 export function OrganizationDashboard({ organization }: { organization: MyOrganization }) {
-  const notice = organization.subscription === null ? null : subscriptionNotice(organization.subscription);
+  const planPrices = usePlanPrices();
+  const { subscription } = organization;
+  const notice = subscription === null ? null : subscriptionNotice(subscription);
+  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names);
   return (
     <div className="space-y-8" data-testid="section-organization-dashboard">
+      {exemption ? (
+        <StatusBanner tone="info">
+          <span data-testid="text-exemption">{exemption}</span>
+        </StatusBanner>
+      ) : null}
       {notice ? (
         <StatusBanner tone="warning">
           {notice}{" "}
@@ -123,7 +131,7 @@ export function OrganizationDashboard({ organization }: { organization: MyOrgani
           </Link>
         </StatusBanner>
       ) : null}
-      <BillingStats organization={organization} />
+      <BillingStats organization={organization} planPrices={planPrices} />
       <EngineList />
       {organization.can.manageBilling ? <RecentPayments organization={organization} /> : null}
     </div>

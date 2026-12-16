@@ -1,3 +1,4 @@
+import { ENGINE_TOO_OLD_CODE, engineTooOldMessage } from "@shared/marketplace-engine-too-old";
 import { assetsOfKinds, manifestAssets } from "@shared/module-assets";
 import {
   applyMarketplaceMetadata,
@@ -8,6 +9,7 @@ import {
 import { INSTALL_TO_BROWSE_MESSAGE, type ModuleFileListing, NOT_INSTALLED_FILE_LIST } from "@shared/module-files";
 import { declaredSettingsOnly } from "@shared/module-settings-visibility";
 import type { EngineModuleSummary, MarketplaceInstallRequest } from "@woofx3/api";
+import { parseMarketplaceCatalogError } from "@woofx3/api";
 import { ENGINE_CAPABILITIES } from "@woofx3/api/capabilities";
 import type { ModulesGateway } from "@/engine/gateway";
 import type {
@@ -196,9 +198,15 @@ export function directModulesGateway(runtime: DirectRuntime): ModulesGateway {
     if (install.licenseKey !== null) {
       request.licenseKey = install.licenseKey;
     }
-    const result = await runtime.call("installMarketplaceListing", (api) =>
-      api.installMarketplaceListing(install.listingId, request)
-    );
+    const result = await runtime
+      .call("installMarketplaceListing", (api) => api.installMarketplaceListing(install.listingId, request))
+      .catch((err: unknown) => {
+        const failure = parseMarketplaceCatalogError(err);
+        if (failure?.kind === "http" && failure.code === ENGINE_TOO_OLD_CODE) {
+          throw new Error(engineTooOldMessage(failure.message));
+        }
+        throw err;
+      });
     switch (result.status) {
       case "installed":
         return { status: "installed", moduleKey: result.moduleKey };

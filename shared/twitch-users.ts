@@ -12,6 +12,10 @@ export interface TwitchUser {
   profileImageUrl?: string;
   /** `partner`, `affiliate`, or empty for neither. */
   broadcasterType?: string;
+  /** When the account was created, as Twitch's ISO-8601 timestamp. */
+  createdAt?: string;
+  /** The channel's bio; absent when empty. */
+  description?: string;
 }
 
 /**
@@ -41,6 +45,8 @@ export function twitchUserFromHelix(body: unknown): TwitchUser | null {
     profileImageUrl:
       typeof user.profile_image_url === "string" && user.profile_image_url !== "" ? user.profile_image_url : undefined,
     broadcasterType: typeof user.broadcaster_type === "string" ? user.broadcaster_type : undefined,
+    createdAt: typeof user.created_at === "string" && user.created_at !== "" ? user.created_at : undefined,
+    description: typeof user.description === "string" && user.description !== "" ? user.description : undefined,
   };
 }
 

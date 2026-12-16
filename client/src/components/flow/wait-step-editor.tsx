@@ -46,6 +46,7 @@ import {
   type WaitEventChoice,
   type WaitEventGroup,
   type WaitHowMany,
+  WILDCARD_VALUE,
   waitCheckText,
   waitEventGroups,
   waitEventName,
@@ -408,7 +409,7 @@ function WildcardInput({
   const [text, setText] = useState(resolved.wildcardValue);
   const id = `wait-wildcard-${stepId}`;
   const label = choice.wildcardField?.label ?? "Which one";
-  const valid = /^[^\s.*]+$/.test(text.trim());
+  const valid = WILDCARD_VALUE.test(text.trim());
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-[13px] font-medium">
@@ -420,7 +421,7 @@ function WildcardInput({
         onChange={(event) => {
           setText(event.target.value);
           const name = event.target.value.trim();
-          if (name === "" || /^[^\s.*]+$/.test(name)) {
+          if (name === "" || WILDCARD_VALUE.test(name)) {
             onEventChange(waitEventName(choice, name));
           }
         }}

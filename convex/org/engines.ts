@@ -51,7 +51,7 @@ export async function assertManagedEngineRoom(
       code: "managed_engine_limit",
       limit,
       current,
-      message: `Your plan includes ${limit} hosted ${limit === 1 ? "engine" : "engines"}. Upgrade your plan in Billing to create another.`,
+      message: `Your plan includes ${limit} hosted ${limit === 1 ? "woofx3" : "woofx3s"}. Upgrade your plan to add another.`,
     });
   }
 }

@@ -14,13 +14,12 @@ import {
   useResourceValues,
 } from "@/engine/hooks/use-module-resources";
 import type { ModuleResourceInstance } from "@/engine/types";
-import { useResourceAction } from "@/hooks/use-resource-action";
-import { useTimerState } from "@/hooks/use-timer-state";
+import { useTimerControls } from "@/hooks/use-timer-controls";
 import type { DashboardWidgetProps } from "@/lib/dashboard-widgets/types";
 import { resourceName, resourceSettings } from "@/lib/resource-instance";
 import {
   formatDuration,
-  parseDuration,
+  parseTimerChange,
   TIMER_QUICK_ADJUSTMENTS,
   timerProgressPercent,
   timerStatus,
@@ -159,13 +158,12 @@ function TimerBody({
   moduleName: string;
   value: unknown;
 }) {
-  const { run, pending } = useResourceAction({ instance: timer, moduleName });
   const settings = resourceSettings(timer);
-  const state = useTimerState(value, settings);
+  const { state, run, pending } = useTimerControls({ instance: timer, moduleName }, value, settings);
   const [setTo, setSetTo] = useState("");
 
   const status = timerStatus(state);
-  const setSeconds = parseDuration(setTo);
+  const change = parseTimerChange(setTo);
   const busy = pending !== null;
 
   return (
@@ -230,7 +228,7 @@ function TimerBody({
             variant="outline"
             className="h-7 px-2 text-xs tabular-nums"
             disabled={busy}
-            onClick={() => void run("timer.add", { seconds })}
+            onClick={() => void run("timer.add", seconds)}
             data-testid={`button-timer-widget-add-${seconds}`}
           >
             {seconds < 0 ? "−" : "+"}
@@ -243,8 +241,8 @@ function TimerBody({
         className="flex items-center gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (setSeconds !== null) {
-            void run("timer.set", { seconds: setSeconds }).then((sent) => {
+          if (change !== null) {
+            void run(change.actionId, change.seconds).then((sent) => {
               if (sent) {
                 setSetTo("");
               }
@@ -255,9 +253,9 @@ function TimerBody({
         <Input
           value={setTo}
           onChange={(e) => setSetTo(e.target.value)}
-          placeholder="Set to m:ss"
+          placeholder="Set to 5m, +1h, -30s or 1:30"
           aria-label="Set the timer to"
-          aria-invalid={setTo.trim() !== "" && setSeconds === null}
+          aria-invalid={setTo.trim() !== "" && change === null}
           className="h-8 min-w-0 text-sm"
           data-testid="input-timer-widget-set"
         />
@@ -266,7 +264,7 @@ function TimerBody({
           size="sm"
           variant="outline"
           className="h-8 shrink-0"
-          disabled={setSeconds === null || busy}
+          disabled={change === null || busy}
           data-testid="button-timer-widget-set"
         >
           Set

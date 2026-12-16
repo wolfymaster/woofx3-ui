@@ -42,8 +42,8 @@ describe("flattenPayload", () => {
 
 describe("splitCloudEvent", () => {
   test("separates the envelope from the content", () => {
-    const parts = splitCloudEvent('{"type":"channel.cheer","id":"e1","data":{"bits":5}}');
-    expect(parts?.attributes).toEqual({ type: "channel.cheer", id: "e1" });
+    const parts = splitCloudEvent('{"type":"bits.cheered","id":"e1","data":{"bits":5}}');
+    expect(parts?.attributes).toEqual({ type: "bits.cheered", id: "e1" });
     expect(parts?.data).toEqual({ bits: 5 });
   });
 

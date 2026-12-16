@@ -1,6 +1,8 @@
 import { BLOCKED_TERM_MAX_LENGTH, validateBlockedTerm } from "@shared/moderation";
+import type { AccessStatus } from "@woofx3/api/action-access";
 import { Ban, Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { isHiddenAccess } from "@/components/capability-action";
 import { WidgetOverlay } from "@/components/dashboard/widget-overlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +11,6 @@ import {
   useBlockedTermsRequest,
   useRemoveBlockedTermRequest,
 } from "@/engine/hooks/use-moderation";
-import type { ModerationCapabilityStatus } from "@/engine/types";
 import { actionErrorMessage } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { CapabilityNote, SectionHeading } from "./moderation-shared";
@@ -23,8 +24,8 @@ export function BlockedTermsSection({
   addStatus,
   removeStatus,
 }: {
-  addStatus: ModerationCapabilityStatus;
-  removeStatus: ModerationCapabilityStatus;
+  addStatus: AccessStatus | null;
+  removeStatus: AccessStatus | null;
 }) {
   const listBlockedTerms = useBlockedTermsRequest();
   const addBlockedTerm = useAddBlockedTermRequest();
@@ -92,6 +93,10 @@ export function BlockedTermsSection({
       setRemovingId(null);
     }
   };
+
+  if (isHiddenAccess(addStatus)) {
+    return null;
+  }
 
   return (
     <section className="space-y-1.5" data-testid="moderation-blocked-terms">

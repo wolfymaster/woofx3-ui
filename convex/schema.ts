@@ -2,6 +2,7 @@ import { authTables } from "@convex-dev/auth/server";
 import { bindableResourceKindValidator, formFieldTypeValidator, pageContentValidator } from "@shared/user-pages";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { awakeHoursOverrideValidator } from "./lib/awakeHours";
 import { defaultSeedValidator, overlayDoneValidator } from "./lib/defaultSeedValidator";
 import { syncTriggerValidator } from "./lib/engineSync/trigger";
 import { limitValuesValidator } from "./lib/entitlements";
@@ -139,6 +140,10 @@ export default defineSchema({
     name: v.string(),
     ownerId: v.id("users"),
     createdAt: v.number(),
+    // Set when an operator removes the organization: from then on it has no
+    // members, appears in no listing and grants nothing, while
+    // accountRemoval.sweep deletes what belongs to it and then the row itself.
+    removingAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerId"])
     .searchIndex("search_name", { searchField: "name" }),
@@ -271,6 +276,9 @@ export default defineSchema({
     // entitlements. Operator-only: set through the ops API, never from the
     // dashboard. See lib/hostedStorage.ts.
     hostedStorageLimits: v.optional(hostedStorageOverrideValidator),
+    // Included awake hours for this engine alone, winning over its account's
+    // entitlement; null is unlimited. Operator-only, like the storage override.
+    awakeHoursOverride: v.optional(awakeHoursOverrideValidator),
   })
     .index("by_account", ["accountId"])
     .index("by_webhook_secret", ["webhookSecret"]),
@@ -1206,7 +1214,7 @@ export default defineSchema({
     .index("by_correlation", ["correlationKey"]),
 
   // setupImports: a streamer's setup brought over from Firebot or Streamer.bot
-  // (convex/lib/setupImport). Converted when the file is read, reviewed, then
+  // (shared/setup-import). Converted when the file is read, reviewed, then
   // applied by convex/setupImports.ts through the same engine calls the UI
   // makes. `leftovers` are parts of the setup woofx3 has no place for at all.
   setupImports: defineTable({
@@ -1230,7 +1238,7 @@ export default defineSchema({
   }).index("by_instance", ["instanceId", "createdAt"]),
 
   // setupImportItems: one engine object an import creates, and how creating it
-  // went. `spec` is the converted item (lib/setupImport/types.ts), stored with
+  // went. `spec` is the converted item (shared/setup-import/types.ts), stored with
   // `$` keys escaped. `engineId` is the engine id of the workflow, command or
   // group, or the canonical id of a counter. Items with the same source and
   // key are the same thing from the same file, so importing it again finds
@@ -1311,6 +1319,27 @@ export default defineSchema({
     fetchedAt: v.number(),
   }).index("by_instance", ["instanceId"]),
 
+  // platformAccess: what the instance's engine last reported from
+  // getPlatformAccess(): each chat platform's state and the linked account's
+  // scopes. Read with the caller's own role by platformAccess.get, so every
+  // action control resolves from one stored answer. Written by
+  // platformAccess.refresh, which the dashboard calls when its live
+  // connection comes up and on a cadence, since no event reports a platform
+  // changing state.
+  platformAccess: defineTable({
+    instanceId: v.id("instances"),
+    platforms: v.array(
+      v.object({
+        id: v.string(),
+        state: v.string(),
+        linked: v.boolean(),
+        scopes: v.array(v.string()),
+        actions: v.array(v.string()),
+      })
+    ),
+    fetchedAt: v.number(),
+  }).index("by_instance", ["instanceId"]),
+
   workflowGroups: defineTable({
     instanceId: v.id("instances"),
     engineGroupId: v.string(),
@@ -1388,6 +1417,10 @@ export default defineSchema({
     // How the sign-in is finished (lib/twitchSignIn.ts). Present only for the
     // sign-in flow; a sign-in row without one is a web sign-in.
     signInClient: v.optional(signInClientValidator),
+    // The organization whose billing the Twitch-subscriber waiver is being
+    // linked for. Present only for that flow, which also carries `userId` (the
+    // owner who started it) and has neither an instance nor a nonce.
+    waiverAccountId: v.optional(v.id("accounts")),
     createdAt: v.number(),
   })
     .index("by_state", ["state"])
@@ -1492,7 +1525,9 @@ export default defineSchema({
     userId: v.optional(v.id("users")),
     data: v.any(),
     createdAt: v.number(),
-  }).index("by_state", ["state"]),
+  })
+    .index("by_state", ["state"])
+    .index("by_instance", ["instanceId"]),
 
   // notifications: in-app messages to users, written once and delivered to
   // each recipient as a userNotifications row. Content lives only here, so a

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { engineZipUrl, parseEnginePin, payloadProblems, unwrapRelease } from "./engine-payload";
+import {
+  engineZipUrl,
+  isNewerRelease,
+  parseEnginePin,
+  parseOfferedVersion,
+  payloadProblems,
+  unwrapRelease,
+} from "./engine-payload";
 
 const SHA = "a".repeat(64);
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -33,11 +40,11 @@ describe("unwrapRelease", () => {
   test("drops the top-level directory and the directory entries", () => {
     const files = unwrapRelease({
       "windows-amd64/": new Uint8Array(),
-      "windows-amd64/orchestrator.exe": bytes("o"),
+      "windows-amd64/woofx3.orchestrator.exe": bytes("o"),
       "windows-amd64/public/": new Uint8Array(),
       "windows-amd64/public/index.html": bytes("i"),
     });
-    expect(files.ok && [...files.value.keys()]).toEqual(["orchestrator.exe", "public/index.html"]);
+    expect(files.ok && [...files.value.keys()]).toEqual(["woofx3.orchestrator.exe", "public/index.html"]);
   });
 
   test("refuses more than one top-level entry", () => {
@@ -56,7 +63,7 @@ describe("payloadProblems", () => {
 
   test("a release with the orchestrator and a run-once migrate step is fine", () => {
     const files = new Map([
-      ["orchestrator.exe", bytes("")],
+      ["woofx3.orchestrator.exe", bytes("")],
       ["services.json", services([{ name: "api" }, migrate])],
     ]);
     expect(payloadProblems(files)).toEqual([]);
@@ -64,17 +71,43 @@ describe("payloadProblems", () => {
 
   test("a release whose migrate is only a tool is refused", () => {
     const files = new Map([
-      ["orchestrator.exe", bytes("")],
+      ["woofx3.orchestrator.exe", bytes("")],
       ["services.json", bytes(JSON.stringify({ services: [{ name: "api" }], tools: [{ name: "migrate" }] }))],
     ]);
     expect(payloadProblems(files)).toEqual([expect.stringContaining("no run-once migrate step")]);
   });
 
   test("names everything missing", () => {
-    expect(payloadProblems(new Map())).toEqual(["orchestrator.exe is missing", "services.json is missing"]);
+    expect(payloadProblems(new Map())).toEqual(["woofx3.orchestrator.exe is missing", "services.json is missing"]);
     expect(payloadProblems(new Map([["services.json", bytes("{")]]))).toEqual([
-      "orchestrator.exe is missing",
+      "woofx3.orchestrator.exe is missing",
       expect.stringContaining("services.json is not JSON"),
     ]);
+  });
+});
+
+describe("parseOfferedVersion", () => {
+  test.each([
+    [{ version: "v0.88.0", publishedAt: null }, true],
+    [{ version: "latest" }, false],
+    [{ version: "v0.88" }, false],
+    [{}, false],
+    [null, false],
+  ])("%j -> ok %p", (raw, ok) => {
+    expect(parseOfferedVersion(raw).ok).toBe(ok);
+  });
+});
+
+describe("isNewerRelease", () => {
+  test.each([
+    ["v0.92.0", "v0.90.2", true],
+    ["v0.90.2", "v0.92.0", false],
+    ["v0.90.2", "v0.90.2", false],
+    ["v1.0.0", "v0.99.99", true],
+    ["v0.10.0", "v0.9.0", true],
+    ["v0.9.0", "v0.10.0", false],
+    ["v0.90.3", "v0.90.2", true],
+  ])("%s over %s is %p", (a, b, expected) => {
+    expect(isNewerRelease(a, b)).toBe(expected);
   });
 });

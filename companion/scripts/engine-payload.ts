@@ -59,14 +59,14 @@ export function unwrapRelease(entries: Record<string, Uint8Array>): Checked<Map<
 }
 
 /**
- * What the shell relies on in a release: it runs `orchestrator.exe`, and
+ * What the shell relies on in a release: it runs `woofx3.orchestrator.exe`, and
  * only the orchestrator's run-once `migrate` step brings the database up to
  * date, so a release without it would never become ready.
  */
 export function payloadProblems(files: ReadonlyMap<string, Uint8Array>): string[] {
   const problems: string[] = [];
-  if (!files.has("orchestrator.exe")) {
-    problems.push("orchestrator.exe is missing");
+  if (!files.has("woofx3.orchestrator.exe")) {
+    problems.push("woofx3.orchestrator.exe is missing");
   }
   const servicesJson = files.get("services.json");
   if (servicesJson === undefined) {
@@ -87,4 +87,29 @@ export function payloadProblems(files: ReadonlyMap<string, Uint8Array>): string[
     problems.push("services.json has no run-once migrate step; the engine release is older than local mode needs");
   }
   return problems;
+}
+
+/** The release tag in the maintenance API's `GET /v1/releases/current` answer. */
+export function parseOfferedVersion(raw: unknown): Checked<string> {
+  const version = raw && typeof raw === "object" ? (raw as Record<string, unknown>).version : undefined;
+  if (typeof version !== "string" || !TAG.test(version)) {
+    return { ok: false, error: `offered release is not a release tag like v1.2.3: ${JSON.stringify(version)}` };
+  }
+  return { ok: true, value: version };
+}
+
+/**
+ * Whether engine release tag `a` is a newer release than `b`. Both are release
+ * tags like v1.2.3, compared by major, minor, then patch.
+ */
+export function isNewerRelease(a: string, b: string): boolean {
+  const parts = (tag: string): number[] => tag.slice(1).split(".").map(Number);
+  const left = parts(a);
+  const right = parts(b);
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) {
+      return left[i] > right[i];
+    }
+  }
+  return false;
 }

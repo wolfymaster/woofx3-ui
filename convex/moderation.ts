@@ -5,7 +5,6 @@ import {
   BLOCKED_TERMS_PAGE_SIZE,
   type BlockedTerm,
   CAPABILITY_RULES,
-  type CapabilityStatus,
   CHAT_SETTINGS_MISSING_MESSAGE,
   CHAT_SETTINGS_UPDATE_MISSING_MESSAGE,
   type ChatSettings,
@@ -16,7 +15,6 @@ import {
   MODERATION_SCOPES,
   type ModerationCapability,
   type ModerationOperation,
-  moderationAccess,
   NO_BLOCKED_TERM_MESSAGE,
   readModerationAnswer,
   resolveModerationTarget,
@@ -29,11 +27,10 @@ import type { TwitchHelixResult } from "@woofx3/api";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { type ActionCtx, action, query } from "./_generated/server";
+import { type ActionCtx, action } from "./_generated/server";
 import type { EngineApi } from "./lib/engineInstanceUrl";
 import { requireInstanceRoleInAction } from "./lib/instanceAccess";
 import { OUTBOUND_FETCH_TIMEOUT_MS } from "./lib/outboundTimeouts";
-import { getInstanceMembership } from "./lib/teamAccess";
 import { type AuthorizedTwitchCall, authorizeTwitch } from "./lib/twitchAuth";
 import { helixResponse, type TwitchHelixRoute, twitchHelixRoute } from "./lib/twitchEngineHelix";
 import { fetchTwitchUser } from "./lib/twitchUsers";
@@ -219,33 +216,6 @@ export async function resolveTarget(
 }
 
 // ---------------------------------------------------------------------------
-// Access
-// ---------------------------------------------------------------------------
-
-/**
- * What the caller can do right now, per capability. Null for a non-member so
- * the widget renders nothing rather than tearing the dashboard down.
- */
-export const access = query({
-  args: { instanceId: v.id("instances") },
-  handler: async (ctx, args): Promise<Record<ModerationCapability, CapabilityStatus> | null> => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      return null;
-    }
-    const membership = await getInstanceMembership(ctx, args.instanceId, userId);
-    if (!membership) {
-      return null;
-    }
-    const link = await ctx.db
-      .query("platformLinks")
-      .withIndex("by_instance", (q) => q.eq("instanceId", args.instanceId))
-      .filter((q) => q.eq(q.field("platform"), "twitch"))
-      .first();
-    return moderationAccess(membership.role, link ? link.scopes : null);
-  },
-});
-
 // ---------------------------------------------------------------------------
 // Blocked terms
 // ---------------------------------------------------------------------------

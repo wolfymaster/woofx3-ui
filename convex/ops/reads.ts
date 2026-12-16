@@ -6,10 +6,12 @@ import {
   type AccountDetailDto,
   type AccountSummaryDto,
   type AuditEntryDto,
+  type AwakeHoursDto,
   accountSummaryDto,
   auditEntryDto,
   type EngineDetailDto,
   type EngineEventPathDto,
+  type EngineTwitchLinksDto,
   type InstanceDto,
   type InstanceHealthDto,
   type InvitationDto,
@@ -25,6 +27,7 @@ import {
   userDto,
   userRefDto,
 } from "../lib/ops/dto";
+import { awakeHoursDto } from "./awakeHours";
 import { hostedStorageLimitsDto } from "./storageLimits";
 
 /**
@@ -36,6 +39,8 @@ import { hostedStorageLimitsDto } from "./storageLimits";
 
 const PAGE_SIZE = 25;
 const MEMBER_CAP = 500;
+/** An instance has one Twitch link today; the cap bounds the read if that ever grows. */
+const TWITCH_LINK_CAP = 20;
 
 export interface Page<T> {
   page: T[];
@@ -100,7 +105,7 @@ export const getUser = internalQuery({
     const accounts = [];
     for (const membership of accountMemberships) {
       const account = await ctx.db.get(membership.accountId);
-      if (account) {
+      if (account && account.removingAt === undefined) {
         accounts.push({ accountId: account._id, name: account.name, role: membership.role });
       }
     }
@@ -147,7 +152,11 @@ export const searchAccounts = internalQuery({
             .withSearchIndex("search_name", (index) => index.search("name", term))
             .paginate({ numItems: PAGE_SIZE, cursor });
     return {
-      page: await Promise.all(result.page.map((account) => toAccountSummary(ctx, account))),
+      page: await Promise.all(
+        result.page
+          .filter((account) => account.removingAt === undefined)
+          .map((account) => toAccountSummary(ctx, account))
+      ),
       cursor: result.isDone ? null : result.continueCursor,
     };
   },
@@ -158,7 +167,7 @@ export const getAccount = internalQuery({
   handler: async (ctx, args): Promise<AccountDetailDto | null> => {
     const accountId = ctx.db.normalizeId("accounts", args.accountId);
     const account = accountId ? await ctx.db.get(accountId) : null;
-    if (!accountId || !account) {
+    if (!accountId || !account || account.removingAt !== undefined) {
       return null;
     }
     const memberRows = await ctx.db
@@ -226,6 +235,50 @@ export const engineByMaintenanceId = internalQuery({
       hostedStorage: instance?.hosting === "managed" ? await hostedStorageLimitsDto(ctx, instance) : null,
       isLive: live?.isLive ?? false,
     };
+  },
+});
+
+/**
+ * The Twitch links of the instance a maintenance engine belongs to, or null for an unknown engine. Built field by
+ * field so the sealed tokens in the row cannot reach the answer.
+ */
+export const engineTwitchLinks = internalQuery({
+  args: { engineId: v.string() },
+  handler: async (ctx, { engineId }): Promise<EngineTwitchLinksDto | null> => {
+    const row = await ctx.db
+      .query("engineProvisioning")
+      .withIndex("by_maintenance_engine", (index) => index.eq("maintenanceEngineId", engineId))
+      .first();
+    if (!row) {
+      return null;
+    }
+    const links = await ctx.db
+      .query("platformLinks")
+      .withIndex("by_instance", (index) => index.eq("instanceId", row.instanceId))
+      .take(TWITCH_LINK_CAP);
+    return {
+      links: links
+        .filter((link) => link.platform === "twitch")
+        .map((link) => ({
+          channelId: link.channelId,
+          login: link.platformLogin ?? null,
+          scopes: link.scopes,
+          revoked: link.authFailedAt !== undefined,
+        })),
+    };
+  },
+});
+
+/** The awake-hours figures of the managed instance behind a maintenance engine, or null when there is none. */
+export const engineAwakeHours = internalQuery({
+  args: { engineId: v.string() },
+  handler: async (ctx, { engineId }): Promise<AwakeHoursDto | null> => {
+    const row = await ctx.db
+      .query("engineProvisioning")
+      .withIndex("by_maintenance_engine", (index) => index.eq("maintenanceEngineId", engineId))
+      .first();
+    const instance = row ? await ctx.db.get(row.instanceId) : null;
+    return instance?.hosting === "managed" ? awakeHoursDto(ctx, instance) : null;
   },
 });
 

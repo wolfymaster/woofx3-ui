@@ -14,6 +14,7 @@
  */
 
 import { type CatalogListing, isModuleListing, parseCatalogDetail } from "@shared/marketplace-catalog";
+import { ENGINE_TOO_OLD_CODE, engineTooOldMessage } from "@shared/marketplace-engine-too-old";
 import type {
   MarketplaceBundleInstallResult as EngineBundleInstallResult,
   MarketplaceInstallResult as EngineModuleInstallResult,
@@ -187,6 +188,9 @@ export function marketplaceInstallFailureCopy(err: unknown): string | null {
   }
   switch (failure.kind) {
     case "http":
+      if (failure.code === ENGINE_TOO_OLD_CODE) {
+        return engineTooOldMessage(failure.message);
+      }
       if (failure.code === "listing_unavailable" && failure.message.trim() !== "") {
         return failure.message;
       }

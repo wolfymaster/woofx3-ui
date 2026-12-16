@@ -21,24 +21,17 @@ import {
 import { readTwitchUserAnswer, type TwitchUser } from "@shared/twitch-users";
 import type { TwitchHelixResult } from "@woofx3/api";
 import type { ModerationGateway } from "@/engine/gateway";
-import type {
-  BlockedTerm,
-  BlockedTermList,
-  ChatSettings,
-  ChatSettingsPatch,
-  ModeratedUser,
-  ReadOptions,
-} from "@/engine/types";
+import type { BlockedTerm, BlockedTermList, ChatSettings, ChatSettingsPatch, ModeratedUser } from "@/engine/types";
 import type { DirectEngineApi } from "./connection";
-import { toModeratedUser, toModerationAccess } from "./map/twitch";
-import { useEngineQuery, useEngineRequest } from "./query";
+import { toModeratedUser } from "./map/twitch";
+import { useEngineRequest } from "./query";
 import type { DirectRuntime } from "./runtime";
 import { directTwitch, type LinkedTwitchAccount } from "./twitch";
 
 /**
  * Blocked terms, timeouts and bans, and chat modes, through the engine's
- * moderation methods. The streamer holds the owner's role (see
- * `toModerationAccess`), so only the link's scopes ever refuse them.
+ * moderation methods. The streamer holds the owner's role, so only the
+ * link's scopes ever refuse them.
  */
 export function directModerationGateway(runtime: DirectRuntime): ModerationGateway {
   const twitch = directTwitch(runtime);
@@ -153,8 +146,6 @@ export function directModerationGateway(runtime: DirectRuntime): ModerationGatew
   };
 
   return {
-    useAccess: ({ enabled = true }: ReadOptions = {}) =>
-      useEngineQuery(runtime, twitch.linkRead, { enabled, select: toModerationAccess }),
     useBlockedTermsRequest: () => useEngineRequest(blockedTerms),
     useAddBlockedTermRequest: () => useEngineRequest(addBlockedTerm),
     useRemoveBlockedTermRequest: () => useEngineRequest(removeBlockedTerm),

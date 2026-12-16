@@ -22,13 +22,17 @@
 //!   reports and exits as the orchestrator does when a step fails.
 //! - `step-cannot-start:<name>`: the run-once step `name` cannot be started
 //!   (its binary is missing), reported and exited as the orchestrator does.
+//! - `hold`: holds the boot on the browser source port, records each command
+//!   line it reads as `command`, clears the hold on `retry` and reports
+//!   ready with the ports it resolved ([`HOLD_PORTS`]), then stops when
+//!   stdin closes.
 //!
 //! With `FAKE_ORCHESTRATOR_RECORD` set, it appends what it was started with to
 //! that file, one `key=value` per line. The service pid is recorded as
 //! `service_pid`.
 
 use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -88,6 +92,7 @@ fn main() {
             ));
             ready_until_stdin_closes();
         }
+        ("hold", _) => hold_until_stdin_closes(),
         ("step-fails", step) => fail_step(step),
         ("step-cannot-start", step) => step_cannot_start(step),
         (other, _) => {
@@ -103,7 +108,16 @@ fn status(line: &str) {
     stdout.flush().expect("stdout flushes");
 }
 
+/// The ports `hold` reports with `ready`.
+const HOLD_PORTS: &str = r#"{"api":41000,"barkloader":41001,"dbProxy":41002,"messagebusTcp":41003,"messagebusWebSocket":41004,"sceneManager":9101,"connectors":41005}"#;
+
 fn report_ready() {
+    report_ready_with(None);
+}
+
+/// Reports two services healthy and the engine ready, with `ports` when
+/// given, as an orchestrator that resolves its ports does.
+fn report_ready_with(ports: Option<&str>) {
     let pid = std::process::id();
     status(&format!(
         r#"{{"event":"service","time":"t","name":"api","status":"starting","pid":{pid}}}"#
@@ -117,12 +131,35 @@ fn report_ready() {
     status(&format!(
         r#"{{"event":"service","time":"t","name":"sceneManager","status":"healthy","pid":{pid}}}"#
     ));
-    status(r#"{"event":"ready","time":"t"}"#);
+    match ports {
+        Some(ports) => status(&format!(
+            r#"{{"event":"ready","time":"t","ports":{ports}}}"#
+        )),
+        None => status(r#"{"event":"ready","time":"t"}"#),
+    }
 }
 
 fn ready_until_stdin_closes() -> ! {
     report_ready();
     wait_for_stdin_to_close();
+    report_stopped();
+    std::process::exit(0);
+}
+
+fn hold_until_stdin_closes() -> ! {
+    status(
+        r#"{"event":"needs_decision","time":"t","service":"sceneManager","port":9101,"error":"address already in use","source":"persisted","key":"WOOFX3_SCENE_MANAGER_PORT","process":null,"reserved":false,"commands":["retry","change_port"]}"#,
+    );
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else {
+            break;
+        };
+        append_record(&format!("command={line}"));
+        if line == r#"{"command":"retry"}"# {
+            status(r#"{"event":"conflict_cleared","time":"t"}"#);
+            report_ready_with(Some(HOLD_PORTS));
+        }
+    }
     report_stopped();
     std::process::exit(0);
 }

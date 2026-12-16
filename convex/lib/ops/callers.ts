@@ -28,7 +28,7 @@ function namedCaller(name: string, scopes: readonly OpsRouteName[]): OpsCaller {
   return { name, envPrefix: callerSecretEnv(name), scopes: new Set(scopes), deprecated: false };
 }
 
-const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
+const SHARED_BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
   "users.list",
   "users.get",
   "accounts.list",
@@ -43,6 +43,7 @@ const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
   "featureFlags.list",
   "engines.act",
   "instances.setStorageLimits",
+  "instances.setAwakeHours",
   "notifications.create",
   "notifications.delete",
   "featureFlags.create",
@@ -55,10 +56,14 @@ const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
   "referralCodes.revoke",
 ];
 
+/** Deleting an organization is the backoffice's alone; not even the deprecated shared secret may. */
+const BACKOFFICE_SCOPES: readonly OpsRouteName[] = [...SHARED_BACKOFFICE_SCOPES, "accounts.remove"];
+
 /**
  * The internet-facing maintenance billing process holds only what billing
- * itself calls: identity reads, an org's referral, the projection push and notices. A leak of
- * its secret cannot act on engines or reset a projection.
+ * itself calls: identity reads, an org's referral, the projection push and notices, and the
+ * engine reads the tier-change handoff makes (the engine row for its live flag, Twitch scopes, awake hours). A leak of its secret cannot act on engines or
+ * reset a projection.
  */
 const BILLING_SCOPES: readonly OpsRouteName[] = [
   "users.get",
@@ -66,6 +71,9 @@ const BILLING_SCOPES: readonly OpsRouteName[] = [
   "accounts.referral",
   "accounts.billingProjection",
   "notifications.create",
+  "engines.byMaintenanceId",
+  "engines.twitchLinks",
+  "engines.awakeHours",
 ];
 
 /**
@@ -76,10 +84,18 @@ const BILLING_SCOPES: readonly OpsRouteName[] = [
 export const OPS_CALLERS: readonly OpsCaller[] = [
   namedCaller("billing", BILLING_SCOPES),
   namedCaller("backoffice", BACKOFFICE_SCOPES),
+  // Held by CI so a preview deployment can copy staging's flags; it can read nothing else.
+  namedCaller("previews", ["featureFlags.list"]),
   {
     name: "legacy",
     envPrefix: OPS_SECRET_ENV_BASE,
-    scopes: new Set<OpsRouteName>([...BACKOFFICE_SCOPES, "accounts.billingProjection", "accounts.referral"]),
+    scopes: new Set<OpsRouteName>([
+      ...SHARED_BACKOFFICE_SCOPES,
+      "accounts.billingProjection",
+      "accounts.referral",
+      "engines.twitchLinks",
+      "engines.awakeHours",
+    ]),
     deprecated: true,
   },
 ];

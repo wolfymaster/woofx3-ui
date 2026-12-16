@@ -14,11 +14,11 @@ export const EMPTY_TALLIES: StreamTallies = { follows: 0, subscribes: 0, giftedS
 
 /** The event types `tallyStreamEvent` counts, which the widget asks the engine to push. */
 export const STREAM_TALLY_EVENTS: readonly string[] = [
-  "channel.follow",
-  "channel.subscribe",
-  "channel.subscriptionGift",
-  "channel.cheer",
-  "channel.raid",
+  "follow.received",
+  "subscription.started",
+  "subscription.gifted",
+  "bits.cheered",
+  "raid.received",
 ];
 
 function count(value: unknown): number {
@@ -39,18 +39,18 @@ export function tallyStreamEvent(tallies: StreamTallies, frame: StreamEventFrame
   }
   const data = frame.data && typeof frame.data === "object" ? (frame.data as Record<string, unknown>) : {};
   switch (frame.type) {
-    case "channel.follow":
+    case "follow.received":
       return { ...tallies, follows: tallies.follows + 1 };
-    case "channel.subscribe":
+    case "subscription.started":
       return { ...tallies, subscribes: tallies.subscribes + 1 };
-    case "channel.subscriptionGift":
+    case "subscription.gifted":
       // One gift event can carry many subs, so this sums `amount` rather than
       // counting events. It stays apart from Subs because Twitch also sends a
-      // channel.subscribe (isGift) per recipient, which Subs already counts.
+      // subscription.started (isGift) per recipient, which Subs already counts.
       return { ...tallies, giftedSubs: tallies.giftedSubs + count(data.amount) };
-    case "channel.cheer":
+    case "bits.cheered":
       return { ...tallies, bits: tallies.bits + count(data.amount) };
-    case "channel.raid":
+    case "raid.received":
       return { ...tallies, raids: tallies.raids + 1 };
     default:
       return tallies;

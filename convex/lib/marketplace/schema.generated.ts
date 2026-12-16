@@ -74,9 +74,12 @@ export interface paths {
         };
         /**
          * The scene or alert composition an overlay or alert listing installs
-         * @description Open for a listing priced free. A paid or unpriced listing is served
-         *     only to a control-plane caller or a buyer token, for an account that
-         *     holds it; a control-plane caller names the account in `buyerRef`.
+         * @description The caller presents either an `X-License-Key` (with `X-Install-Id`; a key from a purchase,
+         *     upgrade or grant also needs the account's buyer token or a service
+         *     token naming it in `buyerRef`), or a service or buyer token for an
+         *     account that holds the listing; a control-plane caller names the
+         *     account in `buyerRef`. The same rules as `/modules/{id}/download`,
+         *     including `401 license_required` with neither.
          */
         get: operations["getCatalogBundle"];
         put?: never;
@@ -89,7 +92,16 @@ export interface paths {
     };
     "/catalog/{id}/acquire": {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description The release of the engine asking, as `getEngineInfo().version` reports it; a
+                 *     `v` prefix is accepted. Listings whose `minEngineVersion` is above it are
+                 *     left out of a search, and a download or an acquire of one is refused with
+                 *     `409 engine_too_old`. Absent, or not a semver version (a dev or CI build),
+                 *     means no filtering.
+                 */
+                engineVersion?: components["parameters"]["EngineVersion"];
+            };
             header?: never;
             path: {
                 /** @description A listing id, which is a slug and never needs escaping. */
@@ -159,6 +171,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the whole list of streamers a listing credits
+         * @description The order is part of the showcase, so the list is replaced as a whole;
+         *     an empty list clears it. Any listing id is accepted, module or not.
+         */
+        put: operations["putCredits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/{id}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the whole list of previews a listing shows before install */
+        put: operations["putPreviews"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/{id}/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how a listing is acquired, replacing its pricing whole
+         * @description The amounts are what a purchase intent quotes and billing charges. An
+         *     emote pack cannot be priced (409 not_sellable). Operators set the same
+         *     pricing, audited, through /admin/listings/{id}/pricing.
+         */
+        put: operations["putPricing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entitlements": {
         parameters: {
             query?: never;
@@ -180,12 +261,18 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                slug: string;
+            };
             cookie?: never;
         };
         /** An author's page header and one page of their listings */
         get: operations["getAuthor"];
-        put?: never;
+        /**
+         * Claim or update an author profile
+         * @description Sets the whole profile, so a field is cleared by leaving it out.
+         */
+        put: operations["putAuthor"];
         post?: never;
         delete?: never;
         options?: never;
@@ -203,7 +290,13 @@ export interface paths {
         /** Every ready module and theme */
         get: operations["listModules"];
         put?: never;
-        post?: never;
+        /**
+         * Open a module or a new edition, answering where to PUT its archive
+         * @description For a later edition the id must be `{moduleKey}-v{edition}`. A publisher
+         *     token publishes only under its own name. A publisher whose builds need
+         *     review gets a staging key and a `submissionId`.
+         */
+        post: operations["createModule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -222,9 +315,14 @@ export interface paths {
         };
         /** One module or theme with its manifest contents */
         get: operations["getModule"];
-        put?: never;
+        /**
+         * Update a module's editable metadata
+         * @description The manifest's contents come from re-uploading, not from here.
+         */
+        put: operations["updateModule"];
         post?: never;
-        delete?: never;
+        /** Delete a module, its archive and every rendition */
+        delete: operations["deleteModule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -242,16 +340,258 @@ export interface paths {
         };
         /**
          * A short-lived signed URL for a module's archive
-         * @description A module priced free downloads with no credential. Otherwise the caller
-         *     presents either an `X-License-Key` (with `X-Install-Id`; a key from a
+         * @description The caller presents either an `X-License-Key` (with `X-Install-Id`; a key from a
          *     purchase, upgrade or grant also needs the account's buyer token or a
          *     service token naming it in `buyerRef`), or a service or buyer token for
-         *     an account that holds the listing.
+         *     an account that holds the listing, free or paid. With neither the
+         *     answer is `401 license_required`.
          */
         get: operations["downloadModule"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{id}/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A fresh signed PUT for the module's next build
+         * @description Leaves the row alone, so the current build keeps serving until
+         *     `complete` swaps it. A publisher whose builds need review gets a
+         *     staging key and a `submissionId`.
+         */
+        post: operations["moduleUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the uploaded archive and publish it
+         * @description Idempotent on content: bytes already published answer 200 and change
+         *     nothing. A build from a publisher that needs review is filed for an
+         *     operator and answers 202.
+         */
+        post: operations["completeModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{id}/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a module's icon or banner
+         * @description The body is the raw image, or JSON `{"url": ...}` for the server to fetch.
+         */
+        put: operations["putModuleImage"];
+        post?: never;
+        /**
+         * Clear an uploaded image
+         * @description For the icon, the one the current build's manifest declares takes its place.
+         */
+        delete: operations["deleteModuleImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{id}/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Feature a module; lower ranks show first */
+        put: operations["setModuleFeatured"];
+        post?: never;
+        /** Remove a module from the featured set */
+        delete: operations["clearModuleFeatured"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an emote pack, overlay or alert listing
+         * @description A module or theme is published through /modules. An emote pack comes
+         *     back pending with a signed PUT for its archive; an overlay or alert
+         *     carries its bundle and is ready at once.
+         */
+        post: operations["createListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A light listing as stored
+         * @description Dev-tier and pending listings are 404 to a caller that cannot see
+         *     them. The stored `payload` is left out unless the caller holds a
+         *     service token.
+         */
+        get: operations["getListing"];
+        /**
+         * Update a listing's metadata, and an overlay or alert's bundle
+         * @description A bundle is replaced only when one is sent. An emote pack's emotes cannot be set here.
+         */
+        put: operations["updateListing"];
+        post?: never;
+        /** Delete a listing, its archive, its images and its emotes */
+        delete: operations["deleteListing"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings/{id}/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A fresh signed PUT for an emote pack's archive */
+        post: operations["listingUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render an uploaded emote pack
+         * @description Idempotent on content, like completing a module.
+         */
+        post: operations["completeListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings/{id}/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a listing's icon or banner
+         * @description The body is the raw image, or JSON `{"url": ...}` for the server to fetch.
+         */
+        put: operations["putListingImage"];
+        post?: never;
+        /** Clear an uploaded image */
+        delete: operations["deleteListingImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings/{id}/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Feature a listing; lower ranks show first */
+        put: operations["setListingFeatured"];
+        post?: never;
+        /** Remove a listing from the featured set */
+        delete: operations["clearListingFeatured"];
         options?: never;
         head?: never;
         patch?: never;
@@ -367,6 +707,408 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entitlements/{id}/activations/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget the installs a license key has downloaded to, audited
+         * @description A customer who reinstalled on new machines past the activation cap
+         *     starts over. Takes the admin token and nothing else; the actor and
+         *     reason headers are required.
+         */
+        post: operations["adminClearActivations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every module row whatever the catalog hides
+         * @description Pending, dev-tier, superseded and disabled rows are included, most recently updated first.
+         */
+        get: operations["adminListModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The audit log, newest first */
+        get: operations["adminListActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The review queue, newest first */
+        get: operations["adminListSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One submission with what an operator needs to review it
+         * @description For a pending submission, the submitted manifest and README. `live` is
+         *     the build the module serves now, or null for a first publish.
+         *     `pricing` is null when approving alone would leave the module
+         *     uninstallable. 409 archive_changed when the staged archive is not the
+         *     one submitted.
+         */
+        get: operations["adminGetSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/submissions/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** The files in a pending submission's archive */
+        get: operations["adminListSubmissionFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/submissions/{id}/files/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description The file's path in the archive; it may contain slashes. */
+                path: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One file of a pending submission's archive
+         * @description UTF-8 text as it is, anything else base64, truncated at 512 KiB.
+         */
+        get: operations["adminReadSubmissionFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/submissions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish the reviewed build and record the approval */
+        post: operations["adminApproveSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/submissions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a rejection; the module keeps serving what it served */
+        post: operations["adminRejectSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/listings/{id}/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        /** A listing's pricing, published or not */
+        get: operations["adminGetPricing"];
+        /**
+         * Set a listing's pricing, audited
+         * @description The same body and behaviour as putPricing. A publisher cannot price its own listings, so this is how an approved module is put on sale.
+         */
+        put: operations["adminPutPricing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/listings/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        /** A listing's downloads, installs, purchases and gross per UTC day */
+        get: operations["adminListingStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/listings/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        /** A listing's credits, published or not */
+        get: operations["adminGetCredits"];
+        /**
+         * Replace a listing's credits, audited
+         * @description The same body and behaviour as putCredits.
+         */
+        put: operations["adminPutCredits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/modules/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * List, restrict or delist a module, and block or unblock its downloads
+         * @description Both fields are required, so a request always states the state it leaves the module in.
+         */
+        put: operations["adminSetAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/modules/{id}/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Feature a module, audited */
+        put: operations["adminSetModuleFeatured"];
+        post?: never;
+        /** Unfeature a module, audited */
+        delete: operations["adminClearModuleFeatured"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/modules/{id}/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a module's icon or banner, audited
+         * @description The body is the raw image, or JSON `{"url": ...}` for the server to fetch.
+         */
+        put: operations["adminPutModuleImage"];
+        post?: never;
+        /** Clear a module's uploaded image, audited */
+        delete: operations["adminDeleteModuleImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/publishers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every publisher, never with a token */
+        get: operations["adminListPublishers"];
+        put?: never;
+        /** Create a publisher with its first token */
+        post: operations["adminCreatePublisher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/publishers/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set whether a publisher is trusted and whether its tokens work
+         * @description Both fields are required, so a request always states the state it leaves the publisher in.
+         */
+        put: operations["adminUpdatePublisher"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/publishers/{slug}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue another token, for rotation */
+        post: operations["adminAddPublisherToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/publishers/{slug}/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                tokenId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke one publisher token */
+        delete: operations["adminRevokePublisherToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -382,7 +1124,7 @@ export interface components {
          * @description Every code the service answers. Checked against the Go constants by a test.
          * @enum {string}
          */
-        ErrorCode: "account_required" | "activation_limit" | "admin_not_configured" | "archive_changed" | "archive_gone" | "author_not_found" | "billing_not_configured" | "buyer_mismatch" | "checkout_failed" | "downloads_blocked" | "edition_conflict" | "edition_mismatch" | "entitlement_not_found" | "entitlement_revoked" | "forbidden" | "id_mismatch" | "image_not_found" | "install_id_required" | "intent_expired" | "intent_mismatch" | "intent_not_found" | "intent_settled" | "internal_error" | "invalid_image" | "invalid_manifest" | "invalid_pack" | "invalid_request" | "invalid_signature" | "listing_conflict" | "listing_not_found" | "listing_type_mismatch" | "listing_unavailable" | "module_conflict" | "module_not_found" | "module_not_ready" | "no_payment_needed" | "not_entitled" | "not_sellable" | "payment_required" | "publisher_conflict" | "publisher_not_found" | "rate_limited" | "reason_not_allowed" | "submission_not_found" | "submission_not_pending" | "tier_downgrade" | "unauthorized" | "upload_not_found" | "wrong_publisher";
+        ErrorCode: "account_required" | "activation_limit" | "admin_not_configured" | "archive_changed" | "archive_gone" | "author_not_found" | "billing_not_configured" | "buyer_mismatch" | "downloads_blocked" | "edition_conflict" | "edition_mismatch" | "engine_too_old" | "entitlement_not_found" | "entitlement_revoked" | "forbidden" | "id_mismatch" | "image_not_found" | "install_id_required" | "intent_expired" | "intent_mismatch" | "intent_not_found" | "intent_settled" | "internal_error" | "invalid_image" | "invalid_manifest" | "invalid_pack" | "invalid_request" | "invalid_signature" | "license_required" | "listing_conflict" | "listing_not_found" | "listing_type_mismatch" | "listing_unavailable" | "module_conflict" | "module_not_found" | "module_not_ready" | "no_payment_needed" | "not_entitled" | "not_sellable" | "payment_required" | "publisher_conflict" | "publisher_not_found" | "rate_limited" | "reason_not_allowed" | "submission_not_found" | "submission_not_pending" | "tier_downgrade" | "unauthorized" | "upload_not_found" | "wrong_publisher";
         /** @description An opaque account reference, `account:<id>` for an organization. */
         BuyerRef: string;
         /** @enum {string} */
@@ -423,7 +1165,8 @@ export interface components {
             note?: string;
         };
         Preview: {
-            kind: string;
+            /** @enum {string} */
+            kind: "image" | "video" | "live";
             url: string;
             caption?: string;
         };
@@ -453,6 +1196,8 @@ export interface components {
             tier: "public" | "dev";
             /** @description The module a theme needs installed first. */
             baseModuleId?: string;
+            /** @description The oldest engine release that can run the listing: an exact semver version. Absent when the listing names none. */
+            minEngineVersion?: string;
             /** @description Present for a module or theme. */
             moduleKey?: string;
             edition: number;
@@ -547,6 +1292,8 @@ export interface components {
             /** @enum {string} */
             listingType: "module" | "theme";
             baseModuleId?: string;
+            /** @description The oldest engine release that can run the module: an exact semver version. Absent when the manifest names none. */
+            minEngineVersion?: string;
             themes: {
                 [key: string]: unknown;
             }[];
@@ -619,6 +1366,13 @@ export interface components {
             /** @description Absent only for a held entitlement whose stored key cannot be opened. */
             license?: components["schemas"]["License"];
         };
+        /** @description The intent as the billing module reads it, whole. */
+        BillingIntent: components["schemas"]["Intent"] & {
+            listingId: string;
+            buyerRef: string;
+            /** @enum {string} */
+            status: "open" | "redeemed" | "expired";
+        };
         Intent: {
             id: string;
             /** @description Present when billing reads the intent. */
@@ -668,6 +1422,306 @@ export interface components {
             paymentAttached: boolean;
             activationCount: number;
         };
+        AuthorLink: {
+            label: string;
+            url: string;
+        };
+        ImageUrlRequest: {
+            /** @description A public https image for the server to fetch. */
+            url: string;
+        };
+        FeaturedRequest: {
+            /** @description Lower ranks show first. */
+            rank: number;
+        };
+        ModuleResponse: {
+            module: components["schemas"]["ModuleDetail"];
+        };
+        ModuleUpload: {
+            module: components["schemas"]["ModuleDetail"];
+            /** @description A signed PUT for the archive. */
+            uploadUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Present when the build will wait for review. */
+            submissionId?: string;
+        };
+        CreateModuleRequest: {
+            /** @description The listing id. For edition n after the first it is `{moduleKey}-v{n}`. */
+            id: string;
+            /** @description The manifest id every edition shares. Defaults to id. */
+            moduleKey?: string;
+            /** @description Defaults to 1. */
+            edition?: number;
+            name: string;
+            /** @description The username the module is published under. A publisher token may only name itself. */
+            authorSlug: string;
+            description?: string | null;
+            author?: string | null;
+            version?: string | null;
+            category?: string | null;
+        };
+        UpdateModuleRequest: {
+            name: string;
+            /** @description Reattributes the module when sent. */
+            authorSlug?: string | null;
+            description?: string | null;
+            author?: string | null;
+            version?: string | null;
+            category?: string | null;
+        };
+        /** @enum {string} */
+        ListingStatus: "pending" | "ready";
+        /** @description A light listing as stored, not the catalog's composed view. */
+        Listing: {
+            id: string;
+            type: components["schemas"]["ListingType"];
+            name: string;
+            description?: string;
+            version?: string;
+            author?: string;
+            authorSlug?: string;
+            category?: string;
+            tags: string[];
+            /** @description An emote pack's renditions or an overlay or alert's bundle. Only a service token sees it. */
+            payload?: {
+                [key: string]: unknown;
+            };
+            iconUrl?: string;
+            images: components["schemas"]["ImageSet"];
+            featuredRank?: number;
+            /** @enum {string} */
+            tier: "public" | "dev";
+            sha256?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            status: components["schemas"]["ListingStatus"];
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ListingResponse: {
+            listing: components["schemas"]["Listing"];
+        };
+        CreateListingRequest: {
+            id: string;
+            /**
+             * @description A module or theme is published through /modules.
+             * @enum {string}
+             */
+            type: "emote" | "overlay" | "alert";
+            name: string;
+            /** @description The username the listing is published under. */
+            authorSlug: string;
+            description?: string | null;
+            author?: string | null;
+            version?: string | null;
+            category?: string | null;
+            tags?: string[] | null;
+            /**
+             * @description Defaults to public.
+             * @enum {string}
+             */
+            tier?: "public" | "dev" | "";
+            /** @description Required for an overlay or alert: the scenes or alert composition document it installs. Opaque to this service. */
+            bundle?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The modules the bundle's widgets come from. */
+            requires?: string[] | null;
+        };
+        UpdateListingRequest: {
+            name: string;
+            /** @description Reattributes the listing when sent. */
+            authorSlug?: string | null;
+            description?: string | null;
+            author?: string | null;
+            version?: string | null;
+            category?: string | null;
+            tags?: string[] | null;
+            /** @description Replaces an overlay or alert's bundle when non-empty. */
+            bundle?: {
+                [key: string]: unknown;
+            } | null;
+            requires?: string[] | null;
+        };
+        CreditInput: {
+            name: string;
+            role?: string | null;
+            /** @description http or https. */
+            url?: string | null;
+            /** @description http or https. */
+            avatarUrl?: string | null;
+            note?: string | null;
+            /** @description Defaults to the item's position. */
+            sortOrder?: number;
+        };
+        CreditsRequest: {
+            credits?: components["schemas"]["CreditInput"][] | null;
+        };
+        CreditsResponse: {
+            credits: components["schemas"]["Credit"][];
+        };
+        PreviewInput: {
+            /** @enum {string} */
+            kind: "image" | "video" | "live";
+            url: string;
+            caption?: string | null;
+            /** @description Defaults to the item's position. */
+            sortOrder?: number;
+        };
+        PreviewsRequest: {
+            previews?: components["schemas"]["PreviewInput"][] | null;
+        };
+        PricingRequest: {
+            /**
+             * @description Required: a listing is never free by leaving something out.
+             * @enum {string}
+             */
+            mode: "free" | "paid";
+            /**
+             * Format: int64
+             * @description Required and positive for a paid listing; zero or absent for a free one.
+             */
+            amountCents?: number;
+            /** @description Only usd is billed. Defaults to usd. */
+            currency?: string;
+            /** @description What an account holding an earlier edition pays. Absent means the full price. */
+            upgrade?: {
+                /** @enum {string} */
+                mode: "full" | "discount" | "free";
+                /**
+                 * Format: int64
+                 * @description For a discount only; below amountCents.
+                 */
+                amountCents?: number;
+            } | null;
+        };
+        PricingResponse: {
+            pricing: components["schemas"]["Pricing"];
+        };
+        /** @enum {string} */
+        Availability: "listed" | "dev_only" | "disabled";
+        /** @description A module row as operators see it, whatever the catalog hides. */
+        AdminModule: {
+            id: string;
+            moduleKey: string;
+            edition: number;
+            name: string;
+            version: string | null;
+            author: string | null;
+            authorSlug: string | null;
+            /** @enum {string} */
+            listingType: "module" | "theme";
+            /** @enum {string} */
+            tier: "public" | "dev";
+            availability: components["schemas"]["Availability"];
+            downloadsBlocked: boolean;
+            /** @enum {string} */
+            status: "pending" | "ready";
+            supersededBy: string | null;
+            featuredRank: number | null;
+            images: components["schemas"]["ImageSet"];
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminAction: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            reason: string;
+            /** @description What was done, such as `module.availability.set`. */
+            action: string;
+            targetType: string;
+            targetId: string;
+            /** @description What the handler recorded about the change: any JSON value. */
+            detail: unknown;
+        };
+        /** @enum {string} */
+        SubmissionStatus: "awaiting_upload" | "pending" | "approved" | "rejected" | "superseded";
+        Submission: {
+            id: string;
+            moduleId: string;
+            publisherSlug: string;
+            status: components["schemas"]["SubmissionStatus"];
+            name: string | null;
+            version: string | null;
+            /** @enum {string|null} */
+            tier: "public" | "dev" | null;
+            sha256: string | null;
+            /** Format: int64 */
+            sizeBytes: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewedBy: string | null;
+            reviewReason: string | null;
+        };
+        ArchiveManifest: {
+            path: string;
+            text: string;
+        };
+        SubmissionDetail: {
+            submission: components["schemas"]["Submission"];
+            /** @description Absent when the module no longer exists. */
+            module?: components["schemas"]["AdminModule"];
+            /** @description The submitted manifest of a pending submission, null once decided. */
+            manifest: components["schemas"]["ArchiveManifest"] | null;
+            readme: string | null;
+            /** @description The build the module serves now, or null for a first publish. */
+            live: {
+                version: string | null;
+                sha256: string | null;
+                manifest: components["schemas"]["ArchiveManifest"] | null;
+            } | null;
+            pricing: components["schemas"]["Pricing"] | null;
+        };
+        /** @description Cents by currency. */
+        Gross: {
+            [key: string]: number;
+        };
+        DailyStats: {
+            /** @description A UTC date, YYYY-MM-DD. */
+            day: string;
+            downloads: number;
+            installs: number;
+            purchases: number;
+            gross: components["schemas"]["Gross"];
+        };
+        Publisher: {
+            slug: string;
+            trusted: boolean;
+            active: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            disabledAt: string | null;
+            tokens: {
+                /** Format: int64 */
+                id: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                revokedAt: string | null;
+            }[];
+        };
+        AdminGrant: {
+            /** @enum {string} */
+            outcome: "granted" | "reinstated" | "already_held";
+            entitlement: components["schemas"]["AdminEntitlement"];
+        };
     };
     responses: {
         /** @description An error. The status says the class and `error.code` the cause. */
@@ -681,6 +1735,14 @@ export interface components {
         };
     };
     parameters: {
+        /**
+         * @description The release of the engine asking, as `getEngineInfo().version` reports it; a
+         *     `v` prefix is accepted. Listings whose `minEngineVersion` is above it are
+         *     left out of a search, and a download or an acquire of one is refused with
+         *     `409 engine_too_old`. Absent, or not a semver version (a dev or CI build),
+         *     means no filtering.
+         */
+        EngineVersion: string;
         /** @description A listing id, which is a slug and never needs escaping. */
         ListingId: string;
         /** @description The account a service token acts for, such as `account:<id>`. Required with a service token. Omitted or equal to the account with a buyer token. */
@@ -688,6 +1750,8 @@ export interface components {
         /** @description Page size. The server clamps it to what a response can hold. */
         Limit: number;
         Offset: number;
+        /** @description icon or banner. Any other value is 404 invalid_request. */
+        ImageSlot: string;
         /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
         AdminActor: string;
         /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
@@ -706,8 +1770,16 @@ export interface operations {
                 category?: string;
                 /** @description An author username. */
                 author?: string;
-                /** @description Listing types to include. Repeatable and comma separated. An unknown type is a 400. */
-                type?: components["schemas"]["ListingType"][];
+                /** @description Listing types to include (module, theme, emote, overlay, alert). Repeatable and comma separated. An unknown type is a 400. */
+                type?: string[];
+                /**
+                 * @description The release of the engine asking, as `getEngineInfo().version` reports it; a
+                 *     `v` prefix is accepted. Listings whose `minEngineVersion` is above it are
+                 *     left out of a search, and a download or an acquire of one is refused with
+                 *     `409 engine_too_old`. Absent, or not a semver version (a dev or CI build),
+                 *     means no filtering.
+                 */
+                engineVersion?: components["parameters"]["EngineVersion"];
                 sort?: "relevance" | "newest" | "name" | "popular" | "trending";
                 featured?: boolean;
                 /** @description Page size. The server clamps it to what a response can hold. */
@@ -736,6 +1808,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -767,6 +1840,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -793,7 +1867,9 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
@@ -804,7 +1880,11 @@ export interface operations {
                 /** @description The account a service token acts for, such as `account:<id>`. Required with a service token. Omitted or equal to the account with a buyer token. */
                 buyerRef?: components["parameters"]["BuyerRef"];
             };
-            header?: never;
+            header?: {
+                "X-License-Key"?: string;
+                /** @description Required with X-License-Key; at most 128 characters. */
+                "X-Install-Id"?: string;
+            };
             path: {
                 /** @description A listing id, which is a slug and never needs escaping. */
                 id: components["parameters"]["ListingId"];
@@ -827,7 +1907,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The listing is not an overlay or an alert (listing_type_mismatch), or buyerRef is missing (invalid_request). */
+            /** @description The listing is not an overlay or an alert (listing_type_mismatch), buyerRef is missing (invalid_request), or a license key came without an install id (install_id_required). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -837,7 +1917,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
-            /** @description The account does not hold the listing (not_entitled) or the buyerRef is another account's (buyer_mismatch). */
+            /** @description The account or license key does not hold the listing (not_entitled) or the buyerRef is another account's (buyer_mismatch). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -847,12 +1927,30 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            /** @description The license key is used on as many installs as it allows (activation_limit). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             500: components["responses"]["Error"];
         };
     };
     acquireListing: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description The release of the engine asking, as `getEngineInfo().version` reports it; a
+                 *     `v` prefix is accepted. Listings whose `minEngineVersion` is above it are
+                 *     left out of a search, and a download or an acquire of one is refused with
+                 *     `409 engine_too_old`. Absent, or not a semver version (a dev or CI build),
+                 *     means no filtering.
+                 */
+                engineVersion?: components["parameters"]["EngineVersion"];
+            };
             header?: never;
             path: {
                 /** @description A listing id, which is a slug and never needs escaping. */
@@ -915,7 +2013,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
-            /** @description The listing cannot be acquired now (listing_unavailable). */
+            /** @description The listing cannot be acquired now (listing_unavailable), or it needs a newer engine than the one named in engineVersion (engine_too_old). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1016,6 +2114,105 @@ export interface operations {
             500: components["responses"]["Error"];
         };
     };
+    putCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditsRequest"];
+            };
+        };
+        responses: {
+            /** @description The credits as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditsResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    putPreviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewsRequest"];
+            };
+        };
+        responses: {
+            /** @description The previews as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previews: components["schemas"]["Preview"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    putPricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingRequest"];
+            };
+        };
+        responses: {
+            /** @description The pricing as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
     listEntitlements: {
         parameters: {
             query?: {
@@ -1083,7 +2280,45 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    putAuthor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    displayName: string;
+                    bio?: string | null;
+                    avatarUrl?: string | null;
+                    links?: components["schemas"]["AuthorLink"][] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The profile as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        author: components["schemas"]["Author"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -1108,6 +2343,37 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The module, pending, and where to PUT its archive. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleUpload"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -1129,10 +2395,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModuleDetail"];
+                    "application/json": components["schemas"]["ModuleResponse"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    updateModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The module as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    deleteModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
@@ -1142,10 +2468,18 @@ export interface operations {
             query?: {
                 /** @description The account a service token acts for, such as `account:<id>`. Required with a service token. Omitted or equal to the account with a buyer token. */
                 buyerRef?: components["parameters"]["BuyerRef"];
+                /**
+                 * @description The release of the engine asking, as `getEngineInfo().version` reports it; a
+                 *     `v` prefix is accepted. Listings whose `minEngineVersion` is above it are
+                 *     left out of a search, and a download or an acquire of one is refused with
+                 *     `409 engine_too_old`. Absent, or not a semver version (a dev or CI build),
+                 *     means no filtering.
+                 */
+                engineVersion?: components["parameters"]["EngineVersion"];
             };
             header?: {
                 "X-License-Key"?: string;
-                /** @description Required with X-License-Key; at most 128 characters. */
+                /** @description Required with X-License-Key; at most 128 characters (otherwise 400 install_id_required). */
                 "X-Install-Id"?: string;
             };
             path: {
@@ -1177,7 +2511,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            /** @description The module is not ready (module_not_ready), or the license key is used on as many installs as it allows (activation_limit). */
+            /** @description The module is not ready (module_not_ready), the license key is used on as many installs as it allows (activation_limit), or the module needs a newer engine than the one named in engineVersion (engine_too_old). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1187,6 +2521,514 @@ export interface operations {
                 };
             };
             410: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    moduleUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to PUT the archive. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleUpload"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    completeModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The hex SHA-256 of the archive the client uploaded; the server waits until the store returns those bytes. */
+                    sha256?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The module as published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            /** @description The build is waiting for an operator's review. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        submission: components["schemas"]["Submission"];
+                        module: components["schemas"]["ModuleDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    putModuleImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUrlRequest"];
+                "*/*": string;
+            };
+        };
+        responses: {
+            /** @description The module with its renditions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    deleteModuleImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    setModuleFeatured: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeaturedRequest"];
+            };
+        };
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    clearModuleFeatured: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateListingRequest"];
+            };
+        };
+        responses: {
+            /** @description The listing, with the upload URL for an emote pack. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        listing: components["schemas"]["Listing"];
+                        uploadUrl?: string;
+                        /** Format: date-time */
+                        expiresAt?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    getListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The listing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    updateListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateListingRequest"];
+            };
+        };
+        responses: {
+            /** @description The listing as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    deleteListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listingUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to PUT the archive. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        listing: components["schemas"]["Listing"];
+                        uploadUrl: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    completeListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The listing, ready. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    putListingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUrlRequest"];
+                "*/*": string;
+            };
+        };
+        responses: {
+            /** @description The listing with its renditions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    deleteListingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The listing as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    setListingFeatured: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeaturedRequest"];
+            };
+        };
+        responses: {
+            /** @description The listing as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    clearListingFeatured: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The listing as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -1208,10 +3050,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        intent: components["schemas"]["Intent"];
+                        intent: components["schemas"]["BillingIntent"];
                     };
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
@@ -1301,9 +3144,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @enum {string} */
-                    reason: "refund" | "dispute";
-                    checkoutSessionRef: string;
+                    /**
+                     * @description operator is answered 403 reason_not_allowed: an operator revokes through the admin route.
+                     * @enum {string}
+                     */
+                    reason: "refund" | "dispute" | "operator";
+                    /** @description The payment the refund or dispute is for. Required for refund and dispute; without it the answer is 400. */
+                    checkoutSessionRef?: string;
                 };
             };
         };
@@ -1378,11 +3225,11 @@ export interface operations {
     adminGrantEntitlement: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
-                "X-Woofx3-Actor"?: components["parameters"]["AdminActor"];
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
                 /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
-                "X-Woofx3-Reason"?: components["parameters"]["AdminReason"];
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
             };
             path?: never;
             cookie?: never;
@@ -1396,20 +3243,22 @@ export interface operations {
             };
         };
         responses: {
-            /**
-             * @description granted wrote a new entitlement, reinstated brought back a revoked
-             *     one (keeping its id and key), already_held changed nothing.
-             */
+            /** @description The buyer held the listing already (already_held); nothing changed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        outcome: "granted" | "reinstated" | "already_held";
-                        entitlement: components["schemas"]["AdminEntitlement"];
-                    };
+                    "application/json": components["schemas"]["AdminGrant"];
+                };
+            };
+            /** @description granted wrote a new entitlement, reinstated brought back a revoked one (keeping its id and key). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGrant"];
                 };
             };
             400: components["responses"]["Error"];
@@ -1431,11 +3280,11 @@ export interface operations {
     adminRevokeEntitlement: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
-                "X-Woofx3-Actor"?: components["parameters"]["AdminActor"];
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
                 /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
-                "X-Woofx3-Reason"?: components["parameters"]["AdminReason"];
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
             };
             path: {
                 id: string;
@@ -1455,6 +3304,847 @@ export interface operations {
                         revoked: true;
                     };
                 };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminClearActivations: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many activations were cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entitlementId: string;
+                        /** Format: int64 */
+                        cleared: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminListModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        modules: components["schemas"]["AdminModule"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminListActions: {
+        parameters: {
+            query?: {
+                /** @description Narrows the log to one kind of target. Required with targetId. */
+                targetType?: string;
+                targetId?: string;
+                /** @description Page size. The server clamps it to what a response can hold. */
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the log. The limit defaults to 50 and is at most 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        actions: components["schemas"]["AdminAction"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminListSubmissions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SubmissionStatus"];
+                moduleId?: string;
+                /** @description Page size. The server clamps it to what a response can hold. */
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of submissions. The limit defaults to 50. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        submissions: components["schemas"]["Submission"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminGetSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminListSubmissionFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every file with its size. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        files: {
+                            path: string;
+                            /** Format: int64 */
+                            size: number;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminReadSubmissionFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description The file's path in the archive; it may contain slashes. */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                        /** @enum {string} */
+                        encoding: "utf-8" | "base64";
+                        content: string;
+                        truncated: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminApproveSubmission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decided submission and the module now serving it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        submission: components["schemas"]["Submission"];
+                        module: components["schemas"]["ModuleDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminRejectSubmission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decided submission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        submission: components["schemas"]["Submission"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminGetPricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pricing, or null when nobody has priced the listing, which means nobody can acquire it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pricing: components["schemas"]["Pricing"] | null;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminPutPricing: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingRequest"];
+            };
+        };
+        responses: {
+            /** @description The pricing as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminListingStats: {
+        parameters: {
+            query?: {
+                /** @description How many days back, today included. */
+                days?: 7 | 30 | 90;
+            };
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per day, zero-filled, oldest first, and all-time totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: components["schemas"]["DailyStats"][];
+                        totals: {
+                            downloads: number;
+                            installs: number;
+                            purchases: number;
+                            gross: components["schemas"]["Gross"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminGetCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditsResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminPutCredits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditsRequest"];
+            };
+        };
+        responses: {
+            /** @description The credits as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditsResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSetAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    availability: components["schemas"]["Availability"];
+                    downloadsBlocked: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        module: components["schemas"]["AdminModule"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSetModuleFeatured: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeaturedRequest"];
+            };
+        };
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminClearModuleFeatured: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminPutModuleImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUrlRequest"];
+                "*/*": string;
+            };
+        };
+        responses: {
+            /** @description The module with its renditions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminDeleteModuleImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                /** @description A listing id, which is a slug and never needs escaping. */
+                id: components["parameters"]["ListingId"];
+                /** @description icon or banner. Any other value is 404 invalid_request. */
+                slot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminListPublishers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The publishers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publishers: components["schemas"]["Publisher"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminCreatePublisher: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The username the publisher's listings are attributed to. */
+                    slug: string;
+                    /** @description Whether public builds publish without review. Defaults to false. */
+                    trusted?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The publisher and its token. The token is in this response only. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publisher: components["schemas"]["Publisher"];
+                        /** @description The publisher token. Secret. */
+                        token: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminUpdatePublisher: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    trusted: boolean;
+                    disabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The publisher as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publisher: components["schemas"]["Publisher"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminAddPublisherToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new token. It is in this response only. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        tokenId: number;
+                        /** @description The publisher token. Secret. */
+                        token: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminRevokePublisherToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Who is making the change. At most 200 bytes. Required on every admin write. */
+                "X-Woofx3-Actor": components["parameters"]["AdminActor"];
+                /** @description Why, percent-encoded. At most 2000 bytes. Required on every admin write. */
+                "X-Woofx3-Reason": components["parameters"]["AdminReason"];
+            };
+            path: {
+                slug: string;
+                tokenId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];

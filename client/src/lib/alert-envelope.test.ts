@@ -4,7 +4,7 @@ import { alertEvent, alertEventData, alertEventType, alertOfTestEvent, alertTarg
 const envelope = JSON.stringify({
   id: "env-1",
   parameters: { target: "default", layout: { width: 1920, height: 1080, widgets: [] } },
-  event: { id: "evt-1", type: "channel.follow", platform: "twitch" },
+  event: { id: "evt-1", type: "follow.received", platform: "twitch" },
 });
 
 describe("alertTarget", () => {
@@ -28,7 +28,7 @@ describe("alertTarget", () => {
 
 describe("alertEventType", () => {
   test("reads the CloudEvent type that led to the alert", () => {
-    expect(alertEventType(envelope)).toBe("channel.follow");
+    expect(alertEventType(envelope)).toBe("follow.received");
   });
 
   // The engine stamps `"event": null` for a manual, scheduled or chat-command
@@ -47,7 +47,7 @@ describe("alertEventData", () => {
   test("reads the originating event's data", () => {
     const payload = JSON.stringify({
       parameters: {},
-      event: { type: "channel.follow", data: { userName: "wolfy_fan" } },
+      event: { type: "follow.received", data: { userName: "wolfy_fan" } },
     });
     expect(alertEventData(payload)).toEqual({ userName: "wolfy_fan" });
   });
@@ -66,7 +66,7 @@ describe("alertEvent", () => {
       parameters: {},
       event: {
         id: "evt-1",
-        type: "channel.cheer",
+        type: "bits.cheered",
         source: "twitch",
         time: "2026-05-02T12:00:00Z",
         data: { userName: "alice" },
@@ -74,7 +74,7 @@ describe("alertEvent", () => {
     });
     expect(alertEvent(payload)).toEqual({
       id: "evt-1",
-      type: "channel.cheer",
+      type: "bits.cheered",
       source: "twitch",
       time: "2026-05-02T12:00:00Z",
       data: { userName: "alice" },
@@ -83,9 +83,9 @@ describe("alertEvent", () => {
 
   test("is null without an event, and nulls each field that is missing", () => {
     expect(alertEvent(JSON.stringify({ parameters: {}, event: null }))).toBeNull();
-    expect(alertEvent(JSON.stringify({ event: { type: "channel.follow", id: 7 } }))).toEqual({
+    expect(alertEvent(JSON.stringify({ event: { type: "follow.received", id: 7 } }))).toEqual({
       id: null,
-      type: "channel.follow",
+      type: "follow.received",
       source: null,
       time: null,
       data: null,
@@ -94,7 +94,7 @@ describe("alertEvent", () => {
 });
 
 describe("alertOfTestEvent", () => {
-  const envelope = (triggerId?: string) => JSON.stringify({ id: "e", event: { type: "channel.follow", triggerId } });
+  const envelope = (triggerId?: string) => JSON.stringify({ id: "e", event: { type: "follow.received", triggerId } });
 
   test("finds the alert whose event carries the test's trigger id", () => {
     const real = { id: "real", payload: envelope() };

@@ -78,7 +78,7 @@ describe("AlertRecipes", () => {
 
     let hidden: ReturnType<typeof create> | undefined;
     await act(async () => {
-      hidden = create(<AlertRecipes event="user.message" recipes={recipes} onPick={() => undefined} />);
+      hidden = create(<AlertRecipes event="chat.message.posted" recipes={recipes} onPick={() => undefined} />);
     });
     expect(hidden?.toJSON()).toBeNull();
   });

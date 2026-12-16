@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { requireInstanceRole } from "./lib/instanceAccess";
+import { moduleArchiveRefusal } from "./lib/moduleArchive";
 import { isInstanceMember } from "./lib/teamAccess";
 import { installedModulesRevision } from "./lib/widgetThemes";
 
@@ -195,6 +196,17 @@ export const uploadAndDeliver = mutation({
   handler: async (ctx, args) => {
     await requireInstanceRole(ctx, args.instanceId);
 
+    // Refused by return value, not by throwing: a throw would roll back the delete of the oversized blob.
+    const stored = await ctx.db.system.get(args.archiveKey as Id<"_storage">);
+    if (stored === null) {
+      throw new Error("Uploaded archive not found");
+    }
+    const refusal = moduleArchiveRefusal(stored.size);
+    if (refusal !== null) {
+      await ctx.storage.delete(args.archiveKey as Id<"_storage">);
+      return { delivered: false as const, refusal };
+    }
+
     // Scoped to the instance: an unscoped match would patch another tenant's
     // row — including its instanceId — and hand this module's identity over to
     // the uploader.
@@ -236,7 +248,7 @@ export const uploadAndDeliver = mutation({
         manifest: args.manifest,
       },
     });
-    return { delivered: true };
+    return { delivered: true as const };
   },
 });
 

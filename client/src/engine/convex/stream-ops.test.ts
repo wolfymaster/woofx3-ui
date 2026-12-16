@@ -199,7 +199,13 @@ describe("streamOps supporter requests", () => {
 describe("supporter lookups", () => {
   test("a Twitch viewer is looked up by login or id and comes back as a channel", async () => {
     answers = {
-      "supporters:findTwitchViewer": { twitchUserId: "v-1", login: "someone", displayName: "SomeOne" },
+      "supporters:findTwitchViewer": {
+        twitchUserId: "v-1",
+        login: "someone",
+        displayName: "SomeOne",
+        createdAt: "2019-04-02T10:00:00Z",
+        description: "hi",
+      },
     };
     const lookUp = renderInScope(() => convexStreamOpsGateway.useTwitchViewerRequest());
     expect(await lookUp({ login: "@SomeOne" })).toEqual({
@@ -208,6 +214,8 @@ describe("supporter lookups", () => {
       displayName: "SomeOne",
       profileImageUrl: null,
       broadcasterType: null,
+      createdAt: "2019-04-02T10:00:00Z",
+      description: "hi",
     });
     answers = {};
     expect(await lookUp({ twitchUserId: "gone" })).toBeNull();

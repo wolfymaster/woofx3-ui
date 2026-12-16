@@ -24,7 +24,7 @@ runs:
         set -euo pipefail
         git clone --depth 1 --branch "$ENGINE_REF" --filter=blob:none --sparse \
           "https://github.com/${ENGINE_REPOSITORY}.git" ../woofx3
-        git -C ../woofx3 sparse-checkout set shared/clients/typescript/api shared/clients/typescript/scene
+        git -C ../woofx3 sparse-checkout set shared/clients/typescript/api shared/clients/typescript/scene shared/common/contracts/eventrules
 
     - name: Install dashboard dependencies
       shell: bash

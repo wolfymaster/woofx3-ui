@@ -162,6 +162,49 @@ export function timerProgressPercent(remainingMs: number, settings: Record<strin
   return durationMs > 0 ? Math.min(100, (remainingMs / durationMs) * 100) : 0;
 }
 
+export type TimerActionId = "timer.start" | "timer.pause" | "timer.reset" | "timer.add" | "timer.set";
+
+/**
+ * The value the timer module stores after `actionId` runs against `value` at
+ * `now`: a running timer as the moment it ends, a stopped one as what it has
+ * left. Mirrors the module's own update (start runs a finished timer from its
+ * full duration; add and set keep it running or stopped), so what the page
+ * shows ahead of the engine's answer is what the engine then stores.
+ */
+export function nextTimerValue(
+  actionId: TimerActionId,
+  value: unknown,
+  settings: Record<string, unknown>,
+  now: number,
+  seconds = 0
+): Record<string, unknown> {
+  const previous = timerState(value, settings, now);
+  const durationMs = timerDurationMs(settings);
+  let running = previous.running;
+  let remainingMs = previous.remainingMs;
+  switch (actionId) {
+    case "timer.start":
+      running = true;
+      remainingMs = previous.remainingMs > 0 ? previous.remainingMs : durationMs;
+      break;
+    case "timer.pause":
+      running = false;
+      break;
+    case "timer.reset":
+      running = false;
+      remainingMs = durationMs;
+      break;
+    case "timer.add":
+      remainingMs = previous.remainingMs + seconds * 1000;
+      break;
+    case "timer.set":
+      remainingMs = seconds * 1000;
+      break;
+  }
+  remainingMs = Math.max(0, Math.round(remainingMs));
+  return running ? { running: true, endsAt: now + remainingMs } : { running: false, remainingMs };
+}
+
 /** Seconds each quick-adjust button adds to a timer; negative takes time away. */
 export const TIMER_QUICK_ADJUSTMENTS: readonly number[] = [-30, 30, 60, 300];
 
@@ -221,16 +264,61 @@ export function formatDuration(ms: number): string {
   return `${minutes}:${ss}`;
 }
 
+const DURATION_UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400 };
+const DURATION_TOKEN = /(\d+(?:\.\d+)?)([smhd])/gy;
+
 /**
- * Seconds from what a person types for a time: `90`, `1:30` or `1:02:30`.
- * Null for anything else, including a negative time.
+ * Seconds from what a person types for a time: a bare number of seconds
+ * (`90`), a run of suffixed amounts (`90s`, `180m`, `1h30m`, `1.5h`, `2d`),
+ * or a clock reading, `h:mm` (`1:30` is an hour and a half) or `h:mm:ss`.
+ * Suffixed amounts add up, so `180m` is three hours. Null for anything else,
+ * including a negative time.
  */
 export function parseDuration(input: string): number | null {
-  const parts = input.trim().split(":");
-  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) {
-    return null;
+  const text = input.trim().toLowerCase();
+  if (/^\d+$/.test(text)) {
+    return Number(text);
   }
-  return parts.reduce((total, part) => total * 60 + Number(part), 0);
+  if (text.includes(":")) {
+    const parts = text.split(":");
+    if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) {
+      return null;
+    }
+    const [hours, minutes, seconds = 0] = parts.map(Number);
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+  const compact = text.replace(/\s+/g, "");
+  DURATION_TOKEN.lastIndex = 0;
+  let total = 0;
+  let consumed = 0;
+  for (let match = DURATION_TOKEN.exec(compact); match !== null; match = DURATION_TOKEN.exec(compact)) {
+    total += Number(match[1]) * DURATION_UNIT_SECONDS[match[2]];
+    consumed = DURATION_TOKEN.lastIndex;
+  }
+  return compact !== "" && consumed === compact.length ? Math.round(total) : null;
+}
+
+export interface TimerChange {
+  /** The timer action that makes the change: `timer.add` for a signed amount, `timer.set` otherwise. */
+  actionId: "timer.set" | "timer.add";
+  /** The time to set, or the time to add (negative removes). */
+  seconds: number;
+}
+
+/**
+ * What a person typed into a timer's time box: `+1h` and `-90s` add or remove
+ * time from the timer as it stands, anything else `parseDuration` reads sets
+ * the time left. Null for anything else.
+ */
+export function parseTimerChange(input: string): TimerChange | null {
+  const text = input.trim();
+  const sign = text[0];
+  if (sign === "+" || sign === "-") {
+    const seconds = parseDuration(text.slice(1));
+    return seconds === null ? null : { actionId: "timer.add", seconds: sign === "-" ? -seconds : seconds };
+  }
+  const seconds = parseDuration(text);
+  return seconds === null ? null : { actionId: "timer.set", seconds };
 }
 
 /** A queue's entries, first in line first. */

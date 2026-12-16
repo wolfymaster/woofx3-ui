@@ -9,10 +9,13 @@ import {
   isEngineNotFound,
   isMaintenanceConfigured,
   MaintenanceApiError,
+  powerRefusal,
   redeployEngine,
   redeployRefusal,
   removeCompanionRoute,
   retryRun,
+  sleepEngine,
+  wakeEngine,
 } from "./maintenanceClient";
 
 const realFetch = globalThis.fetch;
@@ -236,5 +239,32 @@ describe("companion routes", () => {
 
     stubFetch({ status: 500, body: { error: { code: "internal", message: "boom" } } });
     await expect(removeCompanionRoute("j57abc")).rejects.toBeInstanceOf(MaintenanceApiError);
+  });
+});
+
+describe("power routes", () => {
+  it("posts the wake and the sleep to the owner's routes", async () => {
+    stubFetch({ status: 202, body: { engineId: "eng_1", powerState: "waking" } });
+    expect(await wakeEngine("eng_1")).toEqual({ engineId: "eng_1", powerState: "waking" });
+    await sleepEngine("eng_1");
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      "POST https://maintenance.woofx3.tv/v1/engines/eng_1/wake",
+      "POST https://maintenance.woofx3.tv/v1/engines/eng_1/sleep",
+    ]);
+  });
+
+  it.each([
+    ["hours_exhausted", "hours_exhausted"],
+    ["engine_busy", "engine_busy"],
+    ["slug_taken", null],
+  ])("names the refusal %p as %p", async (code, expected) => {
+    stubFetch({ status: 409, body: { error: { code, message: "no" } } });
+    const error = await wakeEngine("eng_1").catch((caught: unknown) => caught);
+    expect(powerRefusal(error)).toBe(expected);
+  });
+
+  it("does not take another status for a refusal", async () => {
+    stubFetch({ status: 404, body: { error: { code: "hours_exhausted", message: "no" } } });
+    expect(powerRefusal(await wakeEngine("eng_1").catch((caught: unknown) => caught))).toBeNull();
   });
 });

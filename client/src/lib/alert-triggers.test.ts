@@ -44,7 +44,7 @@ function row(
   } as unknown as Workflow;
 }
 
-const cheer = (extra: Record<string, unknown> = {}) => ({ type: "event", event: "channel.cheer", ...extra });
+const cheer = (extra: Record<string, unknown> = {}) => ({ type: "event", event: "bits.cheered", ...extra });
 
 const amount: ConfigField = { id: "amount", label: "Bits", type: "number", required: true } as ConfigField;
 const counterField: ConfigField = {
@@ -59,12 +59,12 @@ describe("eventTriggers", () => {
     const workflows = [
       row("free-late", cheer(), [], 20),
       row("b", cheer({ order: 1 })),
-      row("follow", { type: "event", event: "channel.follow", order: 0 }),
+      row("follow", { type: "event", event: "follow.received", order: 0 }),
       row("free-early", cheer(), [], 10),
       row("c", cheer({ order: 1 })),
       row("a", cheer({ order: 0 })),
     ];
-    expect(eventTriggers(workflows, "channel.cheer").map((t) => t.row.engineWorkflowId)).toEqual([
+    expect(eventTriggers(workflows, "bits.cheered").map((t) => t.row.engineWorkflowId)).toEqual([
       "a",
       "b",
       "c",
@@ -75,14 +75,14 @@ describe("eventTriggers", () => {
 
   test("reads the trigger's conditions with their dollar keys restored", () => {
     const conditions = [{ field: "${trigger.data.amount}", operator: "gte", value: 100 }];
-    const [trigger] = eventTriggers([row("a", cheer({ conditions }))], "channel.cheer");
+    const [trigger] = eventTriggers([row("a", cheer({ conditions }))], "bits.cheered");
     expect(trigger.conditions).toEqual(conditions as ConditionConfig[]);
   });
 });
 
 describe("nextTriggerOrder", () => {
   test("goes after the last ordered trigger, ignoring unordered ones", () => {
-    const triggers = eventTriggers([row("a", cheer({ order: 3 })), row("b", cheer())], "channel.cheer");
+    const triggers = eventTriggers([row("a", cheer({ order: 3 })), row("b", cheer())], "bits.cheered");
     expect(nextTriggerOrder(triggers)).toBe(4);
     expect(nextTriggerOrder([])).toBe(0);
   });
@@ -131,7 +131,7 @@ describe("scopes", () => {
         ),
         row("b", cheer({ order: 1 })),
       ],
-      "channel.cheer"
+      "bits.cheered"
     );
     const pin = { fieldId: "counter", value: "deaths" };
     expect(isPinnedTo(pinned, [counterField], pin)).toBe(true);
@@ -158,7 +158,7 @@ describe("scopes", () => {
           { ...step, dependsOn: ["check"] },
         ]),
       ],
-      "channel.cheer"
+      "bits.cheered"
     );
     const actions = resourceActions([increment], "counter");
     expect(triggerAimsAt(trigger, actions, "deaths")).toBe(true);
@@ -175,7 +175,7 @@ describe("newTriggerTree", () => {
     icon,
     category: "Twitch",
     color: "#888",
-    event: "channel.cheer",
+    event: "bits.cheered",
   } as TriggerPreset;
 
   test("starts at the given order, pinned, with no steps", () => {
@@ -188,7 +188,7 @@ describe("newTriggerTree", () => {
     const definition = treeToDefinition(tree);
     expect(definition.trigger).toEqual({
       type: "event",
-      event: "channel.cheer",
+      event: "bits.cheered",
       $ref: "twitch:trigger:cheer",
       conditions: [{ field: "${trigger.data.counter}", operator: "eq", value: "deaths" }],
       order: 2,
@@ -234,7 +234,7 @@ describe("a trigger split from a workflow of several", () => {
     name: "Cheer triggers (2)",
     trigger: {
       type: "event",
-      event: "channel.cheer",
+      event: "bits.cheered",
       $ref: "twitch:trigger:cheer",
       conditions: [{ field: "${trigger.data.amount}", operator: "gte", value: 100 }],
       order: 1,
@@ -277,7 +277,7 @@ describe("groupEventTriggers", () => {
   const over100 = { field: "${trigger.data.amount}", operator: "gte", value: 100 };
   const named = { field: "${trigger.data.userName}", operator: "eq", value: "wolfy" };
   const ids = (workflows: Workflow[]) =>
-    groupEventTriggers(eventTriggers(workflows, "channel.cheer")).map((group) =>
+    groupEventTriggers(eventTriggers(workflows, "bits.cheered")).map((group) =>
       group.members.map((member) => member.row.engineWorkflowId)
     );
   const step = { id: "s", type: "action", action: "chat.reply" };
@@ -340,7 +340,7 @@ describe("triggerParts", () => {
         { ...row("stuck", cheer({ order: 2 })), isEnabled: true } as Workflow,
         module("theirs", "hype/Hype Board: count cheers", 3),
       ],
-      "channel.cheer"
+      "bits.cheered"
     )
   );
   const ids = (triggers: { row: Workflow }[]) => triggers.map((trigger) => trigger.row.engineWorkflowId);

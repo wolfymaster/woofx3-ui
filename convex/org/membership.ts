@@ -39,13 +39,17 @@ export async function orgMembersPage(
     .paginate(paginationOpts);
 }
 
-/** The org the user owns, or null when they have none. */
+/** The org the user owns, or null when they have none. An org being removed no longer counts. */
 export async function ownedAccountOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"accounts"> | null> {
-  return ctx.db
+  const owned = await ctx.db
     .query("accounts")
     .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-    .first();
+    .take(OWNED_ACCOUNTS_READ);
+  return owned.find((account) => account.removingAt === undefined) ?? null;
 }
+
+/** A user owns one org; the extra rows allow for ones being removed. */
+const OWNED_ACCOUNTS_READ = 10;
 
 /** The user's org memberships. An owner has one for each org they own. */
 export async function membershipsOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"accountMembers">[]> {
@@ -55,7 +59,7 @@ export async function membershipsOf(ctx: QueryCtx, userId: Id<"users">): Promise
     .collect();
 }
 
-export const SEATS_FULL = "Your plan's seats are all taken. Upgrade or remove someone to invite more people";
+export const SEATS_FULL = "Your plan's seats are all taken. Upgrade your plan or remove someone to invite more people.";
 
 /** Whether the org has no seat left for one more person (see orgSeatLimit). */
 export async function orgSeatsFull(ctx: QueryCtx, accountId: Id<"accounts">): Promise<boolean> {

@@ -301,7 +301,7 @@ function SelectFieldRenderer({ field, value, onChange }: FieldRendererProps) {
 
 // Dynamic-source select: populated from the current instance's chatCommands
 // table. The saved value is a NATS subject slug (not the raw "!command"
-// string) so downstream code can assemble `chat.command.${value}` verbatim.
+// string) so downstream code can assemble `command.${value}.invoked` verbatim.
 function CommandsSelectFieldRenderer({ field, value, onChange }: FieldRendererProps) {
   const logger = useLogger();
   const { instanceId } = useEngineScope();

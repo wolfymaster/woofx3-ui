@@ -7,6 +7,7 @@ import { engineBuildStalled } from "./lib/firstRun";
 import type { LifecycleReason } from "./lib/organization";
 import { getInstanceMembership } from "./lib/teamAccess";
 import { billingFor, suspensionOf } from "./org/billing";
+import { ownedAccountOf } from "./org/membership";
 import { orgCan, orgRoleOf } from "./org/policy";
 
 // Bounds the read of a user's engine memberships; a user is on a handful.
@@ -26,6 +27,8 @@ export type DashboardEntry =
       kind: "suspended";
       instanceId: Id<"instances">;
       reason: LifecycleReason;
+      /** The organization was on a complimentary plan that has ended, so the lock asks for a subscription. */
+      exempt: boolean;
       canManageBilling: boolean;
       ownerName: string | null;
     };
@@ -130,6 +133,7 @@ async function suspendedEntry(
     kind: "suspended",
     instanceId: engine._id,
     reason,
+    exempt: suspension.summary.exemptUntil !== null,
     canManageBilling: orgCan(await orgRoleOf(ctx, account, userId), "manageBilling"),
     ownerName: owner?.name ?? null,
   };
@@ -156,10 +160,7 @@ export const entry = query({
       settings?.defaultInstanceId
     );
     if (engine === null) {
-      const owned = await ctx.db
-        .query("accounts")
-        .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-        .first();
+      const owned = await ownedAccountOf(ctx, userId);
       return { kind: "createEngine", accountId: owned?._id ?? null };
     }
     return (

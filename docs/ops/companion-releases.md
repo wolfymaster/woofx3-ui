@@ -73,7 +73,7 @@ CI's **Companion installer** job builds an unsigned NSIS installer on `windows-l
 
 CI's **woofx3 installer** job builds the [woofx3 app](/ops/woofx3-releases) under the same conditions as the companion installer. It downloads the engine release pinned in `companion/bundled-engine.json` (a release tag and the sha256 of its `woofx3-<tag>-windows-amd64.zip`), checks the checksum, unpacks it into `companion/src-tauri/engine/`, and builds with the `bundled-engine` feature and `src-tauri/tauri.woofx3.conf.json`. The feature makes local mode the default; the config adds the engine to the bundle and gives the build the woofx3 app's identity, version and update feed. The job checks that the installer is named after the woofx3 product (`woofx3_<version>_x64-setup.exe`), so a build that kept the companion's identity fails. Its artifact is `woofx3-installer-*`.
 
-The job refuses an engine release that the app could not start: one without `orchestrator.exe`, or whose `services.json` has no run-once `migrate` step. To bundle a newer engine, change the tag and checksum in `companion/bundled-engine.json` (`sha256sum` of the downloaded zip); `bun run fetch-engine` in `companion/` runs the same download and checks locally.
+The job refuses an engine release that the app could not start: one without `woofx3.orchestrator.exe`, or whose `services.json` has no run-once `migrate` step. To bundle a newer engine, change the tag and checksum in `companion/bundled-engine.json` (`sha256sum` of the downloaded zip); `bun run fetch-engine` in `companion/` runs the same download and checks locally.
 
 ## Limits
 

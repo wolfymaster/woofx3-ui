@@ -9,6 +9,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::boot::UserCommand;
 use crate::host::{ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntryId, ShoutoutQueueView};
 
 fn wire<T: Serialize>(value: &T) -> serde_json::Value {
@@ -74,20 +75,36 @@ fn test_window_wire_window_state_flattens_the_pairing_state() {
                 product_name: "woofx3 companion".into(),
                 version: "1.2.3".into(),
             }),
+            activity: UpdateActivity::Idle,
         }),
         json!({
             "kind": "paired",
             "instanceName": "x",
             "cloudConnected": false,
             "update": { "productName": "woofx3 companion", "version": "1.2.3" },
+            "activity": { "kind": "idle" },
         })
     );
     assert_eq!(
         wire(&WindowState {
             state: CompanionState::Unpaired,
             update: None,
+            activity: UpdateActivity::Downloading {
+                version: "1.2.4".into(),
+                percent: Some(40),
+            },
         }),
-        json!({ "kind": "unpaired", "update": null })
+        json!({
+            "kind": "unpaired",
+            "update": null,
+            "activity": { "kind": "downloading", "version": "1.2.4", "percent": 40 },
+        })
+    );
+    assert_eq!(
+        wire(&UpdateActivity::Installing {
+            version: "1.2.4".into()
+        }),
+        json!({ "kind": "installing", "version": "1.2.4" })
     );
 }
 
@@ -246,4 +263,29 @@ fn test_window_wire_open_external_url_args() {
         serde_json::from_value::<OpenExternalUrlArgs>(json!({})).is_err(),
         "the url is required"
     );
+}
+
+/// What a boot screen sends for each choice the person makes.
+#[test]
+fn test_window_wire_boot_command_args() {
+    let cases = [
+        ("retry", UserCommand::Retry),
+        ("changePort", UserCommand::ChangePort),
+        ("confirmChange", UserCommand::ConfirmChange),
+        ("back", UserCommand::Back),
+        ("urlsAcknowledged", UserCommand::UrlsAcknowledged),
+        ("openDiagnostics", UserCommand::OpenDiagnostics),
+        ("quit", UserCommand::Quit),
+    ];
+    for (wire_name, command) in cases {
+        let read: BootCommandArgs =
+            serde_json::from_value(json!({ "command": wire_name })).expect("reads");
+        assert_eq!(read, BootCommandArgs { command }, "{wire_name}");
+    }
+    for unknown in [json!({ "command": "retry_services" }), json!({})] {
+        assert!(
+            serde_json::from_value::<BootCommandArgs>(unknown.clone()).is_err(),
+            "{unknown}"
+        );
+    }
 }

@@ -4,7 +4,9 @@ import {
   counterValue,
   formatDuration,
   goalProgress,
+  nextTimerValue,
   parseDuration,
+  parseTimerChange,
   queueAddRefusal,
   queueCapacity,
   queueEntries,
@@ -157,16 +159,89 @@ describe("formatDuration", () => {
 });
 
 describe("parseDuration", () => {
-  test("reads seconds, m:ss and h:mm:ss", () => {
+  test("a bare number is seconds", () => {
     expect(parseDuration("90")).toBe(90);
-    expect(parseDuration(" 1:30 ")).toBe(90);
+    expect(parseDuration(" 0 ")).toBe(0);
+  });
+
+  test("suffixed amounts add up, so minutes past 59 carry into hours", () => {
+    expect(parseDuration("90s")).toBe(90);
+    expect(parseDuration("5m")).toBe(300);
+    expect(parseDuration("180m")).toBe(10_800);
+    expect(parseDuration("2h")).toBe(7200);
+    expect(parseDuration("1h30m")).toBe(5400);
+    expect(parseDuration("1h 30m 15s")).toBe(5415);
+    expect(parseDuration("1.5h")).toBe(5400);
+    expect(parseDuration("2D")).toBe(172_800);
+  });
+
+  test("h:mm is hours and minutes, h:mm:ss adds seconds", () => {
+    expect(parseDuration(" 1:30 ")).toBe(5400);
+    expect(parseDuration("0:45")).toBe(2700);
     expect(parseDuration("1:02:30")).toBe(3750);
   });
 
   test("refuses anything else", () => {
-    for (const input of ["", "abc", "-5", "1.5", "1::2", "1:2:3:4"]) {
+    for (const input of ["", "abc", "-5", "1.5", "1::2", "1:2:3:4", "5x", "m", "5m3", "1h-2m", "1:xx"]) {
       expect(parseDuration(input)).toBeNull();
     }
+  });
+});
+
+describe("parseTimerChange", () => {
+  test("a plain time sets the time left", () => {
+    expect(parseTimerChange("5m")).toEqual({ actionId: "timer.set", seconds: 300 });
+    expect(parseTimerChange("1:30")).toEqual({ actionId: "timer.set", seconds: 5400 });
+  });
+
+  test("a leading + or - adds or removes time", () => {
+    expect(parseTimerChange("+1h")).toEqual({ actionId: "timer.add", seconds: 3600 });
+    expect(parseTimerChange(" -90s ")).toEqual({ actionId: "timer.add", seconds: -90 });
+    expect(parseTimerChange("+1h30m")).toEqual({ actionId: "timer.add", seconds: 5400 });
+  });
+
+  test("refuses a sign with no time, or a time it cannot read", () => {
+    for (const input of ["", "+", "-", "+abc", "--5m", "+-5m", "abc"]) {
+      expect(parseTimerChange(input)).toBeNull();
+    }
+  });
+});
+
+describe("nextTimerValue", () => {
+  const now = 1_790_000_000_000;
+  const settings = { duration: 300 };
+  const running = { running: true, endsAt: now + 120_000 };
+  const paused = { running: false, remainingMs: 45_000 };
+
+  test("start runs a stopped timer from what it has left, or from its full time once it has run out", () => {
+    expect(nextTimerValue("timer.start", paused, settings, now)).toEqual({ running: true, endsAt: now + 45_000 });
+    expect(nextTimerValue("timer.start", { running: false, remainingMs: 0 }, settings, now)).toEqual({
+      running: true,
+      endsAt: now + 300_000,
+    });
+    expect(nextTimerValue("timer.start", null, settings, now)).toEqual({ running: true, endsAt: now + 300_000 });
+  });
+
+  test("pause stops a running timer at what it has left", () => {
+    expect(nextTimerValue("timer.pause", running, settings, now)).toEqual({ running: false, remainingMs: 120_000 });
+  });
+
+  test("reset stops the timer at its full time", () => {
+    expect(nextTimerValue("timer.reset", running, settings, now)).toEqual({ running: false, remainingMs: 300_000 });
+  });
+
+  test("add and set keep a timer running or stopped as it was", () => {
+    expect(nextTimerValue("timer.add", running, settings, now, 60)).toEqual({ running: true, endsAt: now + 180_000 });
+    expect(nextTimerValue("timer.add", paused, settings, now, -30)).toEqual({ running: false, remainingMs: 15_000 });
+    expect(nextTimerValue("timer.set", running, settings, now, 10_800)).toEqual({
+      running: true,
+      endsAt: now + 10_800_000,
+    });
+    expect(nextTimerValue("timer.set", paused, settings, now, 90)).toEqual({ running: false, remainingMs: 90_000 });
+  });
+
+  test("taking away more time than is left stops at zero", () => {
+    expect(nextTimerValue("timer.add", paused, settings, now, -3600)).toEqual({ running: false, remainingMs: 0 });
   });
 });
 

@@ -133,6 +133,14 @@ function connectErrorRedirect(siteUrl: string, redirectTo: string, code: OAuthEr
   return redirect(`${siteUrl}/auth/twitch/callback?${params}`);
 }
 
+/** Back to the page that started a waiver link; the outcome is a code the page maps to fixed text. */
+function waiverLinkRedirect(siteUrl: string, redirectTo: string, params: Record<string, string>, detail: LogDetail) {
+  if (params.error !== undefined) {
+    logger.error("twitch waiver link failed", { code: params.error, ...detail });
+  }
+  return redirect(`${siteUrl}${withQuery(redirectTo, params, "/account/organization/plans")}`);
+}
+
 /** Field names only: a token response body carries the tokens themselves. */
 function fieldNames(body: unknown): string[] {
   if (typeof body !== "object" || body === null) {
@@ -228,8 +236,11 @@ http.route({
     if (!stateResult) {
       return signInErrorRedirect(siteUrl, "invalid_state");
     }
-    const { redirectTo, instanceId, userId, nonceHash, signInClient } = stateResult;
+    const { redirectTo, instanceId, userId, nonceHash, signInClient, waiverAccountId } = stateResult;
     const fail = async (errorCode: OAuthErrorCode, detail: LogDetail = {}): Promise<Response> => {
+      if (waiverAccountId) {
+        return waiverLinkRedirect(siteUrl, redirectTo, { twitch_waiver: "error", error: errorCode }, detail);
+      }
       if (instanceId) {
         return connectErrorRedirect(siteUrl, redirectTo, errorCode, detail);
       }
@@ -256,7 +267,7 @@ http.route({
       if (!canManageTwitchLink(role)) {
         return fail("not_permitted");
       }
-    } else if (!nonceHash) {
+    } else if (!nonceHash && !waiverAccountId) {
       return fail("sign_in_not_started_here");
     }
 
@@ -303,6 +314,20 @@ http.route({
     }
     const twitchUser = data[0];
     logger.info("got twitch user", { login: twitchUser.login, id: twitchUser.id });
+
+    if (waiverAccountId) {
+      // Only the verified Twitch id is kept. The user's token is dropped here: the waiver check uses the app's own
+      // token, which Twitch honours once this user has granted the scope.
+      if (!userId) {
+        return fail("not_started_by_user");
+      }
+      const linked = await ctx.runAction(internal.billingWaiver.completeLink, {
+        accountId: waiverAccountId,
+        userId,
+        twitchUserId: twitchUser.id,
+      });
+      return linked.ok ? waiverLinkRedirect(siteUrl, redirectTo, { twitch_waiver: "linked" }, {}) : fail(linked.error);
+    }
 
     if (instanceId && userId) {
       if (typeof tokenData.refresh_token !== "string" || typeof tokenData.expires_in !== "number") {

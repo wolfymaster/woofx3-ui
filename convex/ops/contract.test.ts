@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { newBackend } from "../lib/convexTest.testing";
+import { callerSecretEnv } from "../lib/ops/callers";
 import { buildOpsOpenApi, OPS_ROUTES, type OpsRouteSpec } from "../lib/ops/contract";
 
 /**
@@ -40,6 +41,7 @@ function answerProblems(name: string, answer: unknown): string[] {
 
 const SECRET = "l".repeat(43);
 const SECRET_ENV = "OPS_API_SECRET";
+const BACKOFFICE_SECRET = "contract-test-backoffice-".padEnd(43, "x");
 
 /** Routes with no case here: the maintenance API answers them, and tests of the action stub it. */
 const NOT_EXERCISED: readonly string[] = ["engines.act"];
@@ -102,6 +104,17 @@ async function seed(t: ReturnType<typeof newBackend>) {
       updatedAt: 1,
       createdAt: 1,
     });
+    await ctx.db.insert("platformLinks", {
+      instanceId,
+      platform: "twitch",
+      platformUserId: "1",
+      platformUsername: "Ada",
+      channelId: "1",
+      sealedAccessToken: "sealed-a",
+      sealedRefreshToken: "sealed-r",
+      expiresAt: 1,
+      scopes: ["channel:read:subscriptions"],
+    });
     await ctx.db.insert("instanceLiveState", {
       instanceId,
       isLive: true,
@@ -152,12 +165,12 @@ describe("the ops API answers what its contract says", () => {
     const { userId, accountId, instanceId } = await seed(t);
     const exercised = new Set<string>();
 
-    async function call(name: string, path: string, body?: unknown, expectedStatus = 200) {
+    async function call(name: string, path: string, body?: unknown, expectedStatus = 200, secret = SECRET) {
       const route = spec(name);
       const response = await t.fetch(path, {
         method: route.method,
         headers: {
-          Authorization: `Bearer ${SECRET}`,
+          Authorization: `Bearer ${secret}`,
           "X-Woofx3-Actor": "ops@example.com",
           "X-Woofx3-Reason": "test",
           "Content-Type": "application/json",
@@ -189,9 +202,12 @@ describe("the ops API answers what its contract says", () => {
     await call("engines.moduleStorageLimits", "/api/ops/engines/module-storage-limits");
     await call("engines.eventPath", "/api/ops/engines/event-path");
     await call("engines.byMaintenanceId", "/api/ops/engines/by-maintenance-id/eng-1");
+    await call("engines.twitchLinks", "/api/ops/engines/by-maintenance-id/eng-1/twitch-links");
+    await call("engines.awakeHours", "/api/ops/engines/by-maintenance-id/eng-1/awake-hours");
     await call("instances.health", `/api/ops/instances/${instanceId}/health`);
     await call("audit.list", "/api/ops/audit");
     await call("instances.setStorageLimits", `/api/ops/instances/${instanceId}/storage-limits`, { fileBytes: 10 });
+    await call("instances.setAwakeHours", `/api/ops/instances/${instanceId}/awake-hours`, { hours: 200 });
     const notification = (await call("notifications.create", "/api/ops/notifications", {
       requestId: "r1",
       heading: "Hello",
@@ -230,7 +246,7 @@ describe("the ops API answers what its contract says", () => {
     const projection = {
       accountId,
       version: 1,
-      tier: "pro",
+      tier: "basic",
       addOns: [],
       standing: "active",
       reason: null,
@@ -246,6 +262,10 @@ describe("the ops API answers what its contract says", () => {
     };
     await call("accounts.billingProjection", `/api/ops/accounts/${accountId}/billing-projection`, projection);
     await call("accounts.billingProjectionReset", `/api/ops/accounts/${accountId}/billing-projection-reset`, {});
+    // Only the backoffice may remove an organization, not even the legacy secret.
+    process.env[callerSecretEnv("backoffice")] = BACKOFFICE_SECRET;
+    await call("accounts.remove", `/api/ops/accounts/${accountId}/remove`, {}, 200, BACKOFFICE_SECRET);
+    delete process.env[callerSecretEnv("backoffice")];
 
     const missed = (OPS_ROUTES as readonly OpsRouteSpec[])
       .map((route) => route.name)

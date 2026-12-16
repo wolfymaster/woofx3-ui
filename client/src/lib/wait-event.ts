@@ -17,7 +17,7 @@ import { conditionsToFieldValues, decodeConditionValue, fieldValuesToConditions 
  * so a wait the editor does not touch is saved exactly as it was loaded.
  */
 
-/** The segment of a catalog event that names one of many, as in `chat.command.*`. */
+/** The segment of a catalog event that names one of many, as in `command.*.invoked`. */
 const WILDCARD = "*";
 
 /** A catalog event a wait can listen for, with the settings its trigger declares. */
@@ -28,7 +28,7 @@ export interface WaitEventChoice {
   /** What the event's payload carries, from the trigger's `emits`. */
   emits: DataShapeField[];
   /**
-   * For an event named with a wildcard (`chat.command.*`), the setting that names which
+   * For an event named with a wildcard (`command.*.invoked`), the setting that names which
    * one: the wait has to name it, since the engine matches a wait's event exactly. Kept
    * out of `fields`, because it is part of the event rather than a condition.
    */
@@ -156,24 +156,30 @@ function hasWildcard(event: string): boolean {
   return event.split(".").includes(WILDCARD);
 }
 
-/** Whether `event` is one of the family a wildcard `pattern` names, as `chat.command.hug` is of `chat.command.*`. */
-export function eventMatchesPattern(pattern: string, event: string): boolean {
-  return hasWildcard(pattern) && patternRegex(pattern).test(event);
+/** What fills `pattern`'s wildcard in `event` (`hug` for `command.hug.invoked` against `command.*.invoked`), or null when `event` is not in the family. */
+export function eventWildcardValue(pattern: string, event: string): string | null {
+  if (!hasWildcard(pattern)) {
+    return null;
+  }
+  return patternRegex(pattern).exec(event)?.[1] ?? null;
 }
 
-/** The pattern's wildcard segment as a regex group; a wildcard at the end may span dots. */
+/** Whether `event` is one of the family a wildcard `pattern` names, as `command.hug.invoked` is of `command.*.invoked`. */
+export function eventMatchesPattern(pattern: string, event: string): boolean {
+  return eventWildcardValue(pattern, event) !== null;
+}
+
+/** The pattern's wildcard segment as a regex group: exactly one segment, as a `*` is to the engine's bus (NATS). */
 function patternRegex(pattern: string): RegExp {
-  const segments = pattern.split(".");
-  const source = segments
-    .map((segment, index) => {
-      if (segment !== WILDCARD) {
-        return segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      }
-      return index === segments.length - 1 ? "(.+)" : "([^.]+)";
-    })
+  const source = pattern
+    .split(".")
+    .map((segment) => (segment === WILDCARD ? "([^.]+)" : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     .join("\\.");
   return new RegExp(`^${source}$`);
 }
+
+/** What a wildcard may be filled with: one word, since the bus matches a `*` to a single segment. */
+export const WILDCARD_VALUE = /^[^\s.*]+$/;
 
 /** The catalog event a wait listens for, and the name filling its wildcard if it has one. */
 export interface ResolvedWaitEvent {
@@ -216,7 +222,7 @@ export function resolveWaitEvent(
 export function waitEventName(choice: WaitEventChoice, value: string): string {
   const pattern = choice.row.event ?? "";
   const name = value.trim();
-  if (!hasWildcard(pattern) || name === "") {
+  if (!hasWildcard(pattern) || !WILDCARD_VALUE.test(name)) {
     return pattern;
   }
   return pattern.replace(WILDCARD, name);

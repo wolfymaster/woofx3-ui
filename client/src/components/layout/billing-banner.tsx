@@ -1,6 +1,7 @@
 import { api } from "@convex/_generated/api";
 import { useQuery } from "convex/react";
 import { CreditCard } from "lucide-react";
+import { useRef } from "react";
 import { Link } from "wouter";
 import { useInstance } from "@/hooks/use-instance";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
@@ -21,10 +22,17 @@ export function BillingBanner() {
   const { visible } = useBillingUi();
   const { optimisticInstanceId } = useInstance();
   const now = useMinuteClock();
-  const banner = useQuery(
+  const fresh = useQuery(
     api.billingBanner.forViewer,
     visible && optimisticInstanceId ? { instanceId: optimisticInstanceId, now } : "skip"
   );
+  // `now` ticks every minute, so the query re-subscribes with new args and reads
+  // undefined until it answers. Keep the last answer meanwhile, or the banner flashes.
+  const last = useRef(fresh);
+  if (fresh !== undefined || !optimisticInstanceId) {
+    last.current = fresh;
+  }
+  const banner = last.current;
   if (!visible || !banner) {
     return null;
   }

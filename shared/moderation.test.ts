@@ -2,15 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   addedBlockedTerm,
   BLOCKED_TERMS_MAX_PAGES,
-  capabilityStatus,
   chatSettingsFromHelix,
   chatSettingsToHelix,
   collectBlockedTerms,
   describeModerationError,
   formatDuration,
   helixErrorMessage,
-  MODERATION_SCOPES,
-  moderationAccess,
   parseDuration,
   readModerationAnswer,
   resolveModerationTarget,
@@ -18,55 +15,6 @@ import {
   validateBlockedTerm,
   validateTimeoutSeconds,
 } from "./moderation";
-
-const ALL_SCOPES = Object.values(MODERATION_SCOPES);
-const TODAYS_SCOPES = [MODERATION_SCOPES.blockedTerms, MODERATION_SCOPES.bans, MODERATION_SCOPES.readChatSettings];
-
-describe("capabilityStatus", () => {
-  test("everything is not-linked without a Twitch link", () => {
-    expect(moderationAccess("owner", null)).toEqual({
-      addBlockedTerm: "not-linked",
-      removeBlockedTerm: "not-linked",
-      timeout: "not-linked",
-      ban: "not-linked",
-      chatSettings: "not-linked",
-    });
-  });
-
-  test("an owner with every scope can do everything", () => {
-    expect(moderationAccess("owner", ALL_SCOPES)).toEqual({
-      addBlockedTerm: "ready",
-      removeBlockedTerm: "ready",
-      timeout: "ready",
-      ban: "ready",
-      chatSettings: "ready",
-    });
-  });
-
-  test("a member may time out and add terms but not remove terms, ban or lock down", () => {
-    expect(moderationAccess("member", ALL_SCOPES)).toEqual({
-      addBlockedTerm: "ready",
-      removeBlockedTerm: "not-allowed",
-      timeout: "ready",
-      ban: "not-allowed",
-      chatSettings: "not-allowed",
-    });
-  });
-
-  test("a link granted before the chat settings scope needs a reconnect for lockdown only", () => {
-    expect(moderationAccess("admin", TODAYS_SCOPES)).toEqual({
-      addBlockedTerm: "ready",
-      removeBlockedTerm: "ready",
-      timeout: "ready",
-      ban: "ready",
-      chatSettings: "needs-reconnect",
-    });
-  });
-
-  test("role is reported before scope, since reconnecting would not help", () => {
-    expect(capabilityStatus("ban", "member", [])).toBe("not-allowed");
-  });
-});
 
 describe("validateBlockedTerm", () => {
   test("trims and accepts 2..500 characters", () => {

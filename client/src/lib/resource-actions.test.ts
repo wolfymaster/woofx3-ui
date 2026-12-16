@@ -127,31 +127,31 @@ describe("eventsChangingResource", () => {
 
   test("the events whose steps aim at this instance, once each, sorted", () => {
     const workflows = [
-      workflow("chat.command.death", [step("act_1", { target: deaths })], "wf-1"),
-      workflow("channel.raid", [step("act_1", { target: deaths, amount: 5 })], "wf-2"),
-      workflow("channel.follow", [step("act_1", { target: "woofx3:counter:wins" })], "wf-3"),
+      workflow("command.death.invoked", [step("act_1", { target: deaths })], "wf-1"),
+      workflow("raid.received", [step("act_1", { target: deaths, amount: 5 })], "wf-2"),
+      workflow("follow.received", [step("act_1", { target: "woofx3:counter:wins" })], "wf-3"),
     ];
-    expect(eventsChangingResource(workflows, actions, deaths)).toEqual(["channel.raid", "chat.command.death"]);
+    expect(eventsChangingResource(workflows, actions, deaths)).toEqual(["command.death.invoked", "raid.received"]);
   });
 
   test("a step under a condition counts", () => {
-    const conditional = workflow("channel.cheer", [
+    const conditional = workflow("bits.cheered", [
       { id: "rule_1", type: "condition", conditions: [{ field: "a", operator: "eq", value: 1 }], onTrue: ["act_1"] },
       step("act_1", { target: deaths }, { dependsOn: ["rule_1"] }),
     ]);
-    expect(eventsChangingResource([conditional], actions, deaths)).toEqual(["channel.cheer"]);
+    expect(eventsChangingResource([conditional], actions, deaths)).toEqual(["bits.cheered"]);
   });
 
   test("a step after a pause counts", () => {
-    const withPause = workflow("channel.subscribe", [
+    const withPause = workflow("subscription.started", [
       { id: "wait_1", type: "wait", wait: { type: "delay", durationMs: 5000 } },
       step("act_1", { target: deaths }, { dependsOn: ["wait_1"] }),
     ]);
-    expect(eventsChangingResource([withPause], actions, deaths)).toEqual(["channel.subscribe"]);
+    expect(eventsChangingResource([withPause], actions, deaths)).toEqual(["subscription.started"]);
   });
 
   test("a workflow the step editor can't read is skipped rather than guessed at", () => {
-    const together = workflow("channel.cheer", [
+    const together = workflow("bits.cheered", [
       { id: "rule_1", type: "condition", conditions: [{ field: "a", operator: "eq", value: 1 }], onTrue: ["act_1"] },
       step("act_1", { target: deaths }, { dependsOn: ["rule_1"] }),
       { id: "rule_2", type: "condition", conditions: [{ field: "a", operator: "eq", value: 2 }], onTrue: ["act_2"] },
@@ -162,7 +162,7 @@ describe("eventsChangingResource", () => {
 
   test("a target chosen at runtime is not claimed as this instance", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: canonical engine selector syntax
-    const dynamic = workflow("channel.raid", [step("act_1", { target: "${trigger.data.counter}" })]);
+    const dynamic = workflow("raid.received", [step("act_1", { target: "${trigger.data.counter}" })]);
     expect(eventsChangingResource([dynamic], actions, deaths)).toEqual([]);
   });
 });

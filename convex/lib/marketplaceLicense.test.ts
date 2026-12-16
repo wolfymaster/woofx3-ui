@@ -107,6 +107,15 @@ describe("acquireOutcomeOfError", () => {
       },
     },
     {
+      name: "409 engine_too_old names both versions",
+      err: refusal(409, "engine_too_old", 'module "mod" requires engine 0.90.0 or newer, but the engine is 0.88.0'),
+      expected: {
+        status: "refused",
+        reason: "engine_too_old",
+        message: "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0.",
+      },
+    },
+    {
       name: "410 is a listing pulled from every engine",
       err: refusal(410, "downloads_blocked"),
       expected: {

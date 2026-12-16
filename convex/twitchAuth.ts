@@ -29,17 +29,24 @@ export const storeState = internalMutation({
     userId: v.optional(v.id("users")),
     nonceHash: v.optional(v.string()),
     signInClient: v.optional(signInClientValidator),
+    waiverAccountId: v.optional(v.id("accounts")),
   },
   returns: v.union(v.literal("stored"), v.literal("nonce_in_use")),
-  handler: async (ctx, { state, redirectTo, instanceId, userId, nonceHash, signInClient }) => {
-    if ((instanceId === undefined) !== (userId === undefined)) {
-      throw new Error("An integration connect needs both the instance and the user who started it");
-    }
-    if ((instanceId === undefined) === (nonceHash === undefined)) {
-      throw new Error("A sign-in needs a nonce hash and an integration connect must not have one");
-    }
-    if ((nonceHash === undefined) !== (signInClient === undefined)) {
-      throw new Error("A sign-in names the client finishing it and an integration connect must not");
+  handler: async (ctx, { state, redirectTo, instanceId, userId, nonceHash, signInClient, waiverAccountId }) => {
+    if (waiverAccountId !== undefined) {
+      if (userId === undefined || instanceId !== undefined || nonceHash !== undefined || signInClient !== undefined) {
+        throw new Error("A waiver link needs the user who started it, and no instance, nonce or sign-in client");
+      }
+    } else {
+      if ((instanceId === undefined) !== (userId === undefined)) {
+        throw new Error("An integration connect needs both the instance and the user who started it");
+      }
+      if ((instanceId === undefined) === (nonceHash === undefined)) {
+        throw new Error("A sign-in needs a nonce hash and an integration connect must not have one");
+      }
+      if ((nonceHash === undefined) !== (signInClient === undefined)) {
+        throw new Error("A sign-in names the client finishing it and an integration connect must not");
+      }
     }
     if (signInClient === "desktop" && nonceHash !== undefined && (await desktopNonceHashInUse(ctx, nonceHash))) {
       return "nonce_in_use";
@@ -52,6 +59,7 @@ export const storeState = internalMutation({
       userId,
       nonceHash,
       signInClient,
+      waiverAccountId,
       createdAt: Date.now(),
     });
     return "stored";
@@ -123,6 +131,7 @@ export const validateAndConsumeState = internalMutation({
       userId: record.userId ?? null,
       nonceHash,
       signInClient: nonceHash === null ? null : (record.signInClient ?? "web"),
+      waiverAccountId: record.waiverAccountId ?? null,
     };
   },
 });

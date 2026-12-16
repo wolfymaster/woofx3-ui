@@ -146,6 +146,9 @@ export interface Actor {
  * the first one, as every membership lookup does; checkOrgInvariants reports it.
  */
 export async function orgRoleOf(ctx: QueryCtx, account: Doc<"accounts">, userId: Id<"users">): Promise<OrgRole | null> {
+  if (account.removingAt !== undefined) {
+    return null;
+  }
   if (account.ownerId === userId) {
     return "owner";
   }
@@ -175,7 +178,8 @@ export async function engineRoleOf(
 /** The subject's org, or null when the org or engine does not exist. */
 async function subjectAccount(ctx: QueryCtx, subject: Subject): Promise<Doc<"accounts"> | null> {
   if ("org" in subject) {
-    return ctx.db.get(subject.org);
+    const org = await ctx.db.get(subject.org);
+    return org?.removingAt === undefined ? org : null;
   }
   const instance = await ctx.db.get(subject.engine);
   if (instance === null) {
@@ -185,7 +189,7 @@ async function subjectAccount(ctx: QueryCtx, subject: Subject): Promise<Doc<"acc
   if (account === null) {
     throw new Error(`Engine ${instance._id} belongs to missing org ${instance.accountId}`);
   }
-  return account;
+  return account.removingAt === undefined ? account : null;
 }
 
 async function rolesIn(ctx: QueryCtx, account: Doc<"accounts">, userId: Id<"users">, subject: Subject): Promise<Roles> {

@@ -12,6 +12,7 @@
  * stored on the way.
  */
 
+import { ENGINE_TOO_OLD_CODE, engineTooOldMessage } from "@shared/marketplace-engine-too-old";
 import { MarketplaceError } from "./marketplaceApi";
 
 export interface MarketplaceLicense {
@@ -33,6 +34,7 @@ export type AcquireRefusalReason =
   | "account_required"
   | "entitlement_revoked"
   | "downloads_blocked"
+  | "engine_too_old"
   | "listing_unavailable"
   | "not_found"
   | "rate_limited";
@@ -136,6 +138,9 @@ export function acquireOutcomeOfError(err: unknown): AcquireForInstallResult | n
     case 409:
       // The marketplace says why (unpriced, unpublished, replaced by a newer
       // edition), and writes that message for a person.
+      if (err.code === ENGINE_TOO_OLD_CODE) {
+        return { status: "refused", reason: "engine_too_old", message: engineTooOldMessage(err.message) };
+      }
       return err.code === "listing_unavailable"
         ? { status: "refused", reason: "listing_unavailable", message: err.message }
         : null;

@@ -6,8 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEngineScope } from "@/engine/context";
+import { useActionAccess } from "@/engine/hooks/use-action-access";
 import { useSendAnnouncementRequest } from "@/engine/hooks/use-twitch-chat";
-import { useTwitchLink } from "@/engine/hooks/use-twitch-link";
 import { useToast } from "@/hooks/use-toast";
 import { TRY_AGAIN } from "@/lib/copy";
 import { cn } from "@/lib/utils";
@@ -24,14 +24,13 @@ const ANNOUNCEMENT_COLORS = [
 
 type AnnouncementColor = (typeof ANNOUNCEMENT_COLORS)[number]["value"];
 
-const ANNOUNCEMENT_SCOPE = "moderator:manage:announcements";
 const MAX_ANNOUNCEMENT_LENGTH = 500;
 
 export function AnnouncementWidget() {
   const { instanceId } = useEngineScope();
   const { toast } = useToast();
 
-  const twitchLink = useTwitchLink();
+  const access = useActionAccess("twitch", "chat.announce");
   const sendAnnouncement = useSendAnnouncementRequest();
 
   const [message, setMessage] = useState("");
@@ -41,7 +40,7 @@ export function AnnouncementWidget() {
   // A link created before the announcement scope was added keeps working for
   // everything else, so say why the button is off rather than letting Twitch
   // 401 at send time.
-  const canAnnounce = !!twitchLink?.scopes.includes(ANNOUNCEMENT_SCOPE);
+  const canAnnounce = access === "ready";
 
   const handleAnnounce = async () => {
     if (!instanceId || !message.trim()) {
@@ -63,7 +62,7 @@ export function AnnouncementWidget() {
     }
   };
 
-  if (twitchLink === null) {
+  if (access === "not-linked") {
     return (
       <div className="h-full flex flex-col items-center justify-center p-4 text-center">
         <Radio className="h-8 w-8 text-muted-foreground/50 mb-3" />
@@ -122,7 +121,7 @@ export function AnnouncementWidget() {
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />}
         Announce
       </Button>
-      {!canAnnounce && twitchLink !== undefined && <TwitchConnectNotice to="send announcements" reconnect />}
+      {access === "needs-reconnect" && <TwitchConnectNotice to="send announcements" reconnect />}
     </div>
   );
 }

@@ -24,6 +24,11 @@ const SETTING_UP: ReadonlyArray<NonNullable<OrgEngine["status"]>> = [
   "starting",
 ];
 
+/** Whether a managed engine's build has not finished, so it has never connected and has nothing to measure yet. */
+export function isSettingUp(status: OrgEngine["status"]): boolean {
+  return status !== null && SETTING_UP.includes(status);
+}
+
 /** One reading of how an engine is doing, from where its build stands and what its links report. */
 export function engineHealth({ engine, linkNeedsReconnect, lastEngineActivityAt }: HealthInputs): EngineHealth {
   const { status } = engine;
@@ -39,7 +44,7 @@ export function engineHealth({ engine, linkNeedsReconnect, lastEngineActivityAt 
   if (status === "upgrading") {
     return { label: "Upgrading", tone: "neutral", reasons: [] };
   }
-  if (status !== null && SETTING_UP.includes(status)) {
+  if (isSettingUp(status)) {
     return { label: "Setting up", tone: "neutral", reasons: [] };
   }
   if (engine.hosting === "external" && lastEngineActivityAt === null) {

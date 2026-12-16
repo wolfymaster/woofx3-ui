@@ -168,6 +168,8 @@ describe("shoutouts", () => {
       displayName: "Friend",
       profileImageUrl: "https://example.test/f.png",
       broadcasterType: "affiliate",
+      createdAt: null,
+      description: null,
     });
     expect(await lookup("nobody")).toBeNull();
     expect(await lookup("not a login!")).toBeNull();

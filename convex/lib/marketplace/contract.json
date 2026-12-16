@@ -1,5 +1,5 @@
 {
   "source": "woofx3-marketplace-api openapi/marketplace.yaml",
-  "sourceCommit": "3c174ebf481be104286ead5e4facbcdb3effaa9f",
-  "specSha256": "3d7495051ad877e413b95b6b09da72024e47c759efbea844543d45cbc6f3614a"
+  "sourceCommit": "cc782846e53f5ed98b4425426dfe36c446ed12d7",
+  "specSha256": "310bb94f2cd46162563363cc20eb3dec7f67db4b2ef1b5b9014009f6fc023ec3"
 }

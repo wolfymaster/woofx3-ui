@@ -20,10 +20,10 @@ describe("groupableCards", () => {
   test("one card per event and set of conditions, with every workflow on it", () => {
     const cards = groupableCards(
       [
-        workflow("w-1", "channel.cheer", []),
-        workflow("w-2", "channel.cheer", [], bigCheer),
-        workflow("w-3", "channel.cheer", [], bigCheer),
-        workflow("w-4", "channel.follow", []),
+        workflow("w-1", "bits.cheered", []),
+        workflow("w-2", "bits.cheered", [], bigCheer),
+        workflow("w-3", "bits.cheered", [], bigCheer),
+        workflow("w-4", "follow.received", []),
       ],
       []
     );
@@ -35,17 +35,14 @@ describe("groupableCards", () => {
 describe("cardGroupIds", () => {
   test("a card is in a group only when all of its workflows are", () => {
     const [card] = groupableCards(
-      [workflow("w-1", "channel.cheer", ["g-1", "g-2"]), workflow("w-2", "channel.cheer", ["g-1"])],
+      [workflow("w-1", "bits.cheered", ["g-1", "g-2"]), workflow("w-2", "bits.cheered", ["g-1"])],
       []
     );
     expect(card && cardGroupIds(card)).toEqual(["g-1"]);
   });
 
   test("a card partly in a group is not in it", () => {
-    const [card] = groupableCards(
-      [workflow("w-1", "channel.cheer", ["g-1"]), workflow("w-2", "channel.cheer", [])],
-      []
-    );
+    const [card] = groupableCards([workflow("w-1", "bits.cheered", ["g-1"]), workflow("w-2", "bits.cheered", [])], []);
     expect(card && cardGroupIds(card)).toEqual([]);
   });
 });
@@ -54,10 +51,10 @@ describe("cardsInGroup", () => {
   test("counts a card once however many workflows it has", () => {
     const cards = groupableCards(
       [
-        workflow("w-1", "channel.cheer", ["g-1"], bigCheer),
-        workflow("w-2", "channel.cheer", ["g-1"], bigCheer),
-        workflow("w-3", "channel.follow", ["g-1"]),
-        workflow("w-4", "channel.raid", []),
+        workflow("w-1", "bits.cheered", ["g-1"], bigCheer),
+        workflow("w-2", "bits.cheered", ["g-1"], bigCheer),
+        workflow("w-3", "follow.received", ["g-1"]),
+        workflow("w-4", "raid.received", []),
       ],
       []
     );
@@ -75,9 +72,9 @@ describe("cardsReleasedBy", () => {
   });
   const cards = groupableCards(
     [
-      workflow("w-1", "channel.cheer", ["a"], bigCheer),
-      workflow("w-2", "channel.cheer", ["a", "b"], bigCheer),
-      workflow("w-3", "channel.follow", ["a", "b"]),
+      workflow("w-1", "bits.cheered", ["a"], bigCheer),
+      workflow("w-2", "bits.cheered", ["a", "b"], bigCheer),
+      workflow("w-3", "follow.received", ["a", "b"]),
     ],
     []
   );

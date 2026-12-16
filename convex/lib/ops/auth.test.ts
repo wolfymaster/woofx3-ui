@@ -105,3 +105,9 @@ describe("authenticateOps", () => {
     ).toMatchObject({ status: 400, code: "invalid_reason" });
   });
 });
+
+describe("the previews caller", () => {
+  it("may only list feature flags", () => {
+    expect([...caller("previews").scopes]).toEqual(["featureFlags.list"]);
+  });
+});

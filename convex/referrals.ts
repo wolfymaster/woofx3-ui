@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { isEmailVerified } from "./org/identity";
+import { ownedAccountOf } from "./org/membership";
 
 /** Longest a code may be, so a hostile client cannot make the lookup read a huge string. */
 const MAX_SUPPLIED_CODE_LENGTH = 64;
@@ -47,10 +48,7 @@ export const capture = mutation({
     if (owner === null || owner.revokedAt !== undefined || owner.userId === userId) {
       return null;
     }
-    const account = await ctx.db
-      .query("accounts")
-      .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-      .first();
+    const account = await ownedAccountOf(ctx, userId);
     await ctx.db.insert("referrals", {
       referredUserId: userId,
       referredAccountId: account?._id,

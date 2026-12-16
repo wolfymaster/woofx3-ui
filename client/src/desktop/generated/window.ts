@@ -15,10 +15,15 @@ export type CompanionState = { "kind": "starting" } | { "kind": "offline" } | { 
 export type ReadyUpdate = { productName: string, version: string, };
 
 /**
+ * What the updater is doing right now, apart from the update it holds ready.
+ */
+export type UpdateActivity = { "kind": "idle" } | { "kind": "downloading", version: string, percent: number | null, } | { "kind": "installing", version: string, };
+
+/**
  * Where the link stands, plus the update waiting to be installed, if any.
  * The link state's fields sit at the top level next to `update`.
  */
-export type WindowState = { update: ReadyUpdate | null, } & ({ "kind": "starting" } | { "kind": "offline" } | { "kind": "unpaired" } | { "kind": "paired", instanceName: string, cloudConnected: boolean, } | { "kind": "error", message: string, });
+export type WindowState = { update: ReadyUpdate | null, activity: UpdateActivity, } & ({ "kind": "starting" } | { "kind": "offline" } | { "kind": "unpaired" } | { "kind": "paired", instanceName: string, cloudConnected: boolean, } | { "kind": "error", message: string, });
 
 export type Availability = { "kind": "off" } | { "kind": "loading" } | { "kind": "ready" } | { "kind": "unavailable" } | { "kind": "failed", message: string, };
 
@@ -87,11 +92,27 @@ relayAvailable: boolean, relay: RelayView, modules: Array<ModuleView>, };
 export type TestResult = { "kind": "ok", protocol: string | null, } | { "kind": "refused", reason: string, } | { "kind": "timedOut" };
 
 /**
+ * One step of the startup, in the order they happen.
+ */
+export type StartupStage = "data" | "features" | "dashboard";
+
+export type StepState = "waiting" | "working" | "done" | "problem";
+
+export type StartupStep = { stage: StartupStage, state: StepState, };
+
+/**
+ * Why startup is taking more than one go.
+ */
+export type StartupTrouble = { "kind": "retrying", attempt: number, detail: string | null, };
+
+export type StartupProgress = { steps: Array<StartupStep>, trouble: StartupTrouble | null, };
+
+/**
  * What the window needs to open its own capnweb session with the local
  * engine: the engine's `/api` URL and the client credentials this host
  * registered.
  */
-export type LocalEngineSession = { "kind": "notLocal" } | { "kind": "starting" } | { "kind": "migrating" } | { "kind": "ready", apiUrl: string, clientId: string, clientSecret: string, } | { "kind": "failed", reason: string, } | { "kind": "stopped", reason: string, };
+export type LocalEngineSession = { "kind": "notLocal" } | { "kind": "starting", progress: StartupProgress, } | { "kind": "ready", apiUrl: string, clientId: string, clientSecret: string, } | { "kind": "failed", reason: string, } | { "kind": "stopped", reason: string, };
 
 /**
  * An entry's id, unique for the life of the queue. A newtype, so serde
@@ -228,9 +249,207 @@ export type OpenTwitchSignInArgs = { nonceHash: string, };
  */
 export type OpenExternalUrlArgs = { url: string, };
 
+export type DebugApp = { product: string, version: string, os: string, arch: string, mode: HostModeKind, 
+/**
+ * Whether the streamer chose the mode, or it is the build's default.
+ */
+modeChosen: boolean, };
+
+/**
+ * A service's status as the orchestrator reports it.
+ */
+export type DebugServiceStatus = "starting" | "healthy" | "unhealthy" | "stopped" | "skipped" | "completed";
+
+/**
+ * One service of the engine, as the orchestrator last reported it.
+ */
+export type DebugService = { name: string, status: DebugServiceStatus, };
+
+/**
+ * Where the engine stands, in the orchestrator's words.
+ */
+export type DebugPhase = "starting" | "migrating" | "ready" | "restarting" | "stopping" | "stopped";
+
+export type DebugEngine = { phase: DebugPhase, 
+/**
+ * Everything the host knows about the phase: the restart reason and
+ * delay, or why the engine stopped for good.
+ */
+detail: string | null, 
+/**
+ * Restarts since the last stable run.
+ */
+attempt: number | null, services: Array<DebugService>, 
+/**
+ * Set when the host could not kill the orchestrator's process tree, so
+ * services may still be running.
+ */
+killFailure: string | null, };
+
+/**
+ * What the engine's `/ready` answered.
+ */
+export type DebugReady = { ready: boolean, version: string | null, migrationsApplied: string | null, migrationsLatest: string | null, migrationsPending: number | null, dbProxy: boolean, barkloader: boolean, };
+
+export type DebugProbe = { "kind": "notLocal" } | { "kind": "answered", url: string, httpStatus: number, ready: DebugReady | null, body: string | null, } | { "kind": "failed", url: string, reason: string, };
+
+export type DebugPaths = { dataDir: string, logsDir: string, apiUrl: string, apiPort: number, };
+
+export type DebugSessionKind = "notLocal" | "starting" | "ready" | "failed" | "stopped";
+
+/**
+ * What the window's own session with the engine is, without its secret.
+ */
+export type DebugSession = { kind: DebugSessionKind, detail: string | null, };
+
+/**
+ * One record of a service's log.
+ */
+export type DebugLogLine = { time: string | null, 
+/**
+ * Lowercase, absent for a line that is not one of the engine's records.
+ */
+level: string | null, message: string, 
+/**
+ * The record's metadata as compact JSON.
+ */
+fields: string | null, };
+
+/**
+ * The tail of the newest log file of one service.
+ */
+export type DebugLogFile = { service: string, file: string, 
+/**
+ * Whether the file has lines before the ones shown.
+ */
+earlierOmitted: boolean, problem: string | null, lines: Array<DebugLogLine>, };
+
+export type DebugSnapshot = { 
+/**
+ * Epoch milliseconds when it was taken.
+ */
+takenAtMs: number, app: DebugApp, 
+/**
+ * Absent when this host runs no local engine.
+ */
+engine: DebugEngine | null, probe: DebugProbe, paths: DebugPaths | null, session: DebugSession, logs: Array<DebugLogFile>, 
+/**
+ * Why there are no logs, when the directory could not be listed.
+ */
+logsProblem: string | null, };
+
+/**
+ * A service's state as the orchestrator reports it. Must match
+ * `ServiceStatus.String` in the engine's build/orchestrator/main.go.
+ */
+export type ServiceStatus = "starting" | "healthy" | "unhealthy" | "stopped" | "skipped" | "completed";
+
+/**
+ * One service's last reported status, and whether it failed.
+ */
+export type BootServiceView = { name: string, 
+/**
+ * None for a service that reported a failure and no status.
+ */
+status: ServiceStatus | null, 
+/**
+ * It reported a failure and has not been healthy since.
+ */
+failed: boolean, };
+
+/**
+ * The steps of a port conflict.
+ */
+export type PortConflict = "deciding" | "retrying" | "confirmingChange" | "changing" | "showingUrls";
+
+/**
+ * Where a pinned port came from. Must match the `source` values of the
+ * engine's `needs_decision` status event.
+ */
+export type PortSource = "env" | "dotenv" | "file" | "persisted" | "dynamic";
+
+/**
+ * The process that holds a port.
+ */
+export type PortOwner = { name: string, pid: number | null, };
+
+/**
+ * Why a port cannot be bound, as the orchestrator diagnosed it.
+ */
+export type PortDiagnosis = { service: string, port: number, 
+/**
+ * The operating system's own account of the failure.
+ */
+error: string, 
+/**
+ * The platform's error number, when the orchestrator had one.
+ */
+errorCode: number | null, 
+/**
+ * Where the port came from; none when the orchestrator named a source
+ * this host does not know.
+ */
+source: PortSource | null, 
+/**
+ * The configuration key that pinned the port.
+ */
+key: string | null, 
+/**
+ * The process holding the port, when it could be identified.
+ */
+process: PortOwner | null, 
+/**
+ * The port lies in a range the system reserves, so no process owns it.
+ */
+reserved: boolean, 
+/**
+ * The orchestrator accepts `change_port` for this hold: only the saved
+ * browser source port can be replaced.
+ */
+changePortOffered: boolean, };
+
+/**
+ * A held port the orchestrator replaced.
+ */
+export type PortChange = { service: string, oldPort: number, newPort: number, };
+
+/**
+ * What the conflict view adds to the diagnosis after a step that did not
+ * resolve it.
+ */
+export type ConflictNotice = "freshDiagnosis" | "retryTimedOut" | "changeTimedOut";
+
+/**
+ * Why the boot failed.
+ */
+export type BootFailure = { "kind": "spawnFailed", reason: string, } | { "kind": "serviceFailed", service: string | null, message: string, diagnosis: PortDiagnosis | null, } | { "kind": "engineExited", reason: string, } | { "kind": "startupTimedOut" };
+
+export type BootView = { "kind": "starting", services: Array<BootServiceView>, } | { "kind": "portConflict", step: PortConflict, 
+/**
+ * The port the engine holds the boot on. Set throughout a
+ * conflict; none only for a boot assembled by hand.
+ */
+diagnosis: PortDiagnosis | null, notice: ConflictNotice | null, portChange: PortChange | null, 
+/**
+ * The engine finished booting while the URLs were showing.
+ */
+engineReady: boolean, } | { "kind": "ready" } | { "kind": "degraded", downServices: Array<string>, } | { "kind": "failed", failure: BootFailure | null, } | { "kind": "stopping" } | { "kind": "stopped" };
+
+/**
+ * What the person asks for. The window sends these (`boot_command`).
+ */
+export type UserCommand = "retry" | "changePort" | "confirmChange" | "back" | "urlsAcknowledged" | "openDiagnostics" | "quit";
+
+/**
+ * What the person chose on a boot screen. `quit` quits the app, which stops
+ * the engine through the boot.
+ */
+export type BootCommandArgs = { command: UserCommand, };
+
 export const STATE_EVENT = "companion://state";
 export const INTEGRATIONS_EVENT = "companion://integrations";
 export const SHOUTOUT_QUEUE_EVENT = "companion://shoutout-queue";
+export const DEBUG_OVERLAY_EVENT = "companion://debug-overlay";
 
 /** Every command the window may call, by its name. */
 export const COMMANDS = {
@@ -255,6 +474,9 @@ export const COMMANDS = {
   finish_app_link: "finish_app_link",
   open_twitch_sign_in: "open_twitch_sign_in",
   open_external_url: "open_external_url",
+  debug_snapshot: "debug_snapshot",
+  boot_view: "boot_view",
+  boot_command: "boot_command",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -282,6 +504,9 @@ export type CommandArgs = {
   finish_app_link: FinishAppLinkArgs;
   open_twitch_sign_in: OpenTwitchSignInArgs;
   open_external_url: OpenExternalUrlArgs;
+  debug_snapshot: null;
+  boot_view: null;
+  boot_command: BootCommandArgs;
 };
 
 /** What each command resolves to. */
@@ -307,4 +532,7 @@ export type CommandResults = {
   finish_app_link: void;
   open_twitch_sign_in: void;
   open_external_url: void;
+  debug_snapshot: DebugSnapshot;
+  boot_view: BootView;
+  boot_command: void;
 };

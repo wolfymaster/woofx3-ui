@@ -37,6 +37,7 @@ import { directPageIntrosGateway } from "./page-intros";
 import { directPinsGateway } from "./pins";
 import { directRequestsGateway } from "./requests";
 import { directScenesGateway } from "./scenes";
+import { directSessionGateway } from "./session";
 import { directShoutoutsGateway } from "./shoutouts";
 import { directStatusGateway } from "./status";
 import { directStreamInfoGateway } from "./stream-info";
@@ -229,23 +230,23 @@ describe("eventLog", () => {
     const subscribe = renderDirect(() => directEventLogGateway(runtime).useStreamEventsSubscription()).current();
     const follows: string[] = [];
     const cheers: string[] = [];
-    subscribe(["channel.follow"], (f) => follows.push(f.type));
-    subscribe(["channel.cheer"], (f) => cheers.push(f.type));
+    subscribe(["follow.received"], (f) => follows.push(f.type));
+    subscribe(["bits.cheered"], (f) => cheers.push(f.type));
 
     clock.advance(runtime.config.streamRegistrationDelayMs);
     await waitFor(() => state.streamSubscriptions.length === 1, "the registration");
-    expect(state.streamSubscriptions[0].types).toEqual(["channel.cheer", "channel.follow"]);
+    expect(state.streamSubscriptions[0].types).toEqual(["bits.cheered", "follow.received"]);
 
-    await state.pushStreamEvent(frame("channel.follow"));
-    await state.pushStreamEvent(frame("channel.cheer"));
-    expect(follows).toEqual(["channel.follow"]);
-    expect(cheers).toEqual(["channel.cheer"]);
+    await state.pushStreamEvent(frame("follow.received"));
+    await state.pushStreamEvent(frame("bits.cheered"));
+    expect(follows).toEqual(["follow.received"]);
+    expect(cheers).toEqual(["bits.cheered"]);
   });
 
   test("registers again on a new session, which starts with none", async () => {
     const { runtime, state, clock, engine } = await connected();
     const subscribe = renderDirect(() => directEventLogGateway(runtime).useStreamEventsSubscription()).current();
-    subscribe(["channel.raid"], () => {});
+    subscribe(["raid.received"], () => {});
     clock.advance(runtime.config.streamRegistrationDelayMs);
     await waitFor(() => state.streamSubscriptions.length === 1, "the first registration");
 
@@ -253,14 +254,14 @@ describe("eventLog", () => {
     await waitFor(() => runtime.connection.session.state.status === "waiting", "the session to drop");
     clock.advance(runtime.config.session.reconnectMaxMs);
     await waitFor(() => state.streamSubscriptions.length === 2, "the registration on the new session");
-    expect(state.streamSubscriptions[1].types).toEqual(["channel.raid"]);
+    expect(state.streamSubscriptions[1].types).toEqual(["raid.received"]);
   });
 
   test("the log screen reads the engine's event log, newest first, a page at a time", async () => {
     const { runtime, state } = await connected();
     state.events = [3, 2, 1].map((n) => ({
       id: `ev-${n}`,
-      type: n === 2 ? "channel.raid" : "channel.follow",
+      type: n === 2 ? "raid.received" : "follow.received",
       source: "twitch",
       time: `2026-10-31T10:0${n}:00Z`,
       data: { n },
@@ -272,7 +273,7 @@ describe("eventLog", () => {
     await read.until((value) => value.status === "CanLoadMore", "the first page");
     expect(read.current().results.map((event) => event.id)).toEqual(["ev-3", "ev-2"]);
     expect(read.current().results[0]).toMatchObject({
-      eventType: "channel.follow",
+      eventType: "follow.received",
       source: "webhook",
       receivedAt: Date.parse("2026-10-31T10:03:00Z"),
       payloadLength: JSON.stringify({ n: 3 }).length,
@@ -627,7 +628,7 @@ function alertWorkflow(id: string, name: string, target: string): Workflow {
     definition: {
       id,
       name,
-      trigger: { type: "event", event: "channel.follow" },
+      trigger: { type: "event", event: "follow.received" },
       tasks: [{ id: "t-1", type: "action", action: "alert", parameters: { target } }],
     },
     stats: { runsToday: 0, successRate: 0 },
@@ -793,7 +794,7 @@ describe("workflows", () => {
     const create = renderDirect(() => directWorkflowsGateway(runtime).useCreateRequest()).current();
     const created = await create({
       name: "Follow",
-      trigger: { type: "event", event: "channel.follow", __$ref: "woofx3:trigger:follow" },
+      trigger: { type: "event", event: "follow.received", __$ref: "woofx3:trigger:follow" },
       tasks: [],
     });
     expect(created).toEqual({ engineWorkflowId: "workflow-1" });
@@ -1475,6 +1476,14 @@ describe("adBreaks", () => {
 });
 
 describe("moderation", () => {
+  const TWITCH_FACTS = (linked: boolean, scopes: string[]) => ({
+    id: "twitch" as const,
+    state: "connected" as const,
+    linked,
+    scopes,
+    actions: ["moderation.timeout", "moderation.ban"],
+  });
+
   const ALL = [
     "moderator:manage:blocked_terms",
     "moderator:manage:banned_users",
@@ -1482,14 +1491,15 @@ describe("moderation", () => {
     "moderator:read:chat_settings",
   ];
 
-  test("access follows the link's scopes, and is read again when the link changes", async () => {
+  test("access facts follow the link's scopes, and are read again when the link changes", async () => {
     const { runtime, state, engine } = await connected();
-    const moderation = directModerationGateway(runtime);
-    const read = renderDirect(() => moderation.useAccess());
-    await read.until((value) => value !== undefined, "the access");
-    expect(read.current()?.ban).toBe("not-linked");
+    state.platformAccess = { platforms: [TWITCH_FACTS(false, [])] };
+    const read = renderDirect(() => directSessionGateway(runtime).useAccessFacts());
+    await read.until((value) => value !== undefined, "the facts");
+    expect(read.current()?.platforms[0]?.linked).toBe(false);
 
     linkTwitch(state, ["moderator:manage:banned_users"]);
+    state.platformAccess = { platforms: [TWITCH_FACTS(true, ["moderator:manage:banned_users"])] };
     await engine.pushEvent(
       makeCallbackEnvelope(
         { type: EngineEventType.TWITCH_LINK_CHANGED, revision: 2, linked: true, userId: "b-1", authFailedAt: null },
@@ -1497,14 +1507,8 @@ describe("moderation", () => {
         "e-1"
       )
     );
-    await read.until((value) => value?.ban === "ready", "the new link");
-    expect(read.current()).toEqual({
-      addBlockedTerm: "needs-reconnect",
-      removeBlockedTerm: "needs-reconnect",
-      timeout: "ready",
-      ban: "ready",
-      chatSettings: "needs-reconnect",
-    });
+    await read.until((value) => value?.platforms[0]?.linked === true, "the new link");
+    expect(read.current()?.platforms[0]?.scopes).toEqual(["moderator:manage:banned_users"]);
     read.unmount();
   });
 
@@ -1660,6 +1664,8 @@ describe("supporter lookups", () => {
       displayName: "SomeOne",
       profileImageUrl: null,
       broadcasterType: "affiliate",
+      createdAt: null,
+      description: null,
     };
     expect(await lookUp({ login: "@SomeOne" })).toEqual(someone);
     expect(await lookUp({ twitchUserId: "v-1" })).toEqual(someone);

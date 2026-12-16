@@ -50,14 +50,16 @@ use engine_host::LocalEngine;
 use integrations::Integrations;
 use tray::Tray;
 use update::Downloaded;
+use woofx3_companion_core::boot::{BootView, UserCommand};
 use woofx3_companion_core::external_url::external_url;
 use woofx3_companion_core::twitch_sign_in::{convex_site_url, twitch_sign_in_url};
 use woofx3_companion_core::window::{
-    AppLinkStart, ChooseHostModeArgs, CompanionLinkStatus, CompanionState, ConfirmAddressArgs,
-    EnqueueShoutoutArgs, FinishAppLinkArgs, HostModeView, IntegrationsView, LocalEngineSession,
-    OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RemoveShoutoutArgs,
-    ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs,
-    TestResult, UseDiscoveredArgs, WindowState, STATE_EVENT,
+    take_debug_snapshot, AppLinkStart, BootCommandArgs, ChooseHostModeArgs, CompanionLinkStatus,
+    CompanionState, ConfirmAddressArgs, DebugApp, DebugSnapshot, EnqueueShoutoutArgs,
+    FinishAppLinkArgs, HostModeView, IntegrationsView, LocalEngineSession, OpenExternalUrlArgs,
+    OpenTwitchSignInArgs, ReadyProbe, ReadyUpdate, RemoveShoutoutArgs, ReorderShoutoutsArgs,
+    SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs, TestResult, UpdateActivity,
+    UseDiscoveredArgs, WindowState, STATE_EVENT,
 };
 use woofx3_companion_core::AppIdentity;
 
@@ -72,6 +74,8 @@ pub struct Companion {
     version: String,
     cloud_link: CloudLink,
     engine: LocalEngine,
+    /// Asks the engine whether it is ready, for the debug snapshot.
+    ready_probe: ReadyProbe,
     /// The mode this run started in, and whether the streamer chose it.
     host: HostModeView,
     /// Where the mode is chosen; written once, by `choose_host_mode`.
@@ -138,6 +142,20 @@ impl Companion {
         }
     }
 
+    /// Tells the dashboard what the updater is doing, so it can show a
+    /// download's progress or the hand-over to the installer.
+    pub fn set_update_activity(&self, activity: UpdateActivity) {
+        let view = {
+            let mut view = lock(&self.view);
+            if view.activity == activity {
+                return;
+            }
+            view.activity = activity;
+            view.clone()
+        };
+        self.send_to_window(&view);
+    }
+
     fn ready_update(&self) -> Option<Arc<Downloaded>> {
         lock(&self.ready_update).clone()
     }
@@ -153,6 +171,7 @@ impl Companion {
         let view = {
             let mut view = lock(&self.view);
             view.update = Some(ready.clone());
+            view.activity = UpdateActivity::Idle;
             view.clone()
         };
         self.send_to_window(&view);
@@ -321,6 +340,54 @@ async fn local_engine_session(
     companion: State<'_, Arc<Companion>>,
 ) -> Result<LocalEngineSession, String> {
     Ok(companion.engine.session())
+}
+
+/// Everything the developer overlay shows about this run: the engine's
+/// phase, its `/ready` answer and the tails of its logs. Redacted for
+/// credentials, so it can be pasted into a bug report.
+#[tauri::command]
+async fn debug_snapshot(companion: State<'_, Arc<Companion>>) -> Result<DebugSnapshot, String> {
+    let app = DebugApp {
+        product: companion.identity.product_name().to_string(),
+        version: companion.version.clone(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        mode: companion.host.mode,
+        mode_chosen: companion.host.chosen,
+    };
+    let taken_at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|err| format!("the system clock is before 1970: {err}"))?
+        .as_millis() as u64;
+    Ok(take_debug_snapshot(
+        &companion.ready_probe,
+        app,
+        companion.engine.debug_input(),
+        taken_at_ms,
+    )
+    .await)
+}
+
+/// Where the local engine's boot stands: the screen the window shows until
+/// the app opens. Local mode only.
+#[tauri::command]
+async fn boot_view(companion: State<'_, Arc<Companion>>) -> Result<BootView, String> {
+    companion.engine.boot_view()
+}
+
+/// The person's choice on a boot screen. Quitting quits the app: the exit
+/// hook hands the quit to the boot and holds the exit until the engine has
+/// stopped. Local mode only.
+#[tauri::command]
+async fn boot_command(
+    companion: State<'_, Arc<Companion>>,
+    args: BootCommandArgs,
+) -> Result<(), String> {
+    if args.command == UserCommand::Quit {
+        companion.app.exit(0);
+        return Ok(());
+    }
+    companion.engine.boot_command(args.command)
 }
 
 /// The local shoutout queue, in order, and why it is paused, if it is.
@@ -569,6 +636,7 @@ pub fn run() {
                 credentials,
                 cloud_link: CloudLink::dormant(),
                 engine,
+                ready_probe: ReadyProbe::new()?,
                 host: HostModeView {
                     mode: HostModeKind::of(&host_config.mode),
                     chosen: host_config.chosen,
@@ -579,6 +647,7 @@ pub fn run() {
                 view: Mutex::new(WindowState {
                     state: CompanionState::Starting,
                     update: None,
+                    activity: UpdateActivity::Idle,
                 }),
                 ready_update: Mutex::new(None),
                 flow: Mutex::new(None),

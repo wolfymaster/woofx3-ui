@@ -62,7 +62,7 @@
       "endpoints": ["https://github.com/wolfymaster/woofx3-ui/releases/download/companion-latest/latest.json"],
       "requireSignedVersion": true,
       "windows": {
-        "installMode": "passive"
+        "installMode": "quiet"
       }
     }
   }

@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isUnconfirmedWrite } from "@shared/twitch-helix-answer";
 import { TWITCH_NOT_CONNECTED_MESSAGE } from "@shared/twitch-link-refusal";
-import type { TwitchLinkInfo } from "@woofx3/api";
-import { engineHelixAnswer, fromStreamInfoChanges, toCurrentPin, toModerationAccess, toStreamInfo } from "./twitch";
+import { engineHelixAnswer, fromStreamInfoChanges, toCurrentPin, toStreamInfo } from "./twitch";
 
 describe("engineHelixAnswer", () => {
   test("Twitch's answer is read as it was given", async () => {
@@ -28,34 +27,6 @@ describe("engineHelixAnswer", () => {
     ["invalid_arguments", "The engine refused the call to Twitch: bad first"],
   ] as const)("a call the engine never sent (%s) rejects with why", (code, message) => {
     expect(() => engineHelixAnswer({ ok: false, code, error: "bad first" })).toThrow(message);
-  });
-});
-
-describe("toModerationAccess", () => {
-  const linked = (scopes: string[]): TwitchLinkInfo => ({
-    linked: true,
-    revision: 1,
-    userId: "b-1",
-    login: null,
-    displayName: null,
-    profileImageUrl: null,
-    scopes,
-    expiresAt: null,
-    authFailedAt: null,
-  });
-
-  test.each([
-    ["no link", { linked: false, revision: 1 } as TwitchLinkInfo, "not-linked", "not-linked"],
-    ["a link without the scopes", linked([]), "needs-reconnect", "needs-reconnect"],
-    ["a link with the ban scope", linked(["moderator:manage:banned_users"]), "ready", "needs-reconnect"],
-  ])("%s", (_name, link, ban, chatSettings) => {
-    const access = toModerationAccess(link);
-    expect(access.ban).toBe(ban);
-    expect(access.chatSettings).toBe(chatSettings);
-  });
-
-  test("the streamer is never refused by role", () => {
-    expect(Object.values(toModerationAccess(linked(["moderator:manage:blocked_terms"])))).not.toContain("not-allowed");
   });
 });
 
