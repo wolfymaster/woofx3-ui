@@ -1,7 +1,7 @@
 /**
  * Reading an alert's stored envelope.
  *
- * The engine persists the `ui.notify.alert` payload verbatim as a JSON string
+ * The engine persists the `engine.alert.enqueue` payload verbatim as a JSON string
  * — `{ id, parameters, event }`, built by `buildAlertEnvelope` in the engine's
  * workflow actions. Nothing validates it on the way here, so every field is
  * read defensively and every reader tolerates its absence: the envelope is
@@ -93,7 +93,7 @@ export function alertOfTestEvent<T extends { payload?: string }>(
   });
 }
 
-/** The CloudEvent type that led to the alert, e.g. `channel.follow`, or null; see `alertEvent`. */
+/** The CloudEvent type that led to the alert, e.g. `follow.received`, or null; see `alertEvent`. */
 export function alertEventType(payload: string | undefined): string | null {
   return alertEvent(payload)?.type ?? null;
 }

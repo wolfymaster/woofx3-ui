@@ -26,6 +26,9 @@ import { type Refusal, requireActionFor, requireActionInAction } from "./org/pol
 // the caller manages the org's billing, then asks the management plane to do
 // the work (convex/lib/billingClient.ts). Never called on a read path.
 
+/** The plane's limit on an Idempotency-Key header. */
+const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
+
 const GENERIC_MESSAGE =
   "Billing hit a problem. Try again in a moment, or contact woofx3 support if it keeps happening.";
 const RETRY_MESSAGE = "Billing is unavailable right now. Try again in a moment.";
@@ -47,6 +50,7 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   not_configured: "Billing is not configured on this deployment.",
   unknown_discount: "That promotion code can't be used.",
   promotion_code_not_found: "That promotion code doesn't exist or is no longer active.",
+  promotion_code_not_applicable: "That promotion code doesn't apply to what you chose.",
   invalid_return_url: "That page can't be used to return from billing.",
   intent_not_found: "We could not find that purchase for this account. Click Buy again to start over.",
   intent_not_payable: "That price has ended. Click Buy again for a fresh one.",
@@ -68,10 +72,17 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
     "Your payment method needs attention, or this subscription is ending. Fix that in Manage billing first.",
   already_on_plan: "The account is already on that plan.",
   payment_declined: "Your card was declined. Update your payment method in Manage billing and try again.",
+  payment_authentication_required:
+    "Your bank needs to confirm this payment, which can't be done here. Pay with another card in Manage billing and try again.",
+  checkouts_paused: "New subscriptions are paused right now. Please try again later.",
   sponsorship_not_found: "We could not find that sponsorship.",
   sponsorship_canceled: "This sponsorship has ended. Start a new one instead.",
   sponsorship_not_recurring: "A one-time sponsorship has nothing to change or cancel.",
+  pack_tier_not_metered: "Extra hours are only for the Basic plan. Your plan has no hours to add.",
+  pack_subscription_inactive:
+    "Your subscription isn't active, so extra hours can't be added. Fix your payment in Manage billing first.",
   invalid_sponsorship_amount: "That amount isn't one we can accept for a sponsorship.",
+  twitch_user_in_use: "That Twitch account already covers another organization.",
 };
 
 const NOT_CONFIGURED: BillingError = {
@@ -115,7 +126,7 @@ export async function requireUser(ctx: ActionCtx): Promise<Id<"users">> {
   return userId;
 }
 
-async function requireManagerClient(
+export async function requireManagerClient(
   ctx: ActionCtx,
   accountId: Id<"accounts">,
   limit?: ActionLimitName
@@ -266,6 +277,23 @@ export const startMarketplaceCheckout = action({
         idempotencyKey: await marketplaceCheckoutIdempotencyKey(request, Date.now()),
       })
     );
+  },
+});
+
+/**
+ * A checkout for one 50-hour pack of awake time, for the organization that owns the engine. Only its billing manager
+ * may pay; the plane refuses plans without an hours meter and subscriptions that are not paying.
+ */
+export const startAwakePackCheckout = action({
+  args: { instanceId: v.id("instances"), idempotencyKey: v.string() },
+  handler: async (ctx, { instanceId, idempotencyKey }): Promise<{ url: string; checkoutId: string }> => {
+    const { account, userId } = await requireActionInAction(ctx, { engine: instanceId }, "manageBilling");
+    await spendActionLimit(ctx, "billingCheckoutStart", userId);
+    const key = idempotencyKey.trim();
+    if (key === "" || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+      throw billingConvexError({ code: "bad_request", message: "The idempotency key is empty or too long." });
+    }
+    return unwrap(await requireClient().startAwakePackCheckout({ accountId: account._id, idempotencyKey: key }));
   },
 });
 

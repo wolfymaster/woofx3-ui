@@ -1,4 +1,3 @@
-import { type InstanceRole, moderationAccess } from "@shared/moderation";
 import type { StreamCategory as HelixStreamCategory, StreamInfo as HelixStreamInfo } from "@shared/stream-info";
 import { SHOUTOUT_SCOPE } from "@shared/twitch-chat";
 import { readHelixResult, unconfirmedResponse } from "@shared/twitch-helix-answer";
@@ -9,7 +8,6 @@ import type { TwitchGetUsersParams, TwitchLinkInfo } from "@woofx3/api";
 import type {
   CurrentPin,
   ModeratedUser,
-  ModerationAccess,
   StreamCategory,
   StreamInfo,
   StreamInfoChanges,
@@ -42,17 +40,6 @@ export function engineHelixAnswer(result: unknown): { response: Response; unconf
   }
 }
 
-/**
- * The only person at a desktop engine is the streamer who runs it, so they
- * hold the role an account's owner holds.
- */
-const ENGINE_ROLE: InstanceRole = "owner";
-
-/** What the streamer can moderate on the engine's link; module-level so a query's selection keeps its identity. */
-export function toModerationAccess(link: TwitchLinkInfo): ModerationAccess {
-  return moderationAccess(ENGINE_ROLE, link.linked ? link.scopes : null);
-}
-
 export function toTwitchChannel(user: TwitchUser): TwitchChannel {
   return {
     twitchUserId: user.twitchUserId,
@@ -60,6 +47,8 @@ export function toTwitchChannel(user: TwitchUser): TwitchChannel {
     displayName: user.displayName,
     profileImageUrl: user.profileImageUrl ?? null,
     broadcasterType: user.broadcasterType ?? null,
+    createdAt: user.createdAt ?? null,
+    description: user.description ?? null,
   };
 }
 

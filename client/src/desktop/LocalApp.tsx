@@ -4,15 +4,19 @@ import { Route, Switch, useLocation } from "wouter";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { UserPopover } from "@/components/user-popover/user-popover";
 import { LocalEngineGatewayProvider } from "@/engine/boot/local";
 import { useDefaultSeedStatus } from "@/engine/hooks/use-default-seed";
+import { AdminAccessProvider } from "@/lib/admin-access";
 import type { EngineTargetSource } from "@/lib/engine-session/target";
 import { FeatureSourceProvider } from "@/lib/feature-source";
 import { MarketplaceModeProvider } from "@/lib/marketplace-mode";
 import { overlayPageRedirects } from "@/lib/setup-steps";
 import { ViewerNameProvider } from "@/lib/viewer-name";
+import { BootGate } from "./boot/BootGate";
 import type { LocalEngineSession } from "./host";
 import { LocalShell } from "./LocalShell";
+import { localAdminAccess } from "./local-admin-access";
 import { localFeatureSource } from "./local-feature-source";
 import { localGatewayHost } from "./local-gateway-host";
 import { localMarketplaceMode } from "./local-marketplace-mode";
@@ -24,49 +28,6 @@ import { useLocalEngineSession } from "./use-local-engine-session";
 const LOCAL_VIEWER_NAME = "This computer";
 
 type ReadySession = Extract<LocalEngineSession, { kind: "ready" }>;
-
-/** What the startup screen says while the engine is not ready. */
-function startupMessage(session: LocalEngineSession | undefined): {
-  title: string;
-  detail?: string;
-  reason?: string;
-  busy: boolean;
-} {
-  switch (session?.kind) {
-    case undefined:
-    case "starting":
-      return { title: "Starting woofx3…", busy: true };
-    case "migrating":
-      return { title: "Updating woofx3's data…", detail: "This can take a minute after an update.", busy: true };
-    case "failed":
-      return { title: "woofx3 is having trouble starting", reason: session.reason, busy: true };
-    case "stopped":
-      return { title: "woofx3 stopped", reason: session.reason, busy: false };
-    case "notLocal":
-      return { title: "woofx3 is not running on this computer", busy: false };
-    case "ready":
-      return { title: "", busy: false };
-  }
-}
-
-function EngineStartup({ session }: { session: LocalEngineSession | undefined }) {
-  const { title, detail, reason, busy } = startupMessage(session);
-  return (
-    <div className="h-screen w-full flex items-center justify-center bg-background p-6">
-      <div className="text-center max-w-md space-y-3" data-testid="local-engine-startup">
-        {busy && <Loader2 className="h-8 w-8 mx-auto animate-spin text-muted-foreground" />}
-        <p className="text-sm font-medium">{title}</p>
-        {detail && <p className="text-xs text-muted-foreground break-words">{detail}</p>}
-        {reason && (
-          <details className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer">Details</summary>
-            <p className="mt-1 break-words">{reason}</p>
-          </details>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function PageLoading() {
   return (
@@ -127,34 +88,37 @@ function LocalPages({ session }: { session: ReadySession }) {
     <LocalEngineGatewayProvider targets={targets} host={localGatewayHost}>
       <ViewerNameProvider name={LOCAL_VIEWER_NAME}>
         <MarketplaceModeProvider mode={localMarketplaceMode}>
-          <FeatureSourceProvider source={localFeatureSource}>
-            <TooltipProvider>
-              <Switch>
-                <Route path={`${LOCAL_SETUP_PATH}/:step?`}>
-                  <Suspense fallback={<PageLoading />}>
-                    <LocalSetup />
-                  </Suspense>
-                </Route>
-                <Route>
-                  <LocalSetupGuard>
-                    <LocalShell>
-                      <Suspense fallback={<PageLoading />}>
-                        <Switch>
-                          {LOCAL_ROUTES.map((route) => (
-                            <Route key={route.path} path={route.path}>
-                              {(params) => route.render(params)}
-                            </Route>
-                          ))}
-                          <Route component={ToLocalHome} />
-                        </Switch>
-                      </Suspense>
-                    </LocalShell>
-                  </LocalSetupGuard>
-                </Route>
-              </Switch>
-              <Toaster />
-            </TooltipProvider>
-          </FeatureSourceProvider>
+          <AdminAccessProvider source={localAdminAccess}>
+            <FeatureSourceProvider source={localFeatureSource}>
+              <TooltipProvider>
+                <Switch>
+                  <Route path={`${LOCAL_SETUP_PATH}/:step?`}>
+                    <Suspense fallback={<PageLoading />}>
+                      <LocalSetup />
+                    </Suspense>
+                  </Route>
+                  <Route>
+                    <LocalSetupGuard>
+                      <LocalShell>
+                        <Suspense fallback={<PageLoading />}>
+                          <Switch>
+                            {LOCAL_ROUTES.map((route) => (
+                              <Route key={route.path} path={route.path}>
+                                {(params) => route.render(params)}
+                              </Route>
+                            ))}
+                            <Route component={ToLocalHome} />
+                          </Switch>
+                        </Suspense>
+                      </LocalShell>
+                    </LocalSetupGuard>
+                  </Route>
+                </Switch>
+                <UserPopover />
+                <Toaster />
+              </TooltipProvider>
+            </FeatureSourceProvider>
+          </AdminAccessProvider>
         </MarketplaceModeProvider>
       </ViewerNameProvider>
     </LocalEngineGatewayProvider>
@@ -163,14 +127,14 @@ function LocalPages({ session }: { session: ReadySession }) {
 
 /**
  * The desktop app in local mode: the engine it runs on this computer, reached
- * directly, with no account. Waits for the host to have the engine ready and
- * registered, then shows the pages local mode serves.
+ * directly, with no account. Shows the engine's boot until it is ready and the
+ * host registered with it, then the pages local mode serves.
  */
 export default function LocalApp() {
   const session = useLocalEngineSession();
   return (
     <ErrorBoundary>
-      {session?.kind === "ready" ? <LocalPages session={session} /> : <EngineStartup session={session} />}
+      <BootGate session={session}>{(ready) => <LocalPages session={ready} />}</BootGate>
     </ErrorBoundary>
   );
 }

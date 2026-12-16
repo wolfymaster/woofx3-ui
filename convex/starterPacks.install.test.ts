@@ -11,7 +11,7 @@ type Backend = ReturnType<typeof newBackend>;
 
 const CHEER_TRIGGER = {
   type: "event",
-  event: "channel.cheer",
+  event: "bits.cheered",
   conditions: [{ field: "${trigger.data.amount}", operator: "gte", value: 100 }],
 };
 
@@ -101,15 +101,15 @@ async function setup() {
     await ctx.db.patch(instanceId, { clientId: "client", clientSecret: "secret" });
 
     await ctx.db.insert("triggerDefinitions", {
-      slug: "channel.cheer",
+      slug: "bits.cheered",
       name: "Cheer",
       description: "",
       category: "",
       color: "",
       icon: "",
-      event: "channel.cheer",
+      event: "bits.cheered",
     });
-    await ctx.db.insert("instanceTriggers", { instanceId, triggerId: "channel.cheer" });
+    await ctx.db.insert("instanceTriggers", { instanceId, triggerId: "bits.cheered" });
     await ctx.db.insert("actionDefinitions", {
       slug: "chat.reply",
       name: "Reply",
@@ -205,7 +205,7 @@ describe("hosted starter-pack install evaluates existing triggers", () => {
             name: "Imported cheer alert",
             description: "",
             enabled: true,
-            trigger: { kind: "event", event: "channel.cheer", conditions: CHEER_TRIGGER.conditions, logic: "and" },
+            trigger: { kind: "event", event: "bits.cheered", conditions: CHEER_TRIGGER.conditions, logic: "and" },
             steps: [
               {
                 kind: "action",

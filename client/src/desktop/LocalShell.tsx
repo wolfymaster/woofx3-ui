@@ -1,5 +1,5 @@
 import { Activity } from "lucide-react";
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { Link, useLocation } from "wouter";
 import { Uptime } from "@/components/common/uptime";
 import { isSectionActive, type NavItem, type NavSection, withDynamicItems } from "@/components/layout/nav-config";
@@ -57,6 +57,8 @@ function LocalHeader({
   );
 }
 
+const AppVersion = lazy(() => import("./AppVersion"));
+
 function LocalStatusBar() {
   const { connected } = useEngineHealth();
   const engineVersion = useEngineVersion(connected);
@@ -77,6 +79,9 @@ function LocalStatusBar() {
         <span className="text-muted-foreground font-mono truncate" data-testid="status-engine-version">
           {formatEngineVersion(engineVersion)}
         </span>
+        <Suspense fallback={null}>
+          <AppVersion />
+        </Suspense>
       </div>
 
       <StatusBarCenterMount className="flex items-center justify-center shrink-0" />

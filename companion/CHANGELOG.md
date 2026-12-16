@@ -1,5 +1,200 @@
 # woofx3 desktop changelog
 
+## [0.42.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.41.0...woofx3-v0.42.0) (2026-12-13)
+
+### Features
+
+* **convex:** serve access facts with the caller's role on hosted engines ([a5fa86b](https://github.com/wolfymaster/woofx3-ui/commit/a5fa86bb70a5ec1189e56f87c03b281af3f74691))
+* **engine:** carry account age and bio on a Twitch viewer lookup ([f21461a](https://github.com/wolfymaster/woofx3-ui/commit/f21461a1622dac61af85c39255732df989b4c0e4))
+* **engine:** resolve action access from one cached facts bundle ([8706612](https://github.com/wolfymaster/woofx3-ui/commit/8706612d02aba3dc30df7f2be7113a7df41f8687))
+* **events:** open a viewer popover from the event feed ([6506fd3](https://github.com/wolfymaster/woofx3-ui/commit/6506fd36920be84bb8ab3b3d81477f3022284e09))
+* **events:** read the viewer behind an event from the event rules ([8b3713e](https://github.com/wolfymaster/woofx3-ui/commit/8b3713ea07cb3f939931e3f2a096e6407610c625))
+* **lib:** describe how old an account is ([f2e7842](https://github.com/wolfymaster/woofx3-ui/commit/f2e7842df5a86f97bf1d7bd15ea392b81c0d4351))
+* **moderation:** gate the Moderation widget on the shared access facts ([f8e3027](https://github.com/wolfymaster/woofx3-ui/commit/f8e302777a26c4ed0594b6707cc76a3b13ebe9fb))
+* **widgets:** gate announce, pin, stream info and ad breaks on the access facts ([6f77920](https://github.com/wolfymaster/woofx3-ui/commit/6f779203cbee3e7d056a81a479b44bd68b2868e5))
+
+### Bug Fixes
+
+* **events:** keep TanStack Query in the direct adapter and fetch the rules in every dashboard build ([b7c5d78](https://github.com/wolfymaster/woofx3-ui/commit/b7c5d78ae1f2a83cb6fd9be47e0b45e0c74d1052))
+* **events:** mount the viewer popover in the desktop local shell ([93e3c1d](https://github.com/wolfymaster/woofx3-ui/commit/93e3c1dc500742cbbcd8f9801eed9e98fc157e99))
+* **events:** type the profile state so its data narrows ([ff59e2b](https://github.com/wolfymaster/woofx3-ui/commit/ff59e2b3aa8d764f6482842cbb854ddbc71d4f01))
+
+## [0.41.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.40.0...woofx3-v0.41.0) (2026-12-13)
+
+### Features
+
+* **desktop:** show the app's own version in the status bar ([4082209](https://github.com/wolfymaster/woofx3-ui/commit/4082209ca5481921f9abc999bb917d27e4594e50))
+
+## [0.40.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.39.0...woofx3-v0.40.0) (2026-12-13)
+
+### Features
+
+* **account:** tell an exempt organization until when it is free ([33adff4](https://github.com/wolfymaster/woofx3-ui/commit/33adff4b116a5460c18a38e4a93e693229ff2fba))
+* **billing:** offer Basic in the plan chooser and on the Plans page ([11383c1](https://github.com/wolfymaster/woofx3-ui/commit/11383c149631dbb916675bae01d23559d568a2ae))
+* **billing:** offer free Basic with a Twitch subscription to Basic orgs only ([59a2218](https://github.com/wolfymaster/woofx3-ui/commit/59a221851b56cc4043890a90accc1dedbe1087e9))
+* **engine:** asleep screen with wake button in place of a dead dashboard ([4ae9123](https://github.com/wolfymaster/woofx3-ui/commit/4ae9123e2ad69f5f4e7e5414b6302ac2987da0e5))
+* **ui:** subscription wording for the wake refusal and an ended complimentary plan ([9f4f1b4](https://github.com/wolfymaster/woofx3-ui/commit/9f4f1b435278bff316a448ca00ccdfcaae76bae5))
+* **usage:** banners at 80, 90 and 100 percent of awake hours ([030375e](https://github.com/wolfymaster/woofx3-ui/commit/030375e03a348ae6837d0dafd336425f2b59fb12))
+
+### Bug Fixes
+
+* **account:** keep the org switcher clear of the back link on phones ([6529db7](https://github.com/wolfymaster/woofx3-ui/commit/6529db7315b120f9837b98e7231f03e8f204c877))
+* **account:** show Setting up and a storage error state on an engine that never connected ([da07a15](https://github.com/wolfymaster/woofx3-ui/commit/da07a15a8d9272a03c0f7b724f7591a2cceb3ad5))
+* **awake-hours:** share one bounded-age poll between consumers of the meter ([ef9a3cd](https://github.com/wolfymaster/woofx3-ui/commit/ef9a3cd8805bd559f14f30f98cbc015874a3ec85))
+* **awake-hours:** show time left in hours and minutes without rounding up ([6920556](https://github.com/wolfymaster/woofx3-ui/commit/692055690d6f89f69e7494a1592fae706943b283))
+* **billing:** offer the Twitch waiver to an organization with no plan yet ([42b4d6b](https://github.com/wolfymaster/woofx3-ui/commit/42b4d6b8fe89d1708bcbcb2fcc11564240e04d35))
+* **billing:** say a Basic trial's Basic button starts paying now ([5a25453](https://github.com/wolfymaster/woofx3-ui/commit/5a25453f7daec5c8cdf30068cdf3e02c8965473f))
+* **billing:** stop promising Pro features that do not exist yet ([19630ec](https://github.com/wolfymaster/woofx3-ui/commit/19630ec1d039e91887ac710114e31823e1946503))
+* **billing:** stop the billing banner flashing on each minute tick ([e6c8fd9](https://github.com/wolfymaster/woofx3-ui/commit/e6c8fd90eff5763921420dcba774aa00da0233b4))
+* **copy:** say Basic trial and woofx3 in trial and sleeping-state copy ([fe6cd6e](https://github.com/wolfymaster/woofx3-ui/commit/fe6cd6e74ed00b454dd74ac70c88236d852b27c2))
+* **engine:** limits panel waits for an asleep woofx3 instead of failing ([97ac90c](https://github.com/wolfymaster/woofx3-ui/commit/97ac90c13449212f1255621c13553df3139b31fa))
+* **modules:** cap the size of an uploaded module archive ([5d54866](https://github.com/wolfymaster/woofx3-ui/commit/5d54866af54b1c35029de2bf8974745bf9d6043b))
+* **plans:** plain limit messages with a See plans link, renewal check in Twitch offer ([838ef11](https://github.com/wolfymaster/woofx3-ui/commit/838ef114ef5ab097ecc45d0d271d6c90aa88d071))
+* **ui:** keep the asleep gate test free of module mocks ([34f21bc](https://github.com/wolfymaster/woofx3-ui/commit/34f21bc72130e2458c11ca93423d96dda23a1f5d))
+* **ui:** repair merged awake-hours test file ([2ba41c6](https://github.com/wolfymaster/woofx3-ui/commit/2ba41c619a4b007dc030717ca176c17e0aedbdea))
+* **ui:** show awake hours used in hours and minutes ([0fee4d0](https://github.com/wolfymaster/woofx3-ui/commit/0fee4d0138c8e9740d640951b8fc2cac8c0637f0))
+* **ui:** show out-of-hours message on the asleep gate and hide wake ([4fe0729](https://github.com/wolfymaster/woofx3-ui/commit/4fe072915ff14a2e7656dcf6de5a53eb4821a1f6))
+
+## [0.39.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.38.0...woofx3-v0.39.0) (2026-12-09)
+
+### Features
+
+* **timers:** show a timer change at once instead of waiting for the engine's value ([d91e90e](https://github.com/wolfymaster/woofx3-ui/commit/d91e90ec85e620055abc1db5c18490b08c63c7ed))
+
+## [0.38.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.37.0...woofx3-v0.38.0) (2026-12-09)
+
+### Features
+
+* **timers:** accept s, m, h and d suffixes and h:mm when setting a time ([7785a18](https://github.com/wolfymaster/woofx3-ui/commit/7785a18768aba9a8cd62de2d11174d1b9c78ca8d))
+* **timers:** add or remove time with a leading + or - in the time box ([aac360d](https://github.com/wolfymaster/woofx3-ui/commit/aac360d4f133a92fc0b05583e5963ca42b7033dc))
+
+### Bug Fixes
+
+* **desktop:** never let the pin sync move the bundled engine back ([eebd319](https://github.com/wolfymaster/woofx3-ui/commit/eebd319b13cbaac6a9e262641a1f2b91081f5798))
+
+## [0.37.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.36.0...woofx3-v0.37.0) (2026-12-06)
+
+### Features
+
+* **companion:** bundle engine v0.92.0 and its woofx3.* executables ([1d93ef1](https://github.com/wolfymaster/woofx3-ui/commit/1d93ef1bd5818a088790cdaa3c77626062485fa8))
+
+## [0.36.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.35.0...woofx3-v0.36.0) (2026-12-06)
+
+### Features
+
+* **companion:** model the local engine boot as a state machine ([73d60d3](https://github.com/wolfymaster/woofx3-ui/commit/73d60d32ba0387130caec269e28693cd55b8d8d1))
+* **companion:** parse the engine's port conflict status events ([8bd7f2b](https://github.com/wolfymaster/woofx3-ui/commit/8bd7f2bd573a82455091c60c575a9503cea2ae07))
+* **companion:** reach the engine's api on the port it reports ([92ef53c](https://github.com/wolfymaster/woofx3-ui/commit/92ef53cb3782aca5b3a2dcf9304949ac0d12484d))
+* **companion:** write engine commands to the orchestrator's stdin ([081dd8a](https://github.com/wolfymaster/woofx3-ui/commit/081dd8ac798c1f079c28c059a38a57cc30de3e16))
+* **desktop:** run the engine boot beside the sidecar ([47a9b62](https://github.com/wolfymaster/woofx3-ui/commit/47a9b624ce0668a24503bea54da669abd465602a))
+* **desktop:** show the engine boot's screens until the app can open ([617b6f9](https://github.com/wolfymaster/woofx3-ui/commit/617b6f969699fd515571635f5212273500317120))
+* **desktop:** wire the engine boot's choices to the window ([20946f0](https://github.com/wolfymaster/woofx3-ui/commit/20946f0cb61b587fe5a38862459831676392a426))
+
+### Bug Fixes
+
+* **companion:** read dynamic and unknown port sources and ports ([cabf30f](https://github.com/wolfymaster/woofx3-ui/commit/cabf30f4f8ab2758c97b888bbb586f65b7c76595))
+* **desktop:** bundle engine v0.90.2 ([0e1d895](https://github.com/wolfymaster/woofx3-ui/commit/0e1d895f1de00dcdf832046d4f9b0708d1e04a50))
+* **desktop:** stop the debug snapshot waiting on its own lock ([82e6c1c](https://github.com/wolfymaster/woofx3-ui/commit/82e6c1c6ddf1491f7f6a23728bf3915347e40113))
+* **ui:** offer a select field's pinned options beside the ones a worker lists ([b358d60](https://github.com/wolfymaster/woofx3-ui/commit/b358d60950323123698ce2824db071a41e75284d))
+
+## [0.35.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.34.0...woofx3-v0.35.0) (2026-12-04)
+
+### Features
+
+* **desktop:** add the debug_snapshot host command ([b465614](https://github.com/wolfymaster/woofx3-ui/commit/b4656143516a80b6916ea9224921d019453a84a2))
+* **desktop:** collect a debug snapshot of the engine, its readiness and its logs ([df41f4f](https://github.com/wolfymaster/woofx3-ui/commit/df41f4fec2e4a8c49ea6adb040c59e514e488d0d))
+* **desktop:** open a developer overlay with Escape pressed seven times ([6d55190](https://github.com/wolfymaster/woofx3-ui/commit/6d55190dc3a03f2cdf65a7afa6c6dff19510d3a5))
+* **desktop:** put the starting screen on the sign-in background ([97d44cb](https://github.com/wolfymaster/woofx3-ui/commit/97d44cbf30b46f1aab5b17bf4a85dd5bdb77f85c))
+
+## [0.34.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.33.0...woofx3-v0.34.0) (2026-12-04)
+
+### Features
+
+* **desktop:** report update downloads and the install hand-over, and install quietly ([a14eaa1](https://github.com/wolfymaster/woofx3-ui/commit/a14eaa167fa2d243afc006cb77d363454c02a209))
+* **desktop:** show update downloads and the install in the app ([7e98f76](https://github.com/wolfymaster/woofx3-ui/commit/7e98f7630fa969054e0c5acf46ea8a0bfc5ee1cf))
+* **desktop:** use the website's wolf as the app icon ([7988c3e](https://github.com/wolfymaster/woofx3-ui/commit/7988c3e5c74a12d42aa4890a5fa924c7e16e93a2))
+
+## [0.33.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.32.0...woofx3-v0.33.0) (2026-12-04)
+
+### Features
+
+* **desktop:** report startup progress from the host ([cc62d3d](https://github.com/wolfymaster/woofx3-ui/commit/cc62d3dc61541dbb2017b9e584621c367271c5d2))
+* **desktop:** show startup progress and problems in plain words ([bfbac7c](https://github.com/wolfymaster/woofx3-ui/commit/bfbac7cd422d1f55d2325695d1112f8bb2dda66e))
+
+### Bug Fixes
+
+* **desktop:** bundle engine v0.88.0 ([558c0eb](https://github.com/wolfymaster/woofx3-ui/commit/558c0eb3098fbcbf5ddc4b789a95276a8bc1b1db))
+
+## [0.32.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.31.0...woofx3-v0.32.0) (2026-12-04)
+
+### Features
+
+* **awake-hours:** show the engine's power state with wake and sleep buttons ([07bb8c6](https://github.com/wolfymaster/woofx3-ui/commit/07bb8c68a50047c791a48b47d2d5351ecba22956))
+* **billing:** add the Basic plan tier ([0272734](https://github.com/wolfymaster/woofx3-ui/commit/02727349ed16d9ed5cef380a9ff622782ee9ced1))
+* **billing:** buy a 50-hour pack from the awake-hours card ([2669bbe](https://github.com/wolfymaster/woofx3-ui/commit/2669bbe79cd866d789dd2128c8e095ef8dbdf1d1))
+* **billing:** connect Twitch to waive the Basic plan for subscribers ([c77c40c](https://github.com/wolfymaster/woofx3-ui/commit/c77c40cc659295809cf5613b9bca7dea0fc0b812))
+* **events:** label feed rows by platform, else module name ([511fcf9](https://github.com/wolfymaster/woofx3-ui/commit/511fcf9664d62ad261ef83b4229ccbac109ee48a))
+* **marketplace:** browse and acquire by the engine's release ([1f521a9](https://github.com/wolfymaster/woofx3-ui/commit/1f521a9d3fb06d2a7dfe90e5338483b17ddb2baa))
+* **sleeping:** awake-hours meter on the engine page for Basic accounts ([a81d8a3](https://github.com/wolfymaster/woofx3-ui/commit/a81d8a3e94dc6c1387af14f760e1717617cf2c86))
+
+### Bug Fixes
+
+* **events:** type frame origin fields locally so CI types need not match ([5a7c52a](https://github.com/wolfymaster/woofx3-ui/commit/5a7c52ab110599b7c336c2241420e13c8df705ef))
+
+## [0.31.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.30.0...woofx3-v0.31.0) (2026-12-03)
+
+### Features
+
+* **ci:** follow the offered engine release when bundling ([daaf463](https://github.com/wolfymaster/woofx3-ui/commit/daaf4636da441e3f5fdd7100cc07d0b5f1230cc4))
+
+## [0.30.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.29.0...woofx3-v0.30.0) (2026-12-02)
+
+### Features
+
+* **client:** read and write canonical event names ([0f52351](https://github.com/wolfymaster/woofx3-ui/commit/0f5235167b6d102c950d2d0c0e718c542ce0f836))
+* **seeds:** author seeds and starter packs in canonical event names ([9ada3b0](https://github.com/wolfymaster/woofx3-ui/commit/9ada3b0a6c3950f3d521b3b52f9858cf04d1ae81))
+* **setup-import:** emit canonical event names from the Firebot and Streamer.bot maps ([365b485](https://github.com/wolfymaster/woofx3-ui/commit/365b4859d81e51a9cf13c2ecf65294bb74c5e2e8))
+
+### Bug Fixes
+
+* **engine:** invalidate the capabilities read on engine.capabilities.reported ([3952977](https://github.com/wolfymaster/woofx3-ui/commit/39529777e22d7b5419310bb95af6b4199fe11695))
+
+## [0.29.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.28.0...woofx3-v0.29.0) (2026-11-25)
+
+### Features
+
+* **local-mode:** import Firebot and Streamer.bot setups without an account ([9d07cd7](https://github.com/wolfymaster/woofx3-ui/commit/9d07cd71ea95ea121bef7bcfb7f60dc4ac3a8173))
+* **local-mode:** serve the Storage and Backup admin pages ([434f53f](https://github.com/wolfymaster/woofx3-ui/commit/434f53ffdfca7fbb1b5830d221b1b3011b9cb91e))
+
+### Bug Fixes
+
+* **logs:** live tail retries with backoff and drops malformed frames ([abdde67](https://github.com/wolfymaster/woofx3-ui/commit/abdde67e93b89dd0556e2fda0378a53c0926eab4))
+
+## [0.28.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.27.0...woofx3-v0.28.0) (2026-11-25)
+
+### Features
+
+* **logs:** a log explorer on Help -> Logs ([a2ba158](https://github.com/wolfymaster/woofx3-ui/commit/a2ba158c220f39745ec18af55cc8aa65bf94e703))
+* **logs:** LogsGateway for the direct and hosted runtimes ([7fe8bb1](https://github.com/wolfymaster/woofx3-ui/commit/7fe8bb11b3c5386ef5c2da40d13b2b40dd78df57))
+
+### Bug Fixes
+
+* **logs:** keep the hosted request functions stable across renders ([5673b11](https://github.com/wolfymaster/woofx3-ui/commit/5673b119fa183c681d7afab814060e4d8e1f2285))
+
+## [0.27.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.26.0...woofx3-v0.27.0) (2026-11-24)
+
+### Features
+
+* **engine:** stream events reach the dashboard through Convex ([56140ca](https://github.com/wolfymaster/woofx3-ui/commit/56140cae40f4317dc97eb08f46db28d2623cace1))
+
+### Bug Fixes
+
+* **alerts:** remove obsolete System group ([cf79c8c](https://github.com/wolfymaster/woofx3-ui/commit/cf79c8c9f73cf7694696f42096d7dcbf959f85d9))
+* **desktop:** allow local engine images and media in the CSP ([d365c41](https://github.com/wolfymaster/woofx3-ui/commit/d365c41a8235676878d5f788bd9f6c82e3d41f01))
+* **desktop:** match nav entries against parameterised local routes ([63234bc](https://github.com/wolfymaster/woofx3-ui/commit/63234bc11ece9333878bae51ff9ee48d318ceaba))
+* **engine:** a stream-event subscription refuses before it watches ([23f043c](https://github.com/wolfymaster/woofx3-ui/commit/23f043cbe3a977e5abe4d04544bf0a06834d144c))
+* **instances:** a browser no longer receives the engine's credentials ([adfc891](https://github.com/wolfymaster/woofx3-ui/commit/adfc891f7c249e6bf23fb6e9d4308f62fd7cfadb))
+
 ## [0.26.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.25.0...woofx3-v0.26.0) (2026-11-23)
 
 ### Features

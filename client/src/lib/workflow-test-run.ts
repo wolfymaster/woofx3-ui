@@ -38,7 +38,7 @@ export function workflowEventTrigger(storedDefinition: unknown): WorkflowEventTr
  *
  * The event is the workflow's rather than the preset's because some triggers
  * store a longer event than the catalog declares -- a chat command's workflow
- * listens on `chat.command.<name>`, and firing the catalog's bare base would
+ * listens on `command.<name>.invoked`, and firing the catalog's bare base would
  * start nothing. Null when the workflow has no event trigger, or its trigger is
  * not in this instance's catalog.
  */
@@ -165,7 +165,7 @@ export function testRunProgress(
  * them beyond the workflows listening: going live or offline opens or closes
  * a stream session and marks the channel live everywhere that reads it.
  */
-const SESSION_EVENTS = ["stream.online", "stream.offline"];
+const SESSION_EVENTS = ["stream.started", "stream.ended"];
 
 /**
  * Why a sample of `event` may not be fired, or null when it may. A refused
@@ -179,7 +179,7 @@ export function sampleEventRefusal(event: string | undefined): string | null {
   if (!session) {
     return null;
   }
-  return session === "stream.online"
+  return session === "stream.started"
     ? "A sample going-live event would open a stream session and mark the channel live."
     : "A sample going-offline event would close the current stream session.";
 }

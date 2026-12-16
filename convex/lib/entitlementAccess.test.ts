@@ -100,7 +100,7 @@ describe("accountEntitlements", () => {
     }
   });
 
-  test("a tier with no plan row is an error, not an empty plan", async () => {
+  test("a tier with no plan row grants the code defaults and no paid feature", async () => {
     const t = newBackend();
     const { accountId } = await seedOrg(t, "pro", "active");
     await t.run(async (ctx) => {
@@ -108,7 +108,9 @@ describe("accountEntitlements", () => {
         await ctx.db.delete(plan._id);
       }
     });
-    await expect(t.run((ctx) => accountEntitlements(ctx, accountId))).rejects.toThrow('No plan row for tier "pro"');
+    const entitlements = await t.run((ctx) => accountEntitlements(ctx, accountId));
+    expect(entitlements.plan).toBeNull();
+    expect(entitlements.features).toEqual([]);
   });
 });
 

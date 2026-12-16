@@ -24,31 +24,31 @@ describe("conditionSetKey", () => {
 
 describe("triggerIdentity", () => {
   test("agrees with the engine: event, then the sorted condition set, separated by NUL", () => {
-    expect(triggerIdentity({ type: "event", event: "channel.cheer", conditions: [named, over100] })).toBe(
-      `channel.cheer\0${[JSON.stringify(over100), JSON.stringify(named)].sort().join("\0")}`
+    expect(triggerIdentity({ type: "event", event: "bits.cheered", conditions: [named, over100] })).toBe(
+      `bits.cheered\0${[JSON.stringify(over100), JSON.stringify(named)].sort().join("\0")}`
     );
   });
 
   test("order and $ref/order fields do not change identity", () => {
-    const a = { $ref: "cheer", type: "event", event: "channel.cheer", order: 0, conditions: [over100, named] };
-    const b = { type: "event", event: "channel.cheer", order: 4, conditions: [named, over100] };
+    const a = { $ref: "cheer", type: "event", event: "bits.cheered", order: 0, conditions: [over100, named] };
+    const b = { type: "event", event: "bits.cheered", order: 4, conditions: [named, over100] };
     expect(triggerIdentity(a)).toBe(triggerIdentity(b));
   });
 
   test("a missing event, a non-event trigger or a field merging can't read has no identity", () => {
     expect(triggerIdentity({ type: "event", event: "", conditions: [] })).toBeUndefined();
-    expect(triggerIdentity({ type: "schedule", event: "channel.cheer", schedule: "* * * * *" })).toBeUndefined();
-    expect(triggerIdentity({ type: "event", event: "channel.cheer", description: "hi" })).toBeUndefined();
+    expect(triggerIdentity({ type: "schedule", event: "bits.cheered", schedule: "* * * * *" })).toBeUndefined();
+    expect(triggerIdentity({ type: "event", event: "bits.cheered", description: "hi" })).toBeUndefined();
   });
 
   test("an unreadable condition has no identity", () => {
-    expect(triggerIdentity({ type: "event", event: "channel.cheer", conditions: ["amount"] })).toBeUndefined();
+    expect(triggerIdentity({ type: "event", event: "bits.cheered", conditions: ["amount"] })).toBeUndefined();
   });
 
   test("eventConditionIdentity matches triggerIdentity for the same trigger", () => {
     const conditions = [over100, named];
-    expect(eventConditionIdentity("channel.cheer", conditions)).toBe(
-      triggerIdentity({ type: "event", event: "channel.cheer", conditions })
+    expect(eventConditionIdentity("bits.cheered", conditions)).toBe(
+      triggerIdentity({ type: "event", event: "bits.cheered", conditions })
     );
   });
 });

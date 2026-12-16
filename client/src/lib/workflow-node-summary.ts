@@ -4,6 +4,7 @@ import type { CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
 import { shortenExpressions } from "@/lib/expression-text";
 import { toMediaValue } from "@/lib/media-value";
 import { isCommandsSource, parseConfigFields } from "@/lib/parse-config-fields";
+import { eventWildcardValue } from "@/lib/wait-event";
 import { resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import { formatConfigValue } from "@/lib/workflow-presets";
 import { ANY_CONDITION, decodeConditionValue } from "@/lib/workflow-presets-json";
@@ -68,11 +69,11 @@ function commandFieldSummary(
   fields: ConfigField[]
 ): string[] {
   const commandFields = fields.filter(isCommandsSource);
-  const base = catalogTrigger?.event;
-  if (commandFields.length !== 1 || !base || !node.event.startsWith(`${base}.`)) {
+  const pattern = catalogTrigger?.event;
+  if (commandFields.length !== 1 || !pattern) {
     return [];
   }
-  const value = node.event.slice(base.length + 1);
+  const value = eventWildcardValue(pattern, node.event);
   return value ? [`${commandFields[0].label}: ${value}`] : [];
 }
 

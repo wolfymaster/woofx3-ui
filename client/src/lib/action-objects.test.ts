@@ -118,7 +118,7 @@ const ADD_TO_QUEUE = action(
   [resourceTarget("woofx3:queue", "Queue"), entry]
 );
 const TAKE_NEXT = action(
-  "queue.next",
+  "queue.advanced",
   "Take next from queue",
   ["tools.queue"],
   [resourceTarget("woofx3:queue", "Queue")]

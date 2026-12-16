@@ -36,3 +36,10 @@ export function convexRequestId(error: unknown): string | null {
   const raw = error instanceof Error ? error.message : String(error);
   return raw.match(/\[Request ID: ([^\]]+)\]/)?.[1] ?? null;
 }
+
+/** Refusals a bigger plan lifts, so the message can offer the Plans page next to it. */
+const PLAN_LIMIT_CODES: ReadonlySet<string> = new Set(["managed_engine_limit", "seats_full"]);
+
+export function isPlanLimitRefusal(error: unknown): boolean {
+  return error instanceof ConvexError && typeof error.data?.code === "string" && PLAN_LIMIT_CODES.has(error.data.code);
+}

@@ -12,6 +12,7 @@
  * price to decide whether an install may go ahead.
  */
 
+import { ENGINE_TOO_OLD_CODE, engineTooOldMessage } from "@shared/marketplace-engine-too-old";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -26,6 +27,7 @@ import {
   queryString,
 } from "./marketplaceApi";
 import { buyerSigningKeyFromEnv, mintBuyerToken } from "./marketplaceBuyerToken";
+import { engineReleaseFor } from "./marketplaceEngineVersion";
 
 /**
  * The buyer a purchase belongs to.
@@ -146,7 +148,10 @@ export async function acquireListing(
 
   const buyerRef = await buyerRefFor(ctx, instanceId);
   try {
-    await marketplaceAuthed(`${path}/acquire`, "POST", { buyerRef } satisfies AcquireBody);
+    const engineVersion = await engineReleaseFor(ctx, instanceId);
+    await marketplaceAuthed(`${path}/acquire${queryString({ engineVersion })}`, "POST", {
+      buyerRef,
+    } satisfies AcquireBody);
   } catch (err) {
     const message = acquireRefusal(err, listingName);
     if (message !== null) {
@@ -177,6 +182,9 @@ export function acquireRefusal(err: unknown, listingName: string): string | null
     case 409:
       // The marketplace says why: unpriced, unpublished, or replaced by a
       // newer edition. Its message is written for a person.
+      if (err.code === ENGINE_TOO_OLD_CODE) {
+        return engineTooOldMessage(err.message);
+      }
       return err.code === "listing_unavailable" ? err.message : null;
     default:
       return null;

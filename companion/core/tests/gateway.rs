@@ -99,7 +99,7 @@ async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
 
 fn gateway(url: String) -> HttpEngineGateway {
     HttpEngineGateway::new(
-        url,
+        Arc::new(url),
         GatewayTimeouts {
             request: TIMEOUT,
             twitch_call: TIMEOUT,
@@ -253,7 +253,7 @@ async fn test_http_engine_gateway_reports_transport_failures() {
 async fn test_http_engine_gateway_gives_up_on_an_engine_that_never_answers() {
     let (url, _) = stand_in(Answer::Silence).await;
     let gateway = HttpEngineGateway::new(
-        url,
+        Arc::new(url),
         GatewayTimeouts {
             request: Duration::from_millis(200),
             twitch_call: Duration::from_millis(200),
@@ -313,7 +313,7 @@ async fn test_http_engine_gateway_waits_longer_for_calls_forwarded_to_twitch() {
         body: "[\"resolve\",2,{\"ok\":false,\"code\":\"timeout\",\"error\":\"twitch did not answer\"}]",
     })
     .await;
-    let gateway = HttpEngineGateway::new(url, timeouts).expect("a client");
+    let gateway = HttpEngineGateway::new(Arc::new(url), timeouts).expect("a client");
     assert!(matches!(
         gateway.send_shoutout(&credentials(), "42").await,
         Ok(TwitchHelixResult::Failed { .. })
@@ -324,7 +324,7 @@ async fn test_http_engine_gateway_waits_longer_for_calls_forwarded_to_twitch() {
         body: "[\"resolve\",2,{\"ok\":true,\"body\":null}]",
     })
     .await;
-    let gateway = HttpEngineGateway::new(url, timeouts).expect("a client");
+    let gateway = HttpEngineGateway::new(Arc::new(url), timeouts).expect("a client");
     assert!(matches!(
         gateway.verify(&credentials()).await,
         Err(HostError::EngineUnreachable(_))

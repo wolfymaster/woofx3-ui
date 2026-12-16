@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { COMMAND_LIST_PATH } from "@/lib/command-editor-route";
 
 /** The event a platform's chat messages arrive on, which the Alerts page lists commands beside. */
-export const CHAT_MESSAGE_EVENT = "user.message";
+export const CHAT_MESSAGE_EVENT = "chat.message.posted";
 
 /**
  * Chat commands are workflows too, but they belong to the Commands screen: they carry a

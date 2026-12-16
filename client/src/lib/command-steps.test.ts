@@ -11,7 +11,7 @@ const reply = (id: string, message: string): TaskDefinition => ({
 
 describe("commandTrigger", () => {
   test("names the command's own event", () => {
-    expect(commandTrigger("Hug")).toEqual({ type: "command", event: "chat.command.hug" });
+    expect(commandTrigger("Hug")).toEqual({ type: "command", event: "command.hug.invoked" });
   });
 
   test("a word that can't be a subject yet still gives a trigger to edit against", () => {

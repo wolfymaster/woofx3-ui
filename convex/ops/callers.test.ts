@@ -21,6 +21,8 @@ const BILLING_ROUTES: [string, string][] = [
   ["GET", "/api/ops/accounts/a1/referral"],
   ["POST", "/api/ops/accounts/a1/billing-projection"],
   ["POST", "/api/ops/notifications"],
+  ["GET", "/api/ops/engines/by-maintenance-id/e1/twitch-links"],
+  ["GET", "/api/ops/engines/by-maintenance-id/e1/awake-hours"],
 ];
 const BACKOFFICE_ONLY_ROUTES: [string, string][] = [
   ["GET", "/api/ops/users"],
@@ -96,6 +98,14 @@ describe("ops caller scopes", () => {
   test.each(BACKOFFICE_ONLY_ROUTES)("backoffice may %s %s", async (method, path) => {
     const response = await call(newBackend(), method, path, SECRETS.backoffice);
     expect([401, 403]).not.toContain(response.status);
+  });
+
+  test("only the backoffice may remove an organization", async () => {
+    const path = "/api/ops/accounts/a1/remove";
+    expect(await forbiddenCode(await call(newBackend(), "POST", path, SECRETS.billing))).toBe("forbidden_route");
+    expect(await forbiddenCode(await call(newBackend(), "POST", path, SECRETS.billingNext))).toBe("forbidden_route");
+    expect(await forbiddenCode(await call(newBackend(), "POST", path, SECRETS.legacy))).toBe("forbidden_route");
+    expect([401, 403]).not.toContain((await call(newBackend(), "POST", path, SECRETS.backoffice)).status);
   });
 
   test("backoffice may not read a referral", async () => {

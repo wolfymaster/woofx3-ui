@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use tauri_plugin_updater::{Update, UpdaterExt};
 use woofx3_companion_core::backoff::Backoff;
+use woofx3_companion_core::window::UpdateActivity;
 
 use crate::Companion;
 
@@ -117,15 +118,36 @@ async fn check_and_download(companion: &Companion) -> tauri_plugin_updater::Resu
     if already_ready {
         return Ok(());
     }
-    let bytes = update.download(|_, _| {}, || {}).await?;
-    eprintln!("[companion] update {} downloaded", update.version);
+    let version = update.version.clone();
+    companion.set_update_activity(UpdateActivity::downloading(&version, 0, None));
+    let mut downloaded = 0u64;
+    let fetched = update
+        .download(
+            |chunk, total| {
+                downloaded = downloaded.saturating_add(chunk as u64);
+                companion
+                    .set_update_activity(UpdateActivity::downloading(&version, downloaded, total));
+            },
+            || {},
+        )
+        .await;
+    let bytes = match fetched {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            companion.set_update_activity(UpdateActivity::Idle);
+            return Err(err);
+        }
+    };
+    eprintln!("[companion] update {version} downloaded");
     companion.set_ready_update(Downloaded { update, bytes });
     Ok(())
 }
 
 /// Installs the ready update and restarts into it. On Windows the plugin
-/// starts the installer and exits the process itself; the installer starts
-/// the new version.
+/// starts the installer and exits the process itself; the installer runs
+/// without a window of its own (`installMode` in tauri.conf.json) and starts
+/// the new version. The dashboard shows the hand-over meanwhile, from the
+/// `Installing` activity.
 ///
 /// The local engine is stopped first: Windows will not let the installer
 /// replace the bundled engine's executables while they run, and the new
@@ -135,9 +157,13 @@ pub async fn install(companion: &Companion) -> Result<(), String> {
     let Some(ready) = companion.ready_update() else {
         return Err("No update is ready to install.".to_string());
     };
+    companion.set_update_activity(UpdateActivity::Installing {
+        version: ready.version().to_string(),
+    });
     companion.engine.stop().await;
     if let Err(err) = ready.update.install(&ready.bytes) {
         companion.engine.resume().await;
+        companion.set_update_activity(UpdateActivity::Idle);
         return Err(format!(
             "Could not install update {}: {err}",
             ready.version()

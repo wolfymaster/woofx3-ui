@@ -9,7 +9,7 @@ const GROUP = "Command";
  * What a command's steps can reference from the start of the run: the chat message
  * that invoked it, plus whatever its argument pattern captured.
  *
- * These are the fields of the `chat.command.<slug>` event the engine runs the
+ * These are the fields of the `command.<slug>.invoked` event the engine runs the
  * command's workflow from (ChatCommandEventData in the engine's cloudevents
  * package), so a step on a command and a workflow triggered by that same command
  * see the same payload under the same names.

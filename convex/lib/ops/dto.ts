@@ -5,8 +5,10 @@ import type {
   accountDetailDtoSchema,
   accountSummaryDtoSchema,
   auditEntryDtoSchema,
+  awakeHoursDtoSchema,
   engineDetailDtoSchema,
   engineEventPathDtoSchema,
+  engineTwitchLinksDtoSchema,
   featureFlagCatalogDtoSchema,
   featureFlagDtoSchema,
   featureFlagRulesDtoSchema,
@@ -49,12 +51,14 @@ export type FeatureFlagCatalogDto = z.infer<typeof featureFlagCatalogDtoSchema>;
 export type UserDetailDto = z.infer<typeof userDetailDtoSchema>;
 export type AccountDetailDto = z.infer<typeof accountDetailDtoSchema>;
 export type EngineDetailDto = z.infer<typeof engineDetailDtoSchema>;
+export type EngineTwitchLinksDto = z.infer<typeof engineTwitchLinksDtoSchema>;
 export type ModuleStorageLimitDto = z.infer<typeof moduleStorageLimitDtoSchema>;
 export type EngineEventPathDto = z.infer<typeof engineEventPathDtoSchema>;
 export type InstanceHealthDto = z.infer<typeof instanceHealthDtoSchema>;
 export type ReferralDto = z.infer<typeof referralDtoSchema>;
 export type ReferralCodeDto = z.infer<typeof referralCodeDtoSchema>;
 export type HostedStorageLimitsDto = z.infer<typeof hostedStorageLimitsDtoSchema>;
+export type AwakeHoursDto = z.infer<typeof awakeHoursDtoSchema>;
 
 export function userDto(
   user: Doc<"users">,

@@ -20,6 +20,13 @@ describe("BackToDashboard", () => {
     expect(render(true)).toContain("Back to dashboard");
   });
 
+  test("keeps its name for assistive tech and drops the words on a phone so it cannot crowd the header", () => {
+    const html = render(true);
+    expect(html).toContain('"aria-label":"Back to dashboard"');
+    expect(html).toContain("hidden sm:inline");
+    expect(html).toContain("shrink-0");
+  });
+
   test("is not offered to a viewer with no engine, where it would loop back to the account", () => {
     expect(render(false)).toBe("null");
   });

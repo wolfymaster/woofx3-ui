@@ -1,5 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
+import { moduleArchiveRefusal } from "@convex/lib/moduleArchive";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback } from "react";
@@ -220,6 +221,10 @@ function useArchiveInstallRequest() {
   const uploadAndDeliver = useInstanceMutation(api.moduleRepository.uploadAndDeliver);
   return useCallback(
     async ({ archive, moduleKey, name, description, version, tags, manifest }: ModuleArchiveInstall) => {
+      const tooBig = moduleArchiveRefusal(archive.byteLength);
+      if (tooBig !== null) {
+        throw new Error(tooBig);
+      }
       const uploadUrl = await generateUploadUrl();
       const uploaded = await fetch(uploadUrl, {
         method: "POST",
@@ -230,7 +235,18 @@ function useArchiveInstallRequest() {
         throw new Error("Upload failed");
       }
       const { storageId } = (await uploaded.json()) as { storageId: Id<"_storage"> };
-      await uploadAndDeliver({ moduleKey, name, description, version, tags, manifest, archiveKey: storageId });
+      const delivery = await uploadAndDeliver({
+        moduleKey,
+        name,
+        description,
+        version,
+        tags,
+        manifest,
+        archiveKey: storageId,
+      });
+      if (!delivery.delivered) {
+        throw new Error(delivery.refusal);
+      }
       return { moduleKey };
     },
     [generateUploadUrl, uploadAndDeliver]

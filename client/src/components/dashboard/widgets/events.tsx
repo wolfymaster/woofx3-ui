@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { openUserPopover } from "@/components/user-popover/user-popover-store";
 import { useEngineScope } from "@/engine/context";
 import { useEngineAlerts } from "@/engine/hooks/use-alert-queue";
 import { type EventLogStatus, useEventLog } from "@/engine/hooks/use-event-log";
@@ -31,6 +32,7 @@ import { engineAlertStyle } from "@/lib/alert-status";
 import { type AlertSummary, describeAlert, describeEvent, eventFieldRows } from "@/lib/alert-summary";
 import { TRY_AGAIN } from "@/lib/copy";
 import type { DashboardWidgetProps } from "@/lib/dashboard-widgets/types";
+import { eventSubject } from "@/lib/event-subject";
 import { formatTimeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 import type { TriggerPreset } from "@/lib/workflow-presets";
@@ -278,7 +280,9 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
   const alert = row.alerts[0];
   const style = alert ? engineAlertStyle(alert) : null;
   const Icon = style?.icon ?? trigger?.icon ?? Radio;
+  const origin = row.origin ?? trigger?.source;
   const failure = alert?.error ? describeAlertFailure(alert.error) : null;
+  const subject = row.event ? eventSubject(row.event, row.origin) : null;
 
   return (
     <div
@@ -301,10 +305,23 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span>{formatTimeAgo(new Date(row.time).toISOString())}</span>
-          {trigger?.source && (
+          {subject?.viewer.login && (
             <>
               <span>·</span>
-              <span className="truncate">{trigger.source}</span>
+              <button
+                type="button"
+                className="truncate text-primary underline-offset-2 hover:underline"
+                onClick={() => openUserPopover(subject)}
+                data-testid={`events-viewer-${row.key}`}
+              >
+                {subject.viewer.login}
+              </button>
+            </>
+          )}
+          {origin && (
+            <>
+              <span>·</span>
+              <span className="truncate">{origin}</span>
             </>
           )}
         </div>

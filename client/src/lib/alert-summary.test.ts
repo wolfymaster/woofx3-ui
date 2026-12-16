@@ -58,7 +58,7 @@ const gift: AlertSummarySource = {
 describe("describeAlert", () => {
   test("reads as the trigger's summary, filled from the event", () => {
     const summary = describeAlert(
-      payload("channelpoints.redeem", { userName: "wolfy_fan", rewardTitle: "Hydrate", message: "drink water" }),
+      payload("reward.redeemed", { userName: "wolfy_fan", rewardTitle: "Hydrate", message: "drink water" }),
       redeem
     );
     expect(summary).toEqual({ title: "wolfy_fan redeemed Hydrate", details: ["“drink water”"] });
@@ -66,7 +66,7 @@ describe("describeAlert", () => {
 
   test("drops a detail whose value the event does not carry", () => {
     const summary = describeAlert(
-      payload("channelpoints.redeem", { userName: "wolfy_fan", rewardTitle: "Hydrate" }),
+      payload("reward.redeemed", { userName: "wolfy_fan", rewardTitle: "Hydrate" }),
       redeem
     );
     expect(summary.details).toEqual([]);
@@ -74,7 +74,7 @@ describe("describeAlert", () => {
 
   test("reads a value a select field lists as that option's label", () => {
     const summary = describeAlert(
-      payload("channel.resub", { chatterName: "cozybear", cumulativeMonths: 14, streakMonths: 6, tier: "1000" }),
+      payload("subscription.renewed", { chatterName: "cozybear", cumulativeMonths: 14, streakMonths: 6, tier: "1000" }),
       resub
     );
     expect(summary).toEqual({
@@ -85,7 +85,7 @@ describe("describeAlert", () => {
 
   test("keeps a value no option lists as it is", () => {
     const summary = describeAlert(
-      payload("channel.resub", { chatterName: "c", cumulativeMonths: 2, tier: "prime" }),
+      payload("subscription.renewed", { chatterName: "c", cumulativeMonths: 2, tier: "prime" }),
       resub
     );
     expect(summary.details).toEqual(["prime"]);
@@ -93,14 +93,14 @@ describe("describeAlert", () => {
 
   test("names an identity the event withholds as Anonymous", () => {
     const summary = describeAlert(
-      payload("channel.subscriptionGift", { gifterName: "ananonymousgifter", isAnonymous: true, amount: 5 }),
+      payload("subscription.gifted", { gifterName: "ananonymousgifter", isAnonymous: true, amount: 5 }),
       gift
     );
     expect(summary.title).toBe("Anonymous gifted 5 subs");
   });
 
   test("reads an identity's id placeholder as its display name", () => {
-    const summary = describeAlert(payload("channel.follow", { userId: "123", userName: "newpup" }), {
+    const summary = describeAlert(payload("follow.received", { userId: "123", userName: "newpup" }), {
       name: "Channel follow",
       emits: redeemFields,
       summary: "{userId} followed",
@@ -109,12 +109,12 @@ describe("describeAlert", () => {
   });
 
   test("falls back to who and the trigger name when the summary cannot be filled", () => {
-    const summary = describeAlert(payload("channelpoints.redeem", { userName: "wolfy_fan" }), redeem);
+    const summary = describeAlert(payload("reward.redeemed", { userName: "wolfy_fan" }), redeem);
     expect(summary.title).toBe("wolfy_fan · Channel point redemption");
   });
 
   test("falls back to who and the trigger name for a trigger with no summary", () => {
-    const summary = describeAlert(payload("channel.follow", { userId: "1", userName: "newpup" }), {
+    const summary = describeAlert(payload("follow.received", { userId: "1", userName: "newpup" }), {
       name: "Channel follow",
       emits: redeemFields,
     });
@@ -136,11 +136,11 @@ describe("describeAlert", () => {
   });
 
   test("reads as the trigger name when the alert has no event data", () => {
-    expect(describeAlert(payload("channel.follow"), redeem).title).toBe("Channel point redemption");
+    expect(describeAlert(payload("follow.received"), redeem).title).toBe("Channel point redemption");
   });
 
   test("reads as the event type, then the target, when no trigger claims it", () => {
-    expect(describeAlert(payload("channel.follow", { userName: "a" }), undefined).title).toBe("channel.follow");
+    expect(describeAlert(payload("follow.received", { userName: "a" }), undefined).title).toBe("follow.received");
     expect(describeAlert(payload(null, undefined, "fullscreen"), undefined).title).toBe("Alert → fullscreen");
     expect(describeAlert(undefined, undefined).title).toBe("Alert");
   });
@@ -159,8 +159,8 @@ describe("describeEvent", () => {
   });
 
   test("reads an event no trigger claims as its type", () => {
-    expect(describeEvent({ type: "kofi.donation", data: { amount: 5 } }, undefined)).toEqual({
-      title: "kofi.donation",
+    expect(describeEvent({ type: "kofi.donation.received", data: { amount: 5 } }, undefined)).toEqual({
+      title: "kofi.donation.received",
       details: [],
     });
   });

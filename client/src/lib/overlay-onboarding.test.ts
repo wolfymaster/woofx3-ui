@@ -326,7 +326,7 @@ describe("testOutcomeOf", () => {
 
 const seedWith = (overrides: Partial<DefaultSeedStatus>): DefaultSeedStatus => ({
   scene: { status: "installed", engineSceneId: "s1" },
-  alerts: [{ itemId: "follow", event: "channel.follow", status: "installed", engineWorkflowId: "w1" }],
+  alerts: [{ itemId: "follow", event: "follow.received", status: "installed", engineWorkflowId: "w1" }],
   alertImagesOmitted: false,
   neverSeeded: false,
   overlayDone: null,
@@ -378,7 +378,7 @@ describe("followAlertOf", () => {
   });
 
   test("the seed's own state otherwise", () => {
-    const alert = { itemId: "follow", event: "channel.follow" };
+    const alert = { itemId: "follow", event: "follow.received" };
     expect(followAlertOf(seedWith({ alerts: [{ ...alert, status: "failed" }] }), workflows).fact).toBe("failed");
     expect(followAlertOf(seedWith({ alerts: [{ ...alert, status: "pending" }] }), workflows).fact).toBe("pending");
     expect(

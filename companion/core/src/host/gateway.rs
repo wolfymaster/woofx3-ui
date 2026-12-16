@@ -5,6 +5,7 @@
 //! batch, so one HTTP request.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -197,15 +198,29 @@ impl Default for GatewayTimeouts {
     }
 }
 
+/// Where the gateway sends its calls: an engine's `/api` URL. Asked again
+/// for every call, since a local engine's api port is known only once the
+/// engine reports it.
+pub trait ApiEndpoint: Send + Sync {
+    fn api_url(&self) -> String;
+}
+
+/// An engine that is always at the same URL.
+impl ApiEndpoint for String {
+    fn api_url(&self) -> String {
+        self.clone()
+    }
+}
+
 /// The gateway at an engine's `/api` URL.
 pub struct HttpEngineGateway {
     http: reqwest::Client,
-    api_url: String,
+    api: Arc<dyn ApiEndpoint>,
     timeouts: GatewayTimeouts,
 }
 
 impl HttpEngineGateway {
-    pub fn new(api_url: String, timeouts: GatewayTimeouts) -> Result<Self, HostError> {
+    pub fn new(api: Arc<dyn ApiEndpoint>, timeouts: GatewayTimeouts) -> Result<Self, HostError> {
         // In an app where reqwest is built with rustls (the updater's
         // feature), building a client panics until a provider is installed.
         crate::install_tls_provider();
@@ -219,7 +234,7 @@ impl HttpEngineGateway {
             .map_err(HostError::HttpClientBuild)?;
         Ok(HttpEngineGateway {
             http,
-            api_url,
+            api,
             timeouts,
         })
     }
@@ -228,7 +243,7 @@ impl HttpEngineGateway {
     async fn call(&self, calls: &[Call<'_>], timeout: Duration) -> Result<Value, HostError> {
         let response = self
             .http
-            .post(&self.api_url)
+            .post(self.api.api_url())
             .timeout(timeout)
             .body(batch_request(calls))
             .send()

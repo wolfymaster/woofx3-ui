@@ -8,17 +8,23 @@ use std::any::TypeId;
 use ts_rs::{Config, TS};
 
 use super::{
-    AddressView, AppLinkStart, Availability, ChooseHostModeArgs, CompanionLinkStatus,
-    CompanionState, ConfirmAddressArgs, DiscoveryView, EndpointView, EnqueueShoutoutArgs,
-    FinishAppLinkArgs, HostModeView, IntegrationsView, LinkedInstance, LocalEngineSession,
-    ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate, RelayView,
-    RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs,
-    TestEndpointArgs, TestResult, UseDiscoveredArgs, WindowState, COMMAND_NAMES,
-    INTEGRATIONS_EVENT, SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
+    AddressView, AppLinkStart, Availability, BootCommandArgs, ChooseHostModeArgs,
+    CompanionLinkStatus, CompanionState, ConfirmAddressArgs, DebugApp, DebugEngine, DebugLogFile,
+    DebugLogLine, DebugPaths, DebugPhase, DebugProbe, DebugReady, DebugService, DebugServiceStatus,
+    DebugSession, DebugSessionKind, DebugSnapshot, DiscoveryView, EndpointView,
+    EnqueueShoutoutArgs, FinishAppLinkArgs, HostModeView, IntegrationsView, LinkedInstance,
+    LocalEngineSession, ModuleView, OpenExternalUrlArgs, OpenTwitchSignInArgs, ReadyUpdate,
+    RelayView, RemoveShoutoutArgs, ReorderShoutoutsArgs, SetEndpointEnabledArgs,
+    SetSharePasswordArgs, StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState,
+    TestEndpointArgs, TestResult, UpdateActivity, UseDiscoveredArgs, WindowState, COMMAND_NAMES,
+    DEBUG_OVERLAY_EVENT, INTEGRATIONS_EVENT, SHOUTOUT_QUEUE_EVENT, STATE_EVENT,
+};
+use crate::boot::{
+    BootFailure, BootServiceView, BootView, ConflictNotice, PortConflict, UserCommand,
 };
 use crate::host::{
-    HostModeKind, ShoutoutChannel, ShoutoutEnqueued, ShoutoutEntry, ShoutoutEntryId,
-    ShoutoutQueueView,
+    HostModeKind, PortChange, PortDiagnosis, PortOwner, PortSource, ServiceStatus, ShoutoutChannel,
+    ShoutoutEnqueued, ShoutoutEntry, ShoutoutEntryId, ShoutoutQueueView,
 };
 use crate::AddressOrigin;
 
@@ -77,6 +83,7 @@ pub fn window_bindings() -> String {
     let declarations = [
         declaration::<CompanionState>(&cfg),
         declaration::<ReadyUpdate>(&cfg),
+        declaration::<UpdateActivity>(&cfg),
         declaration::<WindowState>(&cfg),
         declaration::<Availability>(&cfg),
         declaration::<RelayView>(&cfg),
@@ -87,6 +94,11 @@ pub fn window_bindings() -> String {
         declaration::<ModuleView>(&cfg),
         declaration::<IntegrationsView>(&cfg),
         declaration::<TestResult>(&cfg),
+        declaration::<StartupStage>(&cfg),
+        declaration::<StepState>(&cfg),
+        declaration::<StartupStep>(&cfg),
+        declaration::<StartupTrouble>(&cfg),
+        declaration::<StartupProgress>(&cfg),
         declaration::<LocalEngineSession>(&cfg),
         declaration::<ShoutoutEntryId>(&cfg),
         declaration::<ShoutoutChannel>(&cfg),
@@ -110,11 +122,37 @@ pub fn window_bindings() -> String {
         declaration::<FinishAppLinkArgs>(&cfg),
         declaration::<OpenTwitchSignInArgs>(&cfg),
         declaration::<OpenExternalUrlArgs>(&cfg),
+        declaration::<DebugApp>(&cfg),
+        declaration::<DebugServiceStatus>(&cfg),
+        declaration::<DebugService>(&cfg),
+        declaration::<DebugPhase>(&cfg),
+        declaration::<DebugEngine>(&cfg),
+        declaration::<DebugReady>(&cfg),
+        declaration::<DebugProbe>(&cfg),
+        declaration::<DebugPaths>(&cfg),
+        declaration::<DebugSessionKind>(&cfg),
+        declaration::<DebugSession>(&cfg),
+        declaration::<DebugLogLine>(&cfg),
+        declaration::<DebugLogFile>(&cfg),
+        declaration::<DebugSnapshot>(&cfg),
+        declaration::<ServiceStatus>(&cfg),
+        declaration::<BootServiceView>(&cfg),
+        declaration::<PortConflict>(&cfg),
+        declaration::<PortSource>(&cfg),
+        declaration::<PortOwner>(&cfg),
+        declaration::<PortDiagnosis>(&cfg),
+        declaration::<PortChange>(&cfg),
+        declaration::<ConflictNotice>(&cfg),
+        declaration::<BootFailure>(&cfg),
+        declaration::<BootView>(&cfg),
+        declaration::<UserCommand>(&cfg),
+        declaration::<BootCommandArgs>(&cfg),
     ];
     let events = [
         ("STATE_EVENT", STATE_EVENT),
         ("INTEGRATIONS_EVENT", INTEGRATIONS_EVENT),
         ("SHOUTOUT_QUEUE_EVENT", SHOUTOUT_QUEUE_EVENT),
+        ("DEBUG_OVERLAY_EVENT", DEBUG_OVERLAY_EVENT),
     ];
 
     let mut out = String::from(HEADER);

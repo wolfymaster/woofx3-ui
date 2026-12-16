@@ -2,15 +2,12 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation } from "./_generated/server";
 import { PLACEHOLDER_NAME } from "./lib/firstRun";
-import { insertAccount } from "./org/membership";
+import { insertAccount, ownedAccountOf } from "./org/membership";
 import { attachReferredAccount } from "./referrals";
 
 /** The account the user owns, made under the placeholder name when they have none. */
 export async function ensureOwnAccount(ctx: MutationCtx, userId: Id<"users">): Promise<Doc<"accounts">> {
-  const existing = await ctx.db
-    .query("accounts")
-    .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-    .first();
+  const existing = await ownedAccountOf(ctx, userId);
   if (existing) {
     return existing;
   }

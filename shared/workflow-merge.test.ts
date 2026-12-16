@@ -58,10 +58,10 @@ describe("appendSteps", () => {
 describe("findMergeTarget", () => {
   const cheer = {
     type: "event",
-    event: "channel.cheer",
+    event: "bits.cheered",
     conditions: [{ field: "amount", operator: "gte", value: 100 }],
   };
-  const other = { type: "event", event: "channel.cheer", conditions: [] };
+  const other = { type: "event", event: "bits.cheered", conditions: [] };
   const step = { id: "a" };
 
   test("picks the matching, switched-on, streamer-owned workflow", () => {

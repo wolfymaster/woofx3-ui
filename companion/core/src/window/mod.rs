@@ -8,20 +8,31 @@
 mod bindings;
 mod command_args;
 mod command_names;
+mod debug;
+mod debug_collect;
+mod startup;
 #[cfg(test)]
 mod wire_tests;
 
 use serde::Serialize;
 
-use crate::host::{EnginePhase, HostModeKind, LocalSession, StopCause};
+use crate::host::{EnginePhase, EngineStatus, HostModeKind, LocalSession, StopCause};
 
 #[cfg(feature = "ts")]
 pub use bindings::{window_bindings, BINDINGS_FILE};
 pub use command_args::{
-    ChooseHostModeArgs, ConfirmAddressArgs, EnqueueShoutoutArgs, FinishAppLinkArgs,
-    OpenExternalUrlArgs, OpenTwitchSignInArgs, RemoveShoutoutArgs, ReorderShoutoutsArgs,
-    SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs, UseDiscoveredArgs,
+    BootCommandArgs, ChooseHostModeArgs, ConfirmAddressArgs, EnqueueShoutoutArgs,
+    FinishAppLinkArgs, OpenExternalUrlArgs, OpenTwitchSignInArgs, RemoveShoutoutArgs,
+    ReorderShoutoutsArgs, SetEndpointEnabledArgs, SetSharePasswordArgs, TestEndpointArgs,
+    UseDiscoveredArgs,
 };
+pub use debug::{
+    take_debug_snapshot, DebugApp, DebugEngine, DebugLogFile, DebugLogLine, DebugPaths, DebugPhase,
+    DebugProbe, DebugReady, DebugService, DebugServiceStatus, DebugSession, DebugSessionKind,
+    DebugSnapshot, EngineDebugInput,
+};
+pub use debug_collect::ReadyProbe;
+pub use startup::{StartupProgress, StartupStage, StartupStep, StartupTrouble, StepState};
 
 /// The largest integer a JavaScript number holds exactly, 2^53 - 1
 /// (`Number.MAX_SAFE_INTEGER`). The window's bindings type every integer
@@ -129,6 +140,42 @@ pub struct WindowState {
     #[serde(flatten)]
     pub state: CompanionState,
     pub update: Option<ReadyUpdate>,
+    pub activity: UpdateActivity,
+}
+
+/// What the updater is doing right now, apart from the update it holds ready.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum UpdateActivity {
+    Idle,
+    /// A newer release is being downloaded in the background. `percent` is
+    /// absent until the download says how large it is.
+    Downloading {
+        version: String,
+        percent: Option<u8>,
+    },
+    /// The app is stopping its engine and handing over to the installer, which
+    /// closes the app and starts the new version.
+    Installing {
+        version: String,
+    },
+}
+
+impl UpdateActivity {
+    /// The download's state after `downloaded` of `total` bytes. Never reads
+    /// 100 before the download has ended, which is when the activity goes
+    /// back to idle.
+    pub fn downloading(version: &str, downloaded: u64, total: Option<u64>) -> Self {
+        let percent = total.filter(|total| *total > 0).map(|total| {
+            let whole = downloaded.min(total).saturating_mul(100) / total;
+            u8::try_from(whole.min(99)).unwrap_or(99)
+        });
+        UpdateActivity::Downloading {
+            version: version.to_string(),
+            percent,
+        }
+    }
 }
 
 /// A newer release, downloaded and verified, that installs on Restart to
@@ -158,6 +205,10 @@ pub const INTEGRATIONS_EVENT: &str = "companion://integrations";
 /// Carries the shoutout queue's view after every change. Local mode
 /// only.
 pub const SHOUTOUT_QUEUE_EVENT: &str = "companion://shoutout-queue";
+
+/// Asks the window to show its developer overlay, with no payload. Sent when
+/// the person asks the boot for diagnostics.
+pub const DEBUG_OVERLAY_EVENT: &str = "companion://debug-overlay";
 
 /// What the Integrations tab and the Status tab's relay row render. Sent on
 /// its own event, apart from `WindowState`, because it changes with every
@@ -314,9 +365,8 @@ pub enum LocalEngineSession {
     /// Companion mode: this host runs no engine.
     NotLocal,
     /// The engine is starting, or this host is registering with it.
-    Starting,
-    /// The engine is migrating its database before its services start.
-    Migrating,
+    /// `progress` says which steps are done and whether it is having trouble.
+    Starting { progress: StartupProgress },
     #[serde(rename_all = "camelCase")]
     Ready {
         api_url: String,
@@ -335,12 +385,17 @@ impl LocalEngineSession {
     /// host's registration with it stands. The engine's own state comes
     /// first: registration waits for the engine and cannot say why.
     pub fn from_engine(
-        engine: &EnginePhase,
+        engine: &EngineStatus,
         session: &LocalSession,
         api_url: impl FnOnce() -> String,
     ) -> Self {
-        match engine {
-            EnginePhase::Migrating { .. } => return LocalEngineSession::Migrating,
+        let progress = || StartupProgress::from_engine(engine, session);
+        match &engine.phase {
+            EnginePhase::Migrating { .. } => {
+                return LocalEngineSession::Starting {
+                    progress: progress(),
+                }
+            }
             EnginePhase::Stopped(
                 StopCause::MigrationFailed { reason } | StopCause::ExitedOnItsOwn { reason },
             ) => {
@@ -355,7 +410,9 @@ impl LocalEngineSession {
             | EnginePhase::Stopped(StopCause::Requested) => {}
         }
         match session {
-            LocalSession::Starting => LocalEngineSession::Starting,
+            LocalSession::Starting => LocalEngineSession::Starting {
+                progress: progress(),
+            },
             LocalSession::Ready(credentials) => LocalEngineSession::Ready {
                 api_url: api_url(),
                 client_id: credentials.client_id.clone(),
@@ -373,8 +430,10 @@ impl std::fmt::Debug for LocalEngineSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LocalEngineSession::NotLocal => f.write_str("NotLocal"),
-            LocalEngineSession::Starting => f.write_str("Starting"),
-            LocalEngineSession::Migrating => f.write_str("Migrating"),
+            LocalEngineSession::Starting { progress } => f
+                .debug_struct("Starting")
+                .field("progress", progress)
+                .finish(),
             LocalEngineSession::Ready {
                 api_url, client_id, ..
             } => f
@@ -414,28 +473,28 @@ mod tests {
             (
                 EnginePhase::Migrating { attempt: 0 },
                 LocalSession::Starting,
-                LocalEngineSession::Migrating,
+                None,
             ),
             (
                 failed_migration.clone(),
                 LocalSession::Starting,
-                LocalEngineSession::Stopped {
+                Some(LocalEngineSession::Stopped {
                     reason: "the database migration failed".into(),
-                },
+                }),
             ),
             (
                 EnginePhase::Stopped(StopCause::ExitedOnItsOwn {
                     reason: "no services".into(),
                 }),
                 LocalSession::Starting,
-                LocalEngineSession::Stopped {
+                Some(LocalEngineSession::Stopped {
                     reason: "no services".into(),
-                },
+                }),
             ),
             (
                 EnginePhase::Starting { attempt: 1 },
                 LocalSession::Starting,
-                LocalEngineSession::Starting,
+                None,
             ),
             (
                 EnginePhase::Restarting {
@@ -444,29 +503,38 @@ mod tests {
                     reason: "crashed".into(),
                 },
                 LocalSession::Failed { reason: "r".into() },
-                LocalEngineSession::Failed { reason: "r".into() },
+                Some(LocalEngineSession::Failed { reason: "r".into() }),
             ),
             (
                 EnginePhase::Ready,
                 ready.clone(),
-                LocalEngineSession::Ready {
+                Some(LocalEngineSession::Ready {
                     api_url: api_url(),
                     client_id: "id".into(),
                     client_secret: "secret".into(),
-                },
+                }),
             ),
             (
                 EnginePhase::Stopped(StopCause::Requested),
                 LocalSession::Starting,
-                LocalEngineSession::Starting,
+                None,
             ),
         ];
-        for (engine, session, expected) in cases {
-            assert_eq!(
-                LocalEngineSession::from_engine(&engine, &session, api_url),
-                expected,
-                "{engine:?} {session:?}"
-            );
+        for (phase, session, expected) in cases {
+            let engine = EngineStatus {
+                phase,
+                services: Default::default(),
+                ports: None,
+                kill_failure: None,
+            };
+            let got = LocalEngineSession::from_engine(&engine, &session, api_url);
+            match expected {
+                Some(expected) => assert_eq!(got, expected, "{engine:?} {session:?}"),
+                None => assert!(
+                    matches!(got, LocalEngineSession::Starting { .. }),
+                    "{engine:?} {session:?} gave {got:?}"
+                ),
+            }
         }
     }
 
@@ -482,6 +550,22 @@ mod tests {
         );
         assert!(printed.contains("id"));
         assert!(!printed.contains("\"secret\""));
+    }
+
+    #[test]
+    fn test_update_activity_downloading_reports_whole_percent_below_100() {
+        let percent =
+            |downloaded, total| match UpdateActivity::downloading("1.2.3", downloaded, total) {
+                UpdateActivity::Downloading { percent, .. } => percent,
+                other => panic!("not downloading: {other:?}"),
+            };
+        assert_eq!(percent(0, Some(200)), Some(0));
+        assert_eq!(percent(50, Some(200)), Some(25));
+        assert_eq!(percent(199, Some(200)), Some(99));
+        assert_eq!(percent(200, Some(200)), Some(99));
+        assert_eq!(percent(500, Some(200)), Some(99));
+        assert_eq!(percent(10, None), None);
+        assert_eq!(percent(10, Some(0)), None);
     }
 
     #[test]

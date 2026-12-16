@@ -1,4 +1,5 @@
 import type { CatalogActionRow, CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
+import { eventMatchesPattern } from "@/lib/wait-event";
 import type { ActionNode, TriggerNode } from "@/lib/workflow-tree";
 
 /** Minimal shape needed to resolve a trigger's catalog row — satisfied by a full TriggerNode
@@ -15,9 +16,9 @@ export function resolveCatalogTrigger(
       return byRef;
     }
   }
-  // Chat-command style triggers assemble the stored event as `${base}.${commandName}`
-  // (see assembleEventType in workflow-presets-json.ts), so match on the base prefix too.
-  return catalog.find((c) => !!c.event && (c.event === node.event || node.event.startsWith(`${c.event}.`)));
+  // A chat command's stored event fills the catalog trigger's wildcard (`command.hug.invoked`
+  // for `command.*.invoked`), so a wildcard row matches the events it covers too.
+  return catalog.find((c) => !!c.event && (c.event === node.event || eventMatchesPattern(c.event, node.event)));
 }
 
 export function resolveCatalogAction(node: ActionNode, catalog: CatalogActionRow[]): CatalogActionRow | undefined {

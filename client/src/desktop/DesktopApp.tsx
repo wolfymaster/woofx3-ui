@@ -1,7 +1,9 @@
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { DebugOverlayHost } from "./DebugOverlayHost";
 import { type HostModeView, hostMode } from "./host";
 import { ModeChooser } from "./ModeChooser";
+import { UpdateInstalling } from "./UpdateInstalling";
 
 // Each mode is its own chunk, so local mode never loads the hosted app or
 // creates its Convex client, and the hosted app never loads the direct
@@ -24,9 +26,19 @@ const LOADING = (
 /**
  * The desktop app's root: asks the host which mode this run is in, then shows
  * the chooser (no mode chosen yet), the hosted app (signed in to an account)
- * or the local app (the engine on this computer).
+ * or the local app (the engine on this computer). The developer overlay sits
+ * above all of them, so it opens while the app is still starting too.
  */
 export default function DesktopApp() {
+  return (
+    <>
+      <DesktopScreens />
+      <DebugOverlayHost />
+    </>
+  );
+}
+
+function DesktopScreens() {
   const [mode, setMode] = useState<ModeRead>({ status: "reading" });
   useEffect(() => {
     hostMode().then(
@@ -51,5 +63,10 @@ export default function DesktopApp() {
   if (!mode.view.chosen) {
     return <ModeChooser />;
   }
-  return <Suspense fallback={LOADING}>{mode.view.mode === "local" ? <LocalApp /> : <HostedApp />}</Suspense>;
+  return (
+    <>
+      <Suspense fallback={LOADING}>{mode.view.mode === "local" ? <LocalApp /> : <HostedApp />}</Suspense>
+      <UpdateInstalling />
+    </>
+  );
 }

@@ -3,7 +3,7 @@ import type { LimitValue } from "../lib/entitlements";
 import type { PlanTier } from "../lib/organization";
 import { planByKey, upsertPlan } from "../lib/plans";
 
-// The Starter and Pro plan rows, exactly as the pricing page promises them.
+// The Basic, Starter and Pro plan rows, exactly as the pricing page promises them.
 // Production gets them as data, through the `plans:upsert` commands in
 // docs/patterns/entitlements.md; previews get them from seeds/preview.ts.
 // plans.test.ts pins these against a copy of the pricing table, so changing
@@ -20,6 +20,18 @@ export interface PlanSeed {
 }
 
 export const PLAN_SEEDS: readonly PlanSeed[] = [
+  {
+    key: "basic",
+    name: "Basic",
+    features: [],
+    limits: [
+      { key: "org.members", value: 1 },
+      { key: "org.managedEngines", value: 1 },
+      { key: "storage.moduleStorageBytes", value: 10 * GiB },
+      { key: "storage.hostedAssetBytes", value: 20 * GiB },
+      { key: "analytics.retentionDays", value: 7 },
+    ],
+  },
   {
     key: "starter",
     name: "Starter",

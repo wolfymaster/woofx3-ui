@@ -23,6 +23,8 @@ export const OAUTH_ERROR_CODES = [
   "wrong_user",
   "relink_mismatch",
   "engine_write_failed",
+  "twitch_in_use",
+  "link_failed",
 ] as const;
 
 export type OAuthErrorCode = (typeof OAUTH_ERROR_CODES)[number];
@@ -80,6 +82,12 @@ function messageFor(code: OAuthErrorCode, provider: OAuthProviderLabel): string 
     }
     case "engine_write_failed": {
       return `${provider} was approved, but we couldn't save the connection. Try again.`;
+    }
+    case "twitch_in_use": {
+      return `That ${provider} account already covers another organization. Use a different ${provider} account.`;
+    }
+    case "link_failed": {
+      return `${provider} was approved, but we couldn't save it. Try again in a moment.`;
     }
   }
 }

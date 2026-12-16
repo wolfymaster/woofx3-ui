@@ -163,6 +163,7 @@ describe("web sign-in", () => {
       userId: null,
       nonceHash,
       signInClient: "web",
+      waiverAccountId: null,
     });
   });
 
@@ -248,5 +249,72 @@ describe("where a Twitch sign-in lands", () => {
     const consumed = await t.mutation(internal.twitchAuth.validateAndConsumeState, { state });
 
     expect(consumed?.redirectTo).toBe(redirectTo);
+  });
+});
+
+describe("waiver link state", () => {
+  async function seedOwner(t: Backend) {
+    return t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { name: "Owner" });
+      const accountId = await ctx.db.insert("accounts", { name: "Org", ownerId: userId, createdAt: 1 });
+      return { userId, accountId };
+    });
+  }
+
+  test("a waiver link keeps the user and the org it was started for", async () => {
+    const t = newBackend();
+    const { userId, accountId } = await seedOwner(t);
+    const state = generateOpaqueToken();
+    expect(
+      await t.mutation(internal.twitchAuth.storeState, {
+        state,
+        redirectTo: "/account",
+        userId,
+        waiverAccountId: accountId,
+      })
+    ).toBe("stored");
+    expect(await t.mutation(internal.twitchAuth.validateAndConsumeState, { state })).toMatchObject({
+      userId,
+      waiverAccountId: accountId,
+      instanceId: null,
+      nonceHash: null,
+      signInClient: null,
+    });
+    expect(await t.mutation(internal.twitchAuth.validateAndConsumeState, { state })).toBeNull();
+  });
+
+  test("a waiver link without the user who started it is refused", async () => {
+    const t = newBackend();
+    const { accountId } = await seedOwner(t);
+    await expect(
+      t.mutation(internal.twitchAuth.storeState, {
+        state: generateOpaqueToken(),
+        redirectTo: "/",
+        waiverAccountId: accountId,
+      })
+    ).rejects.toThrow("waiver link");
+  });
+
+  test("a waiver link cannot also be a sign-in", async () => {
+    const t = newBackend();
+    const { userId, accountId } = await seedOwner(t);
+    await expect(
+      t.mutation(internal.twitchAuth.storeState, {
+        state: generateOpaqueToken(),
+        redirectTo: "/",
+        userId,
+        waiverAccountId: accountId,
+        nonceHash: await hashOpaqueToken(generateOpaqueToken()),
+        signInClient: "web",
+      })
+    ).rejects.toThrow("waiver link");
+  });
+
+  test("an ordinary sign-in is not a waiver link", async () => {
+    const t = newBackend();
+    const signIn = await startSignIn(t, "web");
+    expect(await t.mutation(internal.twitchAuth.validateAndConsumeState, { state: signIn.state })).toMatchObject({
+      waiverAccountId: null,
+    });
   });
 });

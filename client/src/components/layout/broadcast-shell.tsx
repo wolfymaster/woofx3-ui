@@ -57,10 +57,12 @@ import { SetupInstallBanner } from "./setup-install-banner";
 import { StatusBarCenterMount, StatusBarSlotProvider } from "./status-bar-slot";
 import { ThemeMenuSub } from "./theme-menu";
 import { TwitchReconnectBanner } from "./twitch-reconnect-banner";
+import { EngineUsageBanner } from "./usage-banner";
 import { UtilityNav } from "./utility-nav";
 
 // IS_DESKTOP is a build constant, so the web build carries none of it.
 const DesktopUpdateBanner = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateBanner")) : null;
+const DesktopAppVersion = IS_DESKTOP ? lazy(() => import("@/desktop/AppVersion")) : null;
 const DesktopUpdateIndicator = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateIndicator")) : null;
 
 function StatusBar() {
@@ -89,6 +91,11 @@ function StatusBar() {
           version: starting ? starting.phase : formatEngineVersion(engineVersion),
         }}
       />
+      {DesktopAppVersion && (
+        <Suspense fallback={null}>
+          <DesktopAppVersion />
+        </Suspense>
+      )}
 
       <StatusBarCenterMount className="flex items-center justify-center shrink-0" />
 
@@ -289,6 +296,7 @@ export function BroadcastShell({ children }: BroadcastShellProps) {
           </Suspense>
         )}
         <AppHeader sectionNav={sectionNav} />
+        <EngineUsageBanner />
         <TwitchReconnectBanner />
         <EngineUpgradingBanner />
         <EngineStartingBanner />

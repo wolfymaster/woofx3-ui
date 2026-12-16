@@ -311,6 +311,17 @@ export const hostedStorageLimitsDtoSchema = z
   })
   .openapi("HostedStorageLimitsDto");
 
+export const awakeHoursDtoSchema = z
+  .object({
+    entitlement: z.number().int().nullable().openapi({
+      description: "Hours the account's plan includes each month; null when the plan sets none.",
+    }),
+    override: z.number().int().nullable().optional().openapi({
+      description: "This engine's own hours; absent inherits the plan's, null is unlimited.",
+    }),
+  })
+  .openapi("AwakeHoursDto");
+
 export const userDetailDtoSchema = z
   .object({
     user: userDtoSchema,
@@ -343,6 +354,19 @@ export const engineDetailDtoSchema = z
     isLive: z.boolean().openapi({ description: "True while the owner's stream is live." }),
   })
   .openapi("EngineDetailDto");
+
+export const twitchLinkDtoSchema = z
+  .object({
+    channelId: z.string(),
+    login: z.string().nullable().openapi({ description: "Null for a link made before the login was kept." }),
+    scopes: z.array(z.string()).openapi({ description: "The scopes Twitch granted the link, as stored." }),
+    revoked: z.boolean().openapi({ description: "True once Twitch refused the link's refresh token." }),
+  })
+  .openapi("TwitchLinkDto");
+
+export const engineTwitchLinksDtoSchema = z
+  .object({ links: z.array(twitchLinkDtoSchema) })
+  .openapi("EngineTwitchLinksDto");
 
 export const moduleStorageLimitDtoSchema = z
   .object({
@@ -423,6 +447,16 @@ export const storageLimitsRequestSchema = z
   .openapi("StorageLimitsRequest", {
     description:
       "Replaces the engine's whole override. A field left out inherits the account's limit, null is unlimited, and `{}` clears the override.",
+  });
+
+export const awakeHoursRequestSchema = z
+  .strictObject({
+    hours: z
+      .union([wholeNumber("hours must be a whole number of at least 0, or null for unlimited"), z.null()])
+      .optional(),
+  })
+  .openapi("AwakeHoursRequest", {
+    description: "Replaces the engine's override of its monthly awake hours; null is unlimited and `{}` clears it.",
   });
 
 function byteLimit(field: string) {
@@ -877,6 +911,22 @@ export const OPS_ROUTES = [
     errors: { 404: ["not_found"] },
   },
   {
+    name: "engines.twitchLinks",
+    method: "GET",
+    path: "/api/ops/engines/by-maintenance-id/{engineId}/twitch-links",
+    summary: "An engine's linked Twitch channels and the scopes granted, never the tokens.",
+    response: engineTwitchLinksDtoSchema,
+    errors: { 404: ["not_found"] },
+  },
+  {
+    name: "engines.awakeHours",
+    method: "GET",
+    path: "/api/ops/engines/by-maintenance-id/{engineId}/awake-hours",
+    summary: "A managed engine's plan hours and its own override, as stored.",
+    response: awakeHoursDtoSchema,
+    errors: { 404: ["not_found"] },
+  },
+  {
     name: "instances.health",
     method: "GET",
     path: "/api/ops/instances/{instanceId}/health",
@@ -963,6 +1013,15 @@ export const OPS_ROUTES = [
     errors: { 400: ["invalid_storage_limits"], 404: ["not_found"], 409: ["not_managed"] },
   },
   {
+    name: "instances.setAwakeHours",
+    method: "POST",
+    path: "/api/ops/instances/{instanceId}/awake-hours",
+    summary: "Replaces a managed engine's override of its monthly awake hours.",
+    body: awakeHoursRequestSchema,
+    response: awakeHoursDtoSchema,
+    errors: { 400: ["invalid_awake_hours"], 404: ["not_found"], 409: ["not_managed"] },
+  },
+  {
     name: "notifications.create",
     method: "POST",
     path: "/api/ops/notifications",
@@ -1023,6 +1082,14 @@ export const OPS_ROUTES = [
     summary: "Sets the stored projection version back to 0 so the plane's next push is applied.",
     response: z.object({ previousVersion: z.number().int(), version: z.literal(0) }),
     errors: { 404: ["not_found", "no_projection"] },
+  },
+  {
+    name: "accounts.remove",
+    method: "POST",
+    path: "/api/ops/accounts/{accountId}/remove",
+    summary:
+      "Removes the organization and everything that belongs to it, for good. It stops granting access at once and is deleted in the background, so a repeat while that runs, or one for an organization already gone (`removed: false`), succeeds. Users' own accounts are kept.",
+    response: z.object({ removed: z.boolean() }),
   },
 ] as const satisfies readonly OpsRouteSpec[];
 

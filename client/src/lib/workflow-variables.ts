@@ -176,7 +176,7 @@ function catalogTriggerVariables(tree: WorkflowTree, catalogTriggers: CatalogTri
 
 /**
  * The catalog's description of the payload an event carries, when a trigger declares
- * that event; a chat command's `chat.command.hug` is described by `chat.command.*`.
+ * that event; a chat command's `command.hug.invoked` is described by `command.*.invoked`.
  */
 function eventPayloadFields(event: string, catalogTriggers: CatalogTriggerRow[]): DataShapeField[] {
   return resolveWaitEvent(event, catalogTriggers)?.choice.emits ?? [];

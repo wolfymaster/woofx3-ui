@@ -75,6 +75,7 @@ import type {
   WorkflowsQuery,
   WorkflowUpdateConflict,
 } from "@woofx3/api";
+import type { PlatformAccessInfo } from "@woofx3/api/action-access";
 import { formatMarketplaceCatalogError } from "@woofx3/api/marketplace-catalog";
 import {
   DEFAULT_MODERATION_CONFIG,
@@ -165,6 +166,7 @@ type DirectFakeSurface = Pick<
   | "getModuleFile"
   | "uninstallModule"
   | "getTwitchLink"
+  | "getPlatformAccess"
   | TwitchFakeMethod
   | "deleteTwitchToken"
   | "startTwitchDeviceLogin"
@@ -293,6 +295,8 @@ export class FakeEngineState {
   /** What `getWorkflowHealth` answers, or the error it throws. */
   workflowHealth: WorkflowHealth[] | Error = [];
   twitchLink: TwitchLinkInfo = { linked: false, revision: 1 };
+  /** What `getPlatformAccess` answers, or the error it throws. */
+  platformAccess: PlatformAccessInfo | Error = { platforms: [] };
   /** What `executeCommand` answers; the engine refuses a command by answering `success: false`. */
   commandAnswer: { success: boolean; message: string } = { success: true, message: "" };
   /** What each Twitch method answers, given its arguments; no answer configured fails the call. */
@@ -985,6 +989,14 @@ export class DirectFakeApi extends FakeApi implements DirectFakeSurface {
   ): Promise<{ dispatched: boolean }> {
     this.state.record("dispatchFieldOptionsRequest", reference, correlationKey);
     return { dispatched: true };
+  }
+
+  async getPlatformAccess(): Promise<PlatformAccessInfo> {
+    this.state.record("getPlatformAccess");
+    if (this.state.platformAccess instanceof Error) {
+      throw this.state.platformAccess;
+    }
+    return this.state.platformAccess;
   }
 
   async getTwitchLink(): Promise<TwitchLinkInfo> {

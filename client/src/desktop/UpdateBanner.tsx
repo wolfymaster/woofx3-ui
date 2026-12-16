@@ -1,7 +1,9 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useInstallUpdate, useReadyUpdate } from "./use-ready-update";
+import { Progress } from "@/components/ui/progress";
+import { downloadingText } from "./update-view";
+import { useInstallUpdate, useReadyUpdate, useUpdateActivity } from "./use-ready-update";
 
 /**
  * A thin full-width bar above the header offering a ready update. The app
@@ -11,9 +13,24 @@ import { useInstallUpdate, useReadyUpdate } from "./use-ready-update";
  */
 export default function UpdateBanner() {
   const update = useReadyUpdate();
+  const activity = useUpdateActivity();
   const { install, installing, failure } = useInstallUpdate();
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
 
+  if (activity.kind === "downloading" && activity.version !== dismissedVersion) {
+    return (
+      <output
+        className="flex h-9 shrink-0 items-center gap-3 bg-primary px-4 text-sm text-primary-foreground"
+        aria-live="polite"
+        data-testid="update-downloading"
+      >
+        <p className="min-w-0 flex-1 truncate text-center">{downloadingText(activity)}</p>
+        {activity.percent !== null && (
+          <Progress value={activity.percent} className="h-1.5 w-40 shrink-0 bg-primary-foreground/25" />
+        )}
+      </output>
+    );
+  }
   if (!update || update.version === dismissedVersion) {
     return null;
   }

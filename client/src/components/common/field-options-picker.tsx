@@ -19,11 +19,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useEngineScope } from "@/engine/context";
 import { type FieldOptionsState, useFieldOptions } from "@/hooks/use-field-options";
 import {
+  type FieldOption,
   fieldOptionMismatch,
   groupFieldOptions,
   optionValueOfItem,
   selectedItemValue,
   selectItemValue,
+  withPinnedOptions,
 } from "@/lib/field-options";
 import { cn } from "@/lib/utils";
 import type { VariableOption } from "@/lib/workflow-variables";
@@ -37,6 +39,8 @@ interface PickerField {
   hint?: string;
   description?: string;
   examplePayload?: string;
+  /** Choices the manifest fixes, offered whatever the worker lists. */
+  options?: readonly FieldOption[];
 }
 
 interface PickerProps {
@@ -47,14 +51,14 @@ interface PickerProps {
 }
 
 /** Why there is nothing to pick, or null while there is something (or it is still coming). */
-function emptyReason(state: FieldOptionsState): string | null {
+function emptyReason(state: FieldOptionsState, hasPinned = false): string | null {
   if (state.loading) {
     return null;
   }
   if (state.error !== null) {
     return "Couldn't load the choices. Try again.";
   }
-  if (state.empty) {
+  if (state.empty && !hasPinned) {
     return "Nothing to pick yet.";
   }
   return null;
@@ -88,13 +92,14 @@ function RefreshButton({ field, state }: { field: PickerField; state: FieldOptio
  */
 export function InternalSelectField({ field, value, onChange, source }: PickerProps) {
   const state = useFieldOptions(source);
-  const reason = emptyReason(state);
-  const groups = groupFieldOptions(state.options);
+  const options = withPinnedOptions(field.options, state.options);
+  const reason = emptyReason(state, options.length > 0);
+  const groups = groupFieldOptions(options);
 
   let placeholder: string;
   if (state.loading) {
     placeholder = "Loading options...";
-  } else if (state.empty) {
+  } else if (options.length === 0) {
     placeholder = "Nothing to pick yet";
   } else {
     placeholder = field.placeholder ?? `Select ${field.label.toLowerCase()}...`;
@@ -117,7 +122,7 @@ export function InternalSelectField({ field, value, onChange, source }: PickerPr
               onChange(picked);
             }
           }}
-          disabled={state.loading || state.empty}
+          disabled={options.length === 0}
         >
           <SelectTrigger data-testid={`select-${field.id}`}>
             <SelectValue placeholder={placeholder} />

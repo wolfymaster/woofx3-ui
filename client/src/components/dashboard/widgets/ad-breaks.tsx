@@ -1,15 +1,15 @@
 import { useStore } from "@nanostores/react";
-import { AD_BREAK_EVENTS, AD_MANAGE_SCOPE, AD_READ_SCOPE } from "@shared/ad-breaks";
+import { AD_BREAK_EVENTS } from "@shared/ad-breaks";
 import { AlarmClockOff, Loader2, Megaphone } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { TwitchConnectNotice } from "@/components/common/twitch-connect-notice";
 import { Button } from "@/components/ui/button";
 import { useEngineScope } from "@/engine/context";
+import { useActionAccess } from "@/engine/hooks/use-action-access";
 import { useAdScheduleRequest, useSnoozeNextAdRequest } from "@/engine/hooks/use-ad-breaks";
 import { useStreamEventsSubscription } from "@/engine/hooks/use-event-log";
 import { useLiveState } from "@/engine/hooks/use-live-state";
 import { useAttendedInterval } from "@/hooks/use-attended-interval";
-import { useTwitchIntegration } from "@/hooks/use-twitch-integration";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   type AdBreakView,
@@ -34,12 +34,10 @@ import { $nowPerSecond } from "@/lib/now";
  */
 const SCHEDULE_REFRESH_MS = 60_000;
 
-const AD_SCOPES = [AD_READ_SCOPE, AD_MANAGE_SCOPE];
-
 export function AdBreaksWidget() {
   const { instanceId } = useEngineScope();
   const liveState = useLiveState();
-  const { twitchLink, isLoading: linksLoading } = useTwitchIntegration();
+  const access = useActionAccess("twitch", "stream.ads.manage");
   const subscribeStreamEvents = useStreamEventsSubscription();
   const getSchedule = useAdScheduleRequest();
   const snoozeNextAd = useSnoozeNextAdRequest();
@@ -55,8 +53,8 @@ export function AdBreaksWidget() {
   const latestRequest = useRef(0);
   const previousView = useRef<AdBreakView | null>(null);
 
-  const live = liveState === undefined || linksLoading ? undefined : liveState?.isLive === true;
-  const scopeGranted = !!twitchLink && AD_SCOPES.every((scope) => twitchLink.scopes.includes(scope));
+  const live = liveState === undefined || access === undefined ? undefined : liveState?.isLive === true;
+  const scopeGranted = access === "ready";
   const active = live === true && scopeGranted && !!instanceId;
 
   const refresh = useCallback(() => {

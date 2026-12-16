@@ -5,15 +5,12 @@
       "BillingAdminAccount": {
         "properties": {
           "subscription": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/BillingAdminSubscription"
               },
               {
-                "type": [
-                  "object",
-                  "null"
-                ]
+                "type": "null"
               }
             ]
           },
@@ -28,6 +25,28 @@
         "required": [
           "subscription",
           "transitions"
+        ],
+        "type": "object"
+      },
+      "BillingAdminAccounts": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminSubscription"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as cursor for the next page; null at the end.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accounts",
+          "nextCursor"
         ],
         "type": "object"
       },
@@ -52,6 +71,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -106,7 +126,8 @@
                     "revoke_entitlement",
                     "grant_credit",
                     "apply_credit",
-                    "reward_referrer"
+                    "reward_referrer",
+                    "apply_event_transport"
                   ],
                   "type": "string"
                 },
@@ -173,7 +194,8 @@
                     "DiscountApplied",
                     "OverridesChanged",
                     "OverridesExpired",
-                    "RewardGranted"
+                    "RewardGranted",
+                    "PlanOverrideChanged"
                   ],
                   "type": "string"
                 },
@@ -406,6 +428,93 @@
           "purchases",
           "deadEffects",
           "ownerEmailMissing"
+        ],
+        "type": "object"
+      },
+      "BillingAdminAwakePack": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "The end of the billing period the pack was bought in.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "grantedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "purchaseRef": {
+            "description": "The provider payment the pack was credited under.",
+            "type": "string"
+          },
+          "seconds": {
+            "description": "What the pack was credited with, in seconds.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "seconds",
+          "purchaseRef",
+          "grantedAt",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "BillingAdminAwakePacks": {
+        "properties": {
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminAwakePack"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "packs"
+        ],
+        "type": "object"
+      },
+      "BillingAdminCancelSubscription": {
+        "properties": {
+          "outcome": {
+            "description": "`cancelled` also means the provider had already ended it. An organization with no billing row or no provider subscription has nothing to end, which is not an error.",
+            "enum": [
+              "no_billing_row",
+              "no_provider_subscription",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "providerSubscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "providerSubscriptionId"
+        ],
+        "type": "object"
+      },
+      "BillingAdminCheckoutPause": {
+        "properties": {
+          "paused": {
+            "description": "True while new paid checkouts are refused.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
         ],
         "type": "object"
       },
@@ -702,6 +811,7 @@
         "properties": {
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -722,111 +832,126 @@
         ],
         "type": "object"
       },
+      "BillingAdminMode": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "test",
+              "live"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
       "BillingAdminOverrides": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "addFeatures": {
-                    "items": {
-                      "enum": [
-                        "userPages",
-                        "userPages.customDomain",
-                        "marketplace.premiumIncluded",
-                        "business"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "limits": {
-                    "properties": {
-                      "analytics.retentionDays": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "org.managedEngines": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "org.members": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.hostedAssetBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.hostedFileBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      },
-                      "storage.moduleStorageBytes": {
-                        "minimum": 0,
-                        "type": [
-                          "integer",
-                          "null"
-                        ]
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "removeFeatures": {
-                    "items": {
-                      "enum": [
-                        "userPages",
-                        "userPages.customDomain",
-                        "marketplace.premiumIncluded",
-                        "business"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  }
+            "additionalProperties": false,
+            "properties": {
+              "addFeatures": {
+                "items": {
+                  "enum": [
+                    "userPages",
+                    "userPages.customDomain",
+                    "marketplace.premiumIncluded",
+                    "business"
+                  ],
+                  "type": "string"
                 },
-                "required": [
-                  "addFeatures",
-                  "removeFeatures",
-                  "limits"
-                ],
-                "type": "object"
+                "type": "array"
               },
-              {
+              "limits": {
                 "properties": {
-                  "until": {
-                    "format": "date-time",
+                  "analytics.retentionDays": {
+                    "minimum": 0,
                     "type": [
-                      "string",
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "org.managedEngines": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "org.members": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sleeping.awakeHours": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.hostedAssetBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.hostedFileBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "storage.moduleStorageBytes": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
                       "null"
                     ]
                   }
                 },
-                "required": [
-                  "until"
-                ],
                 "type": "object"
+              },
+              "removeFeatures": {
+                "items": {
+                  "enum": [
+                    "userPages",
+                    "userPages.customDomain",
+                    "marketplace.premiumIncluded",
+                    "business"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
               }
-            ]
+            },
+            "required": [
+              "addFeatures",
+              "removeFeatures",
+              "limits"
+            ],
+            "type": "object"
           },
           {
-            "type": "null"
+            "properties": {
+              "until": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "until"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -864,6 +989,13 @@
                     ]
                   },
                   "org.members": {
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sleeping.awakeHours": {
                     "minimum": 0,
                     "type": [
                       "integer",
@@ -932,6 +1064,89 @@
           }
         ]
       },
+      "BillingAdminPackLedger": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminPackLedgerEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "BillingAdminPackLedgerEntry": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "clawback",
+              "freeze",
+              "unfreeze"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grantedSeconds": {
+            "description": "What the pack was credited with.",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "packId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "purchaseRef": {
+            "description": "The provider payment the pack was credited under.",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "refund",
+              "dispute_opened",
+              "dispute_won",
+              "dispute_lost"
+            ],
+            "type": "string"
+          },
+          "seconds": {
+            "description": "Hours taken back, in seconds; 0 for a freeze or unfreeze.",
+            "type": "integer"
+          },
+          "sourceEventId": {
+            "description": "The provider event that caused it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "packId",
+          "accountId",
+          "action",
+          "seconds",
+          "reason",
+          "note",
+          "sourceEventId",
+          "purchaseRef",
+          "grantedSeconds",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "BillingAdminPayments": {
         "properties": {
           "payments": {
@@ -975,6 +1190,7 @@
                 },
                 "plan": {
                   "enum": [
+                    "basic",
                     "starter",
                     "pro",
                     null
@@ -988,7 +1204,8 @@
                   "enum": [
                     "subscription",
                     "marketplace",
-                    "sponsorship"
+                    "sponsorship",
+                    "awake_pack"
                   ],
                   "type": "string"
                 },
@@ -1025,22 +1242,6 @@
         ],
         "type": "object"
       },
-      "BillingAdminPlanBody": {
-        "additionalProperties": false,
-        "properties": {
-          "plan": {
-            "enum": [
-              "starter",
-              "pro"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "plan"
-        ],
-        "type": "object"
-      },
       "BillingAdminPlanCounts": {
         "properties": {
           "plans": {
@@ -1058,6 +1259,7 @@
                 },
                 "plan": {
                   "enum": [
+                    "basic",
                     "starter",
                     "pro"
                   ],
@@ -1112,6 +1314,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1143,14 +1346,527 @@
         ],
         "type": "object"
       },
+      "BillingAdminPromotionCode": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "properties": {
+                  "duration": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "once"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "months"
+                            ],
+                            "type": "string"
+                          },
+                          "months": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "months"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "forever"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "percent_off"
+                    ],
+                    "type": "string"
+                  },
+                  "percent": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 100,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "percent",
+                  "duration"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "amountCents": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "enum": [
+                      "usd"
+                    ],
+                    "type": "string"
+                  },
+                  "duration": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "once"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "months"
+                            ],
+                            "type": "string"
+                          },
+                          "months": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "months"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "forever"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "amount_off"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amountCents",
+                  "currency",
+                  "duration"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for terms woofx3 never makes (an amount in another currency), set in the dashboard."
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstTimeOnly": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "maxRedemptions": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "products": {
+            "description": "Null when it applies to every product.",
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminPromotionCodeCoveredProduct"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "timesRedeemed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "discount",
+          "products",
+          "timesRedeemed",
+          "maxRedemptions",
+          "expiresAt",
+          "active",
+          "firstTimeOnly",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "BillingAdminPromotionCodeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "allProducts": {
+            "description": "Every product, chosen on purpose. Exactly one of `products` and `allProducts` is required.",
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "code": {
+            "description": "What customers type; kept upper case, and matched whatever case they type it in.",
+            "pattern": "^[A-Za-z0-9_-]{3,40}$",
+            "type": "string"
+          },
+          "discount": {
+            "description": "Percent off 1 to 100, or whole USD cents off; a repeating code lasts 1 to 36 months.",
+            "oneOf": [
+              {
+                "properties": {
+                  "duration": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "once"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "months"
+                            ],
+                            "type": "string"
+                          },
+                          "months": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "months"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "forever"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "percent_off"
+                    ],
+                    "type": "string"
+                  },
+                  "percent": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 100,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "percent",
+                  "duration"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "amountCents": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "enum": [
+                      "usd"
+                    ],
+                    "type": "string"
+                  },
+                  "duration": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "once"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "months"
+                            ],
+                            "type": "string"
+                          },
+                          "months": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "months"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "forever"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "amount_off"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amountCents",
+                  "currency",
+                  "duration"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "expiresAt": {
+            "description": "Must be in the future.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "firstTimeOnly": {
+            "default": false,
+            "description": "Only a customer's first payment may use it.",
+            "type": "boolean"
+          },
+          "maxRedemptions": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "products": {
+            "description": "Ids from the promotion-code products; the code takes nothing off anything else.",
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "discount"
+        ],
+        "type": "object"
+      },
+      "BillingAdminPromotionCodeCoveredProduct": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "plan:basic",
+              "plan:starter",
+              "plan:pro",
+              "sponsorship",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "description": "Null, as is `kind`, for a product the catalog does not offer: off sale, or set in the dashboard.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "type": "object"
+      },
+      "BillingAdminPromotionCodePage": {
+        "properties": {
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminPromotionCode"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` for the next page; null on the last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "codes",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "BillingAdminPromotionCodeProduct": {
+        "properties": {
+          "id": {
+            "description": "The provider's product id; what a code's `products` names.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`plan:<tier>` or `sponsorship`.",
+            "enum": [
+              "plan:basic",
+              "plan:starter",
+              "plan:pro",
+              "sponsorship"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "type": "object"
+      },
+      "BillingAdminPromotionCodeProducts": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminPromotionCodeProduct"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "products"
+        ],
+        "type": "object"
+      },
       "BillingAdminRefusalCode": {
         "enum": [
           "no_subscription",
           "illegal_transition",
-          "provider_managed",
-          "trial_is_starter",
           "invalid_exemption",
           "not_suspended_by_operator",
+          "subscription_in_force",
           "no_provider_subscription",
           "unknown_discount",
           "invalid_overrides_end",
@@ -1165,7 +1881,17 @@
           "checkout_not_stuck",
           "checkout_not_open",
           "price_exists",
-          "price_not_found"
+          "price_not_found",
+          "waiver_decision_not_found",
+          "waiver_not_correctable",
+          "waiver_already_credited",
+          "waiver_unavailable",
+          "waiver_no_twitch_user",
+          "waiver_no_customer",
+          "waiver_nothing_to_credit",
+          "promotion_code_exists",
+          "unknown_product",
+          "unknown_promotion_code"
         ],
         "type": "string"
       },
@@ -1189,6 +1915,29 @@
         },
         "required": [
           "error"
+        ],
+        "type": "object"
+      },
+      "BillingAdminRemoveBilling": {
+        "properties": {
+          "outcome": {
+            "description": "An organization with no billing row has nothing to remove, which is not an error.",
+            "enum": [
+              "no_billing_row",
+              "removed"
+            ],
+            "type": "string"
+          },
+          "providerCustomerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "providerCustomerId"
         ],
         "type": "object"
       },
@@ -1678,10 +2427,18 @@
             "type": "string"
           },
           "overrides": {
-            "$ref": "#/components/schemas/BillingAdminOverrides"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingAdminOverrides"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -1733,6 +2490,7 @@
               "subscription_canceled",
               "provider_ended",
               "operator",
+              "exemption_lapsed",
               null
             ],
             "type": [
@@ -1818,7 +2576,8 @@
               "DiscountApplied",
               "OverridesChanged",
               "OverridesExpired",
-              "RewardGranted"
+              "RewardGranted",
+              "PlanOverrideChanged"
             ],
             "type": "string"
           },
@@ -1852,6 +2611,7 @@
               "subscription_canceled",
               "provider_ended",
               "operator",
+              "exemption_lapsed",
               null
             ],
             "type": [
@@ -1884,6 +2644,212 @@
           "note",
           "ownerEmailMissing"
         ],
+        "type": "object"
+      },
+      "BillingAdminWaiverCorrection": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invoiceRef": {
+            "type": "string"
+          },
+          "isGift": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "credit",
+              "rerun"
+            ],
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "credited",
+              "not_subscribed",
+              "twitch_unreachable",
+              "needs_reconnect"
+            ],
+            "type": "string"
+          },
+          "providerRef": {
+            "description": "The provider's id for the balance credit.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "twitchStatus": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "invoiceRef",
+          "accountId",
+          "kind",
+          "outcome",
+          "amountCents",
+          "currency",
+          "providerRef",
+          "twitchStatus",
+          "tier",
+          "isGift",
+          "actor",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "BillingAdminWaiverDecision": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "corrections": {
+            "description": "What operators did about it, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminWaiverCorrection"
+            },
+            "type": "array"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "gifterId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invoiceRef": {
+            "type": "string"
+          },
+          "isGift": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "waived",
+              "waived_twitch_unreachable",
+              "billed_not_subscribed",
+              "billed_unlinked",
+              "billed_needs_reconnect",
+              "billed_twitch_unreachable",
+              "billed_too_late",
+              "billed_ineligible"
+            ],
+            "type": "string"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "twitchStatus": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "twitchUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "invoiceRef",
+          "accountId",
+          "periodStart",
+          "outcome",
+          "reason",
+          "twitchUserId",
+          "twitchStatus",
+          "tier",
+          "isGift",
+          "gifterId",
+          "decidedAt",
+          "corrections"
+        ],
+        "type": "object"
+      },
+      "BillingAdminWaiverDecisions": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/BillingAdminWaiverDecision"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "decisions"
+        ],
+        "type": "object"
+      },
+      "BillingAwakePackCheckoutBody": {
+        "additionalProperties": false,
+        "properties": {
+          "packs": {
+            "default": 1,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "BillingCheckout": {
@@ -1938,6 +2904,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2130,7 +3097,14 @@
             "type": "string"
           },
           "scheduled": {
-            "$ref": "#/components/schemas/BillingScheduledPlanChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingScheduledPlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2206,7 +3180,14 @@
       "BillingPlanChangeState": {
         "properties": {
           "scheduled": {
-            "$ref": "#/components/schemas/BillingScheduledPlanChange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingScheduledPlanChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2234,6 +3215,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2274,6 +3256,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2298,6 +3281,7 @@
           "no_customer",
           "unknown_discount",
           "promotion_code_not_found",
+          "promotion_code_not_applicable",
           "checkout_not_found",
           "intent_not_found",
           "intent_not_payable",
@@ -2313,7 +3297,12 @@
           "not_subscribed",
           "plan_change_blocked",
           "already_on_plan",
-          "payment_declined"
+          "payment_declined",
+          "payment_authentication_required",
+          "pack_tier_not_metered",
+          "pack_subscription_inactive",
+          "twitch_user_in_use",
+          "checkouts_paused"
         ],
         "type": "string"
       },
@@ -2369,6 +3358,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2380,10 +3370,7 @@
           "interval",
           "at"
         ],
-        "type": [
-          "object",
-          "null"
-        ]
+        "type": "object"
       },
       "BillingSponsorship": {
         "properties": {
@@ -2591,6 +3578,7 @@
           },
           "plan": {
             "enum": [
+              "basic",
               "starter",
               "pro"
             ],
@@ -2632,6 +3620,103 @@
           "origin",
           "trialStartedAt",
           "nextBillingAt"
+        ],
+        "type": "object"
+      },
+      "BillingTwitchLinkBody": {
+        "properties": {
+          "twitchUserId": {
+            "description": "The Twitch user id the sign-in verified, from Twitch's own answer and never from a form. The caller has just obtained the user's consent to read their subscriptions.",
+            "pattern": "^[0-9]{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "twitchUserId"
+        ],
+        "type": "object"
+      },
+      "BillingTwitchWaiver": {
+        "properties": {
+          "enabled": {
+            "description": "Whether this deployment waives anything at all.",
+            "type": "boolean"
+          },
+          "lastDecision": {
+            "properties": {
+              "decidedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "waived",
+                  "waived_twitch_unreachable",
+                  "billed_not_subscribed",
+                  "billed_unlinked",
+                  "billed_needs_reconnect",
+                  "billed_twitch_unreachable",
+                  "billed_too_late",
+                  "billed_ineligible"
+                ],
+                "type": "string"
+              },
+              "periodStart": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "reason",
+              "periodStart",
+              "decidedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "link": {
+            "properties": {
+              "grantState": {
+                "enum": [
+                  "granted",
+                  "needs_reconnect"
+                ],
+                "type": "string"
+              },
+              "linkedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "twitchUserId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "twitchUserId",
+              "grantState",
+              "linkedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "planWaivable": {
+            "description": "Whether the organization is on the plan the waiver applies to.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "planWaivable",
+          "link",
+          "lastDecision"
         ],
         "type": "object"
       },
@@ -2721,6 +3806,93 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/admin/billing/accounts": {
+      "get": {
+        "description": "`billing:admin-read`. Any organization's or sponsor's billing, for operators. `idPrefix` keeps only the organizations whose id starts with it.",
+        "parameters": [
+          {
+            "description": "The previous page's nextCursor.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "The previous page's nextCursor.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "idPrefix",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminAccounts"
+                }
+              }
+            },
+            "description": "A page of subscriptions"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Organizations with billing, in id order"
+      }
+    },
     "/v1/admin/billing/accounts/{id}": {
       "get": {
         "description": "`billing:admin-read`. Any organization's or sponsor's billing, for operators. An organization with no billing yet has `subscription: null` and no transitions.",
@@ -2784,6 +3956,135 @@
           }
         ],
         "summary": "An organization's subscription and its whole history"
+      }
+    },
+    "/v1/admin/billing/accounts/{id}/cancel-subscription": {
+      "post": {
+        "description": "`billing:operate`. Cancels the organization's plan subscription at the provider at once: no proration, no final invoice and no refund. The billing row follows the provider's own event. Repeating it is safe. The reason header is required.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminCancelSubscription"
+                }
+              }
+            },
+            "description": "What was ended"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End an organization's provider subscription now"
       }
     },
     "/v1/admin/billing/accounts/{id}/discount": {
@@ -3457,9 +4758,9 @@
         "summary": "Set an organization's deal: entitlements added, removed or limited on top of its plan"
       }
     },
-    "/v1/admin/billing/accounts/{id}/plan": {
-      "put": {
-        "description": "`billing:operate`. A lifecycle input like any other, recorded as a transition by the operator. Refusals are stored under the Idempotency-Key and replayed; a 409 `subscription_changed` (another writer won twice) stores nothing, so the same request may be sent again.",
+    "/v1/admin/billing/accounts/{id}/remove": {
+      "post": {
+        "description": "`billing:operate`. For removing an organization. Refused (`subscription_in_force`) while the provider still has a subscription for it. Deletes the customer at the provider, then the organization's subscription, history and queued effects. Payments, the credit and pack ledgers, checkouts, provider events and waiver decisions are kept. Repeating it is safe. The reason header is required.",
         "parameters": [
           {
             "description": "The UI's id for the organization.",
@@ -3506,26 +4807,16 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BillingAdminPlanBody"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingAdminSubscription"
+                  "$ref": "#/components/schemas/BillingAdminRemoveBilling"
                 }
               }
             },
-            "description": "The subscription after the change"
+            "description": "What was removed"
           },
           "400": {
             "content": {
@@ -3593,7 +4884,7 @@
             "bearer": []
           }
         ],
-        "summary": "Set an organization's plan"
+        "summary": "Delete an organization's billing records and its customer at the provider"
       }
     },
     "/v1/admin/billing/accounts/{id}/rewards": {
@@ -4036,6 +5327,324 @@
         "summary": "Everything billing waits on an operator for"
       }
     },
+    "/v1/admin/billing/awake-pack-ledger": {
+      "get": {
+        "description": "`billing:admin-read`. Newest first. Each entry is an append-only record of hours clawed back by a refund or a lost dispute, or of a dispute freezing or releasing a pack. A purchase is not an entry, so an account whose packs were never refunded or disputed has none: list purchases at `/v1/admin/billing/awake-packs`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminPackLedger"
+                }
+              }
+            },
+            "description": "The entries"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What refunds and disputes did to awake-hours packs"
+      }
+    },
+    "/v1/admin/billing/awake-packs": {
+      "get": {
+        "description": "`billing:admin-read`. Newest first. `accountId` is the billing account (the org reference) the packs were bought for. What refunds and disputes later did to a pack is in `/v1/admin/billing/awake-pack-ledger`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminAwakePacks"
+                }
+              }
+            },
+            "description": "The packs"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The awake-hours packs credited to an account"
+      }
+    },
+    "/v1/admin/billing/checkout-pause": {
+      "get": {
+        "description": "`billing:admin-read`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminCheckoutPause"
+                }
+              }
+            },
+            "description": "The switch"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether new paid checkouts are paused"
+      },
+      "put": {
+        "description": "`billing:operate`. While paused, a new plan, awake-hours pack or module checkout is refused with 409 `checkouts_paused` within seconds. Renewals, waivers, the customer portal, plan changes and refunds are unaffected, and checkouts already open can still be paid. Setting the state it is already in answers it unchanged.",
+        "parameters": [
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAdminCheckoutPause"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminCheckoutPause"
+                }
+              }
+            },
+            "description": "The switch"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pause or resume new paid checkouts"
+      }
+    },
     "/v1/admin/billing/checkouts/{id}/close": {
       "post": {
         "description": "`billing:operate`. Acts only on what still waits for an operator, so a second click is refused; refusals store nothing under the Idempotency-Key. 404 `checkout_not_found`; 409 `checkout_not_stuck` for one under three hours old (its customer may still be paying), `checkout_not_open` for one already closed.",
@@ -4454,6 +6063,49 @@
         "summary": "Owners whose billing could not be started, most recently seen first"
       }
     },
+    "/v1/admin/billing/mode": {
+      "get": {
+        "description": "`billing:admin-read`. Any organization's or sponsor's billing, for operators. `test` for a sandbox key, `live` for a real one. The backoffice reads it so it can refuse to treat an environment as staging while it moves real money. 404 when billing is not configured.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminMode"
+                }
+              }
+            },
+            "description": "The Stripe mode"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether this API's Stripe key is a sandbox or a real one"
+      }
+    },
     "/v1/admin/billing/payments": {
       "get": {
         "description": "`billing:admin-read`. Any organization's or sponsor's billing, for operators. `from` inclusive, `to` exclusive, at most 400 days apart.",
@@ -4728,6 +6380,7 @@
             "required": true,
             "schema": {
               "enum": [
+                "basic",
                 "starter",
                 "pro"
               ],
@@ -4846,6 +6499,427 @@
           }
         ],
         "summary": "Remove a plan price entered by mistake"
+      }
+    },
+    "/v1/admin/billing/promotion-code-products": {
+      "get": {
+        "description": "`billing:admin-read`. Each plan tier's product that has an active price, then the sponsorship product once it exists. Read from the payment provider on every call.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminPromotionCodeProducts"
+                }
+              }
+            },
+            "description": "The products"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The products a promotion code may be limited to"
+      }
+    },
+    "/v1/admin/billing/promotion-codes": {
+      "get": {
+        "description": "`billing:admin-read`. Active or not, made here or in the provider's dashboard. The payment provider owns promotion codes: nothing is stored here and a code cannot be changed. To change one, deactivate it and create another.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminPromotionCodePage"
+                }
+              }
+            },
+            "description": "A page of codes"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every promotion code, newest first"
+      },
+      "post": {
+        "description": "`billing:operate`. Limited to the products named, or to every product with `allProducts: true`. Another active code with the same code is 409 `promotion_code_exists`; a product the catalog does not offer is 400 `unknown_product`. Neither is stored under the Idempotency-Key. The payment provider owns promotion codes: nothing is stored here and a code cannot be changed. To change one, deactivate it and create another.",
+        "parameters": [
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAdminPromotionCodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminPromotionCode"
+                }
+              }
+            },
+            "description": "The code"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a promotion code"
+      }
+    },
+    "/v1/admin/billing/promotion-codes/{id}/deactivate": {
+      "post": {
+        "description": "`billing:operate`. Customers can no longer use it; discounts it already gave stay. Deactivating an inactive code answers it unchanged; one that does not exist is 404 `unknown_promotion_code`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminPromotionCode"
+                }
+              }
+            },
+            "description": "The code"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deactivate a promotion code"
       }
     },
     "/v1/admin/billing/sponsor-commitments": {
@@ -5474,6 +7548,534 @@
         "summary": "Provider subscriptions no organization follows, oldest first"
       }
     },
+    "/v1/admin/billing/waiver-decisions": {
+      "get": {
+        "description": "`billing:admin-read`. Newest billing period first. `from` and `to` bound the period a decision charges (`from` inclusive, `to` exclusive).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "enum": [
+                "waived",
+                "waived_twitch_unreachable",
+                "billed_not_subscribed",
+                "billed_unlinked",
+                "billed_needs_reconnect",
+                "billed_twitch_unreachable",
+                "billed_too_late",
+                "billed_ineligible"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminWaiverDecisions"
+                }
+              }
+            },
+            "description": "The decisions"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The Twitch waiver's decisions, with what operators did about them"
+      }
+    },
+    "/v1/admin/billing/waiver-decisions/{invoiceRef}/credit": {
+      "post": {
+        "description": "`billing:operate`. Only for a decision billed because Twitch could not be reached or the invoice had finalized (409 `waiver_not_correctable` otherwise). The decision is never edited: a correction record is added, and one invoice is credited at most once (409 `waiver_already_credited`). The credit is the invoice's total, added to the customer's balance at the provider. ",
+        "parameters": [
+          {
+            "description": "The provider invoice the decision was about.",
+            "in": "path",
+            "name": "invoiceRef",
+            "required": true,
+            "schema": {
+              "description": "The provider invoice the decision was about.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminWaiverCorrection"
+                }
+              }
+            },
+            "description": "The record added"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Credit an invoice the waiver billed wrongly"
+      }
+    },
+    "/v1/admin/billing/waiver-decisions/{invoiceRef}/rerun": {
+      "post": {
+        "description": "`billing:operate`. Only for a decision billed because Twitch could not be reached or the invoice had finalized (409 `waiver_not_correctable` otherwise). The decision is never edited: a correction record is added, and one invoice is credited at most once (409 `waiver_already_credited`). The credit is the invoice's total, added to the customer's balance at the provider. Outcome `twitch_unreachable`, `not_subscribed` or `needs_reconnect` is recorded and credits nothing.",
+        "parameters": [
+          {
+            "description": "The provider invoice the decision was about.",
+            "in": "path",
+            "name": "invoiceRef",
+            "required": true,
+            "schema": {
+              "description": "The provider invoice the decision was about.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminWaiverCorrection"
+                }
+              }
+            },
+            "description": "The record added"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask Twitch again about a waiver decision, and credit the invoice if the customer subscribes"
+      }
+    },
+    "/v1/billing/accounts/{id}/awake-pack-checkouts": {
+      "post": {
+        "description": "Charges `packs` (default 1) of the 50-hour pack, a one-time payment. Allowed only for an account on the metered Basic plan whose subscription is active: 409 `pack_tier_not_metered` on another plan, 409 `pack_subscription_inactive` while it is not paying. Requests with one Idempotency-Key get one answer. Once the payment is confirmed the hours are credited until the end of the billing period; `GET /v1/billing/checkouts/{id}` follows it.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAwakePackCheckoutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                }
+              }
+            },
+            "description": "The checkout"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: something the request names is not valid"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a checkout for awake-hours packs"
+      }
+    },
     "/v1/billing/accounts/{id}/checkouts": {
       "post": {
         "description": "Requests with one Idempotency-Key get one answer. The same terms within a half hour reuse the open provider session; other terms replace it, so an organization has one payable checkout. Refused while the organization pays, while a failing payment is mended in the portal (`subscription_exists`), and under an operator suspension.",
@@ -5485,8 +8087,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           },
@@ -5615,7 +8216,7 @@
     },
     "/v1/billing/accounts/{id}/ensure": {
       "post": {
-        "description": "Idempotent: 201 when this call created the subscription (a 30-day Starter trial), 200 with the existing one otherwise.",
+        "description": "Idempotent: 201 when this call created the subscription (a 30-day Basic trial), 200 with the existing one otherwise.",
         "parameters": [
           {
             "description": "The UI's id for the organization.",
@@ -5624,8 +8225,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           },
@@ -5722,8 +8322,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           }
@@ -5809,8 +8408,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           },
@@ -5947,8 +8545,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           }
@@ -6023,7 +8620,7 @@
         "summary": "The move to another plan booked for the period's end"
       },
       "post": {
-        "description": "A move up is charged now and takes effect at once; a move down is booked for the period's end. Asking for the plan the organization is on cancels a booked move. A card the provider refuses is `payment_declined` and changes nothing. The new plan reaches the organization's billing through the provider's subscription webhook.",
+        "description": "A move up is charged now and takes effect at once; a move down is booked for the period's end. Asking for the plan the organization is on cancels a booked move. A card the provider refuses is `payment_declined`, and one its bank must confirm is `payment_authentication_required`; both change nothing and leave a booked move in place. The new plan reaches the organization's billing through the provider's subscription webhook.",
         "parameters": [
           {
             "description": "The UI's id for the organization.",
@@ -6032,8 +8629,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           }
@@ -6149,8 +8745,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           }
@@ -6266,8 +8861,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           }
@@ -6362,6 +8956,231 @@
         "summary": "Open the provider's customer portal"
       }
     },
+    "/v1/billing/accounts/{id}/twitch-link": {
+      "delete": {
+        "description": "Unlinking an organization with no link is success. Past decisions are kept.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the Twitch account bound to the organization's waiver"
+      },
+      "put": {
+        "description": "Idempotent: linking the same Twitch user again changes nothing, and linking another user replaces the first. Linking marks the consent as granted. 409 `twitch_user_in_use` when another organization holds that Twitch user.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingTwitchLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bind a verified Twitch account to the organization's waiver"
+      }
+    },
+    "/v1/billing/accounts/{id}/twitch-waiver": {
+      "get": {
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTwitchWaiver"
+                }
+              }
+            },
+            "description": "The waiver"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where the organization stands with the Twitch-subscriber waiver"
+      }
+    },
     "/v1/billing/accounts/{ownerType}/{ownerId}/ensure-miss": {
       "post": {
         "description": "For the UI's convergent pass, when `ensure` still fails for an owner it found with no billing. Each call counts one more attempt; the miss closes by itself when `ensure` later succeeds. The key must be bound to `ownerType` billing (403 `forbidden_billing_owner`).",
@@ -6385,8 +9204,7 @@
             "required": true,
             "schema": {
               "description": "The UI's id for the organization or the person.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           }
@@ -6471,8 +9289,7 @@
             "required": false,
             "schema": {
               "description": "The organization the caller acts for.",
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "type": "string"
             }
           },
@@ -6598,6 +9415,21 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "The plan the code is for; a code limited to other products is 422 promotion_code_not_applicable.",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "description": "The plan the code is for; a code limited to other products is 422 promotion_code_not_applicable.",
+              "enum": [
+                "basic",
+                "starter",
+                "pro"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6615,6 +9447,44 @@
                     "endsAt": {
                       "type": [
                         "number",
+                        "null"
+                      ]
+                    },
+                    "products": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "plan:basic",
+                              "plan:starter",
+                              "plan:pro",
+                              "sponsorship",
+                              null
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "array",
                         "null"
                       ]
                     },
@@ -6776,13 +9646,24 @@
                   "required": [
                     "spec",
                     "code",
-                    "endsAt"
+                    "endsAt",
+                    "products"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "The discount"
+            "description": "The discount, with the products it covers (null: every product)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
           },
           "401": {
             "content": {
@@ -6813,6 +9694,16 @@
               }
             },
             "description": "Refused: what the request names does not exist"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: something the request names is not valid"
           },
           "502": {
             "content": {
