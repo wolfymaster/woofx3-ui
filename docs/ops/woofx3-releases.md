@@ -14,17 +14,16 @@ Signing and test installers work as in [Companion releases](/ops/companion-relea
 
 ## Cutting a release
 
-Releases are cut by `.github/workflows/woofx3-release.yml` from the commits on `master`; nobody bumps a version or pushes a tag by hand.
+Releases are cut by `.github/workflows/woofx3-release.yml` from the commits on `master`; nobody bumps a version or pushes a tag by hand. There are two channels:
 
-- **A push to `master`** releases when a desktop commit since the last release is a `feat` or a breaking change.
-- **Fixes wait.** A push whose desktop commits since the last release are only `fix` or `perf` releases nothing; they go out with the next feature.
-- **To release now**, run the workflow by hand (Actions → woofx3 release → Run workflow, or `gh workflow run woofx3-release.yml`). It releases whatever is pending, fixes included, and does nothing when nothing is.
+- **Beta**: every push to `master` with a desktop commit since the last release publishes `woofx3-v<next>-beta.<n>` as a GitHub prerelease with its installer and signature. It commits nothing to `master`, writes no changelog and does not touch `woofx3-latest`, so installed apps never update to a beta. Betas are built in the `staging` environment, so they talk to the staging Convex deployment.
+- **Stable**: running the production release (Actions → Release (production), which also calls this workflow with `channel: stable`) publishes the next plain version of whatever is pending, fixes included, and does nothing when nothing is. Only this moves the version that betas count towards, and only this updates installed apps. The workflow can also be run by hand with the channel chosen.
 
-Each run's summary says what it decided: nothing to release, a version pending until a feature or a manual run, or the version it released.
+Each run's summary says what it decided.
 
 ### Versions
 
-The version comes from [conventional commits](https://www.conventionalcommits.org): since the last `woofx3-v*` tag, a breaking change or a `feat` bumps the minor version (while the app is below 1.0) and a `fix` or `perf` bumps the patch. Other types (`chore`, `docs`, `test`, `refactor`, `ci`) release nothing.
+The version comes from [conventional commits](https://www.conventionalcommits.org): since the last `woofx3-v*` tag, a breaking change or a `feat` bumps the minor version (while the app is below 1.0) and a `fix` or `perf` bumps the patch. A beta carries the version the next stable release would have, with `-beta.<n>` counting up until that release is cut. Other types (`chore`, `docs`, `test`, `refactor`, `ci`) release nothing.
 
 Only commits that change what the desktop app ships count: the companion (`companion/`), the dashboard it bundles (`client/`, `shared/`, `attached_assets/`) and the root build config and dependencies. `scripts/release/desktop-commits.mjs` lists them, and must grow with `vite.config.ts`'s aliases. A commit that changes only Convex, deploy config, docs or CI neither bumps the desktop version nor appears in its changelog, since it reaches users without a desktop release.
 
@@ -47,9 +46,9 @@ CI's [woofx3 installer](/ops/companion-releases#woofx3-installer) job builds wit
 ## What happens
 
 1. **Plan**: a semantic-release dry run settles the next version and its type, and the run decides whether to release (see [Cutting a release](#cutting-a-release)).
-2. **Build**: on `windows-latest`, in the `production` environment, at the pushed commit with the new version written into `tauri.woofx3.conf.json`. The pinned engine is downloaded and checked, started as the app starts it, and then `tauri build` builds the NSIS installer with the `bundled-engine` feature and `--config src-tauri/tauri.woofx3.conf.json`, signed with the updater key, with `WOOFX3_CONVEX_URL` and `WOOFX3_CONVEX_SITE_URL` from the environment's `VITE_CONVEX_URL` and `VITE_CONVEX_SITE_URL`.
-3. **Tag and publish**: semantic-release commits `companion/CHANGELOG.md` and the version to `master` as `chore(release): woofx3-v<version> [skip ci]`, tags that commit, and creates the GitHub release with the notes, the installer and its `.sig`. The version must still be the one the installer was built as, or nothing is tagged. If `master` moved on meanwhile, the run releases nothing: after a push, the newer push's run releases these commits with its own; a manual run fails and asks to be run again.
-4. **Update installed apps**: `latest.json`, with the release's notes and the installer's public download URL, is attached to the release and published to the `woofx3-latest` prerelease, which refuses to move back to an older version. Only now do installed apps see the release.
+2. **Build**: on `windows-latest`, in the `production` environment (`staging` for a beta), at the pushed commit with the new version written into `tauri.woofx3.conf.json`. The pinned engine is downloaded and checked, started as the app starts it, and then `tauri build` builds the NSIS installer with the `bundled-engine` feature and `--config src-tauri/tauri.woofx3.conf.json`, signed with the updater key, with `WOOFX3_CONVEX_URL` and `WOOFX3_CONVEX_SITE_URL` from the environment's `VITE_CONVEX_URL` and `VITE_CONVEX_SITE_URL`.
+3. **Tag and publish**: for a beta, semantic-release tags the built commit and creates the prerelease, and the run ends. For a stable release, semantic-release commits `companion/CHANGELOG.md` and the version to `master` as `chore(release): woofx3-v<version> [skip ci]`, tags that commit, and creates the GitHub release with the notes, the installer and its `.sig`. The version must still be the one the installer was built as, or nothing is tagged. If `master` moved on meanwhile, the run releases nothing: after a push, the newer push's run releases these commits with its own; a manual run fails and asks to be run again.
+4. **Update installed apps** (stable only): `latest.json`, with the release's notes and the installer's public download URL, is attached to the release and published to the `woofx3-latest` prerelease, which refuses to move back to an older version. Only now do installed apps see the release.
 
 woofx3 releases queue behind each other (their own `concurrency` group). They never touch `companion-latest`, and companion releases never touch `woofx3-latest`, so the two can run at the same time.
 
@@ -61,7 +60,7 @@ woofx3 releases are signed with the same updater key as the companion: the `TAUR
 
 ## Secrets and variables
 
-The same as the companion's, in the `production` GitHub Environment: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_CONVEX_URL` and `VITE_CONVEX_SITE_URL`. Nothing new is needed.
+The same as the companion's, in the `production` GitHub Environment, and the same four in `staging` for betas: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_CONVEX_URL` and `VITE_CONVEX_SITE_URL`. Nothing new is needed.
 
 ## Test installers
 

@@ -4,26 +4,45 @@ name: woofx3 release
 # companion's crate with an engine bundled and the identity in
 # tauri.woofx3.conf.json. See docs/ops/woofx3-releases.md.
 #
-# semantic-release settles the version from the conventional commits since
-# the last woofx3-v* tag that change what the desktop ships
-# (scripts/release/desktop-commits.mjs). A push to master releases when one
-# of them is a feat or breaking change; fixes wait for the next one, or for a
-# manual run of this workflow, which releases whatever is pending.
+# Two channels, both versioned by semantic-release from the conventional
+# commits since the last woofx3-v* tag that change what the desktop ships
+# (scripts/release/desktop-commits.mjs):
+#
+# - beta: every push to master publishes woofx3-v<next>-beta.<n> as a GitHub
+#   prerelease with its installer. Nothing is committed to master and
+#   installed apps are not updated.
+# - stable: release.yml calls this workflow when production is released (it
+#   can also be run by hand). It publishes the next plain version, commits
+#   companion/CHANGELOG.md and the version to master, and moves installed
+#   apps to it through the woofx3-latest prerelease. Only stable releases
+#   increment the version that betas count towards.
 #
 # Nothing is tagged until the installer is built, signed and its engine has
-# started: the tag goes on the release commit (companion/CHANGELOG.md and the
-# version in tauri.woofx3.conf.json), whose parent is the commit the
-# installer was built from. Installed apps move to it only in the last step,
-# through the woofx3-latest prerelease.
+# started. A stable tag goes on the release commit, whose parent is the
+# commit the installer was built from; a beta tag goes on that commit itself.
 on:
   push:
     branches: [master]
+  workflow_call:
+    inputs:
+      channel:
+        description: beta or stable
+        type: string
+        required: true
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel to release
+        type: choice
+        options: [beta, stable]
+        default: beta
 
-# Releases run one at a time, in push order, and are never cancelled
-# halfway, so two can never race to tag or to write woofx3-latest.
+# Releases of a channel run one at a time, in push order, and are never
+# cancelled halfway, so two can never race to tag or to write woofx3-latest.
+# Channels have their own groups so a queued beta cannot displace a queued
+# stable release.
 concurrency:
-  group: woofx3-release
+  group: woofx3-release-${{ inputs.channel || 'beta' }}
   cancel-in-progress: false
 
 permissions:
@@ -31,6 +50,8 @@ permissions:
 
 env:
   BUN_VERSION: "1.3.14"
+  # A push has no input, and is a beta.
+  CHANNEL: ${{ inputs.channel || 'beta' }}
   # The rolling prerelease whose latest.json installed desktop apps read. Must
   # match `plugins.updater.endpoints` in
   # companion/src-tauri/tauri.woofx3.conf.json, as
@@ -53,7 +74,23 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
       release: ${{ steps.gate.outputs.release }}
+      environment: ${{ steps.channel.outputs.environment }}
     steps:
+      # Betas build with the staging variables, so they talk to staging; stable
+      # releases use production's. Stable releases tag master's head only.
+      - name: Resolve the channel
+        id: channel
+        run: |
+          if [[ "$CHANNEL" == "stable" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/master" ]]; then
+              echo "::error::Stable releases run from master, not ${GITHUB_REF}."
+              exit 1
+            fi
+            echo "environment=production" >> "$GITHUB_OUTPUT"
+          else
+            echo "environment=staging" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -61,6 +98,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
+
+      # semantic-release reads .releaserc.json and has no option to pick
+      # another file; the beta config only swaps the branch for a prerelease
+      # one and drops the plugins that commit to master.
+      - name: Use the beta release config
+        if: env.CHANNEL == 'beta'
+        run: cp .releaserc.beta.json .releaserc.json
 
       # Only semantic-release and its plugins are needed, so the postinstall
       # that requires the engine checkout beside this one is skipped.
@@ -79,31 +123,23 @@ jobs:
       - name: Decide whether to release
         id: gate
         env:
-          EVENT: ${{ github.event_name }}
           VERSION: ${{ steps.next.outputs.version }}
           TYPE: ${{ steps.next.outputs.type }}
         run: |
           if [[ -z "$VERSION" ]]; then
-            echo "::notice::No desktop changes call for a release."
-            release=false
-          elif [[ "$EVENT" == "workflow_dispatch" ]]; then
-            echo "::notice::Releasing ${VERSION} (${TYPE}) on request."
-            release=true
-          elif [[ "$TYPE" == "minor" || "$TYPE" == "major" ]]; then
-            echo "::notice::Releasing ${VERSION} (${TYPE})."
-            release=true
+            echo "::notice::No desktop changes call for a ${CHANNEL} release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::${VERSION} (${TYPE}) is pending: fixes wait for a feature, or run this workflow to release them now."
-            release=false
+            echo "::notice::Releasing ${VERSION} (${TYPE}, ${CHANNEL})."
+            echo "release=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "release=${release}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build, test and sign
     needs: plan
     if: needs.plan.outputs.release == 'true'
     runs-on: windows-latest
-    environment: production
+    environment: ${{ needs.plan.outputs.environment }}
     permissions:
       contents: read
     defaults:
@@ -114,6 +150,7 @@ jobs:
     steps:
       - name: Check signing secrets and build variables
         env:
+          ENVIRONMENT: ${{ needs.plan.outputs.environment }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
@@ -121,12 +158,12 @@ jobs:
           missing=0
           for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Secret ${name} is not set on the production environment"
+              echo "::error::Secret ${name} is not set on the ${ENVIRONMENT} environment"
               missing=1
             fi
           done
           if [[ -z "$VITE_CONVEX_URL" ]]; then
-            echo "::error::Variable VITE_CONVEX_URL is not set on the production environment"
+            echo "::error::Variable VITE_CONVEX_URL is not set on the ${ENVIRONMENT} environment"
             missing=1
           fi
           exit "$missing"
@@ -222,6 +259,10 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
+      - name: Use the beta release config
+        if: env.CHANNEL == 'beta'
+        run: cp .releaserc.beta.json .releaserc.json
+
       - name: Install release dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
@@ -233,7 +274,7 @@ jobs:
 
       # semantic-release exits cleanly without releasing when master moved on
       # since the dry run, or when a rerun finds the tag already published.
-      # Only the second may go on to update installed apps. After a push, the
+      # Only the second may go on to update installed apps (stable only). After a push, the
       # first is routine: the run for the newer push, queued behind this one,
       # sees the same feature and releases these commits with its own. A
       # manual run has no such follow-up if the newer push holds only fixes,
@@ -260,6 +301,11 @@ jobs:
             exit 1
           fi
           released="$(git rev-parse "${TAG}^{commit}")"
+          if [[ "$CHANNEL" == "beta" ]]; then
+            test "$released" = "${GITHUB_SHA}"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           test "$(git rev-parse "${released}^")" = "${GITHUB_SHA}"
           if git diff --name-only "${GITHUB_SHA}" "$released" \
             | grep -vx -e companion/CHANGELOG.md -e companion/src-tauri/tauri.woofx3.conf.json; then
@@ -273,7 +319,7 @@ jobs:
       # need no API call and so are not subject to the API's rate limit for
       # anonymous clients.
       - name: Write latest.json for this release
-        if: steps.check.outputs.released == 'true'
+        if: steps.check.outputs.released == 'true' && env.CHANNEL == 'stable'
         run: |
           set -euo pipefail
           installer="woofx3_${VERSION}_x64-setup.exe"
@@ -300,7 +346,7 @@ jobs:
       # repository's "latest release": other releases in this repository must
       # not be able to change what installed desktop apps update to.
       - name: Publish latest.json to woofx3-latest
-        if: steps.check.outputs.released == 'true'
+        if: steps.check.outputs.released == 'true' && env.CHANNEL == 'stable'
         run: |
           set -euo pipefail
           if gh release view "$LATEST_TAG" > /dev/null 2>&1; then

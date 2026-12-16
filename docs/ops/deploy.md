@@ -1,17 +1,32 @@
-# Deploying to production
+# Deploying
 
-Every commit that lands on `master` and passes CI is deployed to production by `.github/workflows/deploy.yml`. Nothing needs to be run by hand.
+There are two environments. **Staging** follows `master`; **production** only changes when someone cuts a release.
 
-## What happens
+| Environment | Deployed by | When |
+|-------------|-------------|------|
+| staging | `deploy-staging.yml` | Every commit that lands on `master` and passes CI |
+| production | `release.yml` | When you run **Actions → Release (production) → Run workflow** |
 
-1. **CI** (`ci.yml`) runs on the push to `master`.
-2. When CI succeeds, **Deploy (production)** starts for the same commit. It runs two jobs in order:
-   - **Deploy Convex**: `bunx convex deploy` pushes functions and schema to the production Convex deployment.
-   - **Build image and deploy UI**: builds the `Dockerfile`, pushes it to `ghcr.io/wolfymaster/woofx3-ui` tagged with the commit SHA and `latest`, points the Railway UI service (woofx3 project, production environment) at the SHA tag, and waits for Railway to report the deployment as `SUCCESS`.
+Both call `deploy.yml`, which does the work for one commit and one environment. Running `deploy.yml` by hand (**Actions → Deploy → Run workflow**) redeploys any ref or tag to either environment, e.g. to retry a deploy that failed after the tag was cut.
+
+## What a deploy does
+
+1. **Deploy Convex**: `bunx convex deploy` pushes functions and schema to the environment's Convex deployment (picked by its deploy key).
+2. **Build image and deploy UI**: builds the `Dockerfile`, pushes it to `ghcr.io/wolfymaster/woofx3-ui` tagged with the commit SHA and a floating tag (`staging` or `latest`), points the environment's Railway UI service at the SHA tag, and waits for Railway to report `SUCCESS`.
 
 The UI job runs only if the Convex deploy succeeded, so a client never goes live calling functions that are not deployed yet. If the Railway deployment fails or crashes, the job fails and the run is red.
 
-Deploys queue behind each other and are never cancelled partway. A manual run (**Actions → Deploy (production) → Run workflow**) deploys the head of `master` without waiting for CI.
+Deploys to one environment queue behind each other and are never cancelled partway.
+
+## Releasing to production
+
+`release.yml` runs [semantic-release](https://semantic-release.gitbook.io) on `master` and then deploys the tag it creates:
+
+- The version comes from [conventional commits](https://www.conventionalcommits.org) since the last `ui-v*` tag: `feat` is a minor bump, `fix` and `perf` a patch, a breaking change a major one. Other types release nothing, and the run then ends without deploying.
+- The head of `master` is tagged `ui-v<version>` and a GitHub release with notes is published. No commit is pushed back to `master`.
+- That tag is deployed to production.
+
+The desktop app is released separately from the same repository with `woofx3-v*` tags (see [woofx3 releases](/ops/woofx3-releases)). The UI release names its plugins and tag format on the command line so it never picks up the desktop app's `.releaserc.json`.
 
 ## The image
 
@@ -40,17 +55,18 @@ The `engine` build context is the engine checkout. It supplies the engine's shar
 
 ## Secrets and variables
 
-Everything environment-specific lives in the `production` GitHub Environment (**Settings → Environments → production**). The workflow file holds no IDs or URLs.
+Everything environment-specific lives in the `staging` and `production` GitHub Environments (**Settings → Environments**), each with the names below. The workflow files hold no IDs or URLs.
 
 | Name | Kind | Purpose |
 |------|------|---------|
-| `CONVEX_DEPLOY_KEY` | secret | Production deploy key from the Convex dashboard |
-| `RAILWAY_TOKEN` | secret | Railway project token for the woofx3 project, production environment |
-| `VITE_CONVEX_URL` | variable | Production Convex URL (`*.convex.cloud`), baked into the bundle |
-| `VITE_CONVEX_SITE_URL` | variable | Production Convex HTTP actions URL (`*.convex.site`), baked into the bundle |
+| `CONVEX_DEPLOY_KEY` | secret | Deploy key of that environment's Convex deployment |
+| `RAILWAY_TOKEN` | secret | Railway project token for the woofx3 project, scoped to that environment |
+| `VITE_CONVEX_URL` | variable | The environment's Convex URL (`*.convex.cloud`), baked into the bundle |
+| `VITE_CONVEX_SITE_URL` | variable | The environment's Convex HTTP actions URL (`*.convex.site`), baked into the bundle |
 | `VITE_TURNSTILE_SITE_KEY` | variable | Cloudflare Turnstile site key, baked into the dashboard and user page bundles. Required: password sign-up needs it (see [Sign-up challenge](../ui/auth-onboarding.md#sign-up-challenge)), and user page forms use it (see [Forms](../ui/user-pages.md#forms)) |
-| `RAILWAY_ENVIRONMENT_ID` | variable | Railway production environment |
-| `RAILWAY_SERVICE_ID` | variable | Railway UI service |
+| `VITE_MARKETING_URL` | variable | Optional. Origin of the marketing site the dashboard links to; defaults to `https://woofx3.tv`. Set on staging |
+| `RAILWAY_ENVIRONMENT_ID` | variable | Railway environment of the UI service |
+| `RAILWAY_SERVICE_ID` | variable | Railway UI service in that environment |
 
 The deploy does not manage Convex environment variables (`AUTH_TWITCH_*`, `SITE_URL`, JWT keys, storage configuration). They are set on the production deployment in the Convex dashboard.
 
@@ -73,8 +89,8 @@ Without `PLATFORM_TOKEN_ENCRYPTION_KEY`, connecting Twitch and every Twitch call
 
 ## Rolling back
 
-- **UI**: in Railway, open the UI service's deployments and redeploy an earlier one. Each deployment is pinned to an image SHA, so this restores that exact build. The next merge to `master` deploys over it.
-- **Convex**: there is no automatic rollback. Revert the change on `master` and merge; the revert deploys like any other commit. A schema change that existing documents cannot satisfy fails `convex deploy`, which also stops the UI job, so fix the data or the schema before retrying.
+- **UI**: in Railway, open the UI service's deployments and redeploy an earlier one. Each deployment is pinned to an image SHA, so this restores that exact build. The next release (or, on staging, the next merge to `master`) deploys over it.
+- **Convex**: there is no automatic rollback. Revert the change on `master` and merge; the revert reaches staging at once and production with the next release. A schema change that existing documents cannot satisfy fails `convex deploy`, which also stops the UI job, so fix the data or the schema before retrying.
 
 A UI rollback that predates a Convex change can call functions whose arguments have since changed. Roll back both together when a change touched both.
 

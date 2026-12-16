@@ -51,6 +51,8 @@ ARG VITE_CONVEX_SITE_URL
 # The Turnstile site key of password sign-up and user page forms: without it the
 # sign-up page fails to load.
 ARG VITE_TURNSTILE_SITE_KEY
+# Optional: where the marketing site lives when it is not woofx3.tv (staging).
+ARG VITE_MARKETING_URL
 RUN test -n "$VITE_CONVEX_URL" || { echo "VITE_CONVEX_URL build arg is required" >&2; exit 1; }; \
     test -n "$VITE_CONVEX_SITE_URL" || { echo "VITE_CONVEX_SITE_URL build arg is required" >&2; exit 1; }; \
     test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "VITE_TURNSTILE_SITE_KEY build arg is required" >&2; exit 1; }
