@@ -70,6 +70,27 @@ export const opsHandler = httpAction(async (ctx, request) => {
       });
       return ok(user);
     }
+    case "users.passwordReset":
+    case "users.resendVerification":
+    case "users.signOut": {
+      const outcome = await ctx.runAction(userWrites[route.name], {
+        userId: route.userId,
+        caller: auth.caller.name,
+        actor: auth.actor,
+        // authenticateOps required a reason for this write.
+        reason: auth.reason ?? "",
+      });
+      return outcome.ok ? ok(outcome.result) : error(outcome.status, outcome.code, outcome.message);
+    }
+    case "users.delete": {
+      const outcome = await ctx.runMutation(internal.ops.users.remove, {
+        userId: route.userId,
+        caller: auth.caller.name,
+        actor: auth.actor,
+        reason: auth.reason ?? "",
+      });
+      return outcome.ok ? ok(outcome.result) : error(outcome.status, outcome.code, outcome.message);
+    }
     case "accounts.list":
       return ok(await ctx.runQuery(internal.ops.reads.searchAccounts, { q, cursor }));
     case "accounts.get": {
@@ -359,6 +380,12 @@ export const opsHandler = httpAction(async (ctx, request) => {
     }
   }
 });
+
+const userWrites = {
+  "users.passwordReset": internal.ops.users.requestPasswordReset,
+  "users.resendVerification": internal.ops.users.resendVerification,
+  "users.signOut": internal.ops.users.signOut,
+} as const;
 
 function ok(data: unknown): Response {
   return json(200, { data });

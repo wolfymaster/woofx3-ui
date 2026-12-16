@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { Doc, Id } from "../../_generated/dataModel";
+import { isEmailVerified } from "../../org/identity";
 import type { Entitlements } from "../entitlements";
 import type {
   accountDetailDtoSchema,
@@ -75,6 +76,8 @@ export function userDto(
     })),
     createdAt: user._creationTime,
     lastSessionAt: lastSession?._creationTime ?? null,
+    emailIsVerified: isEmailVerified(user),
+    hasPassword: authAccounts.some((account) => account.provider === "password"),
   };
 }
 

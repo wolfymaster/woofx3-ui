@@ -31,6 +31,10 @@ function namedCaller(name: string, scopes: readonly OpsRouteName[]): OpsCaller {
 const SHARED_BACKOFFICE_SCOPES: readonly OpsRouteName[] = [
   "users.list",
   "users.get",
+  "users.passwordReset",
+  "users.resendVerification",
+  "users.signOut",
+  "users.delete",
   "accounts.list",
   "accounts.get",
   "engines.list",

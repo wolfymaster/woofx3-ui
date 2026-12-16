@@ -95,6 +95,8 @@ export const userDtoSchema = z
     providers: z.array(z.object({ provider: z.string(), providerAccountId: z.string() })),
     createdAt: epochMs,
     lastSessionAt: epochMs.nullable(),
+    emailIsVerified: z.boolean(),
+    hasPassword: z.boolean().openapi({ description: "False for a user who signs in with Twitch only." }),
   })
   .openapi("UserDto");
 
@@ -850,6 +852,44 @@ export const OPS_ROUTES = [
     summary: "A user, their account and instance memberships, and how many sessions are active. Audited.",
     response: userDetailDtoSchema,
     errors: { 404: ["not_found"] },
+  },
+  {
+    name: "users.passwordReset",
+    method: "POST",
+    path: "/api/ops/users/{userId}/password-reset",
+    summary: "Mails the user a password reset code, the one their own forgot-password flow sends.",
+    response: z.object({ sent: z.literal(true) }),
+    errors: {
+      404: ["not_found"],
+      409: ["no_email", "no_password_account"],
+      502: ["email_send_failed"],
+      503: ["email_unavailable"],
+    },
+  },
+  {
+    name: "users.resendVerification",
+    method: "POST",
+    path: "/api/ops/users/{userId}/resend-verification",
+    summary: "Mails the user a code to verify their email address; `already_verified` sends nothing.",
+    response: z.object({ status: z.enum(["sent", "already_verified"]) }),
+    errors: { 404: ["not_found"], 409: ["no_email"], 502: ["email_send_failed"], 503: ["email_unavailable"] },
+  },
+  {
+    name: "users.signOut",
+    method: "POST",
+    path: "/api/ops/users/{userId}/sign-out",
+    summary: "Ends every session of the user, so each device must sign in again.",
+    response: z.object({ revokedSessions: z.number().int() }),
+    errors: { 404: ["not_found"] },
+  },
+  {
+    name: "users.delete",
+    method: "POST",
+    path: "/api/ops/users/{userId}/delete",
+    summary:
+      "Deletes the user, their sign-in, their memberships and their personal rows, for good. Refused while they own an organization; the message names it. A repeat while the deletion finishes in the background succeeds.",
+    response: z.object({ deleted: z.literal(true) }),
+    errors: { 404: ["not_found"], 409: ["owns_accounts"] },
   },
   {
     name: "accounts.list",

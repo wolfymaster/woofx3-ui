@@ -38,6 +38,12 @@ export async function hashVerificationCode(userId: string, code: string): Promis
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** What a mailed code needs to know about its message: which template carries it and how long it lives. */
+export interface CodeMessage {
+  template: string;
+  codeTtlMs: number;
+}
+
 export interface VerificationMailer {
   sendCode(request: { to: string; code: string; idempotencyKey: string }): Promise<void>;
 }
@@ -46,7 +52,8 @@ export interface VerificationMailer {
 export class MaintenanceVerificationMailer implements VerificationMailer {
   constructor(
     private readonly baseUrl: string,
-    private readonly apiKey: string
+    private readonly apiKey: string,
+    private readonly message: CodeMessage = EMAIL_VERIFICATION
   ) {}
 
   async sendCode(request: { to: string; code: string; idempotencyKey: string }): Promise<void> {
@@ -58,9 +65,9 @@ export class MaintenanceVerificationMailer implements VerificationMailer {
         "Idempotency-Key": request.idempotencyKey,
       },
       body: JSON.stringify({
-        template: EMAIL_VERIFICATION.template,
+        template: this.message.template,
         to: request.to,
-        variables: { code: request.code, expiresMinutes: EMAIL_VERIFICATION.codeTtlMs / 60_000 },
+        variables: { code: request.code, expiresMinutes: this.message.codeTtlMs / 60_000 },
       }),
       signal: AbortSignal.timeout(EMAIL_VERIFICATION.requestTimeoutMs),
     });
@@ -74,11 +81,14 @@ export class MaintenanceVerificationMailer implements VerificationMailer {
  * The deployment's mailer, or null when it has no email service credentials.
  * The key needs the `email:send` scope; `MAINTENANCE_EMAIL_KEY` wins over the shared `MAINTENANCE_API_KEY`.
  */
-export function verificationMailerFromEnv(env: Record<string, string | undefined>): VerificationMailer | null {
+export function verificationMailerFromEnv(
+  env: Record<string, string | undefined>,
+  message: CodeMessage = EMAIL_VERIFICATION
+): VerificationMailer | null {
   const baseUrl = env.MAINTENANCE_API_URL;
   const apiKey = env.MAINTENANCE_EMAIL_KEY || env.MAINTENANCE_API_KEY;
   if (!baseUrl || !apiKey) {
     return null;
   }
-  return new MaintenanceVerificationMailer(baseUrl.replace(/\/+$/, ""), apiKey);
+  return new MaintenanceVerificationMailer(baseUrl.replace(/\/+$/, ""), apiKey, message);
 }

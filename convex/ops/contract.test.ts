@@ -43,8 +43,11 @@ const SECRET = "l".repeat(43);
 const SECRET_ENV = "OPS_API_SECRET";
 const BACKOFFICE_SECRET = "contract-test-backoffice-".padEnd(43, "x");
 
-/** Routes with no case here: the maintenance API answers them, and tests of the action stub it. */
-const NOT_EXERCISED: readonly string[] = ["engines.act"];
+/**
+ * Routes with no case here: the maintenance API answers `engines.act` and tests of the action stub it; the two that
+ * send email need the email service, so convex/ops/users.test.ts covers them with a stubbed one.
+ */
+const NOT_EXERCISED: readonly string[] = ["engines.act", "users.passwordReset", "users.resendVerification"];
 
 let saved: string | undefined;
 beforeEach(() => {
@@ -196,6 +199,9 @@ describe("the ops API answers what its contract says", () => {
 
     await call("users.list", "/api/ops/users");
     await call("users.get", `/api/ops/users/${userId}`);
+    await call("users.signOut", `/api/ops/users/${userId}/sign-out`, {});
+    const leaver = await t.run((ctx) => ctx.db.insert("users", { name: "Leaver" }));
+    await call("users.delete", `/api/ops/users/${leaver}/delete`, {});
     await call("accounts.list", "/api/ops/accounts");
     await call("accounts.get", `/api/ops/accounts/${accountId}`);
     await call("engines.list", "/api/ops/engines?status=registered");
