@@ -59,6 +59,18 @@ export async function membershipsOf(ctx: QueryCtx, userId: Id<"users">): Promise
     .collect();
 }
 
+/** Up to `limit` of the user's org memberships, for purges that drain in bounded batches. */
+export async function membershipsOfBatch(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  limit: number
+): Promise<Doc<"accountMembers">[]> {
+  return ctx.db
+    .query("accountMembers")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(limit);
+}
+
 export const SEATS_FULL = "Your plan's seats are all taken. Upgrade your plan or remove someone to invite more people.";
 
 /** Whether the org has no seat left for one more person (see orgSeatLimit). */

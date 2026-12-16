@@ -15,6 +15,7 @@ import { recordOpsAudit } from "../lib/ops/audit";
 import { PASSWORD_RESET } from "../lib/passwordReset";
 import { logger } from "../logger";
 import { isEmailVerified } from "../org/identity";
+import { membershipsOfBatch } from "../org/membership";
 
 /** What an operator's write on a user answers: the result, or the refusal as an HTTP status and error code. */
 export type UserWriteResult<T> =
@@ -238,11 +239,7 @@ async function purgeRows(ctx: MutationCtx, userId: Id<"users">, budget: Budget):
     }
   );
   const byUser = [
-    (n: number) =>
-      db
-        .query("accountMembers")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .take(n),
+    (n: number) => membershipsOfBatch(ctx, userId, n),
     (n: number) =>
       db
         .query("instanceMembers")
