@@ -16,7 +16,7 @@ Signing and test installers work as in [Companion releases](/ops/companion-relea
 
 Releases are cut by `.github/workflows/woofx3-release.yml` from the commits on `master`; nobody bumps a version or pushes a tag by hand. There are two channels:
 
-- **Beta**: every push to `master` with a desktop commit since the last release publishes `woofx3-v<next>-beta.<n>` as a GitHub prerelease with its installer and signature. It commits nothing to `master`, writes no changelog and does not touch `woofx3-latest`, so installed apps never update to a beta. Betas are built in the `staging` environment, so they talk to the staging Convex deployment.
+- **Beta**: every push to `master` with a desktop commit since the last release publishes `woofx3-v<next>-beta.<n>` as a GitHub prerelease with its installer and signature. It commits nothing to `master`, writes no changelog and does not touch `woofx3-latest`, so installed apps never update to a beta. Its `latest.json` goes to the `woofx3-beta` prerelease instead, which only an app started with `WOOFX3_UPDATE_CHANNEL=beta` reads (see [Following betas](#following-betas)). Betas are built in the `staging` environment, so they talk to the staging Convex deployment.
 - **Stable**: running the production release (Actions → Release (production), which also calls this workflow with `channel: stable`) publishes the next plain version of whatever is pending, fixes included, and does nothing when nothing is. Only this moves the version that betas count towards, and only this updates installed apps. The workflow can also be run by hand with the channel chosen.
 
 Each run's summary says what it decided.
@@ -51,6 +51,10 @@ CI's [woofx3 installer](/ops/companion-releases#woofx3-installer) job builds wit
 4. **Update installed apps** (stable only): `latest.json`, with the release's notes and the installer's public download URL, is attached to the release and published to the `woofx3-latest` prerelease, which refuses to move back to an older version. Only now do installed apps see the release.
 
 woofx3 releases queue behind each other (their own `concurrency` group). They never touch `companion-latest`, and companion releases never touch `woofx3-latest`, so the two can run at the same time.
+
+## Following betas
+
+For testing, a developer can have an installed app update to betas by starting it with `WOOFX3_UPDATE_CHANNEL=beta` (`stable` or unset is the default; any other value is logged and ignored). The app then reads `woofx3-beta/latest.json` instead of `woofx3-latest/latest.json`, downloads each new beta and offers it as usual. There is no setting for it in the app. Betas have the same updater signature as stable releases. Once a stable release is cut, a beta-channel app moves on at the next beta, or when switched back to stable.
 
 ## Signing
 

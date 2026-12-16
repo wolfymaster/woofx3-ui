@@ -14,10 +14,12 @@
 //! `CompanionState::Error`: that state is about pairing, and an update that
 //! cannot be fetched leaves the companion working as it was.
 
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use tauri_plugin_updater::{Update, UpdaterExt};
+use url::Url;
 use woofx3_companion_core::backoff::Backoff;
 use woofx3_companion_core::window::UpdateActivity;
 
@@ -33,6 +35,52 @@ const RETRY_INITIAL: Duration = Duration::from_secs(60);
 /// The plugin sets no timeout of its own, so a stalled connection would
 /// stop every later check. Generous, since it also covers the download.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
+/// Names the channel an app updates from. Unset means stable; this is a
+/// developer's switch, not a setting.
+const CHANNEL_VAR: &str = "WOOFX3_UPDATE_CHANNEL";
+/// The feed beta releases publish to; the stable feed is `plugins.updater` in
+/// the Tauri config. Must match BETA_TAG in woofx3-release.yml.
+const BETA_FEED: &str =
+    "https://github.com/wolfymaster/woofx3-ui/releases/download/woofx3-beta/latest.json";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum UpdateChannel {
+    Stable,
+    Beta,
+}
+
+impl FromStr for UpdateChannel {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "stable" => Ok(UpdateChannel::Stable),
+            "beta" => Ok(UpdateChannel::Beta),
+            other => Err(format!(
+                "{CHANNEL_VAR} is {other:?}, expected stable or beta"
+            )),
+        }
+    }
+}
+
+impl UpdateChannel {
+    /// A value that cannot be read falls back to stable, loudly: an update
+    /// feed must never be picked by a typo.
+    fn from_env() -> Self {
+        match std::env::var(CHANNEL_VAR) {
+            Err(std::env::VarError::NotPresent) => UpdateChannel::Stable,
+            Err(err) => {
+                eprintln!("[companion] {CHANNEL_VAR} ignored: {err}");
+                UpdateChannel::Stable
+            }
+            Ok(value) => value.parse().unwrap_or_else(|err| {
+                eprintln!("[companion] {err}; updating from stable");
+                UpdateChannel::Stable
+            }),
+        }
+    }
+}
 
 /// A release that passed signature verification, held in memory until it is
 /// installed.
@@ -85,10 +133,11 @@ pub async fn run(companion: Arc<Companion>) {
     if cfg!(debug_assertions) {
         return;
     }
+    let channel = UpdateChannel::from_env();
     tokio::time::sleep(FIRST_CHECK_DELAY).await;
     let mut schedule = CheckSchedule::new();
     loop {
-        let wait = match check_and_download(&companion).await {
+        let wait = match check_and_download(&companion, channel).await {
             Ok(()) => schedule.after_success(),
             Err(err) => {
                 let wait = schedule.after_failure(rand::random_range(0.0..=1.0));
@@ -103,12 +152,16 @@ pub async fn run(companion: Arc<Companion>) {
     }
 }
 
-async fn check_and_download(companion: &Companion) -> tauri_plugin_updater::Result<()> {
-    let updater = companion
-        .app
-        .updater_builder()
-        .timeout(REQUEST_TIMEOUT)
-        .build()?;
+async fn check_and_download(
+    companion: &Companion,
+    channel: UpdateChannel,
+) -> tauri_plugin_updater::Result<()> {
+    let mut builder = companion.app.updater_builder().timeout(REQUEST_TIMEOUT);
+    if channel == UpdateChannel::Beta {
+        let feed = Url::parse(BETA_FEED).expect("BETA_FEED is a constant URL");
+        builder = builder.endpoints(vec![feed])?;
+    }
+    let updater = builder.build()?;
     let Some(update) = updater.check().await? else {
         return Ok(());
     };
@@ -175,6 +228,20 @@ pub async fn install(companion: &Companion) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_update_channel_parses_known_names_and_rejects_the_rest() {
+        assert_eq!("stable".parse(), Ok(UpdateChannel::Stable));
+        assert_eq!("beta".parse(), Ok(UpdateChannel::Beta));
+        for bad in ["", "Beta", "nightly"] {
+            assert!(bad.parse::<UpdateChannel>().is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn test_beta_feed_is_a_url() {
+        assert!(Url::parse(BETA_FEED).is_ok());
+    }
 
     #[test]
     fn test_check_schedule_backs_off_to_the_interval_and_resets_on_success() {
