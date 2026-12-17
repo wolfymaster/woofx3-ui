@@ -48,7 +48,7 @@ export type EventsRow = ActivityRow<EngineAlert>;
 function rowSubject(row: EventsRow, trigger: TriggerPreset | undefined): EventSubject | null {
   const payload = row.alerts[0]?.payload;
   const event = row.event ?? { type: alertEventType(payload), data: alertEventData(payload) };
-  return eventSubject(event, row.origin, trigger?.emits);
+  return eventSubject(event, row.platform, trigger?.emits);
 }
 
 /** The text with the viewer's name, where it appears, as the button that opens their popover. */
