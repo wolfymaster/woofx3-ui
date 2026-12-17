@@ -421,6 +421,7 @@ function AppRoutes() {
                 </PageBoundary>
               </OnboardingGuard>
             </BroadcastShell>
+            <UserPopover />
           </InstanceEngineScope>
         </AuthGuard>
       </Route>
@@ -464,7 +465,6 @@ function App() {
                         <DesktopLocalConnectionsGuide />
                       </Suspense>
                     )}
-                    <UserPopover />
                     <Toaster />
                   </TooltipProvider>
                 </FeatureSourceProvider>
