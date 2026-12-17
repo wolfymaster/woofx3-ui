@@ -23,7 +23,7 @@ The same code builds two apps, which install side by side without sharing anythi
 | Tauri config | `src-tauri/tauri.conf.json` | the same, with `src-tauri/tauri.woofx3.conf.json` merged over it |
 | Cargo features | none | `bundled-engine` |
 | Version | `version` in `tauri.conf.json`, equal to `Cargo.toml`'s | `version` in `tauri.woofx3.conf.json` |
-| Update feed | `companion-latest` ([Companion releases](/ops/companion-releases)) | `woofx3-latest` ([woofx3 releases](/ops/woofx3-releases)) |
+| Update feed | none: the companion has no release flow | `woofx3-latest` ([woofx3 releases](/ops/woofx3-releases)) |
 
 The identifier decides where each keeps its state: Tauri derives the app's data, config and log directories from it, and the Rust side files its secrets in the OS credential store under it too (`AppIdentity` in `core/src/identity.rs`, read from the running app's config at startup). So the two never read each other's pairing token, engine client credentials, installation id, host configuration or engine data. The product name titles the startup failure message box and the update banner, and the Tauri config gives each its installer name, window titles and update endpoint. The app reports the version from its Tauri config to Convex, the same version the updater compares.
 
@@ -280,9 +280,9 @@ The commands are listed once, in `companion/core/src/window/command_names.rs`: `
 
 ## Updates
 
-The companion updates itself with `tauri-plugin-updater` (`companion/src-tauri/src/update.rs`). How releases are cut and signed is in [Companion releases](/ops/companion-releases) and [woofx3 releases](/ops/woofx3-releases).
+The companion updates itself with `tauri-plugin-updater` (`companion/src-tauri/src/update.rs`). How releases are cut and signed is in [woofx3 releases](/ops/woofx3-releases).
 
-- It checks `latest.json` on its product's feed (`companion-latest` or `woofx3-latest`) 30 seconds after starting and then every 6 hours. A failed check is tried again after 30 to 60 seconds (jittered), a wait that doubles with each failure in a row up to 6 hours, so a PC that started offline checks soon after it comes online. None of this depends on the Convex connection. Debug builds never check.
+- It checks `latest.json` on its product's feed (`woofx3-latest`, or `woofx3-beta` for a beta-channel app) 30 seconds after starting and then every 6 hours. A failed check is tried again after 30 to 60 seconds (jittered), a wait that doubles with each failure in a row up to 6 hours, so a PC that started offline checks soon after it comes online. None of this depends on the Convex connection. Debug builds never check.
 - A newer release downloads in the background. The plugin verifies its signature, including the version it was signed for (`requireSignedVersion`), before the companion offers it.
 - While a release downloads, `WindowState.activity` is `downloading` with its version and the percent once the download reports its size, and the same bar reads "Downloading woofx3 {version}… {percent}%" with a progress bar. The host sends a change only when the percent moves.
 - Once downloaded, `WindowState.update` carries its version. The app shows a thin full-width bar above the header reading "A new version of {product name} is available ({version})." with **Update Now** and a close button (`client/src/desktop/UpdateBanner.tsx`, in both the signed-in shell and the local shell). Closing hides the bar for that version; a download icon beside the settings cog (`UpdateIndicator.tsx`) stays until the app restarts and opens the same action, and the tray menu gains **Restart to update to {version}**. Both call `install_update`. It sets `activity` to `installing`, which makes the dashboard cover the app with "Updating woofx3…" (`UpdateInstalling.tsx`, in every mode) while the engine stops, then runs the installer in quiet mode, which shows no window of its own and starts the new version. The app never restarts on its own. A failed install keeps the update ready: the bar shows why, and one started from the tray opens the dashboard so the bar can offer it again.
