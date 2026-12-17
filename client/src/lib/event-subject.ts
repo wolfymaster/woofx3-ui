@@ -15,9 +15,10 @@ const CATALOG = Catalog.static();
  * paths and platform the event rules name for the type. A type the rules give
  * no actor (a module's, or one the rules do not cover) falls back to the
  * identity its trigger marks in `emits`, on the platform the event arrived
- * from. Null for an event with no actor (a hype train), an anonymous one, or
- * one whose platform this build has no gateway for. `origin` is the platform
- * the event arrived from when the log or push said.
+ * from, and failing that to the first viewer the payload names by convention
+ * (see `conventionalSubject`). Null for an anonymous event, one that names no
+ * viewer (a hype train), or one whose platform this build has no gateway for.
+ * `origin` is the platform the event arrived from when the log or push said.
  */
 export function eventSubject(
   event: { type: string | null; data: unknown },
@@ -34,7 +35,57 @@ export function eventSubject(
     const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null;
     return isPlatformId(viewerPlatform) ? { platform: viewerPlatform, viewer: facts.value.actor } : null;
   }
-  return isPlatformId(origin) ? declaredSubject(event.data, origin, emits) : null;
+  // The rules name an actor path but the payload withheld it: an anonymous viewer stays anonymous.
+  if (facts.ok && facts.value.entry?.actor) {
+    return null;
+  }
+  const factsPlatform = facts.ok ? (facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null) : null;
+  const viewerPlatform = isPlatformId(origin) ? origin : isPlatformId(factsPlatform) ? factsPlatform : null;
+  if (viewerPlatform === null) {
+    return null;
+  }
+  // A trigger that declares an identity is final, so a withheld one is not guessed from other fields.
+  if (emits.some((field) => field.identity !== undefined)) {
+    return declaredSubject(event.data, viewerPlatform, emits);
+  }
+  return conventionalSubject(event.data, viewerPlatform);
+}
+
+const ID_SUFFIX = "Id";
+const NAME_SUFFIXES = ["Name", "Login"];
+
+/**
+ * The first viewer a payload names by the engine's field convention: `<who>Id`
+ * beside `<who>Name` or `<who>Login` (`chatterId`, `gifterId`, `userId`), so a
+ * new event type needs no list entry. A `<who>` naming a broadcaster is the
+ * channel, not a viewer. Anonymity is `<who>IsAnonymous`, `is<Who>Anonymous`
+ * or a bare `isAnonymous`; an anonymous pair is skipped.
+ */
+function conventionalSubject(data: unknown, platform: PlatformId): EventSubject | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return null;
+  }
+  const fields = data as Record<string, unknown>;
+  for (const key of Object.keys(fields)) {
+    if (!key.endsWith(ID_SUFFIX)) {
+      continue;
+    }
+    const who = key.slice(0, -ID_SUFFIX.length);
+    const id = fields[key];
+    if (who === "" || /broadcaster|channel/i.test(who) || typeof id !== "string" || id === "") {
+      continue;
+    }
+    const cap = who[0].toUpperCase() + who.slice(1);
+    if ([`${who}IsAnonymous`, `is${cap}Anonymous`, "isAnonymous"].some((flag) => fields[flag] === true)) {
+      continue;
+    }
+    const login = NAME_SUFFIXES.map((suffix) => fields[who + suffix]).find((v) => typeof v === "string" && v !== "");
+    if (login === undefined) {
+      continue;
+    }
+    return { platform, viewer: { id, login: login as string } };
+  }
+  return null;
 }
 
 /** The viewer named by the first identity a trigger marks in `emits`, when the payload holds it. */
