@@ -1,4 +1,5 @@
 import { isPlatformId, type PlatformId } from "@woofx3/api/platform-gateway.gen";
+import type { DataShapeField } from "@woofx3/api/ui-schema";
 import { Catalog, classify } from "@woofx3/eventrules";
 
 /** The viewer an event is about, on the platform it happened on. */
@@ -11,15 +12,17 @@ const CATALOG = Catalog.static();
 
 /**
  * The viewer behind an event, read the way the engine reads it: the actor
- * paths and platform the event rules name for the type, never a guess at the
- * payload. Null for an event with no actor (a hype train, a chat line), an
- * anonymous one, a type the rules do not know, or a platform this build has
- * no gateway for. `origin` is the platform the event arrived from when the
- * log or push said.
+ * paths and platform the event rules name for the type. A type the rules give
+ * no actor (a module's, or one the rules do not cover) falls back to the
+ * identity its trigger marks in `emits`, on the platform the event arrived
+ * from. Null for an event with no actor (a hype train), an anonymous one, or
+ * one whose platform this build has no gateway for. `origin` is the platform
+ * the event arrived from when the log or push said.
  */
 export function eventSubject(
   event: { type: string | null; data: unknown },
-  origin: string | null
+  origin: string | null,
+  emits: readonly DataShapeField[] = []
 ): EventSubject | null {
   if (event.type === null) {
     return null;
@@ -27,12 +30,48 @@ export function eventSubject(
   // An origin that is a module, not a platform, says nothing about where the viewer is.
   const platform = isPlatformId(origin) ? origin : "";
   const facts = classify(CATALOG, { type: event.type, platform, data: event.data });
-  if (!facts.ok || facts.value.actor === null) {
+  if (facts.ok && facts.value.actor !== null) {
+    const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null;
+    return isPlatformId(viewerPlatform) ? { platform: viewerPlatform, viewer: facts.value.actor } : null;
+  }
+  return isPlatformId(origin) ? declaredSubject(event.data, origin, emits) : null;
+}
+
+/** The viewer named by the first identity a trigger marks in `emits`, when the payload holds it. */
+function declaredSubject(data: unknown, platform: PlatformId, emits: readonly DataShapeField[]): EventSubject | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
     return null;
   }
-  const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null;
-  if (!isPlatformId(viewerPlatform)) {
-    return null;
+  for (const field of emits) {
+    if (field.identity === undefined || field.type !== "string") {
+      continue;
+    }
+    if (field.anonymousWhen && valueAt(data, field.anonymousWhen) === true) {
+      return null;
+    }
+    const id = valueAt(data, field.path);
+    if (typeof id !== "string" || id === "") {
+      continue;
+    }
+    const login = field.displayName ? valueAt(data, field.displayName) : null;
+    return { platform, viewer: { id, login: typeof login === "string" && login !== "" ? login : null } };
   }
-  return { platform: viewerPlatform, viewer: facts.value.actor };
+  return null;
+}
+
+function valueAt(data: object, path: string): unknown {
+  let value: unknown = data;
+  for (const key of path.split(".")) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return undefined;
+    }
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+/** The text around the first mention of a viewer's login, or null when the text does not name them. */
+export function splitAtViewer(text: string, login: string): { before: string; after: string } | null {
+  const at = login === "" ? -1 : text.indexOf(login);
+  return at === -1 ? null : { before: text.slice(0, at), after: text.slice(at + login.length) };
 }

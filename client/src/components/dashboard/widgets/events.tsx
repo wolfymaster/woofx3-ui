@@ -26,13 +26,14 @@ import {
   triggerForEvent,
   triggersByEventType,
 } from "@/lib/activity-feed";
+import { alertEventData, alertEventType } from "@/lib/alert-envelope";
 import { describeAlertFailure } from "@/lib/alert-failure";
 import { alertRunPath } from "@/lib/alert-run-route";
 import { engineAlertStyle } from "@/lib/alert-status";
 import { type AlertSummary, describeAlert, describeEvent, eventFieldRows } from "@/lib/alert-summary";
 import { TRY_AGAIN } from "@/lib/copy";
 import type { DashboardWidgetProps } from "@/lib/dashboard-widgets/types";
-import { eventSubject } from "@/lib/event-subject";
+import { type EventSubject, eventSubject, splitAtViewer } from "@/lib/event-subject";
 import { formatTimeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 import type { TriggerPreset } from "@/lib/workflow-presets";
@@ -43,6 +44,35 @@ const ALERT_LIMIT = 50;
 const DETAILS_PREVIEW_CHARS = 150;
 
 export type EventsRow = ActivityRow<EngineAlert>;
+
+function rowSubject(row: EventsRow, trigger: TriggerPreset | undefined): EventSubject | null {
+  const payload = row.alerts[0]?.payload;
+  const event = row.event ?? { type: alertEventType(payload), data: alertEventData(payload) };
+  return eventSubject(event, row.origin, trigger?.emits);
+}
+
+/** The text with the viewer's name, where it appears, as the button that opens their popover. */
+function ViewerText({ text, subject, testId }: { text: string; subject: EventSubject | null; testId: string }) {
+  const login = subject?.viewer.login;
+  const parts = subject && login ? splitAtViewer(text, login) : null;
+  if (!subject || !login || !parts) {
+    return <>{text}</>;
+  }
+  return (
+    <>
+      {parts.before}
+      <button
+        type="button"
+        className="text-primary underline-offset-2 hover:underline"
+        onClick={() => openUserPopover(subject)}
+        data-testid={testId}
+      >
+        {login}
+      </button>
+      {parts.after}
+    </>
+  );
+}
 
 function describeRow(row: EventsRow, trigger: TriggerPreset | undefined): AlertSummary {
   if (row.event) {
@@ -286,10 +316,11 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
   const Icon = style?.icon ?? trigger?.icon ?? Radio;
   const origin = row.origin ?? trigger?.source;
   const failure = alert?.error ? describeAlertFailure(alert.error) : null;
-  const subject = row.event ? eventSubject(row.event, row.origin) : null;
+  const subject = rowSubject(row, trigger);
   const [expanded, setExpanded] = useState(false);
   const detailText = summary.details.join(" · ");
   const clipped = detailText.length > DETAILS_PREVIEW_CHARS;
+  const titleNamesViewer = subject?.viewer.login ? splitAtViewer(summary.title, subject.viewer.login) !== null : false;
 
   return (
     <div
@@ -303,7 +334,7 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate" title={summary.title}>
-          {summary.title}
+          <ViewerText text={summary.title} subject={subject} testId={`events-viewer-${row.key}`} />
         </p>
         {detailText && (
           <div className="flex items-start gap-1">
@@ -313,7 +344,11 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
                 expanded ? "whitespace-pre-wrap break-words" : "break-words"
               )}
             >
-              {clipped && !expanded ? `${detailText.slice(0, DETAILS_PREVIEW_CHARS).trimEnd()}…` : detailText}
+              <ViewerText
+                text={clipped && !expanded ? `${detailText.slice(0, DETAILS_PREVIEW_CHARS).trimEnd()}…` : detailText}
+                subject={titleNamesViewer ? null : subject}
+                testId={`events-viewer-${row.key}`}
+              />
             </p>
             {clipped && (
               <Button
@@ -332,19 +367,6 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span>{formatTimeAgo(new Date(row.time).toISOString())}</span>
-          {subject?.viewer.login && (
-            <>
-              <span>·</span>
-              <button
-                type="button"
-                className="truncate text-primary underline-offset-2 hover:underline"
-                onClick={() => openUserPopover(subject)}
-                data-testid={`events-viewer-${row.key}`}
-              >
-                {subject.viewer.login}
-              </button>
-            </>
-          )}
           {origin && (
             <>
               <span>·</span>
