@@ -9,6 +9,7 @@ import { CompanionCard } from "@/components/engine/companion-card";
 import { ManagedEngineCard } from "@/components/engine/managed-engine-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { ModuleStorageCard } from "@/components/modules/module-storage-usage";
+import { RegistrationTokenField } from "@/components/registration-token-field";
 import { EngineSyncCard } from "@/components/settings/engine-sync-card";
 import {
   AlertDialog,
@@ -115,6 +116,7 @@ function EngineSettings() {
   const [savingUrl, setSavingUrl] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fallbackUrl = useStore($engineUrl);
@@ -156,16 +158,24 @@ function EngineSettings() {
     setRegisterError(null);
     setRegistering(true);
     try {
-      const result = await registerInstance({ instanceId: instance._id });
+      const token = registrationToken?.trim();
+      const result = await registerInstance({
+        instanceId: instance._id,
+        ...(token ? { registrationToken: token } : {}),
+      });
       if (!result.ok) {
-        setRegisterError("Couldn't connect. Check the address and try again.");
+        setRegisterError(
+          token
+            ? "Couldn't connect. Check the address and registration token and try again."
+            : "Couldn't connect. Check the address and try again."
+        );
       }
     } catch (e) {
       setRegisterError(actionErrorMessage(e));
     } finally {
       setRegistering(false);
     }
-  }, [instance, registerInstance]);
+  }, [instance, registerInstance, registrationToken]);
 
   const handleTestConnection = useCallback(async () => {
     if (!effectiveUrl) {
@@ -312,7 +322,8 @@ function EngineSettings() {
               </p>
             </div>
             {!instance.engineRegistered && (
-              <div className="space-y-1">
+              <div className="space-y-2">
+                <RegistrationTokenField value={registrationToken} onChange={setRegistrationToken} />
                 <Button
                   type="button"
                   variant="secondary"

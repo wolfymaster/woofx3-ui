@@ -783,6 +783,51 @@ describe("Engine dashboard", () => {
     expect(byTestId(await renderDetail("admin"), "button-rename-engine-instance-1").length).toBe(0);
   });
 
+  describe("connection card", () => {
+    test("a hosted engine has no address to set", async () => {
+      expect(byTestId(await renderDetail("owner"), "card-engine-connection").length).toBe(0);
+    });
+
+    test("a self-hosted engine shows its address and, until it connects, a Connect button", async () => {
+      engineHosting = "external";
+      const renderer = await renderDetail("owner");
+      expect(byTestId(renderer, "input-engine-connection-url")[0].props.value).toBe("https://engine.example");
+      expect(text(renderer, "text-engine-connection-status")).toEqual(["Not connected yet."]);
+      expect(byTestId(renderer, "button-connect-engine").length).toBe(1);
+    });
+
+    test("connects without a token unless one was entered", async () => {
+      engineHosting = "external";
+      actionAnswers["registration:registerInstance"] = { ok: true };
+      const renderer = await renderDetail("owner");
+      await act(async () => byTestId(renderer, "button-connect-engine")[0].props.onClick());
+      expect(actionArgs["registration:registerInstance"]).toEqual({ instanceId: "instance-1" });
+    });
+
+    test("presents the token the owner typed after opening the field", async () => {
+      engineHosting = "external";
+      actionAnswers["registration:registerInstance"] = { ok: true };
+      const renderer = await renderDetail("owner");
+      expect(byTestId(renderer, "input-registration-token").length).toBe(0);
+      await act(async () => byTestId(renderer, "button-add-registration-token")[0].props.onClick());
+      await act(async () =>
+        byTestId(renderer, "input-registration-token")[0].props.onChange({ target: { value: "  tok-123  " } })
+      );
+      await act(async () => byTestId(renderer, "button-connect-engine")[0].props.onClick());
+      expect(actionArgs["registration:registerInstance"]).toEqual({
+        instanceId: "instance-1",
+        registrationToken: "tok-123",
+      });
+    });
+
+    test("only an owner can change the address", async () => {
+      engineHosting = "external";
+      const admin = await renderDetail("admin");
+      expect(byTestId(admin, "input-engine-connection-url")[0].props.readOnly).toBe(true);
+      expect(byTestId(admin, "button-save-engine-connection-url").length).toBe(0);
+    });
+  });
+
   test("an engine of another organization goes back to the list", async () => {
     const renderer = await renderDetail("owner", "someone-elses");
     expect(byTestId(renderer, "section-engine-dashboard").length).toBe(0);

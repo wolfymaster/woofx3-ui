@@ -23,6 +23,7 @@ import { $currentInstanceId } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 import { withTimeout } from "@/lib/with-timeout";
 import { AwakeHoursCard } from "../awake-hours-card";
+import { EngineConnectionCard } from "../engine-connection-card";
 import { type EngineHealth, engineHealth, type HealthTone, isSettingUp, TONE_CLASS } from "../engine-health";
 import { isUnsettled, visibleModules } from "../engine-modules";
 import { formatAgo } from "../format-ago";
@@ -488,7 +489,11 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
         />
         <Limits instanceId={engine.instanceId} hosted={hosted} settingUp={isSettingUp(engine.status)} />
       </div>
-      {hosted ? <AwakeHoursCard instanceId={engine.instanceId} settingUp={isSettingUp(engine.status)} /> : null}
+      {hosted ? (
+        <AwakeHoursCard instanceId={engine.instanceId} settingUp={isSettingUp(engine.status)} />
+      ) : (
+        <EngineConnectionCard instanceId={engine.instanceId} instance={instance} />
+      )}
       <People instanceId={engine.instanceId} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Modules instanceId={engine.instanceId} />
