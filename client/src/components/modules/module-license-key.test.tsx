@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { OrgRole } from "@convex/lib/organization";
 import { orgCan } from "@convex/org/policy";
 import { act, create } from "react-test-renderer";
+import { EngineGatewayProvider } from "@/engine/context";
+import type { EngineGateway } from "@/engine/gateway";
 import type { OrganizationAccess } from "@/engine/types";
+import type { AppLogger } from "@/lib/logger";
+import { LoggerProvider } from "@/lib/logger-context";
+import { ModuleLicenseKey } from "./module-license-key";
 
 let access: OrganizationAccess | null | undefined;
 const accessOf = (role: OrgRole): OrganizationAccess => ({
@@ -11,26 +16,27 @@ const accessOf = (role: OrgRole): OrganizationAccess => ({
 });
 const lookups: string[] = [];
 
-const realAccess = await import("@/engine/hooks/use-organization-access");
-mock.module("@/engine/hooks/use-organization-access", () => ({ ...realAccess, useOrganizationAccess: () => access }));
 // Stable across renders, like the real hook's callback: the component refetches when it changes.
 const getLicenseKey = async ({ listingId }: { listingId: string }) => {
   lookups.push(listingId);
   return "W3X-SECRET-KEY";
 };
-// mock.module is process-wide, so the other exports stay real for the test files that share it.
-const realModules = await import("@/engine/hooks/use-modules");
-mock.module("@/engine/hooks/use-modules", () => ({ ...realModules, useModuleLicenseKeyRequest: () => getLicenseKey }));
-const logger = { warn: () => undefined };
-const realLogger = await import("@/lib/logger-context");
-mock.module("@/lib/logger-context", () => ({ ...realLogger, useLogger: () => logger }));
-
-const { ModuleLicenseKey } = await import("./module-license-key");
+const gateway = {
+  session: { useOrganizationAccess: () => access },
+  modules: { useLicenseKeyRequest: () => getLicenseKey },
+} as unknown as EngineGateway;
+const logger = { warn: () => undefined } as unknown as AppLogger;
 
 async function render(): Promise<string> {
   let tree!: ReturnType<typeof create>;
   await act(async () => {
-    tree = create(<ModuleLicenseKey moduleId="m" listingId="listing-1" />);
+    tree = create(
+      <EngineGatewayProvider gateway={gateway}>
+        <LoggerProvider logger={logger}>
+          <ModuleLicenseKey moduleId="m" listingId="listing-1" />
+        </LoggerProvider>
+      </EngineGatewayProvider>
+    );
   });
   return JSON.stringify(tree.toJSON());
 }
