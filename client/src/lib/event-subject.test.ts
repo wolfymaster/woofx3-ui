@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { eventSubject } from "./event-subject";
+import type { DataShapeField } from "@woofx3/api/ui-schema";
+import { eventSubject, splitAtViewer } from "./event-subject";
 
 describe("eventSubject", () => {
   test.each([
@@ -47,5 +48,51 @@ describe("eventSubject", () => {
     ["a payload that is not an object", "follow.received", "nope"],
   ])("%s has no subject", (_name, type, data) => {
     expect(eventSubject({ type, data }, "twitch")).toBeNull();
+  });
+});
+
+const DECLARED: DataShapeField[] = [
+  { path: "viewerId", type: "string", identity: "viewer", displayName: "viewerName", anonymousWhen: "hidden" },
+];
+
+describe("eventSubject from a trigger's identity", () => {
+  test.each([
+    [
+      "a type the rules do not know, on a platform origin",
+      { viewerId: "9", viewerName: "juno" },
+      "twitch",
+      { platform: "twitch", viewer: { id: "9", login: "juno" } },
+    ],
+    [
+      "an identity with no readable name",
+      { viewerId: "9" },
+      "twitch",
+      { platform: "twitch", viewer: { id: "9", login: null } },
+    ],
+    ["a withheld identity", { viewerId: "9", viewerName: "juno", hidden: true }, "twitch", null],
+    ["an origin that is a module", { viewerId: "9", viewerName: "juno" }, "my-module", null],
+    ["a payload without the identity", { viewerName: "juno" }, "twitch", null],
+  ])("%s", (_name, data, origin, want) => {
+    expect(eventSubject({ type: "module.custom.thing", data }, origin, DECLARED)).toEqual(want as never);
+  });
+
+  test("the rules win over the declared identity", () => {
+    const got = eventSubject(
+      { type: "follow.received", data: { userId: "7", userName: "pip", viewerId: "9" } },
+      "twitch",
+      DECLARED
+    );
+    expect(got?.viewer.id).toBe("7");
+  });
+});
+
+describe("splitAtViewer", () => {
+  test.each([
+    ["a name inside a sentence", "kit redeemed Hydrate", "kit", { before: "", after: " redeemed Hydrate" }],
+    ["a name after a label", "Gift · kit", "kit", { before: "Gift · ", after: "" }],
+    ["a name that is absent", "Channel follow", "kit", null],
+    ["an empty login", "Channel follow", "", null],
+  ])("%s", (_name, text, login, want) => {
+    expect(splitAtViewer(text, login)).toEqual(want);
   });
 });
