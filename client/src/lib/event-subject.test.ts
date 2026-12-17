@@ -42,12 +42,48 @@ describe("eventSubject", () => {
 
   test.each([
     ["an anonymous cheer", "bits.cheered", { userId: "42", userName: "kit", isAnonymous: true }],
-    ["an event with no actor in the rules", "hype_train.started", { userId: "42" }],
-    ["a type the rules do not know", "module.custom.thing", { userId: "42" }],
+    ["an event that names only the broadcaster", "hype_train.started", { broadcasterId: "1", broadcasterName: "me" }],
+    [
+      "an anonymous chatter the rules name",
+      "chat.announcement.posted",
+      { chatterId: "4", chatterName: "x", chatterIsAnonymous: true },
+    ],
+    ["an id with no name beside it", "module.custom.thing", { messageId: "42" }],
     ["a payload without the actor id", "follow.received", { userName: "pip" }],
     ["a payload that is not an object", "follow.received", "nope"],
   ])("%s has no subject", (_name, type, data) => {
     expect(eventSubject({ type, data }, "twitch")).toBeNull();
+  });
+});
+
+describe("eventSubject from the payload's field convention", () => {
+  test.each([
+    [
+      "a type the rules name no actor for",
+      "charity.donation.received",
+      { broadcasterId: "1", broadcasterName: "me", chatterId: "5", chatterName: "ada", chatterIsAnonymous: false },
+      { platform: "twitch", viewer: { id: "5", login: "ada" } },
+    ],
+    [
+      "a type the rules do not know",
+      "module.custom.thing",
+      { userId: "42", userName: "kit" },
+      { platform: "twitch", viewer: { id: "42", login: "kit" } },
+    ],
+    [
+      "a login field instead of a name",
+      "module.custom.thing",
+      { viewerId: "8", viewerLogin: "sol" },
+      { platform: "twitch", viewer: { id: "8", login: "sol" } },
+    ],
+    [
+      "an anonymous chatter skips to the next viewer",
+      "shared.subscription.gift_forwarded",
+      { chatterId: "4", chatterName: "x", chatterIsAnonymous: true, gifterId: "6", gifterName: "bo" },
+      { platform: "twitch", viewer: { id: "6", login: "bo" } },
+    ],
+  ])("%s", (_name, type, data, want) => {
+    expect(eventSubject({ type, data }, "twitch")).toEqual(want as never);
   });
 });
 
