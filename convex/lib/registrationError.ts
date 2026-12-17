@@ -12,3 +12,10 @@ export function registrationFailureMessage(err: unknown): string {
   }
   return err instanceof Error ? err.message : String(err);
 }
+
+/** The rule the maintenance API holds registration tokens to: 32 to 256 characters of `[A-Za-z0-9_-]`. */
+const REGISTRATION_TOKEN = /^[A-Za-z0-9_-]{32,256}$/;
+
+export function isRegistrationToken(value: string): boolean {
+  return REGISTRATION_TOKEN.test(value);
+}

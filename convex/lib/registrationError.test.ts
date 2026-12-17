@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { registrationFailureMessage } from "./registrationError";
+import { isRegistrationToken, registrationFailureMessage } from "./registrationError";
 
 describe("registrationFailureMessage", () => {
   const cases: Array<{ name: string; error: unknown; message: string }> = [
@@ -27,4 +27,20 @@ describe("registrationFailureMessage", () => {
       expect(registrationFailureMessage(error)).toBe(message);
     });
   }
+});
+
+describe("isRegistrationToken", () => {
+  test.each([
+    ["the shortest token", "a".repeat(32), true],
+    ["the longest token", "a".repeat(256), true],
+    ["every allowed character", `${"aZ09_-".repeat(6)}ab`, true],
+    ["one character too short", "a".repeat(31), false],
+    ["one character too long", "a".repeat(257), false],
+    ["a space inside", `${"a".repeat(16)} ${"a".repeat(16)}`, false],
+    ["a trailing newline", `${"a".repeat(32)}\n`, false],
+    ["a character outside the set", `${"a".repeat(31)}=`, false],
+    ["nothing", "", false],
+  ])("%s", (_name, value, expected) => {
+    expect(isRegistrationToken(value)).toBe(expected);
+  });
 });

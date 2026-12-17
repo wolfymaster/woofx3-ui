@@ -6,7 +6,7 @@ import { type ActionCtx, action } from "./_generated/server";
 import { isEventQueueConfigured } from "./engineEventQueue";
 import { createEngineGatewaySession } from "./lib/engineInstanceUrl";
 import { previewEngineRegistrationToken } from "./lib/previewEngine";
-import { registrationFailureMessage } from "./lib/registrationError";
+import { isRegistrationToken, registrationFailureMessage } from "./lib/registrationError";
 import { logger } from "./logger";
 import { requireActionInAction } from "./org/policy";
 
@@ -31,10 +31,11 @@ type RegisterResult = { ok: true } | { ok: false; error: string };
  *
  * A plain function rather than its own action because both callers already run
  * in an action — an action calling an action only adds a hop.
- * `registrationToken` is the secret a managed engine demands from whoever
- * claims it; it is chosen by the caller, never read from a browser request.
- * Without one, a pull request preview registering the engine it is paired
- * with presents that engine's token, which only this deployment holds.
+ * `registrationToken` is the secret an engine provisioned with one demands
+ * from whoever claims it. A managed engine's comes from the provisioning row,
+ * and a user connecting an engine they run may enter its token. Without one, a
+ * pull request preview registering the engine it is paired with presents that
+ * engine's token, which only this deployment holds.
  */
 export async function performRegistration(
   ctx: ActionCtx,
@@ -107,12 +108,15 @@ export async function performRegistration(
  * provisioning callback, with the token the maintenance API set on them.
  */
 export const registerInstance = action({
-  args: { instanceId: v.id("instances") },
-  handler: async (ctx, { instanceId }): Promise<RegisterResult> => {
+  args: { instanceId: v.id("instances"), registrationToken: v.optional(v.string()) },
+  handler: async (ctx, { instanceId, registrationToken }): Promise<RegisterResult> => {
     // An instance id is not a secret, so without this any signed-in user could
     // register someone else's instance and receive its engine credentials.
     await requireActionInAction(ctx, { engine: instanceId }, "operateEngine");
 
-    return await performRegistration(ctx, { instanceId });
+    if (registrationToken !== undefined && !isRegistrationToken(registrationToken)) {
+      return { ok: false, error: "That is not a registration token" };
+    }
+    return await performRegistration(ctx, { instanceId, registrationToken });
   },
 });
