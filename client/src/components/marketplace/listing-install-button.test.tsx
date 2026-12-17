@@ -1,40 +1,30 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { CatalogListingDetail } from "@shared/marketplace-catalog";
 import { act, create } from "react-test-renderer";
+import { EngineGatewayProvider } from "@/engine/context";
+import type { EngineGateway } from "@/engine/gateway";
+import { EngineScopeProvider } from "@/engine/scope";
 import type { EngineScope, OrganizationAccess } from "@/engine/types";
-import type { ListingInstallState } from "./listing-install-button";
+import { ListingInstallButton, type ListingInstallState } from "./listing-install-button";
 
 let access: OrganizationAccess | null | undefined;
 const purchases: string[] = [];
 const bundleInstalls: string[] = [];
 
-const realAccess = await import("@/engine/hooks/use-organization-access");
-mock.module("@/engine/hooks/use-organization-access", () => ({ ...realAccess, useOrganizationAccess: () => access }));
 const scope: EngineScope = {
   instanceId: "instance-1",
   optimisticInstanceId: "instance-1",
   isInstanceLoading: false,
 };
-const realScope = await import("@/engine/context");
-mock.module("@/engine/context", () => ({ ...realScope, useEngineScope: () => scope }));
-// mock.module is process-wide, so the other exports stay real for the test files that share it.
-const realModules = await import("@/engine/hooks/use-modules");
-mock.module("@/engine/hooks/use-modules", () => ({
-  ...realModules,
-  useMarketplaceBundleInstallRequest: () => async (listingId: string) => {
-    bundleInstalls.push(listingId);
-    return { kind: "scene", engineId: "scene-1" };
+const gateway = {
+  session: { useOrganizationAccess: () => access },
+  modules: {
+    useBundleInstallRequest: () => async (listingId: string) => {
+      bundleInstalls.push(listingId);
+      return { kind: "scene", engineId: "scene-1" };
+    },
   },
-}));
-
-const { ListingInstallButton } = await import("./listing-install-button");
-
-// Put the real modules back so test files that run after this one still see them.
-afterAll(() => {
-  mock.module("@/engine/hooks/use-organization-access", () => realAccess);
-  mock.module("@/engine/context", () => realScope);
-  mock.module("@/engine/hooks/use-modules", () => realModules);
-});
+} as unknown as EngineGateway;
 
 const listing = (type: CatalogListingDetail["type"]): CatalogListingDetail =>
   ({ id: "cozy", type, name: "Cozy Cats" }) as CatalogListingDetail;
@@ -52,7 +42,13 @@ async function render(
 ) {
   let tree!: ReturnType<typeof create>;
   await act(async () => {
-    tree = create(<ListingInstallButton listing={listing(type)} state={state} {...props} />);
+    tree = create(
+      <EngineGatewayProvider gateway={gateway}>
+        <EngineScopeProvider scope={scope}>
+          <ListingInstallButton listing={listing(type)} state={state} {...props} />
+        </EngineScopeProvider>
+      </EngineGatewayProvider>
+    );
   });
   return tree;
 }
