@@ -40,7 +40,7 @@ The page renders the widget with `TurnstileChallenge` (`client/src/user-page/wid
 
 ### External engine
 
-The form takes the engine's address, and an optional registration token that "Add Registration Token" reveals under it, for an engine that was provisioned with one (`registration.registerInstance` takes it as `registrationToken`, checks its shape, and presents it in the handshake without storing it). It makes the account if needed (`accounts.ensureMyAccount`), creates the engine with `instances.create` (which takes over a managed row that has no provisioning row yet), runs the handshake with `registration.registerInstance`, and goes to `/setup`, where Twitch still has to connect.
+The form takes the engine's address. It makes the account if needed (`accounts.ensureMyAccount`), creates the engine with `instances.create` (which takes over a managed row that has no provisioning row yet), runs the handshake with `registration.registerInstance`, and goes to `/setup`, where Twitch still has to connect.
 
 > **Note:** The full **registration handshake** (engine stores the callback URL and token; Convex receives the client credentials) is described in `CLAUDE.md`.
 

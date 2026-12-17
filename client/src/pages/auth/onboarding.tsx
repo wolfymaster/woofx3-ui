@@ -59,7 +59,6 @@ export default function Onboarding() {
   );
 
   const [instanceUrl, setInstanceUrl] = useState("localhost:8080");
-  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [pairingFailed, setPairingFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,20 +78,16 @@ export default function Onboarding() {
           managedAvailable: managedEngines.available,
         });
 
-  async function connectEngine(url: string, token?: string): Promise<boolean> {
+  async function connectEngine(url: string): Promise<boolean> {
     setError(null);
     setConnecting(true);
     try {
       const accountId = await ensureMyAccount({});
       const instanceId = await createInstance({ accountId, name: PLACEHOLDER_NAME, url: url.trim() });
-      const result = await registerInstance({ instanceId, ...(token ? { registrationToken: token } : {}) });
+      const result = await registerInstance({ instanceId });
       if (!result.ok) {
         logger.warn("Server refused registration", { error: result.error });
-        setError(
-          token
-            ? "We couldn't connect to that server. Check the address and registration token and try again."
-            : "We couldn't connect to that server. Check the address and try again."
-        );
+        setError("We couldn't connect to that server. Check the address and try again.");
         return false;
       }
       $currentInstanceId.set(instanceId);
@@ -155,7 +150,7 @@ export default function Onboarding() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    await connectEngine(instanceUrl, registrationToken?.trim());
+    await connectEngine(instanceUrl);
   }
 
   function chooseOwnEngine() {
@@ -259,29 +254,6 @@ export default function Onboarding() {
                   required
                 />
                 <p className="text-xs text-muted-foreground mt-1">Where your server runs, like localhost:8080.</p>
-                {registrationToken === null ? (
-                  <button
-                    type="button"
-                    onClick={() => setRegistrationToken("")}
-                    className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
-                    data-testid="button-add-registration-token"
-                  >
-                    Add Registration Token
-                  </button>
-                ) : (
-                  <div className="mt-3">
-                    <Label htmlFor="registration-token">Registration token</Label>
-                    <Input
-                      id="registration-token"
-                      value={registrationToken}
-                      onChange={(event) => setRegistrationToken(event.target.value)}
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="mt-1 font-mono"
-                      data-testid="input-registration-token"
-                    />
-                  </div>
-                )}
               </div>
 
               {error && <p className="text-sm text-destructive">{error}</p>}
