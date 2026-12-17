@@ -18,7 +18,8 @@ pub mod status;
 
 pub use boot_effects::{BootWindow, SidecarBootEffects};
 pub use config::{
-    choose_host_mode, HostConfig, HostMode, HostModeKind, LocalEngineSettings, HOST_CONFIG_FILE,
+    choose_host_mode, clear_host_mode, HostConfig, HostMode, HostModeKind, LocalEngineSettings,
+    HOST_CONFIG_FILE,
 };
 pub use engine::{orchestrator_spec, LocalEngineApi, LocalEngineLayout, DEFAULT_API_PORT};
 pub use error::HostError;

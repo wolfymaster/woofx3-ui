@@ -36,6 +36,7 @@ macro_rules! with_command_names {
             reorder_shoutouts(ReorderShoutoutsArgs) -> (),
             host_mode(()) -> HostModeView,
             choose_host_mode(ChooseHostModeArgs) -> (),
+            disconnect_host_mode(()) -> (),
             companion_link_status(()) -> CompanionLinkStatus,
             begin_app_link(()) -> AppLinkStart,
             finish_app_link(FinishAppLinkArgs) -> (),

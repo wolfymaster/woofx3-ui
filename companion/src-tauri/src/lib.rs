@@ -40,8 +40,8 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 use woofx3_companion_core::host::{
-    choose_host_mode as write_host_mode, HostConfig, HostMode, HostModeKind, LocalEngineSettings,
-    ShoutoutEnqueued, ShoutoutQueueView, HOST_CONFIG_FILE,
+    choose_host_mode as write_host_mode, clear_host_mode, HostConfig, HostMode, HostModeKind,
+    LocalEngineSettings, ShoutoutEnqueued, ShoutoutQueueView, HOST_CONFIG_FILE,
 };
 
 use cloud::CloudLink;
@@ -445,6 +445,17 @@ async fn choose_host_mode(
     Ok(())
 }
 
+/// Forgets the chosen mode and restarts, so the streamer chooses again. Stops
+/// the engine first, for the same reason as `choose_host_mode`. Nothing the
+/// local engine stores is touched, and no engine starts until a mode is chosen.
+#[tauri::command]
+async fn disconnect_host_mode(companion: State<'_, Arc<Companion>>) -> Result<(), String> {
+    clear_host_mode(&companion.host_config_path).map_err(|err| format!("{err:#}"))?;
+    companion.engine.stop().await;
+    companion.app.request_restart();
+    Ok(())
+}
+
 /// Whether this computer is already a companion, and of which instance, with
 /// what the dashboard sends Convex to link it.
 #[tauri::command]
@@ -709,6 +720,8 @@ fn start_local_engine(
     credentials: &Credentials,
 ) -> anyhow::Result<LocalEngine> {
     match &config.mode {
+        // Before a mode is chosen (a first run, or after a disconnect) no engine runs.
+        _ if !config.chosen => Ok(LocalEngine::Off),
         HostMode::Companion => Ok(LocalEngine::Off),
         HostMode::Local(settings) => Ok(LocalEngine::start(
             settings,

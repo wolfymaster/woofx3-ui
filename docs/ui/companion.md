@@ -85,6 +85,8 @@ The dashboard waits at most as long as Convex keeps the sign-in's state (ten min
 
 Without `desktop-host.json` the app runs its build's default, and `host_mode` tells the dashboard the mode was not chosen. The dashboard then asks the streamer, and `choose_host_mode` writes `{"mode": "local"}` or `{"mode": "companion"}` and restarts the app into it, stopping the engine first because a restart skips the exit hook that otherwise stops it. It only writes a file that is not there yet (a hard link from a fully written temporary file, so the file appears whole or not at all), so settings written by hand are never replaced.
 
+The status bar's connection panel has a Disconnect button on the engine's row, in both modes. It calls `disconnect_host_mode`, which stops the engine, removes `desktop-host.json` and restarts the app, so the chooser comes back. While no mode is chosen the host starts no engine, so a local engine runs only after the streamer picks local again. Its data is left alone, and a hosted account stays signed in and linked as the companion until it is revoked from the hosted dashboard.
+
 ### The dashboard's two modes
 
 In the desktop build `client/src/main.tsx` starts at `client/src/desktop/DesktopApp.tsx`, which asks the host for the mode. Until one is chosen it shows the chooser (`ModeChooser.tsx`): run woofx3 on this computer, or sign in to an account. Once chosen it loads one of two roots, each its own chunk:
