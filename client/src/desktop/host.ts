@@ -88,6 +88,14 @@ export async function chooseHostMode(mode: HostModeKind): Promise<void> {
   return call(COMMANDS.choose_host_mode, { mode });
 }
 
+/**
+ * Forgets the chosen mode and restarts the app to the chooser, so this resolves
+ * only if the host fails. The local engine's data is left alone.
+ */
+export async function disconnectHostMode(): Promise<void> {
+  return call(COMMANDS.disconnect_host_mode);
+}
+
 /** What the webview needs to open its own capnweb session with the local engine. */
 export async function localEngineSession(): Promise<LocalEngineSession> {
   return call(COMMANDS.local_engine_session);

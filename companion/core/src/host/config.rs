@@ -146,6 +146,20 @@ pub fn choose_host_mode(path: &Path, kind: HostModeKind) -> Result<(), HostError
     removed.map_err(unwritable)
 }
 
+/// Forgets the chosen mode by removing the configuration file, so the next run
+/// asks again. A file already gone is success.
+pub fn clear_host_mode(path: &Path) -> Result<(), HostError> {
+    match std::fs::remove_file(path) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
+            Err(HostError::ConfigUnwritable {
+                path: path.to_path_buf(),
+                source: err,
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
 impl HostMode {
     /// `path` only names the file in errors.
     pub fn parse(raw: &str, path: &Path) -> Result<Self, HostError> {
@@ -332,6 +346,22 @@ mod tests {
             HostMode::Companion
         );
         assert!(!path.with_extension("json.tmp").exists());
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn test_clear_host_mode_forgets_the_choice_and_is_repeatable() {
+        let dir = absolute(&format!("woofx3-host-clear-{}", std::process::id()));
+        let path = dir.join(HOST_CONFIG_FILE);
+        choose_host_mode(&path, HostModeKind::Companion).expect("writes");
+        clear_host_mode(&path).expect("clears");
+        assert!(
+            !HostConfig::load(&path, HostMode::Companion)
+                .expect("reads")
+                .chosen
+        );
+        clear_host_mode(&path).expect("clearing twice is fine");
+        choose_host_mode(&path, HostModeKind::Local).expect("chooses again");
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 

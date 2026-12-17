@@ -469,6 +469,7 @@ export const COMMANDS = {
   reorder_shoutouts: "reorder_shoutouts",
   host_mode: "host_mode",
   choose_host_mode: "choose_host_mode",
+  disconnect_host_mode: "disconnect_host_mode",
   companion_link_status: "companion_link_status",
   begin_app_link: "begin_app_link",
   finish_app_link: "finish_app_link",
@@ -499,6 +500,7 @@ export type CommandArgs = {
   reorder_shoutouts: ReorderShoutoutsArgs;
   host_mode: null;
   choose_host_mode: ChooseHostModeArgs;
+  disconnect_host_mode: null;
   companion_link_status: null;
   begin_app_link: null;
   finish_app_link: FinishAppLinkArgs;
@@ -527,6 +529,7 @@ export type CommandResults = {
   reorder_shoutouts: void;
   host_mode: HostModeView;
   choose_host_mode: void;
+  disconnect_host_mode: void;
   companion_link_status: CompanionLinkStatus;
   begin_app_link: AppLinkStart;
   finish_app_link: void;
