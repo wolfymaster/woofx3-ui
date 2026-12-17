@@ -1,6 +1,6 @@
 import { isFailureStatus } from "@convex/lib/engineAlertLifecycle";
-import { Info, ListFilter, Loader2, Radio, RotateCcw, ScrollText, Star } from "lucide-react";
-import { useMemo } from "react";
+import { ChevronDown, ChevronUp, Info, ListFilter, Loader2, Radio, RotateCcw, ScrollText, Star } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertQueueControls } from "@/components/alerts/alert-queue-controls";
 import { FinishSetupNote } from "@/components/dashboard/finish-setup-note";
@@ -38,6 +38,9 @@ import { cn } from "@/lib/utils";
 import type { TriggerPreset } from "@/lib/workflow-presets";
 
 const ALERT_LIMIT = 50;
+
+// Longer detail text is cut to this many characters until the row is expanded.
+const DETAILS_PREVIEW_CHARS = 150;
 
 export type EventsRow = ActivityRow<EngineAlert>;
 
@@ -103,7 +106,8 @@ export function EventsWidget({ onSaveHighlight }: EventsWidgetProps) {
         </div>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0">
+      {/* Radix wraps the content in a display:table div that grows to the widest row; block keeps long text wrapping inside the widget. */}
+      <ScrollArea className="flex-1 min-h-0 [&_[data-radix-scroll-area-viewport]>div]:!block">
         <div className="p-2 space-y-0.5">
           {!instanceId ? (
             <div className="py-8 text-center">
@@ -283,6 +287,9 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
   const origin = row.origin ?? trigger?.source;
   const failure = alert?.error ? describeAlertFailure(alert.error) : null;
   const subject = row.event ? eventSubject(row.event, row.origin) : null;
+  const [expanded, setExpanded] = useState(false);
+  const detailText = summary.details.join(" · ");
+  const clipped = detailText.length > DETAILS_PREVIEW_CHARS;
 
   return (
     <div
@@ -298,10 +305,30 @@ function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItem
         <p className="text-sm font-medium truncate" title={summary.title}>
           {summary.title}
         </p>
-        {summary.details.length > 0 && (
-          <p className="text-xs text-foreground/80 truncate" title={summary.details.join("\n")}>
-            {summary.details.join(" · ")}
-          </p>
+        {detailText && (
+          <div className="flex items-start gap-1">
+            <p
+              className={cn(
+                "text-xs text-foreground/80 min-w-0",
+                expanded ? "whitespace-pre-wrap break-words" : "break-words"
+              )}
+            >
+              {clipped && !expanded ? `${detailText.slice(0, DETAILS_PREVIEW_CHARS).trimEnd()}…` : detailText}
+            </p>
+            {clipped && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-5 w-5 shrink-0"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+                data-testid={`button-events-expand-${row.key}`}
+              >
+                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                <span className="sr-only">{expanded ? "Show less" : "Keep reading"}</span>
+              </Button>
+            )}
+          </div>
         )}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span>{formatTimeAgo(new Date(row.time).toISOString())}</span>

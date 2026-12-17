@@ -12,7 +12,7 @@ A collapsible section shows the problem. The pinned-message widget used to unfol
 
 - **Secondary content opens in an overlay.** A history, a queue, a full list or extra settings go in a dialog over the dashboard, as the macro pad's button editor does. `WidgetOverlay` (`client/src/components/dashboard/widget-overlay.tsx`) is the standard trigger and dialog. Its trigger is one fixed row, and it carries the count, so the hidden content never vanishes entirely (`History · 4`, `3 queued · 2m apart`).
 - **No `Collapsible`, `Accordion` or "show more" inside a widget.** If a section is worth folding, it is worth an overlay.
-- **Lists that belong in the widget scroll inside a fixed area.** A live event feed or a queue's line is the widget's main content. It fills the space the widget has and scrolls; it does not grow the widget.
+- **Lists that belong in the widget scroll inside a fixed area.** A live event feed or a queue's line is the widget's main content. It fills the space the widget has and scrolls; it does not grow the widget. A row of that list may expand vertically to show its full text (the Events feed does for long details), because the list still scrolls inside the same area.
 - **Transient states take the space of what they replace.** A confirmation, a loading state or an error replaces a section in place, at about the same height, rather than being inserted above it.
 
 ## Consequences
