@@ -8,17 +8,17 @@ let access: OrganizationAccess | null | undefined;
 const purchases: string[] = [];
 const bundleInstalls: string[] = [];
 
-const realAccess = await import("@/engine/hooks/use-organization-access");
+const realAccess = { ...(await import("@/engine/hooks/use-organization-access")) };
 mock.module("@/engine/hooks/use-organization-access", () => ({ ...realAccess, useOrganizationAccess: () => access }));
 const scope: EngineScope = {
   instanceId: "instance-1",
   optimisticInstanceId: "instance-1",
   isInstanceLoading: false,
 };
-const realScope = await import("@/engine/context");
+const realScope = { ...(await import("@/engine/context")) };
 mock.module("@/engine/context", () => ({ ...realScope, useEngineScope: () => scope }));
 // mock.module is process-wide, so the other exports stay real for the test files that share it.
-const realModules = await import("@/engine/hooks/use-modules");
+const realModules = { ...(await import("@/engine/hooks/use-modules")) };
 mock.module("@/engine/hooks/use-modules", () => ({
   ...realModules,
   useMarketplaceBundleInstallRequest: () => async (listingId: string) => {
@@ -29,7 +29,8 @@ mock.module("@/engine/hooks/use-modules", () => ({
 
 const { ListingInstallButton } = await import("./listing-install-button");
 
-// Put the real modules back so test files that run after this one still see them.
+// Put the real modules back so test files that run after this one still see them. The copies above matter:
+// bun updates a module's namespace in place when it is mocked, so only a copy taken first still holds the real exports.
 afterAll(() => {
   mock.module("@/engine/hooks/use-organization-access", () => realAccess);
   mock.module("@/engine/context", () => realScope);
