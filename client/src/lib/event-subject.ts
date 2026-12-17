@@ -1,6 +1,6 @@
 import { isPlatformId, type PlatformId } from "@woofx3/api/platform-gateway.gen";
 import type { DataShapeField } from "@woofx3/api/ui-schema";
-import { Catalog, classify } from "@woofx3/eventrules";
+import { Catalog, classify, EVENT_SOURCES } from "@woofx3/eventrules";
 
 /** The viewer an event is about, on the platform it happened on. */
 export interface EventSubject {
@@ -31,15 +31,18 @@ export function eventSubject(
   // An origin that is a module, not a platform, says nothing about where the viewer is.
   const platform = isPlatformId(origin) ? origin : "";
   const facts = classify(CATALOG, { type: event.type, platform, data: event.data });
+  const typePlatform = EVENT_SOURCES.find((source) => source.type === event.type)?.platform ?? null;
   if (facts.ok && facts.value.actor !== null) {
-    const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null;
+    const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? typePlatform;
     return isPlatformId(viewerPlatform) ? { platform: viewerPlatform, viewer: facts.value.actor } : null;
   }
   // The rules name an actor path but the payload withheld it: an anonymous viewer stays anonymous.
   if (facts.ok && facts.value.entry?.actor) {
     return null;
   }
-  const factsPlatform = facts.ok ? (facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null) : null;
+  const factsPlatform = facts.ok
+    ? (facts.value.platform ?? facts.value.entry?.tallyPlatform ?? typePlatform)
+    : typePlatform;
   const viewerPlatform = isPlatformId(origin) ? origin : isPlatformId(factsPlatform) ? factsPlatform : null;
   if (viewerPlatform === null) {
     return null;
