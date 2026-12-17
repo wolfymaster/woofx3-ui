@@ -1,5 +1,21 @@
 # woofx3 desktop changelog
 
+## [0.43.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.42.0...woofx3-v0.43.0) (2026-12-17)
+
+### Features
+
+* **client:** forgot-password page ([e7f66cb](https://github.com/wolfymaster/woofx3-ui/commit/e7f66cbd02a2cd25322c2751f1a43ce54c772d51))
+* **desktop:** let a developer follow betas with WOOFX3_UPDATE_CHANNEL ([1e4a017](https://github.com/wolfymaster/woofx3-ui/commit/1e4a017a07a86552b180b7234f29684bfb164775))
+* **events:** clip long event details and expand rows in place ([4c9db62](https://github.com/wolfymaster/woofx3-ui/commit/4c9db62debade80e2a02c1b17a7d55c2911f5bcb))
+
+### Bug Fixes
+
+* **desktop:** bundle engine v0.94.0 ([3834f5e](https://github.com/wolfymaster/woofx3-ui/commit/3834f5ecf7162428936ee45473e2a746ceff5855))
+* **desktop:** bundle engine v0.95.0 ([d3e83b5](https://github.com/wolfymaster/woofx3-ui/commit/d3e83b5fa05abca19669373f96fd47f136c28d6f))
+* **desktop:** bundle engine v0.96.1 ([e620d62](https://github.com/wolfymaster/woofx3-ui/commit/e620d62ce733f2bf87098da776a3833568725baf))
+* **desktop:** depend on url for the beta feed, format ([1e4d3fa](https://github.com/wolfymaster/woofx3-ui/commit/1e4d3faae0a6d82fa915e3f9170836d48252cb11))
+* **workflows:** a trailing wildcard in a wait event matches one segment ([27fa470](https://github.com/wolfymaster/woofx3-ui/commit/27fa47054fe9a0b7c081d014bb1cc8dd2dbc877d))
+
 ## [0.42.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.41.0...woofx3-v0.42.0) (2026-12-13)
 
 ### Features
