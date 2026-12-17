@@ -43,7 +43,6 @@ import {
   legacyModulesRedirect,
   MARKETPLACE_BROWSE_ROUTE,
   MARKETPLACE_UPLOAD_PATH,
-  MODULE_SETTINGS_PATH,
   MODULE_SETTINGS_ROUTE,
   MODULES_MODULE_ROUTE,
   MODULES_PATH,
@@ -421,6 +420,7 @@ function AppRoutes() {
                 </PageBoundary>
               </OnboardingGuard>
             </BroadcastShell>
+            <UserPopover />
           </InstanceEngineScope>
         </AuthGuard>
       </Route>
@@ -464,7 +464,6 @@ function App() {
                         <DesktopLocalConnectionsGuide />
                       </Suspense>
                     )}
-                    <UserPopover />
                     <Toaster />
                   </TooltipProvider>
                 </FeatureSourceProvider>
