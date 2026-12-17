@@ -2,10 +2,12 @@ import { Activity } from "lucide-react";
 import { lazy, type ReactNode, Suspense } from "react";
 import { Link, useLocation } from "wouter";
 import { Uptime } from "@/components/common/uptime";
+import { ConnectionStatusBar } from "@/components/layout/connection-status";
 import { isSectionActive, type NavItem, type NavSection, withDynamicItems } from "@/components/layout/nav-config";
 import { SectionMenu } from "@/components/layout/section-menu";
 import { SectionSidebar } from "@/components/layout/section-sidebar";
 import { StatusBarCenterMount, StatusBarSlotProvider } from "@/components/layout/status-bar-slot";
+import { useLocalConnections } from "@/components/layout/use-local-connections";
 import { UtilityNav } from "@/components/layout/utility-nav";
 import { Button } from "@/components/ui/button";
 import { useEngineHealth } from "@/engine/hooks/use-engine-health";
@@ -13,6 +15,7 @@ import { useEngineVersion } from "@/engine/hooks/use-engine-version";
 import { useLiveConnection } from "@/engine/hooks/use-live-connection";
 import { useLiveState } from "@/engine/hooks/use-live-state";
 import { useAlertGroupsNavItems } from "@/hooks/use-alert-groups-nav-items";
+import { ENGINE_CONNECTION, engineConnection } from "@/lib/engine-connection";
 import { formatEngineVersion } from "@/lib/engine-version";
 import { cn } from "@/lib/utils";
 import { LOCAL_NAV_SECTIONS, LOCAL_UTILITY_SECTIONS } from "./local-routes";
@@ -59,30 +62,35 @@ function LocalHeader({
 
 const AppVersion = lazy(() => import("./AppVersion"));
 
+const DisconnectEngine = lazy(() => import("./DisconnectEngine"));
+
 function LocalStatusBar() {
   const { connected } = useEngineHealth();
   const engineVersion = useEngineVersion(connected);
   const liveState = useLiveState();
+  const connections = useLocalConnections();
+  const connectionState = engineConnection(connected, false, false, true);
   const isLive = liveState?.isLive ?? false;
   const startedAt = isLive ? liveState?.startedAt : undefined;
 
   return (
     <div className="h-7 bg-card border-t border-border flex items-center px-4 text-xs shrink-0">
-      <div className="flex-1 flex items-center gap-2 min-w-0">
-        <span className={cn("h-1.5 w-1.5 rounded-full", connected ? "bg-green-500" : "bg-amber-500")} />
-        <span
-          className={cn("font-semibold uppercase tracking-wider", connected ? "text-green-500" : "text-amber-500")}
-          data-testid="status-engine-connection"
-        >
-          {connected ? "woofx3 connected" : "Connecting to woofx3"}
-        </span>
-        <span className="text-muted-foreground font-mono truncate" data-testid="status-engine-version">
-          {formatEngineVersion(engineVersion)}
-        </span>
-        <Suspense fallback={null}>
-          <AppVersion />
-        </Suspense>
-      </div>
+      <ConnectionStatusBar
+        connections={connections}
+        engine={{
+          ...ENGINE_CONNECTION[connectionState],
+          state: connectionState,
+          version: formatEngineVersion(engineVersion),
+        }}
+        engineActions={
+          <Suspense fallback={null}>
+            <DisconnectEngine kind="local" />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={null}>
+        <AppVersion />
+      </Suspense>
 
       <StatusBarCenterMount className="flex items-center justify-center shrink-0" />
 

@@ -58,11 +58,13 @@ import { StatusBarCenterMount, StatusBarSlotProvider } from "./status-bar-slot";
 import { ThemeMenuSub } from "./theme-menu";
 import { TwitchReconnectBanner } from "./twitch-reconnect-banner";
 import { EngineUsageBanner } from "./usage-banner";
+import { useConnections } from "./use-connections";
 import { UtilityNav } from "./utility-nav";
 
 // IS_DESKTOP is a build constant, so the web build carries none of it.
 const DesktopUpdateBanner = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateBanner")) : null;
 const DesktopAppVersion = IS_DESKTOP ? lazy(() => import("@/desktop/AppVersion")) : null;
+const DesktopDisconnectEngine = IS_DESKTOP ? lazy(() => import("@/desktop/DisconnectEngine")) : null;
 const DesktopUpdateIndicator = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateIndicator")) : null;
 
 function StatusBar() {
@@ -78,6 +80,7 @@ function StatusBar() {
     starting !== null
   );
   const connection = ENGINE_CONNECTION[connectionState];
+  const connections = useConnections(relayLimitation !== null);
 
   const isLive = liveState?.isLive ?? false;
   const startedAt = isLive ? liveState?.startedAt : undefined;
@@ -85,6 +88,14 @@ function StatusBar() {
   return (
     <div className="h-7 bg-card border-t border-border flex items-center px-4 text-xs shrink-0">
       <ConnectionStatusBar
+        connections={connections}
+        engineActions={
+          DesktopDisconnectEngine && (
+            <Suspense fallback={null}>
+              <DesktopDisconnectEngine kind="hosted" />
+            </Suspense>
+          )
+        }
         engine={{
           ...connection,
           state: connectionState,

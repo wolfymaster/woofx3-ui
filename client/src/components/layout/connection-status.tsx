@@ -1,30 +1,18 @@
-import { api } from "@convex/_generated/api";
 import { useStore } from "@nanostores/react";
-import { useQuery } from "convex/react";
 import { AlertTriangle } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useInstalledModules } from "@/engine/hooks/use-modules";
-import { useObsStatus } from "@/engine/hooks/use-obs-status";
-import { useInstance } from "@/hooks/use-instance";
 import { useToast } from "@/hooks/use-toast";
-import { useTwitchIntegration } from "@/hooks/use-twitch-integration";
 import {
   type Connection,
   type ConnectionState,
   fitConnections,
-  localModules,
   needsAttention,
-  obsConnection,
-  sortConnections,
-  twitchConnection,
-  unreportedConnection,
   worstState,
 } from "@/lib/connection-status";
 import { TRY_AGAIN } from "@/lib/copy";
-import { OBS_MODULE_ID } from "@/lib/obs-status";
 import { $relayLimitation, type RelayLimitation } from "@/lib/relay-limitation";
 import { cn } from "@/lib/utils";
 
@@ -49,26 +37,6 @@ export interface EngineStatus {
   text: string;
   state: string;
   version: string;
-}
-
-/** Every app and platform this instance uses, in status bar order. One still loading is left out until it is known. */
-function useConnections(relayLimited: boolean): Connection[] {
-  const { instance } = useInstance();
-  const twitchRequired = useQuery(api.setup.status, instance ? { instanceId: instance._id } : "skip")?.twitchRequired;
-  const { health, twitchLink, isLoading: twitchLoading } = useTwitchIntegration();
-  const modules = localModules(useInstalledModules() ?? []);
-  const { status: obsStatus } = useObsStatus(modules.some(({ id }) => id === OBS_MODULE_ID));
-
-  const connections: Connection[] = [];
-  if (twitchRequired && !twitchLoading) {
-    connections.push(twitchConnection(health, twitchLink?.platformUsername));
-  }
-  for (const module of modules) {
-    connections.push(
-      module.id === OBS_MODULE_ID ? obsConnection(module, obsStatus, relayLimited) : unreportedConnection(module)
-    );
-  }
-  return sortConnections(connections);
 }
 
 /**
@@ -117,9 +85,17 @@ function ConnectionName({ connection }: { connection: Connection }) {
  * and problems sort first, so a problem is never hidden. Clicking anything
  * opens one panel with the details.
  */
-export function ConnectionStatusBar({ engine }: { engine: EngineStatus }) {
+export function ConnectionStatusBar({
+  engine,
+  connections,
+  engineActions,
+}: {
+  engine: EngineStatus;
+  connections: readonly Connection[];
+  /** Controls under the engine's row in the panel, such as the desktop app's disconnect. */
+  engineActions?: ReactNode;
+}) {
   const relayLimitation = useStore($relayLimitation);
-  const connections = useConnections(relayLimitation !== null);
   const { rowRef, measureRef, count } = useFittedCount(connections);
   const [open, setOpen] = useState(false);
   const shown = connections.slice(0, count);
@@ -188,6 +164,7 @@ export function ConnectionStatusBar({ engine }: { engine: EngineStatus }) {
           <span className="font-mono" data-testid="status-engine-version">
             {engine.version}
           </span>
+          {engineActions}
         </PanelRow>
         {relayLimitation && <RelayRow limitation={relayLimitation} />}
         {connections.map((connection) => (
