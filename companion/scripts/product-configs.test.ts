@@ -104,8 +104,6 @@ describe("the desktop app's Tauri config", () => {
   test("updates from its own feed, which woofx3-release.yml publishes", () => {
     expect(feedTag(desktop)).toBe("woofx3-latest");
     expect(workflowLatestTag("woofx3-release.yml")).toBe("woofx3-latest");
-    expect(feedTag(companion)).toBe("companion-latest");
-    expect(workflowLatestTag("companion-release.yml")).toBe("companion-latest");
   });
 
   test("beta builds read the feed woofx3-release.yml publishes betas to", () => {

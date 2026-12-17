@@ -68,7 +68,6 @@ export default defineConfig({
             { text: "Deploying to production", link: "/ops/deploy" },
             { text: "Organization migration runbook", link: "/ops/org-migrations" },
             { text: "Pull request previews", link: "/ops/previews" },
-            { text: "Companion releases", link: "/ops/companion-releases" },
             { text: "woofx3 releases", link: "/ops/woofx3-releases" },
           ],
         },
