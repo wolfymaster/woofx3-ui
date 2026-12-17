@@ -94,6 +94,7 @@ describe("mergeActivity", () => {
         time: Date.parse("2026-10-01T09:00:00Z"),
         event: { type: "raid.received", data: { fromBroadcasterUserName: "x" } },
         origin: null,
+        platform: null,
         alerts: [played],
       },
     ]);
@@ -268,5 +269,14 @@ describe("eventOrigin", () => {
       new Set(["goal.reached"])
     );
     expect(rows.map((row) => row.origin)).toEqual(["Goals"]);
+  });
+
+  test("a row keeps the wire platform id, not the origin's display label", () => {
+    const rows = mergeActivity(
+      [event("e1", "subscription.renewed", "2026-10-01T10:00:00Z", { platform: "twitch" })],
+      [],
+      new Set(["subscription.renewed"])
+    );
+    expect(rows.map((row) => [row.origin, row.platform])).toEqual([["Twitch", "twitch"]]);
   });
 });
