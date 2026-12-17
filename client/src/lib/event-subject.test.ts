@@ -56,6 +56,25 @@ describe("eventSubject", () => {
   });
 });
 
+describe("eventSubject when the event carries no platform origin", () => {
+  const renewed = {
+    chatterId: "890861114",
+    chatterName: "PettyOfficerSoccer",
+    chatterIsAnonymous: false,
+    gifterId: null,
+    gifterName: null,
+    gifterIsAnonymous: null,
+    broadcasterId: "1",
+    broadcasterName: "me",
+  };
+  test.each([null, "my-module"])("a built-in type takes the platform the rules list for it (origin %p)", (origin) => {
+    expect(eventSubject({ type: "subscription.renewed", data: renewed }, origin)).toEqual({
+      platform: "twitch",
+      viewer: { id: "890861114", login: "PettyOfficerSoccer" },
+    });
+  });
+});
+
 describe("eventSubject from the payload's field convention", () => {
   test.each([
     [

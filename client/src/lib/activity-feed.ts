@@ -71,6 +71,8 @@ export interface ActivityRow<A extends ActivityAlert = ActivityAlert> {
   event: EventFacts | null;
   /** The platform or module the event came from, when the event log or push said; see `eventOrigin`. */
   origin: string | null;
+  /** The platform id the event frame names (`twitch`), as the wire has it and unlike the `origin` label; null when it names none. */
+  platform: string | null;
   /** Newest first; empty for an event no alert claims. */
   alerts: A[];
 }
@@ -120,7 +122,14 @@ export function mergeActivity<A extends ActivityAlert>(
     }
     const eventId = alert.sourceEventId || carried?.id || null;
     if (!eventId) {
-      rows.push({ key: `alert:${alert.id}`, time: alertTime(alert), event: null, origin: null, alerts: [alert] });
+      rows.push({
+        key: `alert:${alert.id}`,
+        time: alertTime(alert),
+        event: null,
+        origin: null,
+        platform: null,
+        alerts: [alert],
+      });
       continue;
     }
     const existing = rowsByEventId.get(eventId);
@@ -135,6 +144,7 @@ export function mergeActivity<A extends ActivityAlert>(
           time: parseTime(logged.time) ?? alertTime(alert),
           event: { type: logged.type, data: dataOf(logged.data) },
           origin: eventOrigin(logged),
+          platform: logged.platform || null,
           alerts: [alert],
         }
       : {
@@ -142,6 +152,7 @@ export function mergeActivity<A extends ActivityAlert>(
           time: parseTime(carried?.time) ?? alertTime(alert),
           event: carried ? { type: carried.type, data: carried.data } : null,
           origin: null,
+          platform: null,
           alerts: [alert],
         };
     rowsByEventId.set(eventId, row);
@@ -157,6 +168,7 @@ export function mergeActivity<A extends ActivityAlert>(
       time: parseTime(event.time) ?? 0,
       event: { type: event.type, data: dataOf(event.data) },
       origin: eventOrigin(event),
+      platform: event.platform || null,
       alerts: [],
     });
   });

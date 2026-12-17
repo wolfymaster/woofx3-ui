@@ -1,6 +1,6 @@
 import { isPlatformId, type PlatformId } from "@woofx3/api/platform-gateway.gen";
 import type { DataShapeField } from "@woofx3/api/ui-schema";
-import { Catalog, classify } from "@woofx3/eventrules";
+import { Catalog, classify, EVENT_SOURCES } from "@woofx3/eventrules";
 
 /** The viewer an event is about, on the platform it happened on. */
 export interface EventSubject {
@@ -18,29 +18,32 @@ const CATALOG = Catalog.static();
  * from, and failing that to the first viewer the payload names by convention
  * (see `conventionalSubject`). Null for an anonymous event, one that names no
  * viewer (a hype train), or one whose platform this build has no gateway for.
- * `origin` is the platform the event arrived from when the log or push said.
+ * `platform` is the platform id the event frame names, when the log or push said; not the display label of its origin.
  */
 export function eventSubject(
   event: { type: string | null; data: unknown },
-  origin: string | null,
+  platform: string | null,
   emits: readonly DataShapeField[] = []
 ): EventSubject | null {
   if (event.type === null) {
     return null;
   }
-  // An origin that is a module, not a platform, says nothing about where the viewer is.
-  const platform = isPlatformId(origin) ? origin : "";
-  const facts = classify(CATALOG, { type: event.type, platform, data: event.data });
+  // A platform this build has no gateway for says nothing about where the viewer is.
+  const knownPlatform = isPlatformId(platform) ? platform : "";
+  const facts = classify(CATALOG, { type: event.type, platform: knownPlatform, data: event.data });
+  const typePlatform = EVENT_SOURCES.find((source) => source.type === event.type)?.platform ?? null;
   if (facts.ok && facts.value.actor !== null) {
-    const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null;
+    const viewerPlatform = facts.value.platform ?? facts.value.entry?.tallyPlatform ?? typePlatform;
     return isPlatformId(viewerPlatform) ? { platform: viewerPlatform, viewer: facts.value.actor } : null;
   }
   // The rules name an actor path but the payload withheld it: an anonymous viewer stays anonymous.
   if (facts.ok && facts.value.entry?.actor) {
     return null;
   }
-  const factsPlatform = facts.ok ? (facts.value.platform ?? facts.value.entry?.tallyPlatform ?? null) : null;
-  const viewerPlatform = isPlatformId(origin) ? origin : isPlatformId(factsPlatform) ? factsPlatform : null;
+  const factsPlatform = facts.ok
+    ? (facts.value.platform ?? facts.value.entry?.tallyPlatform ?? typePlatform)
+    : typePlatform;
+  const viewerPlatform = [platform, factsPlatform].find(isPlatformId) ?? null;
   if (viewerPlatform === null) {
     return null;
   }
