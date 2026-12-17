@@ -1,5 +1,21 @@
 # woofx3 desktop changelog
 
+## [0.44.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.43.0...woofx3-v0.44.0) (2026-12-17)
+
+### Features
+
+* **engine:** add a registration token to the admin and account engine pages ([03604ce](https://github.com/wolfymaster/woofx3-ui/commit/03604ce44b8e3bc87ef09a795103bc1c54970231))
+* **events:** link the viewer's name inline in the event feed ([9f65821](https://github.com/wolfymaster/woofx3-ui/commit/9f65821225701e13ddfeb0215df92c57ff1f5f78))
+* **onboarding:** accept a registration token for an engine you run ([dbc8b6b](https://github.com/wolfymaster/woofx3-ui/commit/dbc8b6bb7869ecde9356f001d4a900ca1c8aa55b))
+
+### Bug Fixes
+
+* **events:** mount the viewer popover inside the engine scope ([3b6210b](https://github.com/wolfymaster/woofx3-ui/commit/3b6210b8c60b8087429ec9a16387dc411860c273))
+
+### Reverts
+
+* **onboarding:** take the registration token off the onboarding form ([e33941e](https://github.com/wolfymaster/woofx3-ui/commit/e33941ed7d05880d13a8531eeb725d0228e276fb))
+
 ## [0.43.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.42.0...woofx3-v0.43.0) (2026-12-17)
 
 ### Features
