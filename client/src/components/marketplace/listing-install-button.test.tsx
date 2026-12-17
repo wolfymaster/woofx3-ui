@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { CatalogListingDetail } from "@shared/marketplace-catalog";
 import { act, create } from "react-test-renderer";
 import type { EngineScope, OrganizationAccess } from "@/engine/types";
@@ -28,6 +28,13 @@ mock.module("@/engine/hooks/use-modules", () => ({
 }));
 
 const { ListingInstallButton } = await import("./listing-install-button");
+
+// Put the real modules back so test files that run after this one still see them.
+afterAll(() => {
+  mock.module("@/engine/hooks/use-organization-access", () => realAccess);
+  mock.module("@/engine/context", () => realScope);
+  mock.module("@/engine/hooks/use-modules", () => realModules);
+});
 
 const listing = (type: CatalogListingDetail["type"]): CatalogListingDetail =>
   ({ id: "cozy", type, name: "Cozy Cats" }) as CatalogListingDetail;
