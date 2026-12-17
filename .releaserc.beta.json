@@ -1,46 +1,18 @@
 {
-  "branches": [
-    {
-      "name": "master",
-      "prerelease": "beta"
-    }
-  ],
+  "branches": ["master"],
   "tagFormat": "woofx3-v${version}",
   "plugins": [
     [
       "./scripts/release/desktop-commits.mjs",
       {
         "preset": "conventionalcommits",
-        "releaseRules": [
-          {
-            "breaking": true,
-            "release": "minor"
-          }
-        ]
+        "releaseRules": [{ "breaking": true, "release": "minor" }]
       }
     ],
     [
       "@semantic-release/exec",
       {
-        "verifyReleaseCmd": "scripts/release/next-version.sh ${nextRelease.version} ${nextRelease.type}",
-        "prepareCmd": "scripts/release/set-version.sh ${nextRelease.version}"
-      }
-    ],
-    [
-      "@semantic-release/github",
-      {
-        "assets": [
-          {
-            "path": "dist/*-setup.exe"
-          },
-          {
-            "path": "dist/*-setup.exe.sig"
-          }
-        ],
-        "releaseNameTemplate": "woofx3 <%= nextRelease.version %>",
-        "successComment": false,
-        "failComment": false,
-        "releasedLabels": false
+        "verifyReleaseCmd": "scripts/release/next-version.sh ${nextRelease.version} ${nextRelease.type}"
       }
     ]
   ]

@@ -75,7 +75,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      version: ${{ steps.next.outputs.version }}
+      version: ${{ steps.gate.outputs.version }}
       release: ${{ steps.gate.outputs.release }}
       environment: ${{ steps.channel.outputs.environment }}
     steps:
@@ -103,8 +103,10 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
 
       # semantic-release reads .releaserc.json and has no option to pick
-      # another file; the beta config only swaps the branch for a prerelease
-      # one and drops the plugins that commit to master.
+      # another file; the beta config drops the plugins that commit to
+      # master and publish. It cannot make master a prerelease branch, which
+      # semantic-release rejects without a release branch beside it, so it
+      # works out the next plain version and the gate step numbers the beta.
       - name: Use the beta release config
         if: env.CHANNEL == 'beta'
         run: cp .releaserc.beta.json .releaserc.json
@@ -123,19 +125,28 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bunx semantic-release --dry-run
 
+      # A beta is the next stable version with the count of its betas so far
+      # plus one. The channel's concurrency group keeps two runs from taking
+      # the same number.
       - name: Decide whether to release
         id: gate
         env:
-          VERSION: ${{ steps.next.outputs.version }}
+          NEXT_VERSION: ${{ steps.next.outputs.version }}
           TYPE: ${{ steps.next.outputs.type }}
         run: |
-          if [[ -z "$VERSION" ]]; then
+          if [[ -z "$NEXT_VERSION" ]]; then
             echo "::notice::No desktop changes call for a ${CHANNEL} release."
             echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Releasing ${VERSION} (${TYPE}, ${CHANNEL})."
-            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          version="$NEXT_VERSION"
+          if [[ "$CHANNEL" == "beta" ]]; then
+            betas="$(git tag --list "woofx3-v${NEXT_VERSION}-beta.*" | wc -l)"
+            version="${NEXT_VERSION}-beta.$((betas + 1))"
+          fi
+          echo "::notice::Releasing ${version} (${TYPE}, ${CHANNEL})."
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build, test and sign
@@ -262,18 +273,32 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Use the beta release config
-        if: env.CHANNEL == 'beta'
-        run: cp .releaserc.beta.json .releaserc.json
-
       - name: Install release dependencies
+        if: env.CHANNEL == 'stable'
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Tag and create the release
+        if: env.CHANNEL == 'stable'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
         run: bunx semantic-release
+
+      # The tag goes on the commit the installer was built from. A rerun
+      # finds the release already there and publishes nothing new.
+      - name: Tag and create the beta prerelease
+        if: env.CHANNEL == 'beta'
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::${TAG} already exists."
+            exit 0
+          fi
+          gh release create "$TAG" dist/*-setup.exe dist/*-setup.exe.sig \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "woofx3 ${VERSION}" \
+            --generate-notes
 
       # semantic-release exits cleanly without releasing when master moved on
       # since the dry run, or when a rerun finds the tag already published.
