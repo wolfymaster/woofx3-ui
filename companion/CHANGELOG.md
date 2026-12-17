@@ -1,5 +1,11 @@
 # woofx3 desktop changelog
 
+## [0.45.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.44.0...woofx3-v0.45.0) (2026-12-17)
+
+### Features
+
+* **events:** link the viewer on any event whose payload names one ([2741123](https://github.com/wolfymaster/woofx3-ui/commit/274112322db765e2633315973213e6b5a08c789e))
+
 ## [0.44.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.43.0...woofx3-v0.44.0) (2026-12-17)
 
 ### Features
