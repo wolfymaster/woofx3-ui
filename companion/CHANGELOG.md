@@ -1,5 +1,17 @@
 # woofx3 desktop changelog
 
+## [0.46.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.45.0...woofx3-v0.46.0) (2026-12-17)
+
+### Features
+
+* **desktop:** disconnect the engine from the status bar ([18b5ded](https://github.com/wolfymaster/woofx3-ui/commit/18b5ded252667997c6aec0055705aedea95a404f))
+* **desktop:** let the host forget its chosen mode ([ea08455](https://github.com/wolfymaster/woofx3-ui/commit/ea0845517793022448c18114b32d06d62e415d0f))
+
+### Bug Fixes
+
+* **events:** hand the feed's viewer lookup the wire platform, not the origin label ([48b22a5](https://github.com/wolfymaster/woofx3-ui/commit/48b22a532c4de4500c8eba43cc40f829ab46820e))
+* **events:** read a built-in type's platform from the rules when the origin names none ([245dcce](https://github.com/wolfymaster/woofx3-ui/commit/245dcced737f71a8f7f8034fabb301a4a2aebf25))
+
 ## [0.45.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.44.0...woofx3-v0.45.0) (2026-12-17)
 
 ### Features
