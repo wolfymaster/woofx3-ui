@@ -4,6 +4,7 @@ import { Download, Radio, ScrollText, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -136,9 +137,19 @@ export function LogExplorer() {
         ) : null}
       </div>
       {explorer.error !== null || exportError !== null ? (
-        <p role="alert" className="text-sm text-destructive">
-          {exportError ?? explorer.error}
-        </p>
+        <Collapsible role="alert" className="text-sm text-destructive">
+          <p>
+            Couldn't reach your woofx3's logs. It may still be waking up, so try again in a moment.{" "}
+            <CollapsibleTrigger className="underline" data-testid="button-log-error-details">
+              Show details
+            </CollapsibleTrigger>
+          </p>
+          <CollapsibleContent>
+            <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2 text-xs text-muted-foreground">
+              {exportError ?? explorer.error}
+            </pre>
+          </CollapsibleContent>
+        </Collapsible>
       ) : null}
       <div ref={scroller} className="h-[calc(100vh-17rem)] overflow-auto rounded-md border bg-card">
         {explorer.isLoading ? (
