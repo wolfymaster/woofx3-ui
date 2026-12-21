@@ -190,6 +190,9 @@
                     "OperatorSuspended",
                     "OperatorUnsuspended",
                     "EnginesStopped",
+                    "PaymentProcessing",
+                    "DelayedPaymentFailed",
+                    "ProviderEndedUnpaid",
                     "PlanChanged",
                     "DiscountApplied",
                     "OverridesChanged",
@@ -202,8 +205,10 @@
                 "to": {
                   "enum": [
                     "trialing",
+                    "payment_processing",
                     "active",
                     "past_due",
+                    "payment_lapsed",
                     "suspended",
                     "exempt"
                   ],
@@ -2476,8 +2481,10 @@
           "state": {
             "enum": [
               "trialing",
+              "payment_processing",
               "active",
               "past_due",
+              "payment_lapsed",
               "suspended",
               "exempt"
             ],
@@ -2572,6 +2579,9 @@
               "OperatorSuspended",
               "OperatorUnsuspended",
               "EnginesStopped",
+              "PaymentProcessing",
+              "DelayedPaymentFailed",
+              "ProviderEndedUnpaid",
               "PlanChanged",
               "DiscountApplied",
               "OverridesChanged",
@@ -2584,8 +2594,10 @@
           "from": {
             "enum": [
               "trialing",
+              "payment_processing",
               "active",
               "past_due",
+              "payment_lapsed",
               "suspended",
               "exempt",
               null
@@ -2622,8 +2634,10 @@
           "to": {
             "enum": [
               "trialing",
+              "payment_processing",
               "active",
               "past_due",
+              "payment_lapsed",
               "suspended",
               "exempt"
             ],
@@ -3276,6 +3290,7 @@
           "already_subscribed",
           "subscription_exists",
           "suspended_by_operator",
+          "payment_processing",
           "exempt",
           "checkout_in_progress",
           "no_customer",
@@ -3587,8 +3602,10 @@
           "state": {
             "enum": [
               "trialing",
+              "payment_processing",
               "active",
               "past_due",
+              "payment_lapsed",
               "suspended",
               "exempt"
             ],
