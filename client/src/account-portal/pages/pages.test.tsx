@@ -925,6 +925,24 @@ describe("Overview and Sponsorship pages", () => {
     expect(textOf(byTestId(renderer, "section-upgrade-options")[0])).not.toContain("free until");
   });
 
+  test("a lapsed plan shows no next billing date and no price on the Overview", async () => {
+    subscription = {
+      plan: "basic",
+      interval: "month",
+      state: "payment_lapsed",
+      stateReason: null,
+      nextBillingAt: Date.parse("2027-02-21T12:00:00Z"),
+      graceEndsAt: Date.parse("2027-01-04T12:00:00Z"),
+      exemptUntil: null,
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    const renderer = await render("owner", <OverviewPage />);
+    expect(byTestId(renderer, "stat-next-billing").length).toBe(0);
+    expect(textOf(byTestId(renderer, "stat-plan")[0])).not.toContain("$");
+  });
+
   test("an open-ended exemption says nothing about an end", async () => {
     subscription = {
       plan: "basic",
