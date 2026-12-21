@@ -64,6 +64,15 @@ export class AwakeHoursSource {
     this.notify();
   }
 
+  /** Shows an idle-sleep time the caller just set without waiting for the next poll. */
+  setIdleSleepAt(idleSleepAt: string): void {
+    if (this.snapshot === null) {
+      return;
+    }
+    this.snapshot = { ...this.snapshot, reading: { ...this.snapshot.reading, idleSleepAt } };
+    this.notify();
+  }
+
   /** Reads now. A slower, older answer never overwrites a newer one. */
   async refresh(): Promise<void> {
     const request = ++this.requestCount;

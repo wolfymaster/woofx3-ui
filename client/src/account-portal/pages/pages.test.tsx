@@ -733,6 +733,29 @@ describe("Engine dashboard", () => {
     expect(byTestId(waking, "button-wake-engine").length + byTestId(waking, "button-sleep-engine").length).toBe(0);
   });
 
+  test("an awake engine with an idle deadline offers the extend control; without one it shows neither", async () => {
+    const meter = {
+      periodEnd: "2026-12-31T00:00:00.000Z",
+      usedSeconds: 0,
+      totalSeconds: 3600,
+      packSeconds: 0,
+      remainingSeconds: 3600,
+      warning: "none",
+    };
+    actionAnswers["awakeHours:read"] = { meter, powerState: "awake", idleSleepAt: "2026-12-21T20:00:00.000Z" };
+    const timed = await renderDetail("owner");
+    expect(byTestId(timed, "text-idle-sleep-at").length).toBe(1);
+    expect(byTestId(timed, "button-extend-idle-sleep-1").length).toBe(1);
+    expect(byTestId(timed, "button-extend-idle-sleep-8").length).toBe(1);
+    await act(async () => timed.unmount());
+
+    // An older maintenance omits the field entirely.
+    actionAnswers["awakeHours:read"] = { meter, powerState: "awake" };
+    const untimed = await renderDetail("owner");
+    expect(byTestId(untimed, "text-idle-sleep-at").length).toBe(0);
+    expect(byTestId(untimed, "button-extend-idle-sleep-1").length).toBe(0);
+  });
+
   test("an engine still being set up reads Setting up, with no meters to wait on", async () => {
     engineStatus = "provisioning";
     actionAnswers["awakeHours:read"] = {

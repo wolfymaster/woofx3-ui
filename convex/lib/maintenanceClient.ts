@@ -375,3 +375,42 @@ export function wakeEngine(engineId: string): Promise<JsonResponse<"/v1/engines/
 export function sleepEngine(engineId: string): Promise<JsonResponse<"/v1/engines/{id}/sleep", "post", 200 | 202>> {
   return request(`/v1/engines/${encodeURIComponent(engineId)}/sleep`, { method: "POST" });
 }
+
+/** The hours the maintenance API accepts when pushing an idle sleep out. */
+export type IdleExtendHours = 1 | 2 | 4 | 8;
+
+type IdleExtendRefusalCode = JsonResponse<"/v1/engines/{id}/idle-sleep/extend", "post", 409>["error"]["code"];
+
+/** Every 409 code the spec lists for an extend; a code the spec gains is a type error here until it is placed. */
+export const IDLE_EXTEND_REFUSALS = {
+  not_sleeping_tier: true,
+  engine_not_awake: true,
+  not_idle_timed: true,
+  hours_exhausted: true,
+  subscription_required: true,
+} as const satisfies Record<IdleExtendRefusalCode, true>;
+
+export type IdleExtendRefusal = keyof typeof IDLE_EXTEND_REFUSALS;
+
+/** Which refusal an error from `extendIdleSleep` is, or null when it is some other failure. */
+export function idleExtendRefusal(error: unknown): IdleExtendRefusal | null {
+  if (
+    error instanceof MaintenanceApiError &&
+    error.status === 409 &&
+    Object.keys(IDLE_EXTEND_REFUSALS).includes(error.code)
+  ) {
+    return error.code as IdleExtendRefusal;
+  }
+  return null;
+}
+
+/** Push the time a hand-woken engine goes back to sleep out by some hours; answers the new time. */
+export function extendIdleSleep(
+  engineId: string,
+  hours: IdleExtendHours
+): Promise<JsonResponse<"/v1/engines/{id}/idle-sleep/extend", "post", 200>> {
+  return request(`/v1/engines/${encodeURIComponent(engineId)}/idle-sleep/extend`, {
+    method: "POST",
+    body: { hours },
+  });
+}

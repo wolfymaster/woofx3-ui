@@ -7,6 +7,7 @@ const instanceId = "instance-1" as Id<"instances">;
 
 const reading = (usedSeconds: number): AwakeHoursReading => ({
   powerState: "awake",
+  idleSleepAt: null,
   meter: {
     periodEnd: "2026-12-31T00:00:00.000Z",
     usedSeconds,

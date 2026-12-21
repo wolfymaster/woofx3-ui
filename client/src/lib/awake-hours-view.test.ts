@@ -8,6 +8,7 @@ import {
   isHoursExhausted,
   isPowerChanging,
   isSubscriptionRequired,
+  pendingIdleSleep,
   percentUsed,
   powerRequest,
 } from "./awake-hours-view";
@@ -104,5 +105,17 @@ describe("isHoursExhausted", () => {
     expect(isHoursExhausted(new ConvexError({ code: "hours_exhausted" }))).toBe(true);
     expect(isHoursExhausted(new ConvexError({ code: "subscription_required" }))).toBe(false);
     expect(isHoursExhausted(new Error("hours_exhausted"))).toBe(false);
+  });
+});
+
+describe("pendingIdleSleep", () => {
+  it.each([
+    ["awake", "2026-12-21T20:00:00.000Z", "2026-12-21T20:00:00.000Z"],
+    ["awake", null, null],
+    ["awake", undefined, null],
+    ["asleep", "2026-12-21T20:00:00.000Z", null],
+    ["waking", "2026-12-21T20:00:00.000Z", null],
+  ] as const)("%p with deadline %p offers %p", (powerState, idleSleepAt, offered) => {
+    expect(pendingIdleSleep({ powerState, idleSleepAt })).toBe(offered);
   });
 });

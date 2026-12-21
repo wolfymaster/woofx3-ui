@@ -2149,6 +2149,7 @@
               "run_ready",
               "hours_exhausted",
               "subscription_lapsed",
+              "idle_after_manual_wake",
               null
             ],
             "type": [
@@ -2324,6 +2325,14 @@
           "engine": {
             "$ref": "#/components/schemas/Engine"
           },
+          "idleSleepAt": {
+            "description": "When an engine woken by hand sleeps again if no stream has started; null when none is pending. `POST /v1/engines/{id}/idle-sleep/extend` pushes it out.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "pairedEngine": {
             "anyOf": [
               {
@@ -2372,7 +2381,8 @@
           "engine",
           "placement",
           "run",
-          "pairedEngine"
+          "pairedEngine",
+          "idleSleepAt"
         ],
         "type": "object"
       },
@@ -2493,6 +2503,24 @@
         ],
         "type": "object"
       },
+      "EngineIdleExtension": {
+        "properties": {
+          "engineId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "idleSleepAt": {
+            "description": "When the engine now sleeps if no stream has started.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engineId",
+          "idleSleepAt"
+        ],
+        "type": "object"
+      },
       "EngineMove": {
         "properties": {
           "engine": {
@@ -2505,6 +2533,260 @@
         "required": [
           "engine",
           "run"
+        ],
+        "type": "object"
+      },
+      "EngineProxyHealth": {
+        "properties": {
+          "engineId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "eventTransport": {
+            "enum": [
+              "direct",
+              "proxy"
+            ],
+            "type": "string"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventTransportHandoff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the engine was never moved by a handoff."
+          },
+          "proxy": {
+            "description": "Null for a direct engine, an engine the proxy knows nothing of, or when the proxy did not answer.",
+            "properties": {
+              "activity": {
+                "properties": {
+                  "ackedAt": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "closedAt": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "connectedAt": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "deliveredAt": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastEventAt": {
+                    "description": "The proxy last accepted an event for this engine.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offlineNotifiedAt": {
+                    "description": "Maintenance last accepted the stream-offline notice.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "streamEndedAt": {
+                    "description": "A stream-ending event last arrived at the proxy.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "connectedAt",
+                  "closedAt",
+                  "deliveredAt",
+                  "ackedAt",
+                  "lastEventAt",
+                  "streamEndedAt",
+                  "offlineNotifiedAt"
+                ],
+                "type": "object"
+              },
+              "dead": {
+                "items": {
+                  "properties": {
+                    "attempts": {
+                      "type": "integer"
+                    },
+                    "deadAt": {
+                      "type": "string"
+                    },
+                    "eventId": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "receivedAt": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "eventId",
+                    "type",
+                    "reason",
+                    "attempts",
+                    "receivedAt",
+                    "deadAt"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "queue": {
+                "properties": {
+                  "dead": {
+                    "type": "integer"
+                  },
+                  "leased": {
+                    "type": "integer"
+                  },
+                  "offlineFailedReason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offlinePending": {
+                    "type": "boolean"
+                  },
+                  "pending": {
+                    "type": "integer"
+                  },
+                  "wakeFailedReason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "wakePending": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "pending",
+                  "leased",
+                  "dead",
+                  "wakePending",
+                  "wakeFailedReason",
+                  "offlinePending",
+                  "offlineFailedReason"
+                ],
+                "type": "object"
+              },
+              "registered": {
+                "type": "boolean"
+              },
+              "routes": {
+                "items": {
+                  "properties": {
+                    "channelId": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "channelId"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "socketOpen": {
+                "description": "Whether the engine's socket to the proxy is open now.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "registered",
+              "routes",
+              "socketOpen",
+              "queue",
+              "activity",
+              "dead"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "proxyError": {
+            "description": "Why the proxy could not be asked, when it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "verdict": {
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "direct",
+                  "proxy_unreachable",
+                  "not_registered",
+                  "no_routes",
+                  "disconnected_with_backlog",
+                  "disconnected",
+                  "delivering_unacked",
+                  "connected"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "verdict",
+              "detail"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "engineId",
+          "slug",
+          "eventTransport",
+          "handoff",
+          "proxy",
+          "proxyError",
+          "verdict"
         ],
         "type": "object"
       },
@@ -9222,7 +9504,7 @@
     },
     "/v1/admin/engines/{engineId}/wake": {
       "post": {
-        "description": "Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `subscription_required` (its exemption ended with no subscription) succeeds once the organization subscribes; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.",
+        "description": "Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `subscription_required` (the organization has no plan or exemption) succeeds once it subscribes or is exempted; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.",
         "parameters": [
           {
             "in": "path",
@@ -9773,6 +10055,80 @@
           }
         ],
         "summary": "Destroy a placement the engine has left; the placement janitor removes it in the background"
+      }
+    },
+    "/v1/admin/engines/{id}/proxy-health": {
+      "get": {
+        "description": "Chat does not depend on the proxy: an engine reads it from Twitch directly. This covers the events the proxy carries (subscriptions, redeems, follows, cheers, raids, stream start and end). A proxy that cannot be asked is reported in `proxyError` with the rest still answered.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineProxyHealth"
+                }
+              }
+            },
+            "description": "The engine's event path"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope or owner not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How an engine's platform events reach it: its transport, its handoff, the proxy's view of its link, a verdict"
       }
     },
     "/v1/admin/engines/{id}/redeploy-current": {
@@ -14442,6 +14798,264 @@
         "summary": "Awake hours an engine's account has used and has left this billing period"
       }
     },
+    "/v1/engines/{id}/idle-sleep/extend": {
+      "post": {
+        "description": "An engine woken by hand sleeps again after an idle window unless a stream starts; its `idleSleepAt` is on `GET /v1/engines/{id}`. This adds `hours` (one of 1, 2, 4, 8) to that time, never putting it further ahead than the service's maximum, and answers the new time. 409 `not_sleeping_tier`, `engine_not_awake`, `not_idle_timed` (no idle sleep is pending: a stream is live, or the engine was not woken by hand), `hours_exhausted` and `subscription_required` leave the engine as it was.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "hours": {
+                    "enum": [
+                      1
+                    ],
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "hours"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineIdleExtension"
+                }
+              }
+            },
+            "description": "The new idle sleep time"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "validation_failed"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "unauthorized"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden_scope",
+                            "actor_not_allowed"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Scope or owner not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "engine_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "not_sleeping_tier",
+                            "engine_not_awake",
+                            "not_idle_timed",
+                            "hours_exhausted",
+                            "subscription_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Conflict with the current state"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "lifecycle_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Push the owner's idle sleep out by some hours"
+      }
+    },
     "/v1/engines/{id}/redeploy": {
       "post": {
         "parameters": [
@@ -15600,7 +16214,7 @@
     },
     "/v1/engines/{id}/wake": {
       "post": {
-        "description": "Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `subscription_required` (the exemption ended and the organization has not subscribed), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.",
+        "description": "Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `subscription_required` (the organization has no plan or exemption), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.",
         "parameters": [
           {
             "in": "path",

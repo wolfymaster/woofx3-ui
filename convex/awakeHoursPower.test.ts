@@ -90,4 +90,47 @@ describe("waking and sleeping a Basic engine", () => {
     );
     expect(requests).toEqual([]);
   });
+
+  test("an extend reaches maintenance with the hours and answers the new time", async () => {
+    const f = await basicFixture();
+    answer = { status: 200, body: { engineId: "eng_1", idleSleepAt: "2026-12-21T20:00:00.000Z" } };
+    const result = await f.owner.action(api.awakeHours.extendIdleSleepBy, { instanceId: f.instanceId, hours: 2 });
+    expect(result).toEqual({ idleSleepAt: "2026-12-21T20:00:00.000Z" });
+    expect(requests).toEqual(["POST https://maintenance.test/v1/engines/eng_1/idle-sleep/extend"]);
+  });
+
+  test("an extend with nothing pending is refused in words", async () => {
+    const f = await basicFixture();
+    answer = { status: 409, body: { error: { code: "not_idle_timed", message: "no" } } };
+    await expect(
+      f.owner.action(api.awakeHours.extendIdleSleepBy, { instanceId: f.instanceId, hours: 1 })
+    ).rejects.toThrow(/not_idle_timed/);
+  });
+
+  test("an older maintenance without the extend route answers a friendly not-available error", async () => {
+    const f = await basicFixture();
+    answer = { status: 404, body: { error: { code: "not_found", message: "no route" } } };
+    await expect(
+      f.owner.action(api.awakeHours.extendIdleSleepBy, { instanceId: f.instanceId, hours: 1 })
+    ).rejects.toThrow(/not_available_yet/);
+  });
+
+  test("a read from an older maintenance without idleSleepAt answers null", async () => {
+    const f = await basicFixture();
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/awake-hours")) {
+        return Response.json({
+          periodEnd: "2026-12-31T00:00:00.000Z",
+          usedSeconds: 0,
+          includedSeconds: 3600,
+          packSeconds: 0,
+          exhausted: false,
+        });
+      }
+      return Response.json({ engine: { powerState: "awake" } });
+    }) as typeof fetch;
+    const reading = await f.owner.action(api.awakeHours.read, { instanceId: f.instanceId });
+    expect(reading?.idleSleepAt).toBeNull();
+  });
 });

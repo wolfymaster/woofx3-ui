@@ -3233,7 +3233,7 @@ export interface paths {
         put?: never;
         /**
          * Wake a sleeping-tier engine, or note that its stream came online
-         * @description Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `subscription_required` (its exemption ended with no subscription) succeeds once the organization subscribes; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.
+         * @description Called by the PlatformProxy on `stream.online`. Cancels a sleep the stream's last `stream.offline` scheduled, then wakes the engine. Idempotent: an engine already awake or waking answers 200 and nothing changes. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier` and 409 `engine_stopped` (suspended by its subscription) never succeed on retry; 409 `hours_exhausted` (the account has no awake hours left in this billing period) succeeds once it has hours again; 409 `subscription_required` (the organization has no plan or exemption) succeeds once it subscribes or is exempted; 409 `engine_not_ready` and 409 `engine_busy` do once the engine's run ends. The credential is the PlatformProxy's service token, not an API key.
          */
         post: {
             parameters: {
@@ -3667,6 +3667,83 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/engines/{id}/proxy-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How an engine's platform events reach it: its transport, its handoff, the proxy's view of its link, a verdict
+         * @description Chat does not depend on the proxy: an engine reads it from Twitch directly. This covers the events the proxy carries (subscriptions, redeems, follows, cheers, raids, stream start and end). A proxy that cannot be asked is reported in `proxyError` with the rest still answered.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The engine's event path */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EngineProxyHealth"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope or owner not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7636,6 +7713,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/engines/{id}/idle-sleep/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push the owner's idle sleep out by some hours
+         * @description An engine woken by hand sleeps again after an idle window unless a stream starts; its `idleSleepAt` is on `GET /v1/engines/{id}`. This adds `hours` (one of 1, 2, 4, 8) to that time, never putting it further ahead than the service's maximum, and answers the new time. 409 `not_sleeping_tier`, `engine_not_awake`, `not_idle_timed` (no idle sleep is pending: a stream is live, or the engine was not woken by hand), `hours_exhausted` and `subscription_required` leave the engine as it was.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {number} */
+                        hours: 1;
+                    };
+                };
+            };
+            responses: {
+                /** @description The new idle sleep time */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EngineIdleExtension"];
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "validation_failed";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "unauthorized";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Scope or owner not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "forbidden_scope" | "actor_not_allowed";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "engine_not_found";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Conflict with the current state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "not_sleeping_tier" | "engine_not_awake" | "not_idle_timed" | "hours_exhausted" | "subscription_required";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+                /** @description A dependency is unavailable; retry later */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                /** @enum {string} */
+                                code: "lifecycle_unavailable";
+                                message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/engines/{id}/redeploy": {
         parameters: {
             query?: never;
@@ -8410,7 +8625,7 @@ export interface paths {
         put?: never;
         /**
          * Wake the owner's sleeping-tier engine
-         * @description Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `subscription_required` (the exemption ended and the organization has not subscribed), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.
+         * @description Goes through the sleep lifecycle, not a start run. Idempotent: an engine already awake or waking answers 200 with its state. 202 means a wake was started, or queued behind a sleep in progress. 409 `not_sleeping_tier`, `engine_stopped` (suspended by its subscription), `hours_exhausted` (no awake hours left this billing period), `subscription_required` (the organization has no plan or exemption), `engine_not_ready` and `engine_busy` (a run is under way) leave the engine as it was.
          */
         post: {
             parameters: {
@@ -9536,7 +9751,7 @@ export interface components {
              * @description Why the engine entered its power state; null until it has changed once.
              * @enum {string|null}
              */
-            powerReason: "sleep_rule" | "manual_sleep" | "host_stopped" | "wake_stream_online" | "wake_dashboard" | "wake_edge_page" | "engine_healthy" | "wake_timeout" | "wake_failed" | "billing_suspended" | "run_ready" | "hours_exhausted" | "subscription_lapsed" | null;
+            powerReason: "sleep_rule" | "manual_sleep" | "host_stopped" | "wake_stream_online" | "wake_dashboard" | "wake_edge_page" | "engine_healthy" | "wake_timeout" | "wake_failed" | "billing_suspended" | "run_ready" | "hours_exhausted" | "subscription_lapsed" | "idle_after_manual_wake" | null;
             /**
              * @description Whether the engine runs: awake, going to sleep, asleep or waking. An engine off the sleeping tier is always awake.
              * @enum {string}
@@ -9585,6 +9800,11 @@ export interface components {
         };
         EngineDetail: {
             engine: components["schemas"]["Engine"];
+            /**
+             * Format: date-time
+             * @description When an engine woken by hand sleeps again if no stream has started; null when none is pending. `POST /v1/engines/{id}/idle-sleep/extend` pushes it out.
+             */
+            idleSleepAt: string | null;
             /** @description A UI preview's engine, as it is now. */
             pairedEngine: components["schemas"]["Engine"] | null;
             placement: {
@@ -9631,9 +9851,86 @@ export interface components {
             /** @description Envelopes already queued, by envelope id; not queued again. */
             duplicates: number;
         };
+        EngineIdleExtension: {
+            /** Format: uuid */
+            engineId: string;
+            /**
+             * Format: date-time
+             * @description When the engine now sleeps if no stream has started.
+             */
+            idleSleepAt: string;
+        };
         EngineMove: {
             engine: components["schemas"]["Engine"];
             run: components["schemas"]["AdminRun"];
+        };
+        EngineProxyHealth: {
+            /** Format: uuid */
+            engineId: string;
+            /** @enum {string} */
+            eventTransport: "direct" | "proxy";
+            /** @description Null when the engine was never moved by a handoff. */
+            handoff: components["schemas"]["EventTransportHandoff"] | null;
+            /** @description Null for a direct engine, an engine the proxy knows nothing of, or when the proxy did not answer. */
+            proxy: {
+                activity: {
+                    /** Format: date-time */
+                    ackedAt: string | null;
+                    /** Format: date-time */
+                    closedAt: string | null;
+                    /** Format: date-time */
+                    connectedAt: string | null;
+                    /** Format: date-time */
+                    deliveredAt: string | null;
+                    /**
+                     * Format: date-time
+                     * @description The proxy last accepted an event for this engine.
+                     */
+                    lastEventAt: string | null;
+                    /**
+                     * Format: date-time
+                     * @description Maintenance last accepted the stream-offline notice.
+                     */
+                    offlineNotifiedAt: string | null;
+                    /**
+                     * Format: date-time
+                     * @description A stream-ending event last arrived at the proxy.
+                     */
+                    streamEndedAt: string | null;
+                };
+                dead: {
+                    attempts: number;
+                    deadAt: string;
+                    eventId: string;
+                    reason: string;
+                    receivedAt: string;
+                    type: string;
+                }[];
+                queue: {
+                    dead: number;
+                    leased: number;
+                    offlineFailedReason: string | null;
+                    offlinePending: boolean;
+                    pending: number;
+                    wakeFailedReason: string | null;
+                    wakePending: boolean;
+                };
+                registered: boolean;
+                routes: {
+                    channelId: string;
+                    platform: string;
+                }[];
+                /** @description Whether the engine's socket to the proxy is open now. */
+                socketOpen: boolean;
+            } | null;
+            /** @description Why the proxy could not be asked, when it could not. */
+            proxyError: string | null;
+            slug: string;
+            verdict: {
+                detail: string;
+                /** @enum {string} */
+                verdict: "direct" | "proxy_unreachable" | "not_registered" | "no_routes" | "disconnected_with_backlog" | "disconnected" | "delivering_unacked" | "connected";
+            };
         };
         EngineResources: {
             bucket: {

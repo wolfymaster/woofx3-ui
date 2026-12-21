@@ -63,10 +63,12 @@ export function useAwakeHoursOf(instanceIds: readonly Id<"instances">[]): (Awake
 export function useAwakeHours(instanceId: Id<"instances">): {
   snapshot: AwakeHoursSnapshot | null;
   setPowerState: AwakeHoursSource["setPowerState"];
+  setIdleSleepAt: AwakeHoursSource["setIdleSleepAt"];
 } {
   const [snapshot] = useAwakeHoursOf([instanceId]);
   return {
     snapshot: snapshot ?? null,
     setPowerState: (powerState) => sources.get(instanceId)?.setPowerState(powerState),
+    setIdleSleepAt: (idleSleepAt) => sources.get(instanceId)?.setIdleSleepAt(idleSleepAt),
   };
 }
