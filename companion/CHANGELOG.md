@@ -1,5 +1,28 @@
 # woofx3 desktop changelog
 
+## [0.48.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.47.0...woofx3-v0.48.0) (2026-12-21)
+
+### Features
+
+* **email:** mail team invitations and password change notices ([342bb89](https://github.com/wolfymaster/woofx3-ui/commit/342bb896fdb473325b11dd408bb7e7a42b318bfb))
+* **portal:** show when an engine sleeps on its own and offer to extend it ([dfea9b7](https://github.com/wolfymaster/woofx3-ui/commit/dfea9b79a36526c41fba2f68fa43bda7d0fe8f8a))
+
+### Bug Fixes
+
+* **commands:** refuse a command word another command already uses ([d242ebb](https://github.com/wolfymaster/woofx3-ui/commit/d242ebb16012b7043cfc3e48f60ae3b156ff43b0))
+* **flow:** block saving a step with an empty required setting ([3b7d28d](https://github.com/wolfymaster/woofx3-ui/commit/3b7d28d3e9ae55b279118c38c8a2676991576e2a))
+* **logs:** retry first-load requests and hide raw errors behind a toggle ([465fa4b](https://github.com/wolfymaster/woofx3-ui/commit/465fa4b78e5b467250de4bc29e0599cc24779ffc))
+* **media:** accept only images, sounds and videos ([1f90679](https://github.com/wolfymaster/woofx3-ui/commit/1f90679d841e270d1239d7d441af6acc4d5c7101))
+* **modules:** say why a chosen file can't be uploaded as a module ([fe04bcf](https://github.com/wolfymaster/woofx3-ui/commit/fe04bcfda52c86df62a28126a2f2f62b54bc24e2))
+* **resources:** refuse schedule settings outside the manifest's bounds ([736dff7](https://github.com/wolfymaster/woofx3-ui/commit/736dff7debf9c1d8727254f840ac044b634a8202))
+* **scenes:** let Discard and Publish wrap at phone width ([3c70499](https://github.com/wolfymaster/woofx3-ui/commit/3c7049938fd48a2ede117a104a4f22273c92226e))
+* **scenes:** make the scene editor usable at phone width ([f1c152b](https://github.com/wolfymaster/woofx3-ui/commit/f1c152b9e7367f7c9464015dab18f0fe07829462))
+* **scenes:** say so when the editor can't reach the woofx3 ([8b3580c](https://github.com/wolfymaster/woofx3-ui/commit/8b3580c9ac83d363afe4d05c71f80da703b6cb30))
+* **storage:** bound the largest upload setting ([7c4a970](https://github.com/wolfymaster/woofx3-ui/commit/7c4a970f4e3e8883c621a796a2595ef1d481b05a))
+* **user-page:** explain that the page address is the woofx3's name ([d79f3fb](https://github.com/wolfymaster/woofx3-ui/commit/d79f3fbe2c48e179be1a9c12f2dbcea8184f4944))
+* **workflows:** keep Enabled and the row actions on screen at phone width ([2920797](https://github.com/wolfymaster/woofx3-ui/commit/292079767770963df7f9b849791ac07bb5965841))
+* **workflows:** tighten phone-width cell padding so the row actions fit ([2337008](https://github.com/wolfymaster/woofx3-ui/commit/23370081a51b8ecbd92d47e1cf9eea5f65ea62ec))
+
 ## [0.47.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.46.0...woofx3-v0.47.0) (2026-12-21)
 
 ### Features
