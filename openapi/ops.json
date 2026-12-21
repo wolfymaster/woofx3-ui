@@ -407,8 +407,10 @@
           "standing": {
             "enum": [
               "trialing",
+              "payment_processing",
               "active",
               "past_due",
+              "payment_lapsed",
               "suspended",
               "exempt"
             ],
