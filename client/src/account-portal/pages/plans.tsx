@@ -44,9 +44,9 @@ function planSummary(subscription: OrgSubscription, { prices, names }: PlanPrice
   return `${planLabel(subscription, names)} - ${formatPrice(prices, subscription.plan, subscription.interval)}`;
 }
 
-/** Whether the plans are only shown: a self-hosted or complimentary organization has nothing to buy. */
+/** Whether the plans are only shown: a self-hosted organization has nothing to buy. A complimentary one may still buy. */
 function isReadOnly(view: BillingView): boolean {
-  return view.kind === "exempt" || view.kind === "no_subscription_needed";
+  return view.kind === "no_subscription_needed";
 }
 
 /** The plan and interval an organization pays for through the provider; null before it has bought one. */
@@ -151,7 +151,9 @@ function UpgradeOptions({
             ? "What woofx3 runs on when we host it."
             : changesExisting
               ? "Compare plans and change yours any time."
-              : "Pick a plan to get started."}
+              : view.kind === "exempt"
+                ? "Choosing a plan ends your free period and starts billing right away."
+                : "Pick a plan to get started."}
         </p>
       </div>
       <fieldset className="mx-auto flex w-fit items-center gap-1 rounded-lg bg-muted p-1">
