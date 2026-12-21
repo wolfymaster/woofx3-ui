@@ -214,6 +214,9 @@ export const planPrompt = query({
       }
       return { kind: "trial", endsAt: subscription.nextBillingAt };
     }
+    if (subscription.state === "payment_lapsed") {
+      return { kind: "choosePlan" };
+    }
     return isUsable(subscription) ? null : { kind: "choosePlan" };
   },
 });

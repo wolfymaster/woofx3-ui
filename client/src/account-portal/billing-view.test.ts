@@ -58,6 +58,13 @@ const CASES: Array<[string, OrgEngine[], OrgSubscription | null, BillingView["ki
     "provider_managed",
   ],
   [
+    "a lapsed one chooses a plan again through checkout",
+    [engine("managed")],
+    subscription({ state: "payment_lapsed", hasProviderSubscription: true }),
+    "choose_plan",
+  ],
+  ["a bank payment clearing", [engine("managed")], subscription({ state: "payment_processing" }), "choose_plan"],
+  [
     "a suspended one reactivates through checkout",
     [engine("managed")],
     subscription({ state: "suspended", hasProviderSubscription: true }),

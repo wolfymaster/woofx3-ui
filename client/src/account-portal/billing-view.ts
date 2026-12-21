@@ -28,7 +28,11 @@ export function billingView(organization: Pick<MyOrganization, "engines" | "subs
   if (subscription.state === "exempt") {
     return { kind: "exempt", subscription };
   }
-  if (subscription.hasProviderSubscription && subscription.state !== "suspended") {
+  if (
+    subscription.hasProviderSubscription &&
+    subscription.state !== "suspended" &&
+    subscription.state !== "payment_lapsed"
+  ) {
     return { kind: "provider_managed", subscription };
   }
   return { kind: "choose_plan", subscription };
