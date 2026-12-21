@@ -1,0 +1,10 @@
+# The guide and developer pages of docs.woofx3.tv. This Worker has no route and no workers.dev address: the only way in is
+# the `GUIDE` service binding of the docs router (docs-router/ in woofx3-maintenance), so the name must match that binding.
+name = "woofx3-docs-guide"
+compatibility_date = "2026-08-15"
+workers_dev = false
+
+[assets]
+directory = ".vitepress/dist"
+# Answers an unknown path with the site's own 404.html and a 404 status.
+not_found_handling = "404-page"
