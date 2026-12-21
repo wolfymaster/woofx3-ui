@@ -283,8 +283,8 @@ function WorkflowListScreen() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Workflow</TableHead>
-                  <TableHead>Trigger</TableHead>
-                  <TableHead>Steps</TableHead>
+                  <TableHead className="hidden md:table-cell">Trigger</TableHead>
+                  <TableHead className="hidden md:table-cell">Steps</TableHead>
                   <TableHead>Enabled</TableHead>
                   <TableHead className="w-[100px]">Actions</TableHead>
                 </TableRow>
@@ -302,21 +302,27 @@ function WorkflowListScreen() {
                       onClick={() => navigate(`${LIST_PATH}/${workflow.engineWorkflowId}`)}
                       data-testid={`row-workflow-${workflow.engineWorkflowId}`}
                     >
-                      <TableCell className="font-medium max-w-[420px]">
+                      <TableCell className="max-w-[10rem] font-medium md:max-w-[420px]">
                         <span className="block truncate">{workflowName(workflow)}</span>
+                        {/* Trigger and Steps get their own columns from md up. */}
+                        <span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
+                          {triggerLabel} · {workflowStepCount(workflow)} steps
+                        </span>
                         {description && (
                           <span className="block truncate text-xs font-normal text-muted-foreground">
                             {description}
                           </span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <Badge variant={triggerLabel === UNTRIGGERED_LABEL ? "outline" : "secondary"} className="gap-1">
                           <Zap className="h-3 w-3" />
                           {triggerLabel}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{workflowStepCount(workflow)}</TableCell>
+                      <TableCell className="hidden text-muted-foreground md:table-cell">
+                        {workflowStepCount(workflow)}
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Tooltip>
