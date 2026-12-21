@@ -55,6 +55,7 @@ import TeamInvitePage, { TEAM_INVITE_PATH } from "./pages/team-invite";
 import {
   ACCOUNT_PORTAL_PATH,
   ENGINES_PATH,
+  isPersonalOnlyPage,
   PORTAL_PAGES,
   type PortalPage,
   type PortalPageId,
@@ -257,7 +258,10 @@ export default function AccountPortal() {
   const organizations = useQuery(api.organizations.mine, {});
   const { instance } = useInstance();
   const search = useSearch();
-  const [picked, setPicked] = useState<PortalScope | null>(null);
+  const [location] = useLocation();
+  const [picked, setPicked] = useState<PortalScope | null>(() =>
+    isPersonalOnlyPage(location) ? PERSONAL_SCOPE : null
+  );
 
   if (organizations === undefined) {
     return (

@@ -6,6 +6,7 @@ import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
 import {
   ACCOUNT_PORTAL_PATH,
   isActivePage,
+  isPersonalOnlyPage,
   PLANS_PATH,
   type PortalPageId,
   portalPage,
@@ -69,5 +70,17 @@ describe("isActivePage", () => {
 describe("usage banner", () => {
   test("its plans link is the portal's plans page", () => {
     expect(USAGE_BANNER_PLANS_PATH).toBe(PLANS_PATH);
+  });
+});
+
+describe("isPersonalOnlyPage", () => {
+  test.each([
+    ["/account/sponsorship", true],
+    ["/account/sponsorship/anything", true],
+    ["/account", false],
+    ["/account/plans", false],
+    ["/account/payments", false],
+  ])("%s is personal-only: %p", (location, expected) => {
+    expect(isPersonalOnlyPage(location)).toBe(expected);
   });
 });
