@@ -1,3 +1,4 @@
+import { MAX_MAX_FILE_SIZE_MB, MIN_MAX_FILE_SIZE_MB, maxFileSizeProblem } from "@shared/storage-limits";
 import { ChevronRight, Save } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -87,8 +88,10 @@ export function StorageSettings() {
     loadConfig();
   }, [loadConfig]);
 
+  const maxFileSizeError = maxFileSizeProblem(config.maxFileSize);
+
   const handleSave = async () => {
-    if (!instanceId || !canEdit) {
+    if (!instanceId || !canEdit || maxFileSizeError !== null) {
       return;
     }
     setOverlayUrlError(null);
@@ -144,9 +147,17 @@ export function StorageSettings() {
               <Input
                 id="max-file-size"
                 type="number"
-                value={config.maxFileSize || 100}
+                min={MIN_MAX_FILE_SIZE_MB}
+                max={MAX_MAX_FILE_SIZE_MB}
+                value={Number.isNaN(config.maxFileSize) ? "" : (config.maxFileSize ?? "")}
                 onChange={(e) => updateConfig({ maxFileSize: parseInt(e.target.value, 10) })}
+                aria-invalid={maxFileSizeError !== null}
               />
+              {maxFileSizeError !== null && (
+                <p className="mt-1 text-xs text-destructive" data-testid="text-max-file-size-problem">
+                  {maxFileSizeError}
+                </p>
+              )}
             </div>
           </div>
         </Card>
@@ -273,7 +284,7 @@ export function StorageSettings() {
       </fieldset>
 
       <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={isSaving || !canEdit}>
+        <Button onClick={handleSave} disabled={isSaving || !canEdit || maxFileSizeError !== null}>
           <Save className="h-4 w-4 mr-2" />
           {isSaving ? "Saving..." : "Save"}
         </Button>

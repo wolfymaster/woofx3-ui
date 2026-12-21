@@ -75,7 +75,7 @@ already filed and open in this repo. Nothing below duplicates them.
 - **Files:** none remaining
 - **Category:** enhancement
 - **Size:** large
-- **Description:** Resolved by removal. There is no desktop UI: the browser is the only management surface, so `TauriTransport` and the `isTauri()` branch were deleted. The Tauri app under `companion/` is a tray companion that pairs with an instance, not a UI (see `docs/ui/companion.md`).
+- **Description:** Resolved by removal. There is no desktop UI: the browser is the only management surface, so `TauriTransport` and the `isTauri()` branch were deleted. The Tauri app under `companion/` is a tray companion that pairs with an instance, not a UI (see `docs/developers/ui/companion.md`).
 
 ## Scenes / modules
 

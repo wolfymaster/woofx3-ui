@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CatalogActionRow } from "@/hooks/use-workflow-catalog";
-import { conditionText, stepSummary } from "@/lib/step-summary";
+import { conditionText, missingSettingsProblem, stepSummary } from "@/lib/step-summary";
 import type { StepNode } from "@/lib/workflow-tree";
 
 const increment: CatalogActionRow = {
@@ -173,5 +173,40 @@ describe("conditionText", () => {
   test("reads between as a range and lists as text", () => {
     expect(conditionText({ field: "x", operator: "between", value: [1, 5] })).toBe("x is between 1 and 5");
     expect(conditionText({ field: "x", operator: "in", value: ["a", "b"] })).toBe("x is one of a, b");
+  });
+});
+
+describe("missingSettingsProblem", () => {
+  const incrementStep = (parameters: Record<string, unknown>, extra: Partial<StepNode> = {}): StepNode =>
+    ({
+      type: "action",
+      id: "inc",
+      action: "function",
+      function: "woofx3:function:counter.increment",
+      ref: "woofx3:action:counter.increment",
+      parameters,
+      ...extra,
+    }) as StepNode;
+  const inBranch = (step: StepNode): StepNode => ({
+    type: "condition",
+    id: "if",
+    conditions: [],
+    conditionLogic: "and",
+    thenBranch: [step],
+    elseBranch: [],
+  });
+
+  test.each([
+    ["a filled step", [incrementStep({ target: "woofx3:counter:hype" })], null],
+    ["an empty required setting", [incrementStep({})], '"Increment counter" still needs: Counter.'],
+    [
+      "an empty required setting in a branch",
+      [inBranch(incrementStep({}))],
+      '"Increment counter" still needs: Counter.',
+    ],
+    ["a turned-off step", [incrementStep({}, { disabled: true })], null],
+    ["an action the catalog doesn't know", [incrementStep({}, { ref: "x", function: "y", action: "other" })], null],
+  ])("%s", (_name, steps, expected) => {
+    expect(missingSettingsProblem(steps, [increment])).toBe(expected);
   });
 });

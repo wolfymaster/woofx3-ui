@@ -2,7 +2,7 @@ name: woofx3 release
 
 # Versions, builds, signs and publishes the woofx3 desktop app: the
 # companion's crate with an engine bundled and the identity in
-# tauri.woofx3.conf.json. See docs/ops/woofx3-releases.md.
+# tauri.woofx3.conf.json. See docs/internal/ops/woofx3-releases.md.
 #
 # Two channels, both versioned by semantic-release from the conventional
 # commits since the last woofx3-v* tag that change what the desktop ships

@@ -197,8 +197,9 @@ jobs:
             --cmd-url-env-var-name VITE_CONVEX_URL \
             --cmd 'printf "convex_url=%s\nconvex_site_url=%s\n" "$VITE_CONVEX_URL" "$VITE_CONVEX_SITE_URL" >> "$GITHUB_OUTPUT"'
 
-      # The keys that sign the marketplace's buyer tokens. They are the
-      # deployment's own environment, so they are set here and the functions
+      # The production marketplace's address and service token, and the keys
+      # that sign its buyer tokens: previews have no marketplace of their own.
+      # They are the deployment's own environment, so they are set here and the functions
       # are deployed once more, which restarts the node runtime with them.
       - name: Set the buyer-token signing keys
         working-directory: woofx3-ui
@@ -207,7 +208,11 @@ jobs:
           CONVEX_NAME: ${{ steps.preview.outputs.convex_name }}
           BUYER_SIGNING_KEY: ${{ secrets.MARKETPLACE_BUYER_SIGNING_KEY }}
           BUYER_SIGNING_KEY_ID: ${{ secrets.MARKETPLACE_BUYER_SIGNING_KEY_ID }}
+          MARKETPLACE_API_URL: ${{ vars.MARKETPLACE_API_URL }}
+          MARKETPLACE_CONVEX_TOKEN: ${{ secrets.MARKETPLACE_CONVEX_TOKEN }}
         run: |
+          bunx convex env set --preview-name "$CONVEX_NAME" MARKETPLACE_API_URL "$MARKETPLACE_API_URL"
+          bunx convex env set --preview-name "$CONVEX_NAME" MARKETPLACE_CONVEX_TOKEN "$MARKETPLACE_CONVEX_TOKEN"
           bunx convex env set --preview-name "$CONVEX_NAME" MARKETPLACE_BUYER_SIGNING_KEY_ID "$BUYER_SIGNING_KEY_ID"
           bunx convex env set --preview-name "$CONVEX_NAME" MARKETPLACE_BUYER_SIGNING_KEY "$BUYER_SIGNING_KEY"
 
@@ -325,7 +330,7 @@ jobs:
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_WEBHOOK_SECRET "$STAGING_WEBHOOK_SECRET"
 
       # Checkout returns and Stripe webhook events reach the preview only through the staging API's one return
-      # origin and one ops API URL, so each push moves them to this preview (docs/ops/previews.md, "Billing in a
+      # origin and one ops API URL, so each push moves them to this preview (docs/internal/ops/previews.md, "Billing in a
       # preview"). Pushes of different pull requests race here: the last one owns staging billing.
       - name: Point the staging maintenance API at this preview
         env:

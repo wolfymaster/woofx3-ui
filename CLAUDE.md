@@ -11,8 +11,8 @@ woofx3-ui is a multi-tenant SaaS control plane for managing live stream automati
 Narrative docs for **how the UI is structured**, **how major screens use Convex vs the engine transport**, and **where to record patterns** live under **`docs/`** as a **VitePress** site (`docs/package.json`). This file is the contract for engine↔UI identity and rules; the docs site walks routes, shells, and current data paths in more detail.
 
 - **Entry:** `docs/index.md`
-- **Product areas (routes, guards, per-feature behavior):** `docs/ui/` — start with `docs/ui/overview.md`
-- **Patterns and design notes:** `docs/patterns/`
+- **Product areas (routes, guards, per-feature behavior):** `docs/developers/ui/` — start with `docs/developers/ui/overview.md`
+- **Patterns and design notes:** `docs/developers/patterns/`
 
 ```bash
 bun run docs          # VitePress dev server (from repo root)
@@ -150,7 +150,7 @@ Verify changes with `scripts/check.sh`. It runs CI's lint, type checks, tests an
 
 ## Testing Pull Requests
 
-Pull requests are browser-tested in their preview environment with [Kernel](https://kernel.sh) cloud browsers. Never use local Playwright or headless Chromium. `docs/ops/previews.md` covers previews in depth.
+Pull requests are browser-tested in their preview environment with [Kernel](https://kernel.sh) cloud browsers. Never use local Playwright or headless Chromium. `docs/internal/ops/previews.md` covers previews in depth.
 
 ### Preview deployments
 
@@ -244,9 +244,9 @@ Configured in `tsconfig.json`, `convex/tsconfig.json`, and `vite.config.ts`. Alw
 - **Routing**: Wouter v3. Redirect with its `<Redirect to="..." />` component, or `navigate` from `useLocation` inside an effect when the redirect follows other logic.
 - **Logging**: client code never calls `console` (Biome's `noConsole` enforces it); it logs through the one app logger, which it receives rather than imports. Components and hooks call `useLogger()` from `@/lib/logger-context`, and `.scoped(scope)` labels a child logger; other code takes a `Logger` (`@/lib/logger`) from its caller. Only entry points import `appLogger` from `@/lib/app-logger`, where sinks are chosen. Pass errors and context as fields (`logger.error("Failed to install module", { error })`) so remote sinks receive them structured.
 - **State**: Nanostores (`$`-prefixed atoms) for UI-only state (theme, sidebar, engine URL, current instance ID). Convex for all server-persisted data.
-- **Engine access**: Screens reach the engine through the engine gateway (`useEngineGateway()` and the hooks in `client/src/engine/hooks/`; see `docs/patterns/engine-gateway.md`). `client/src/lib/transport/` (`WoofxTransport`, the realtime browser↔engine channel) is the Convex gateway's own and only `client/src/engine/convex/` imports it. Do NOT use `client/src/lib/rpc-client.ts` (deprecated).
+- **Engine access**: Screens reach the engine through the engine gateway (`useEngineGateway()` and the hooks in `client/src/engine/hooks/`; see `docs/developers/patterns/engine-gateway.md`). `client/src/lib/transport/` (`WoofxTransport`, the realtime browser↔engine channel) is the Convex gateway's own and only `client/src/engine/convex/` imports it. Do NOT use `client/src/lib/rpc-client.ts` (deprecated).
 - **Shadcn/ui**: Components in `client/src/components/ui/` — extend via composition, never modify directly.
-- **Dashboard widgets keep a fixed height**: nothing inside a widget expands or collapses. Secondary content (history, queues, full lists, extra settings) opens in an overlay via `WidgetOverlay`, like the macro pad's editor. See `docs/patterns/dashboard-widgets.md`.
+- **Dashboard widgets keep a fixed height**: nothing inside a widget expands or collapses. Secondary content (history, queues, full lists, extra settings) opens in an overlay via `WidgetOverlay`, like the macro pad's editor. See `docs/developers/patterns/dashboard-widgets.md`.
 - **Instance-scoped queries**: Always use `"skip"` when instanceId may be null:
   ```typescript
   const data = useQuery(api.xxx.list, instance ? { instanceId: instance._id } : "skip");
@@ -271,7 +271,7 @@ Configured in `tsconfig.json`, `convex/tsconfig.json`, and `vite.config.ts`. Alw
 - Pure code both `convex/` and `client/` import as `@shared/*`: parsers and mappers of engine data (scene JSON, widget keys, recap and supporter figures) and the rules built on them (alert widget names). The engine gateway's adapters may not import Convex modules, so a helper the direct gateway needs as well as Convex lives here, not in `convex/lib/`. Nothing here imports Convex or React.
 
 ### Companion (`companion/`)
-- The woofx3 desktop app (Tauri), which lives in the tray on the streamer's PC. Its main window shows the dashboard, built with `bun run build:desktop` (`IS_DESKTOP` in `client/src/lib/desktop.ts` gates desktop-only code). It has no other window: signed in to an account, the dashboard links the app as the instance's companion by itself. It authenticates to Convex with a companion token (only its hash is stored; the `companions` row is the credential). See `docs/ui/companion.md`.
+- The woofx3 desktop app (Tauri), which lives in the tray on the streamer's PC. Its main window shows the dashboard, built with `bun run build:desktop` (`IS_DESKTOP` in `client/src/lib/desktop.ts` gates desktop-only code). It has no other window: signed in to an account, the dashboard links the app as the instance's companion by itself. It authenticates to Convex with a companion token (only its hash is stored; the `companions` row is the credential). See `docs/developers/ui/companion.md`.
 
 ## Task Management
 

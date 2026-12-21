@@ -265,7 +265,7 @@ function UserPageEditor({
       <div className="mb-6 space-y-3 empty:hidden">
         {page.slug === null && (
           <Alert data-testid="alert-no-slug">
-            <AlertTitle>You don't have a page address yet</AlertTitle>
+            <AlertTitle>Your page has no address</AlertTitle>
             <AlertDescription>{NO_SLUG_MESSAGE}</AlertDescription>
           </Alert>
         )}

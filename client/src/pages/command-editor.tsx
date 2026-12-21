@@ -1,4 +1,6 @@
+import { commandWordKey, duplicateCommandMessage, findCommandWithSameWord } from "@shared/command-names";
 import { escapeDollarKeys } from "@shared/dollar-keys";
+import { ConvexError } from "convex/values";
 import { Loader2, MessageSquare } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useLocation, useParams } from "wouter";
@@ -32,6 +34,7 @@ import { useOpenCommandDraft } from "@/hooks/use-command-draft";
 import { useCommandSchedule } from "@/hooks/use-command-schedule";
 import { useToast } from "@/hooks/use-toast";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { actionErrorMessage } from "@/lib/action-error";
 import {
   type CommandEditorState,
   clearCommandDraft,
@@ -56,7 +59,7 @@ import type { WorkflowTree } from "@/lib/workflow-tree";
  * what a chatter types, the arguments it captures, the cooldown and who can use it. The
  * steps below are the command's own workflow, so they can pause, wait and check
  * conditions like any workflow's; the engine runs that workflow once the command has
- * matched and passed its checks (see docs/ui/commands.md).
+ * matched and passed its checks (see docs/developers/ui/commands.md).
  *
  * Edits collect in the command's draft (lib/command-drafts.ts) rather than being saved as
  * each step closes, as the workflow editor does: the command and its steps are one save,
@@ -171,6 +174,17 @@ export default function CommandEditor() {
       return;
     }
 
+    const taken = findCommandWithSameWord(
+      (commandsRaw ?? []).map((doc) => ({ id: doc.engineCommandId, command: doc.command })),
+      command,
+      existing?.engineCommandId ?? null
+    );
+    const renamedWord = !existing || commandWordKey(existing.command) !== commandWordKey(command);
+    if (taken && renamedWord) {
+      setFormError(duplicateCommandMessage(taken));
+      return;
+    }
+
     if (scheduleChanged && scheduleProblem !== null) {
       setScheduleProblemShown(true);
       setFormError(scheduleProblem);
@@ -216,7 +230,7 @@ export default function CommandEditor() {
       discardAndLeave();
     } catch (err: unknown) {
       logger.error("Saving the command failed", { error: err });
-      setFormError(TRY_AGAIN);
+      setFormError(err instanceof ConvexError ? actionErrorMessage(err) : TRY_AGAIN);
     } finally {
       setSaving(false);
     }

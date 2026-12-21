@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { AlertEditorFrame, useAlertEditorView } from "@/components/alert-editor/alert-layout-editor";
 import { DraftLiveControls, type DraftLiveCopy, type DraftLiveTestIds } from "@/components/scenes/draft-live-controls";
+import { EditorOfflineNotice } from "@/components/scenes/editor-offline-notice";
 import { sessionNotice, sessionStatusText } from "@/components/scenes/scene-canvas-editor";
 import { UnreadSceneNotice } from "@/components/scenes/unread-scene-notice";
 import { Button } from "@/components/ui/button";
@@ -124,7 +125,12 @@ export function LibraryAlertEditor({ instanceId, compositionId, onBack }: Librar
       context="Alert library"
       backLabel="alerts"
       onBack={onBack}
-      notice={<UnreadSceneNotice conn={conn} unread={syncState?.unread} noun="alert" onRepair={handleRepair} />}
+      notice={
+        <>
+          <EditorOfflineNotice conn={conn} noun="alert" />
+          <UnreadSceneNotice conn={conn} unread={syncState?.unread} noun="alert" onRepair={handleRepair} />
+        </>
+      }
       status={
         notice === null ? undefined : (
           <span className="truncate text-xs text-muted-foreground" data-testid="text-alert-sync">

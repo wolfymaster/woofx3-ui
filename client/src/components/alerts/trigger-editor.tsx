@@ -221,7 +221,8 @@ export function TriggerEditor({
   const save = useFlowSave(
     tree,
     commit,
-    !saved && countActionSteps(tree.steps) === 0 ? "Not saved yet. Add a step to save this trigger." : null
+    !saved && countActionSteps(tree.steps) === 0 ? "Not saved yet. Add a step to save this trigger." : null,
+    catalogActions
   );
 
   const pendingCloseRef = useRef<() => Promise<boolean>>(async () => true);

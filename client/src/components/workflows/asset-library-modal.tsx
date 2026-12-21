@@ -1,3 +1,4 @@
+import { MEDIA_ACCEPT } from "@shared/media-types";
 import { ChevronRight, FileText, FolderOpen, Image, Link2, Loader2, Music, Search, Upload, Video } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEngineScope } from "@/engine/context";
-import { useResourceUpload } from "@/engine/hooks/use-resource-upload";
+import { UnsupportedMediaError, useResourceUpload } from "@/engine/hooks/use-resource-upload";
 import { type Resource, useResources } from "@/engine/hooks/use-resources";
 import { useToast } from "@/hooks/use-toast";
 import { TRY_AGAIN } from "@/lib/copy";
@@ -167,7 +168,7 @@ export function AssetLibraryModal({
       logger.error("Request failed", { error: err });
       toast({
         title: "Upload failed",
-        description: TRY_AGAIN,
+        description: err instanceof UnsupportedMediaError ? err.message : TRY_AGAIN,
         variant: "destructive",
       });
     }
@@ -329,6 +330,7 @@ export function AssetLibraryModal({
                 ref={inputRef}
                 type="file"
                 multiple
+                accept={MEDIA_ACCEPT}
                 className="hidden"
                 onChange={(e) => void handleFiles(e.target.files)}
                 data-testid="input-asset-upload"

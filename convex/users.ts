@@ -166,6 +166,7 @@ export const changePassword = action({
     });
     // Whoever knew the old password is signed out everywhere else, desktop app included.
     await invalidateSessions(ctx, { userId, except: [sessionId] });
+    await ctx.scheduler.runAfter(0, internal.accountEmails.sendPasswordChanged, { userId, changedAtMs: Date.now() });
     return { ok: true };
   },
 });

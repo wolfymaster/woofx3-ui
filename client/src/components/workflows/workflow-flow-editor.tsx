@@ -125,7 +125,7 @@ export function WorkflowFlowEditor({ engineWorkflowId, onDefinitionChange, onUns
     [toDefinition, updateFromDefinition, engineWorkflowId, toast, logger]
   );
 
-  const save = useFlowSave(tree, handleCommit);
+  const save = useFlowSave(tree, handleCommit, null, catalogActions);
   const { markSaved } = save;
   markSavedRef.current = markSaved;
 

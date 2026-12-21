@@ -219,6 +219,9 @@ export interface ScheduleState {
 /** A schedule's `interval` setting when it is missing; the module's own default. */
 const DEFAULT_SCHEDULE_MINUTES = 15;
 
+/** The longest interval a schedule runs on; the engine holds longer ones to it. Four weeks. */
+const MAX_SCHEDULE_MINUTES = 40320;
+
 /**
  * A running schedule is stored as its next run, so the time until it depends on
  * `now`. A schedule with no stored value is stopped.
@@ -238,8 +241,9 @@ export function scheduleState(value: unknown, now: number): ScheduleState {
 /** The interval a schedule runs on, in words: "Every 15 minutes". */
 export function scheduleIntervalLabel(settings: Record<string, unknown>): string {
   const minutes = Number(settings.interval);
-  const valid = settings.interval !== undefined && settings.interval !== "" && Number.isFinite(minutes) && minutes > 0;
-  const interval = valid ? minutes : DEFAULT_SCHEDULE_MINUTES;
+  const valid = settings.interval !== undefined && settings.interval !== "" && Number.isFinite(minutes);
+  // The engine holds a stored interval to its limits, so the label reads what really runs.
+  const interval = valid ? Math.min(Math.max(minutes, 1), MAX_SCHEDULE_MINUTES) : DEFAULT_SCHEDULE_MINUTES;
   return interval === 1 ? "Every minute" : `Every ${interval.toLocaleString()} minutes`;
 }
 

@@ -374,7 +374,9 @@ describe("scheduleIntervalLabel", () => {
     [{ interval: 1 }, "Every minute"],
     [{}, "Every 15 minutes"],
     [{ interval: "" }, "Every 15 minutes"],
-    [{ interval: 0 }, "Every 15 minutes"],
+    [{ interval: 0 }, "Every minute"],
+    [{ interval: -5 }, "Every minute"],
+    [{ interval: 99999999 }, "Every 40,320 minutes"],
   ])("%j reads %s", (settings, label) => {
     expect(scheduleIntervalLabel(settings)).toBe(label);
   });

@@ -4,7 +4,7 @@ import { newBackend } from "../lib/convexTest.testing";
 
 const CLOCK_TICK_MS = 5;
 
-// Goes through the operator entry point in docs/ops/deploy.md rather than the
+// Goes through the operator entry point in docs/internal/ops/deploy.md rather than the
 // migration function, so a component that the installed `convex` cannot run
 // fails here instead of on the production CLI.
 describe("migrations/index:run", () => {

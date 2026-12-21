@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { ACTION_LIMITS } from "./lib/actionRateLimits";
 import { newBackend, runMigration } from "./lib/convexTest.testing";
 import { accountEntitlements } from "./lib/entitlementAccess";
+import { stubFetch } from "./lib/fetchStub.testing";
 import type { EngineRole, OrgRole } from "./lib/organization";
 import { insertProjection } from "./lib/orgBilling.testing";
 import { SEATS_FULL } from "./org/membership";
@@ -572,5 +573,78 @@ describe("invitations.accept needs a verified email", () => {
       ctx.db.insert("accountMembers", { accountId: org.accountId, userId: verified, role: "member", createdAt: 1 })
     );
     await invite(t, org.ownerId, org.instanceId, "dup@example.com");
+  });
+});
+
+describe("invitations.create email", () => {
+  const savedEnv = {
+    url: process.env.MAINTENANCE_API_URL,
+    key: process.env.MAINTENANCE_API_KEY,
+    emailKey: process.env.MAINTENANCE_EMAIL_KEY,
+    site: process.env.SITE_URL,
+  };
+
+  let restoreFetch: () => void = () => {};
+
+  function restore(name: string, value: string | undefined) {
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
+  }
+
+  beforeEach(() => {
+    process.env.MAINTENANCE_API_URL = "https://maintenance.example";
+    process.env.MAINTENANCE_API_KEY = "key";
+    delete process.env.MAINTENANCE_EMAIL_KEY;
+    process.env.SITE_URL = "https://app.example";
+  });
+
+  afterEach(() => {
+    restoreFetch();
+    restoreFetch = () => {};
+    restore("MAINTENANCE_API_URL", savedEnv.url);
+    restore("MAINTENANCE_API_KEY", savedEnv.key);
+    restore("MAINTENANCE_EMAIL_KEY", savedEnv.emailKey);
+    restore("SITE_URL", savedEnv.site);
+  });
+
+  test("queues the invitation email with the accept link", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    restoreFetch = stubFetch((url, body) => {
+      calls.push({ url, body });
+      return new Response("{}", { status: 202 });
+    });
+    const t = newBackend();
+    const org = await seedOrg(t);
+    const result = await invite(t, org.ownerId, org.instanceId, "New@Example.com");
+    expect(result.emailSent).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://maintenance.example/v1/email/messages");
+    expect(calls[0].body).toMatchObject({
+      template: "account-org-invitation",
+      to: "new@example.com",
+      variables: {
+        roleName: "a member",
+        inviteUrl: `https://app.example/auth/accept-invite?token=${encodeURIComponent(result.token)}`,
+      },
+    });
+  });
+
+  test("keeps the invitation and reports false when the email service refuses", async () => {
+    restoreFetch = stubFetch(() => new Response("{}", { status: 502 }));
+    const t = newBackend();
+    const org = await seedOrg(t);
+    const result = await invite(t, org.ownerId, org.instanceId, "new@example.com");
+    expect(result.emailSent).toBe(false);
+    expect(await t.run((ctx) => ctx.db.query("invitations").collect())).toHaveLength(1);
+  });
+
+  test("reports false without email credentials", async () => {
+    delete process.env.MAINTENANCE_API_KEY;
+    const t = newBackend();
+    const org = await seedOrg(t);
+    expect((await invite(t, org.ownerId, org.instanceId, "new@example.com")).emailSent).toBe(false);
   });
 });

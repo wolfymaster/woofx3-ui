@@ -92,9 +92,15 @@ export default function TeamInvite({
     }
     setSubmitting(true);
     try {
-      const { token } = await createInvite({ instanceId, engineRole: role, target });
+      const { token, emailSent } = await createInvite({ instanceId, engineRole: role, target });
       setLink(inviteUrl(token));
-      toast({ title: "Invitation created", description: "Share the link with your teammate." });
+      if (target.kind === "email" && emailSent) {
+        toast({ title: "Invitation emailed", description: "You can also share the link yourself." });
+      } else if (target.kind === "email") {
+        toast({ title: "Invitation created", description: "We couldn't email it. Share the link with your teammate." });
+      } else {
+        toast({ title: "Invitation created", description: "Share the link with your teammate." });
+      }
     } catch (err) {
       toast({
         title: "Could not invite",

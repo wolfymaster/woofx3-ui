@@ -150,6 +150,10 @@ export async function marketplaceGet(path: string, access: MarketplaceAccess): P
   });
 }
 
+/** What a user sees when this deployment cannot reach marketplace commerce; the cause goes to the server log. */
+export const MARKETPLACE_UNAVAILABLE_MESSAGE =
+  "Installing from the marketplace isn't available right now. Try again later.";
+
 /**
  * A read or write that needs the marketplace's write token: checkout, grants,
  * and the entitlement reads.
@@ -162,7 +166,8 @@ export async function marketplaceGet(path: string, access: MarketplaceAccess): P
 export async function marketplaceAuthed(path: string, method: string, body?: unknown): Promise<unknown> {
   const token = marketplaceServiceToken();
   if (!token) {
-    throw new Error("Marketplace commerce requires MARKETPLACE_CONVEX_TOKEN to be set");
+    console.error("Marketplace commerce requires MARKETPLACE_CONVEX_TOKEN to be set");
+    throw new ConvexError(MARKETPLACE_UNAVAILABLE_MESSAGE);
   }
   const headers: Record<string, string> = {
     Accept: "application/json",

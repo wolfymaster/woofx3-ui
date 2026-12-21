@@ -27,3 +27,31 @@ export function parseLogRecord(data: string): LogRecordItem | null {
   const text = ["cursor", "timestamp", "service", "level", "message"].every((key) => typeof record[key] === "string");
   return text ? (value as LogRecordItem) : null;
 }
+
+export interface RetryConfig extends ReconnectConfig {
+  /** Extra tries after the first failure. */
+  requestRetries: number;
+}
+
+/**
+ * Runs `work`, retrying after a failure with the reconnect backoff. A woofx3
+ * that has just woken answers its first requests with a 502, so one failure
+ * says little; the last failure is thrown.
+ */
+export async function withRetries<T>(
+  work: () => Promise<T>,
+  config: RetryConfig,
+  random: () => number,
+  sleep: (ms: number) => Promise<void>
+): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await work();
+    } catch (cause) {
+      if (attempt >= config.requestRetries) {
+        throw cause;
+      }
+      await sleep(reconnectDelay(attempt, config, random));
+    }
+  }
+}
