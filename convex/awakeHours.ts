@@ -5,9 +5,13 @@ import { type ActionCtx, action, internalQuery } from "./_generated/server";
 import { type AwakeHoursMeter, awakeHoursMeter, entitledHours } from "./lib/awakeHours";
 import { accountEntitlements } from "./lib/entitlementAccess";
 import {
+  extendIdleSleep,
   getAwakeHours,
   getEngine,
+  type IdleExtendRefusal,
+  idleExtendRefusal,
   isMaintenanceConfigured,
+  MaintenanceApiError,
   type MaintenancePowerState,
   type PowerRefusal,
   powerRefusal,
@@ -50,6 +54,8 @@ export const context = internalQuery({
 export interface AwakeHoursReading {
   meter: AwakeHoursMeter;
   powerState: MaintenancePowerState;
+  /** When a hand-woken engine goes back to sleep unless a stream starts; null when none is pending. */
+  idleSleepAt: string | null;
 }
 
 /**
@@ -65,11 +71,19 @@ export const read = action({
     if (found === null) {
       return null;
     }
-    const [reading, { engine }] = await Promise.all([
+    const [reading, { engine, idleSleepAt }] = await Promise.all([
       getAwakeHours(found.maintenanceEngineId),
       getEngine(found.maintenanceEngineId),
     ]);
-    return reading === null ? null : { meter: awakeHoursMeter(reading, found.entitled), powerState: engine.powerState };
+    if (reading === null) {
+      return null;
+    }
+    return {
+      meter: awakeHoursMeter(reading, found.entitled),
+      powerState: engine.powerState,
+      // Maintenance versions from before idle sleep omit the field.
+      idleSleepAt: idleSleepAt ?? null,
+    };
   },
 });
 
@@ -100,6 +114,45 @@ export const setPower = action({
         throw error;
       }
       throw new ConvexError({ code: refusal, message: POWER_REFUSAL_TEXT[refusal] });
+    }
+  },
+});
+
+const IDLE_EXTEND_REFUSAL_TEXT: Record<IdleExtendRefusal, string> = {
+  not_sleeping_tier: POWER_REFUSAL_TEXT.not_sleeping_tier,
+  engine_not_awake: "Your woofx3 isn't awake, so there's nothing to extend.",
+  not_idle_timed: "Your woofx3 isn't set to sleep automatically right now, so there's nothing to extend.",
+  hours_exhausted: POWER_REFUSAL_TEXT.hours_exhausted,
+  subscription_required: POWER_REFUSAL_TEXT.subscription_required,
+};
+
+/** Keeps a hand-woken engine awake longer before it goes back to sleep on its own, for those who may operate it. */
+export const extendIdleSleepBy = action({
+  args: {
+    instanceId: v.id("instances"),
+    hours: v.union(v.literal(1), v.literal(2), v.literal(4), v.literal(8)),
+  },
+  handler: async (ctx, { instanceId, hours }): Promise<{ idleSleepAt: string }> => {
+    await requireActionInAction(ctx, { engine: instanceId }, "operateEngine");
+    const found = await meteredEngine(ctx, instanceId);
+    if (found === null) {
+      throw new ConvexError({ code: "not_sleeping_tier", message: POWER_REFUSAL_TEXT.not_sleeping_tier });
+    }
+    try {
+      return { idleSleepAt: (await extendIdleSleep(found.maintenanceEngineId, hours)).idleSleepAt };
+    } catch (error) {
+      const refusal = idleExtendRefusal(error);
+      if (refusal !== null) {
+        throw new ConvexError({ code: refusal, message: IDLE_EXTEND_REFUSAL_TEXT[refusal] });
+      }
+      // An older maintenance has no such route yet.
+      if (error instanceof MaintenanceApiError && error.status === 404) {
+        throw new ConvexError({
+          code: "not_available_yet",
+          message: "Extending isn't available yet. Try again in a little while.",
+        });
+      }
+      throw error;
     }
   },
 });
