@@ -1,5 +1,15 @@
 # woofx3 desktop changelog
 
+## [0.47.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.46.0...woofx3-v0.47.0) (2026-12-21)
+
+### Features
+
+* **billing:** show a bank payment in flight and a lapsed plan ([cce8831](https://github.com/wolfymaster/woofx3-ui/commit/cce883196f215f88893b0236f59cf5c6acc8303f))
+
+### Bug Fixes
+
+* **setup:** ask for the overlay link again while the engine wakes, and log the failures ([2363be9](https://github.com/wolfymaster/woofx3-ui/commit/2363be9d578b512c649463fd379a82f0fb45a6b1))
+
 ## [0.46.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.45.0...woofx3-v0.46.0) (2026-12-17)
 
 ### Features
