@@ -565,7 +565,7 @@ export default defineSchema({
   // is the source of truth; this table is populated by convex/chatCommandActions.ts
   // (immediately, from the RPC's own response) and by the command.* webhooks /
   // the periodic engine-sync "commands" step (for changes made elsewhere).
-  // See docs/services/commands-ui.md in the woofx3 engine repo for the full contract.
+  // See docs/services/api/chat-commands.md in the woofx3 engine repo for the full contract.
   chatCommands: defineTable({
     instanceId: v.id("instances"),
     engineCommandId: v.string(),

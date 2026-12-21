@@ -144,7 +144,7 @@ Backing off the engine on the queue row means an offline engine costs one probe 
 
 ### What can be delivered
 
-The engine refuses a malformed delivery for good (its rules are in woofx3 `docs/services/user-page-forms.md`), so nothing it would refuse is queued. `USER_PAGE_LIMITS` sits at or under each of its limits, and page checks hold ids to `[A-Za-z0-9_-]`.
+The engine refuses a malformed delivery for good (its rules are in woofx3 `docs/services/api/user-page-forms.md`), so nothing it would refuse is queued. `USER_PAGE_LIMITS` sits at or under each of its limits, and page checks hold ids to `[A-Za-z0-9_-]`.
 
 - **Answers** with NUL or a lone surrogate are refused at submit (`invalid_answers`).
 - **Form titles, questions and choices** with those characters can't be saved. A snapshot also cleans the title and labels and cuts them to 255 characters, since a page published earlier wasn't held to this.

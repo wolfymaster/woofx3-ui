@@ -3,7 +3,7 @@ import { type ObjectType, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "./_generated/server";
 
-// Chat commands are engine-authoritative (see docs/services/commands-ui.md in
+// Chat commands are engine-authoritative (see docs/services/api/chat-commands.md in
 // the woofx3 engine repo). This table is a read cache populated by
 // convex/chatCommandActions.ts (immediately, from the RPC's own response) and
 // by the command.* webhooks / the periodic engine-sync "commands" step (for

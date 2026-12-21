@@ -1,6 +1,6 @@
 /**
  * Whether a stored workflow definition is the one a chat command runs: its
- * trigger has type "command" (see docs/services/commands-ui.md in the woofx3
+ * trigger has type "command" (see docs/services/api/chat-commands.md in the woofx3
  * engine repo). Such a workflow belongs to its command and is edited from the
  * command, so lists of workflows leave it out.
  */

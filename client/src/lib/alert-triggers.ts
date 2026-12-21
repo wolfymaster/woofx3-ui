@@ -24,7 +24,7 @@ import { definitionToTree, type StepNode, treeToDefinition, type WorkflowTree } 
  *
  * Every trigger whose conditions hold runs; nothing stops at the first match. The
  * ones carrying `trigger.order` run one after another, lowest first, each starting
- * once the one before it finishes or pauses at a wait (docs/workflow/execution.md in
+ * once the one before it finishes or pauses at a wait (docs/services/workflow/execution.md in
  * the engine), which is what makes the list's order the order their alerts queue in.
  * The engine gives each of the streamer's workflows an order, ahead of any module's on
  * the same trigger, so what a card lists is what happens.
