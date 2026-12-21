@@ -31,7 +31,7 @@ import { useInstalledModules, useModuleArchiveInstallRequest } from "@/engine/ho
 import { useTheme } from "@/hooks/use-theme";
 import { useLogger } from "@/lib/logger-context";
 import { MODULE_SETTINGS_PATH } from "@/lib/marketplace-route";
-import { buildModuleArchive, computeModuleKey, readModuleArchive, textFilesOf } from "@/lib/module-archive";
+import { buildModuleArchive, computeModuleKey, readUploadedArchive, textFilesOf } from "@/lib/module-archive";
 import { getLanguageFromPath } from "@/lib/module-files";
 import { bareModuleKey } from "@/lib/module-key";
 import { localEndpointsToApprove, permissionsToApprove } from "@/lib/module-permissions";
@@ -416,14 +416,14 @@ function ModuleUpload() {
 
   const processZipFile = useCallback(
     async (file: File) => {
-      try {
-        const extractedFiles = readModuleArchive(new Uint8Array(await file.arrayBuffer()));
-
-        setFiles(extractedFiles);
-      } catch (error) {
-        logger.error("Failed to extract zip", { error });
-        setInstallError("That file isn't a valid zip. Choose a different one.");
+      setInstallError(null);
+      const archive = readUploadedArchive(new Uint8Array(await file.arrayBuffer()));
+      if (!archive.ok) {
+        logger.warn("Chosen file is not a usable module zip", { reason: archive.message });
+        setInstallError(archive.message);
+        return;
       }
+      setFiles(archive.files);
     },
     [logger]
   );
@@ -434,6 +434,8 @@ function ModuleUpload() {
       if (!file) {
         return;
       }
+      // So choosing the same file again, once fixed, still counts as a change.
+      event.target.value = "";
       await processZipFile(file);
     },
     [processZipFile]
@@ -576,6 +578,11 @@ function ModuleUpload() {
                   </span>
                 </Button>
               </label>
+              {installError && (
+                <p role="alert" className="mt-4 text-sm text-destructive" data-testid="text-upload-error">
+                  {installError}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
