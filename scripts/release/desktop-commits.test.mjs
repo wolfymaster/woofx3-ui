@@ -10,7 +10,11 @@ describe("touchesDesktop", () => {
     { name: "a root build file", files: ["vite.config.ts"], expected: true },
     { name: "the dependencies", files: ["package.json", "bun.lockb"], expected: true },
     { name: "Convex alone", files: ["convex/http.ts", "convex/lib/engineEvents/dispatch.ts"], expected: false },
-    { name: "docs and CI alone", files: ["docs/ops/woofx3-releases.md", ".github/workflows/ci.yml"], expected: false },
+    {
+      name: "docs and CI alone",
+      files: ["docs/internal/ops/woofx3-releases.md", ".github/workflows/ci.yml"],
+      expected: false,
+    },
     { name: "the changelog alone", files: ["companion/CHANGELOG.md"], expected: false },
     { name: "Convex and the dashboard", files: ["convex/http.ts", "client/src/App.tsx"], expected: true },
     { name: "a file named like a directory", files: ["clientele.ts"], expected: false },

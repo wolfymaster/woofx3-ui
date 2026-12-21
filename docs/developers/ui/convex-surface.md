@@ -15,7 +15,7 @@ Convex is the **multi-tenant control plane**: auth, accounts, engines, assets, w
 | Alert log | `engineAlerts.ts` (mirror of the engine's dispatch log, plus the Alerts dashboard's `overview` counters; rows older than seven days are deleted by a daily cron, `cleanupOld`), `alertActions.ts` (`replayAlert`, `skipCurrentAlert` and `clearAlertQueue` proxies) |
 | Platform | `twitchAuth.ts`, `chatCommands.ts`, `dashboardLayouts.ts` |
 | Engine connectivity | `engineHealth.ts`, `lib/engineInstanceUrl.ts`, `registration.ts` |
-| Companion app | `companionPairing.ts` (linking the signed-in desktop app), `companions.ts` (token-authenticated companion functions, the engine's one companion for the admin card, revoke), `lib/companionCodes.ts`, `lib/companionRecords.ts` — see [Companion app](/ui/companion) |
+| Companion app | `companionPairing.ts` (linking the signed-in desktop app), `companions.ts` (token-authenticated companion functions, the engine's one companion for the admin card, revoke), `lib/companionCodes.ts`, `lib/companionRecords.ts` — see [Companion app](/developers/ui/companion) |
 
 ## Engine access
 
@@ -26,7 +26,7 @@ An engine id is not a secret, so every public query, mutation and action that ta
 
 Organizations are the `convex/org/` module's: `org/policy.ts` decides who may do what, `org/membership.ts` holds every read and write of org membership (`accountMembers`) and the engine grants it implies, `org/billing.ts` is the one reader of the billing projection (`orgBilling`), and `org/context.ts` loads an org's role, billing, entitlements and seats once per request. Nothing else touches those two tables; `org/orgModuleBoundary.test.ts` holds that, with a short allowlist (the organization migration, the ops read model, the projection's writer).
 
-Functions the companion app calls (`companions.self`, `heartbeat`, `unpair`) have no user session. They authenticate with the companion's device token instead of engine membership: only the token's SHA-256 hash is stored, the `companions` row is the credential, and a token with no row, or whose approver is no longer an admin, fails closed. See [Companion app](/ui/companion#tokens-and-revocation).
+Functions the companion app calls (`companions.self`, `heartbeat`, `unpair`) have no user session. They authenticate with the companion's device token instead of engine membership: only the token's SHA-256 hash is stored, the `companions` row is the credential, and a token with no row, or whose approver is no longer an admin, fails closed. See [Companion app](/developers/ui/companion#tokens-and-revocation).
 
 Secret values stay off the client. Module `secret` settings and storage credentials are masked by the engine before they reach Convex. Platform tokens and the engine's `webhookSecret` are stripped from public queries. The engine `clientSecret` is the one exception: the browser's live engine WebSocket authenticates with it.
 

@@ -50,7 +50,7 @@ interface LiveScenePreviewProps {
  * engine reports in place — as does every copy open in OBS. The editor's draft
  * is posted into the frame on every change and on every load, so a widget
  * follows a drag, and shows a new setting or appears when added, before it is
- * saved (see docs/ui/scenes.md).
+ * saved (see docs/developers/ui/scenes.md).
  */
 export function LiveScenePreview({
   engineSceneId,

@@ -7,7 +7,7 @@ A user page is a streamer's public page, opened by viewers at `https://woofx3.tv
 The page is not part of the dashboard. It is its own Vite entry, `client/src/user-page/`, built by `vite.user-page.config.ts`:
 
 - **Base `/u/`.** The marketing site owns `woofx3.tv`, and its edge forwards only `woofx3.tv/u/*` to the dashboard's origin (`stream.woofx3.tv`), keeping the path. Everything the page loads therefore sits under `/u/`: its HTML, `/u/assets/*` for scripts, styles, the font and the favicon. The page has no `publicDir`, since the dashboard's public files are served from the root.
-- **Output `dist/u`.** `bun run build` builds the dashboard into `dist`, then the page into `dist/u`, so one image serves both. `deploy/Caddyfile` answers every `/u/` path with `/u/index.html` and serves `/u/assets/*` as immutable files (see [Deploying](/ops/deploy)).
+- **Output `dist/u`.** `bun run build` builds the dashboard into `dist`, then the page into `dist/u`, so one image serves both. `deploy/Caddyfile` answers every `/u/` path with `/u/index.html` and serves `/u/assets/*` as immutable files (see Deploying (`docs/internal/ops/deploy.md`)).
 - **Not in the desktop app.** The desktop shell bundles the dashboard's own build, which never lists the page's HTML as an input, so the page cannot end up in it.
 - **No dashboard sign-in.** It talks to Convex with a plain `ConvexReactClient`: no auth provider, no engine gateway, nothing scoped to an engine. A viewer can sign in with Twitch, but that gives them a viewer session of their own, which the page passes to its queries as an argument (see [Sections only some viewers see](#sections-only-some-viewers-see)).
 
@@ -60,7 +60,7 @@ A section the viewer may not see comes back as `{ kind: "locked", region, requir
 
 ### Freshness without a clock
 
-A query can't read the time, and it can't call Twitch. Roles are cached in `viewerRoles` (see [Viewer sign-in](/ui/viewer-sign-in#roles)), and a row exists only while it's fresh: storing a check schedules the row's deletion `VIEWER_ROLES_TTL_MS` (ten minutes) later. So `bySlug` treats any row it finds as current, and treats no row as `roles_unknown`. When any section is locked for `roles_unknown`, the page result has `rolesStale: true`.
+A query can't read the time, and it can't call Twitch. Roles are cached in `viewerRoles` (see [Viewer sign-in](/developers/ui/viewer-sign-in#roles)), and a row exists only while it's fresh: storing a check schedules the row's deletion `VIEWER_ROLES_TTL_MS` (ten minutes) later. So `bySlug` treats any row it finds as current, and treats no row as `roles_unknown`. When any section is locked for `roles_unknown`, the page result has `rolesStale: true`.
 
 The page then calls `viewerRoles.refresh({ sessionToken, slug })`. Its write re-runs `bySlug`, which opens or keeps locked each section on the new roles.
 
@@ -78,7 +78,7 @@ How the page handles each refresh answer:
 
 ### Signing in on the page
 
-The flow is the one in [Viewer sign-in](/ui/viewer-sign-in#the-sign-in-flow); the page's side lives in `client/src/user-page/viewer/`:
+The flow is the one in [Viewer sign-in](/developers/ui/viewer-sign-in#the-sign-in-flow); the page's side lives in `client/src/user-page/viewer/`:
 
 - **Start.** "Sign in with Twitch" sits in the page's top-right corner. It stores a fresh nonce in `sessionStorage` and sends the browser to `<user-pages origin>/u/_/viewer-auth/twitch/start` with `return_to` set to the page's own URL. The origin is `VITE_USER_PAGES_BASE_URL`, `https://woofx3.tv` when unset, and must match Convex's `USER_PAGES_BASE_URL`. A sign-in can only return to that origin, so the page offers it only there. Opened anywhere else (the dashboard's host, a preview), locked sections link to the page on that origin instead.
 - **Return.** Before rendering, `main.tsx` reads `viewer_code` or `viewer_auth_error` off the URL and removes them with `history.replaceState`. A code is exchanged with `viewerSession.exchangeHandoff` and the nonce, which is used once and then removed. The session token goes into `localStorage`, which the browser keeps per origin. A code with no nonce in this tab is refused without asking Convex.

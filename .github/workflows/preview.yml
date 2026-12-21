@@ -325,7 +325,7 @@ jobs:
           bunx convex env set --preview-name "$CONVEX_NAME" MAINTENANCE_WEBHOOK_SECRET "$STAGING_WEBHOOK_SECRET"
 
       # Checkout returns and Stripe webhook events reach the preview only through the staging API's one return
-      # origin and one ops API URL, so each push moves them to this preview (docs/ops/previews.md, "Billing in a
+      # origin and one ops API URL, so each push moves them to this preview (docs/internal/ops/previews.md, "Billing in a
       # preview"). Pushes of different pull requests race here: the last one owns staging billing.
       - name: Point the staging maintenance API at this preview
         env:

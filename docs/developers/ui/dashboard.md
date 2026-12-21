@@ -25,7 +25,7 @@ settings do (see [Data sources](#data-sources)).
   (`unavailable-widget.tsx`) and keeps its place in the layout, so renaming a
   `type` orphans existing placements and a hosted-only widget comes back when the
   layout is opened with an account. See
-  [Dashboard widgets keep a fixed height](/patterns/dashboard-widgets) for how a
+  [Dashboard widgets keep a fixed height](/developers/patterns/dashboard-widgets) for how a
   mode's catalog is chosen.
 - **Layout** is chosen per panel from `client/src/lib/dashboard-layouts.ts`. Zone ids
   are positional (`${rowIndex}-${columnIndex}`); a zone can hold several stacked,
@@ -45,7 +45,7 @@ settings do (see [Data sources](#data-sources)).
   entry as a card with its description, grouped by category, with a search box.
 - **Widgets keep a fixed height.** Secondary content opens in an overlay rather
   than expanding inside the widget. See
-  [Dashboard widgets keep a fixed height](/patterns/dashboard-widgets).
+  [Dashboard widgets keep a fixed height](/developers/patterns/dashboard-widgets).
 - **Rail.** The icon column on the right opens rail widgets as flyouts. The
   [getting started checklist](#getting-started-checklist) is pinned first while it
   has anything left to do (the hosted catalog's pinned entry; local mode has none). The user's own rail widgets start

@@ -1,25 +1,16 @@
-# WoofX3 UI documentation
+# woofx3 guide
 
-This site captures **architecture**, **patterns**, and **design decisions** for the woofx3-ui control plane (React + Convex + Vite).
+woofx3 runs the interactive parts of your stream: alerts, chat commands, reactions to what happens in chat, and the overlay your viewers see. This guide shows you how to set it up and make it yours.
 
-The live product code lives in this repository; the engine itself is separate ([woofx3](https://github.com/wolfymaster/woofx3)).
+## Start here
 
-## Where to start
+- **[Getting started](/guide/getting-started)**: from sign-up to your first test alert
+- **[Alerts](/guide/alerts)**: choose what happens when someone follows, subscribes or cheers
+- **[Chat commands](/guide/commands)**: add your own `!commands`
+- **[Reactions and starter packs](/guide/reactions)**: install ready-made thank-yous and hype
+- **[Scenes and overlays](/guide/scenes)**: lay out what shows on your stream
+- **[Add-ons](/guide/add-ons)**: find extras in the Marketplace
+- **[Plans and awake hours](/guide/plans)**: what each plan includes
+- **[The desktop app](/guide/desktop-app)**: run woofx3 on your own Windows PC
 
-- **[UI areas](/ui/overview)** — routes, shell, and how each major screen works today
-- **[Patterns](/patterns/)** — conventions and where to record design decisions
-- **[Deploying](/ops/deploy)** — how `master` reaches production, where the secrets live, and how to roll back
-
-## Local preview
-
-From the repo root:
-
-```bash
-bun run docs
-```
-
-Build static output:
-
-```bash
-bun run docs:build
-```
+Developers building modules or working on the dashboard will find their documentation under [Developers](/developers/).

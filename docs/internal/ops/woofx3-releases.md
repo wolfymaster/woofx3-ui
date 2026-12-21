@@ -1,6 +1,6 @@
 # woofx3 releases
 
-The woofx3 app is the [companion app](/ui/companion)'s code built with an engine bundled and an identity of its own (see [Two products](/ui/companion#two-products)). It is released from this repository as a signed Windows installer, separately from the companion: `.github/workflows/woofx3-release.yml` versions it from the commits on `master`, builds, tests, signs and publishes it, and installed woofx3 apps find the new version on their own and offer to restart into it.
+The woofx3 app is the [companion app](../../developers/ui/companion.md)'s code built with an engine bundled and an identity of its own (see [Two products](../../developers/ui/companion.md#two-products)). It is released from this repository as a signed Windows installer, separately from the companion: `.github/workflows/woofx3-release.yml` versions it from the commits on `master`, builds, tests, signs and publishes it, and installed woofx3 apps find the new version on their own and offer to restart into it.
 
 | What | Where |
 |------|-------|

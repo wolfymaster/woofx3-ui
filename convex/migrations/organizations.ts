@@ -12,8 +12,8 @@ import { migrations } from "./index";
 // Brings existing data to the organization model's invariants (I1-I4 in
 // lib/teamAccess.ts and org/policy.ts). The run order with the invitation
 // migrations, and what to do with each violation checkOrgInvariantsAll
-// reports, are in docs/ops/deploy.md and
-// docs/ops/org-migrations.md.
+// reports, are in docs/internal/ops/deploy.md and
+// docs/internal/ops/org-migrations.md.
 
 /**
  * M1: every org's owner has an `owner` membership row and nobody else does

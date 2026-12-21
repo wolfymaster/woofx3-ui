@@ -5,7 +5,7 @@ import { planByKey, upsertPlan } from "../lib/plans";
 
 // The Basic, Starter and Pro plan rows, exactly as the pricing page promises them.
 // Production gets them as data, through the `plans:upsert` commands in
-// docs/patterns/entitlements.md; previews get them from seeds/preview.ts.
+// docs/developers/patterns/entitlements.md; previews get them from seeds/preview.ts.
 // plans.test.ts pins these against a copy of the pricing table, so changing
 // the pricing page means changing both. The page's GB are read as GiB, the
 // unit of the storage limits.

@@ -13,7 +13,7 @@ Multi-tenant **control plane** (React + Vite + Convex): auth, instances, assets,
 
 Narrative docs live under **`docs/`** (VitePress, `docs/package.json`). They describe routes, shells, and how screens use Convex vs legacy TanStack Query paths.
 
-- Entry: `docs/index.md` — product tour: `docs/ui/overview.md` — patterns/ADRs: `docs/patterns/`
+- Entry: `docs/index.md` — product tour: `docs/developers/ui/overview.md` — patterns/ADRs: `docs/developers/patterns/`
 
 ```bash
 bun run docs
@@ -87,7 +87,7 @@ Summary (see `CLAUDE.md` for the full list): `internal*` for private APIs; valid
 - **Frontend:** `client/src/` — AuthGuard → BroadcastShell → OnboardingGuard; ReactFlow workflow builder; scene editor.
 - **Backend:** `convex/` — `http.ts` (Twitch OAuth, webhooks, browser source, OBS); `lib/storage/` adapters.
 - **Shared code:** `shared/` (`@shared/*`) holds pure helpers both `convex/` and `client/` use; it imports neither Convex nor React.
-- **Companion:** `companion/` — tray app (Tauri) that links itself to the instance when an admin signs in to the desktop app, and authenticates to Convex with a companion token; not a UI for managing woofx3. See `docs/ui/companion.md`.
+- **Companion:** `companion/` — tray app (Tauri) that links itself to the instance when an admin signs in to the desktop app, and authenticates to Convex with a companion token; not a UI for managing woofx3. See `docs/developers/ui/companion.md`.
 
 ## Task management
 

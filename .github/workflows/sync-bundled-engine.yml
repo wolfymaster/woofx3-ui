@@ -7,7 +7,7 @@ name: sync bundled engine
 # the engine, and merges it only if every check passes. The merge pushes a
 # fix(desktop) commit, which the woofx3 release workflow turns into the next
 # release when it is run (fixes wait for a feat or a manual run; see
-# docs/ops/woofx3-releases.md).
+# docs/internal/ops/woofx3-releases.md).
 on:
   schedule:
     - cron: "17 * * * *"
