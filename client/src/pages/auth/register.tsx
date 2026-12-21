@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useNavigateAfterSignIn } from "@/hooks/use-navigate-after-sign-in";
-import { afterRegisterPath, nextPathFromLocation, withNext } from "@/lib/auth-next-path";
+import { afterRegisterPath, nextPathFromLocation, offersEmailSignUp, withNext } from "@/lib/auth-next-path";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { rememberReferral } from "@/lib/referral-capture";
 import { PASSWORD_MIN_LENGTH, type RegisterError, registerError } from "@/lib/register-error";
@@ -97,7 +97,7 @@ export default function Register() {
             </Button>
           )}
 
-          {SIGN_UP_SITE_KEY === null ? (
+          {!offersEmailSignUp(window.location.search) ? null : SIGN_UP_SITE_KEY === null ? (
             <p className="text-sm text-muted-foreground text-center">
               To sign up with email, create your account on the woofx3 website, then sign in here.
             </p>
