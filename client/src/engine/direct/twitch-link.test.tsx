@@ -141,7 +141,7 @@ describe("twitchLink", () => {
     flow.current().start({ returnTo: "/" });
     expect((await flow.until((value) => value.linking.status === "failed", "failed")).linking).toEqual({
       status: "failed",
-      error: "This engine has no Twitch app to link with.",
+      error: "This woofx3 has no Twitch app to link with.",
     });
   });
 });

@@ -152,7 +152,7 @@ export async function bindingProblems(
         if (!row || !isOfKind(row, binding.kind)) {
           problems.push({
             path: `sections[${sectionIndex}].widgets[${widgetIndex}].config`,
-            message: `"${binding.canonicalId}" is not a ${parseKindRef(binding.kind)?.kind ?? binding.kind} on this engine`,
+            message: `"${binding.canonicalId}" is not a ${parseKindRef(binding.kind)?.kind ?? binding.kind} on this woofx3`,
           });
         }
       }

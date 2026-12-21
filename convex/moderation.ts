@@ -56,11 +56,11 @@ const BANS_URL = `${HELIX}/moderation/bans`;
 const CHAT_SETTINGS_URL = `${HELIX}/chat/settings`;
 
 const ROLE_REFUSALS: Record<ModerationCapability, string> = {
-  addBlockedTerm: "You don't have permission to block terms on this instance",
-  removeBlockedTerm: "Only the instance's owners and admins can remove blocked terms",
-  timeout: "You don't have permission to time out users on this instance",
-  ban: "Only the instance's owners and admins can ban or unban",
-  chatSettings: "Only the instance's owners and admins can change chat modes",
+  addBlockedTerm: "You don't have permission to block terms on this woofx3",
+  removeBlockedTerm: "Only this woofx3's owners and admins can remove blocked terms",
+  timeout: "You don't have permission to time out users on this woofx3",
+  ban: "Only this woofx3's owners and admins can ban or unban",
+  chatSettings: "Only this woofx3's owners and admins can change chat modes",
 };
 
 /** Rethrows a plain Error as a ConvexError with the same message, so production keeps it. */

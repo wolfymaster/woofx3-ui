@@ -1,4 +1,4 @@
-# Add-ons
+# Modules
 
 The **Marketplace** is where you find extras for woofx3. Some are free and some cost money.
 
@@ -15,7 +15,7 @@ The **Marketplace** is where you find extras for woofx3. Some are free and some 
 1. Open **Marketplace** in the sidebar.
 2. Search by name, description, author or tag, or browse the categories.
 3. Open a listing to read about it and see what it needs.
-4. Choose **Install**. For a paid add-on, choose **Buy**, pay at checkout and come back to install it.
+4. Choose **Install**. For a paid module, choose **Buy**, pay at checkout and come back to install it.
 
 Before a module is installed, woofx3 shows you what it asks to be allowed to do, and nothing is installed until you approve. If an update asks for more, you are asked again about only what is new. A theme can only be installed once the module it changes is installed.
 

@@ -67,9 +67,9 @@ export function portSetting(diagnosis: PortDiagnosis): string | null {
     case "env":
       return key === null ? "An environment variable" : `The ${key} environment variable`;
     case "dotenv":
-      return key === null ? "The engine's .env file" : `${key} in the engine's .env file`;
+      return key === null ? "woofx3's .env file" : `${key} in woofx3's .env file`;
     case "file":
-      return key === null ? "The engine's .woofx3.json file" : `${key} in the engine's .woofx3.json file`;
+      return key === null ? "The .woofx3.json settings file" : `${key} in the .woofx3.json settings file`;
     case "persisted":
       return "The browser source port woofx3 saved the first time it ran";
     case "dynamic":
@@ -143,11 +143,11 @@ export function failureText(failure: BootFailure | null): FailureText {
     case "spawnFailed":
       return {
         title: "woofx3 could not start",
-        message: "Its engine could not be started on this computer.",
+        message: "It could not be started on this computer.",
         detail: failure.reason,
       };
     case "serviceFailed": {
-      const part = failure.service === null ? "Its engine" : serviceLabel(failure.service);
+      const part = failure.service === null ? "Part of it" : serviceLabel(failure.service);
       const diagnosis = failure.diagnosis;
       if (diagnosis !== null) {
         return {
@@ -161,13 +161,13 @@ export function failureText(failure: BootFailure | null): FailureText {
     case "engineExited":
       return {
         title: "woofx3 stopped while starting",
-        message: "Its engine stopped before it was ready.",
+        message: "It stopped before it was ready.",
         detail: failure.reason,
       };
     case "startupTimedOut":
       return {
         title: "woofx3 is taking too long to start",
-        message: "Its engine did not finish starting in time.",
+        message: "It did not finish starting in time.",
         detail: null,
       };
     default: {

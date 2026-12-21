@@ -119,7 +119,7 @@ describe("problems", () => {
   it("names the layer a problem is about", () => {
     const labelOf = (id: string) => (id === "a" ? "Headline" : undefined);
     expect(problemText({ kind: "unknown-widget", id: "a" }, labelOf)).toBe(
-      "Headline uses a widget that isn't installed on the engine."
+      "Headline uses a widget that isn't installed in woofx3."
     );
     expect(problemText({ kind: "plan", detail: "undeclared-kind" }, labelOf)).toBe(
       "An animation on a layer isn't played: undeclared-kind."

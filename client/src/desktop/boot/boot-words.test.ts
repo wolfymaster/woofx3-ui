@@ -28,8 +28,8 @@ describe("portHolder", () => {
 describe("portSetting", () => {
   test.each([
     ["an env var", { ...BASE, source: "env", key: "WOOFX3_SCENE_PORT" }, "The WOOFX3_SCENE_PORT environment variable"],
-    ["a .env entry", { ...BASE, source: "dotenv", key: "SCENE_PORT" }, "SCENE_PORT in the engine's .env file"],
-    ["the config file", { ...BASE, source: "file", key: "scenePort" }, "scenePort in the engine's .woofx3.json file"],
+    ["a .env entry", { ...BASE, source: "dotenv", key: "SCENE_PORT" }, "SCENE_PORT in woofx3's .env file"],
+    ["the config file", { ...BASE, source: "file", key: "scenePort" }, "scenePort in the .woofx3.json settings file"],
     ["the saved port", { ...BASE, source: "persisted" }, "The browser source port woofx3 saved the first time it ran"],
     ["an unknown source with a key", { ...BASE, key: "SOMETHING" }, "SOMETHING"],
     ["nothing", BASE, null],

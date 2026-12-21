@@ -368,7 +368,7 @@ describe("engine errors", () => {
 
   test("a refusal reason is trimmed and bounded", () => {
     expect(engineRefusalReason(new Error("  Command is disabled "))).toBe("Command is disabled");
-    expect(engineRefusalReason(new Error(""))).toBe("the engine refused the command");
+    expect(engineRefusalReason(new Error(""))).toBe("woofx3 refused the command");
     expect(engineRefusalReason(new Error("x".repeat(500))).length).toBe(203);
   });
 });

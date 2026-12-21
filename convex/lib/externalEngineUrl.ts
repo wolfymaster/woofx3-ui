@@ -38,7 +38,7 @@ function isPrivateIpv6(host: string): boolean {
 }
 
 /**
- * The engine address to store, or a `ConvexError<InvalidEngineUrl>`.
+ * The woofx3 address to store, or a `ConvexError<InvalidEngineUrl>`.
  *
  * Every Convex call to an engine authenticates with the instance's stored
  * credentials at this address, so it must be an https site on the public
@@ -52,13 +52,13 @@ export function validateExternalEngineUrl(raw: string): string {
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw invalid("Enter the full engine address, starting with https://");
+    throw invalid("Enter your full woofx3 address, starting with https://");
   }
   if (parsed.protocol !== "https:") {
-    throw invalid("The engine address must start with https://");
+    throw invalid("The woofx3 address must start with https://");
   }
   if (parsed.username !== "" || parsed.password !== "") {
-    throw invalid("The engine address can't contain a username or password");
+    throw invalid("The woofx3 address can't contain a username or password");
   }
   const host = parsed.hostname;
   const isIpv6 = host.startsWith("[");
@@ -70,7 +70,7 @@ export function validateExternalEngineUrl(raw: string): string {
     (isIpv4 && isPrivateIpv4(host)) ||
     (isIpv6 && isPrivateIpv6(host));
   if (isPrivate) {
-    throw invalid("The engine address must be a public host, not a local or private network address");
+    throw invalid("The woofx3 address must be a public host, not a local or private network address");
   }
   return trimmed;
 }

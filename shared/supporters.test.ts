@@ -79,7 +79,7 @@ describe("engineFailureMessage", () => {
 
   it("passes other failures through with what was being loaded", () => {
     expect(engineFailureMessage("your streams", new Error("fetch failed"))).toBe(
-      "Could not load your streams from your engine: fetch failed"
+      "Could not load your streams from your woofx3: fetch failed"
     );
   });
 });

@@ -84,11 +84,11 @@ export function directConfigGateway(runtime: DirectRuntime): ConfigGateway {
   // what it cannot use.
   const setStorageConfig = async (config: Record<string, unknown>) => {
     if (!isStorageConfig(config)) {
-      throw new Error("Choose where the engine keeps files: on disk or in S3.");
+      throw new Error("Choose where woofx3 keeps files: on disk or in S3.");
     }
     const result = await runtime.call("setStorageConfig", (api) => api.setStorageConfig(config));
     if (!result.success) {
-      throw new Error(result.message ?? "The engine refused the storage settings.");
+      throw new Error(result.message ?? "woofx3 refused the storage settings.");
     }
     return { success: true };
   };

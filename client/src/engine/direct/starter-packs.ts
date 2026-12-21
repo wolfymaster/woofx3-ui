@@ -172,7 +172,7 @@ export async function installPackItems(
     names.map((name) => {
       const group = groups.find((candidate) => candidate.isBuiltIn === true && candidate.name === name);
       if (group === undefined) {
-        throw new Error(`The ${name} command group is not on the engine yet.`);
+        throw new Error(`The ${name} command group is not in woofx3 yet.`);
       }
       return group.engineGroupId;
     });

@@ -19,7 +19,7 @@ export const testConnection = action({
 
     const baseUrl = url.trim();
     if (!baseUrl) {
-      return { ok: false, error: "No engine URL provided" };
+      return { ok: false, error: "No woofx3 address provided" };
     }
 
     console.log(`[engineHealth] Testing connection to: ${baseUrl}`);

@@ -73,7 +73,7 @@ export const access = query({
 
 type Permission = keyof ConfigBackupAccess;
 
-const NOT_A_MEMBER_MESSAGE = "You are not a member of this instance.";
+const NOT_A_MEMBER_MESSAGE = "You are not a member of this woofx3.";
 
 const DENIED_MESSAGE: Record<Permission, string> = {
   canExport: "Only owners and admins can export a backup.",

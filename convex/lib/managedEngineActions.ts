@@ -113,7 +113,7 @@ export async function upgradeManagedEngineRow(
       attempt: begun.attempt,
       alreadyCurrent,
       error:
-        refusal === "run_in_progress" ? "Another operation is already running on this engine." : userFacingError(error),
+        refusal === "run_in_progress" ? "Another operation is already running on this woofx3." : userFacingError(error),
     });
     return { outcome: alreadyCurrent ? "already_current" : "not_started" };
   }

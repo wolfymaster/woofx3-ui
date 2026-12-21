@@ -85,7 +85,7 @@ export function useEventLogSettings(): EventLogSettingsHandle {
   const setEnabled = useCallback(
     async (type: string, enabled: boolean) => {
       if (!instanceId || !settings) {
-        throw new Error("The engine's event selection has not been read yet");
+        throw new Error("The event selection has not been read yet");
       }
       setSaving(true);
       try {

@@ -210,7 +210,7 @@ export function storedExpressionProblem(value: unknown): string | null {
     for (const match of value.matchAll(/(?<![${])\{([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
       const name = match[1] as string;
       if (isExpressionFunction(name)) {
-        return `{${name}(…)} isn't a working expression. Check it's finished and that your engine is up to date.`;
+        return `{${name}(…)} isn't a working expression. Check it's finished and that your woofx3 is up to date.`;
       }
     }
     return null;

@@ -43,7 +43,7 @@ import {
 // warning, not a broken dashboard).
 
 const NOT_FOUND = "Macro not found";
-const NO_TWITCH_LOGIN = "the engine could not read the linked Twitch account's login; try again once Twitch answers";
+const NO_TWITCH_LOGIN = "woofx3 could not read the linked Twitch account's login; try again once Twitch answers";
 
 const actionStepSchema = z.object({
   action: z.string(),

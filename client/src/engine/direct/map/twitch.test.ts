@@ -23,8 +23,8 @@ describe("engineHelixAnswer", () => {
 
   test.each([
     ["not_linked", TWITCH_NOT_CONNECTED_MESSAGE],
-    ["unavailable", "The engine's Twitch connection is not running"],
-    ["invalid_arguments", "The engine refused the call to Twitch: bad first"],
+    ["unavailable", "The woofx3 Twitch connection is not running"],
+    ["invalid_arguments", "woofx3 refused the call to Twitch: bad first"],
   ] as const)("a call the engine never sent (%s) rejects with why", (code, message) => {
     expect(() => engineHelixAnswer({ ok: false, code, error: "bad first" })).toThrow(message);
   });

@@ -175,7 +175,7 @@ async function applyCommand(
       if (id === undefined) {
         return {
           outcome: "failed",
-          message: `The ${name} group has not synced from the engine yet. Try again shortly.`,
+          message: `The ${name} group has not synced from woofx3 yet. Try again shortly.`,
         };
       }
       groupIds.push(id);

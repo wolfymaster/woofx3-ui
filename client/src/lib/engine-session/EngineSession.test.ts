@@ -337,7 +337,7 @@ describe("EngineSession failure paths", () => {
     const { clock, session, attached, losers, reach } = setup();
     session.start();
     await reach("connected");
-    losers[0](new Error("the engine ended the event subscription"));
+    losers[0](new Error("woofx3 ended the event subscription"));
     expect(session.state.status).toBe("waiting");
     clock.advance(CONFIG.reconnectBaseMs);
     await reach("connected");

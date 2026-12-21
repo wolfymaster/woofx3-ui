@@ -17,10 +17,10 @@ export type EngineKind = "local" | "hosted";
 
 const BLURB: Record<EngineKind, string> = {
   local:
-    "woofx3 will stop the engine on this computer and take you back to the start, where you can pick again. " +
-    "Nothing is deleted: your local engine and everything in it stay here, and it only runs again if you choose it.",
+    "woofx3 will stop running on this computer and take you back to the start, where you can pick again. " +
+    "Nothing is deleted: your woofx3 and everything in it stay on this computer, and it only runs again if you choose it.",
   hosted:
-    "woofx3 will take you back to the start, where you can pick again. Your hosted engine and your account are " +
+    "woofx3 will take you back to the start, where you can pick again. Your hosted woofx3 and your account are " +
     "untouched, and this computer stays linked to it until you remove it from the hosted dashboard.",
 };
 
@@ -59,7 +59,7 @@ export default function DisconnectEngine({ kind }: { kind: EngineKind }) {
       <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect this engine?</AlertDialogTitle>
+            <AlertDialogTitle>Disconnect this woofx3?</AlertDialogTitle>
             <AlertDialogDescription>{BLURB[kind]}</AlertDialogDescription>
           </AlertDialogHeader>
           {error && (

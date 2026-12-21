@@ -33,7 +33,7 @@ function isStatus(raw: string): raw is EngineAlertStatus {
 function epochMs(field: string, raw: string): number {
   const ms = Date.parse(raw);
   if (Number.isNaN(ms)) {
-    throw new Error(`The engine sent an alert whose ${field} is not a time: ${JSON.stringify(raw)}`);
+    throw new Error(`woofx3 sent an alert whose ${field} is not a time: ${JSON.stringify(raw)}`);
   }
   return ms;
 }

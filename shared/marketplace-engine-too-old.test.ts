@@ -6,17 +6,17 @@ describe("engineTooOldMessage", () => {
     [
       "a release and a prerelease",
       'module "mod" requires engine 0.90.0 or newer, but the engine is 0.88.0-rc.1',
-      "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0-rc.1.",
+      "This module needs woofx3 0.90.0 or newer; yours is on 0.88.0-rc.1.",
     ],
     [
       "a message that does not name the versions",
       "engine too old",
-      "This add-on needs a newer woofx3 than your engine is running. Update your engine, then try again.",
+      "This module needs a newer version of woofx3 than yours. Update your woofx3, then try again.",
     ],
     [
       "an empty message",
       "",
-      "This add-on needs a newer woofx3 than your engine is running. Update your engine, then try again.",
+      "This module needs a newer version of woofx3 than yours. Update your woofx3, then try again.",
     ],
   ];
   test.each(cases)("%s", (_name, message, expected) => {

@@ -39,7 +39,7 @@ describe("hostedStorage.reserve on Basic", () => {
       readAt: Date.now(),
       size: 100 * GiB,
     });
-    expect(reserved).toEqual({ refusal: "This file is 100 GB; this engine allows uploads of up to 10 MB each." });
+    expect(reserved).toEqual({ refusal: "This file is 100 GB; your woofx3 allows uploads of up to 10 MB each." });
   });
 
   test("refuses an upload past the plan's storage, pointing at an upgrade", async () => {
@@ -53,7 +53,7 @@ describe("hostedStorage.reserve on Basic", () => {
     });
     expect(reserved).toEqual({
       refusal:
-        "Uploading this would exceed this engine's 20 GB of media storage (1 MB left). Delete media you no longer need, or upgrade your plan for more room.",
+        "Uploading this would exceed your woofx3's 20 GB of media storage (1 MB left). Delete media you no longer need, or upgrade your plan for more room.",
     });
   });
 

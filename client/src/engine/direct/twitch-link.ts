@@ -11,7 +11,7 @@ import { directTwitch } from "./twitch";
 // the login and polls Twitch, and the screen shows the streamer the code and
 // where to type it. Nothing leaves the page, so `start`'s `returnTo` is unused.
 
-const NOT_CONFIGURED_MESSAGE = "This engine has no Twitch app to link with.";
+const NOT_CONFIGURED_MESSAGE = "This woofx3 has no Twitch app to link with.";
 
 /**
  * Follows one screen's device login attempts: starts the engine's login,

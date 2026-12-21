@@ -130,7 +130,7 @@ function HostedStorageMeter({ usage }: { usage: HostedStorageUsage }) {
           {formatFileSize(usage.usedBytes)} of {formatFileSize(usage.limitBytes)}
         </span>
       </div>
-      <Progress value={percent} aria-label="Asset storage used" />
+      <Progress value={percent} aria-label="Media storage used" />
       {usage.fileLimitBytes !== null && (
         <p className="text-xs text-muted-foreground mt-1.5">Files up to {formatFileSize(usage.fileLimitBytes)} each.</p>
       )}
@@ -306,7 +306,7 @@ function UploadResourcesModal({ open, onOpenChange, parentId, onUploaded }: Uplo
     <Dialog open={open} onOpenChange={(next) => !isUploading && onOpenChange(next)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Upload assets</DialogTitle>
+          <DialogTitle>Upload media</DialogTitle>
           <DialogDescription>Add images, sounds or videos. Previews appear shortly after uploading.</DialogDescription>
         </DialogHeader>
 
@@ -610,7 +610,7 @@ export default function Assets() {
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search assets..."
+              placeholder="Search media..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-9"

@@ -703,8 +703,8 @@ export const apply = internalAction({
         importId,
         status: "queued",
         waitingFor: stillWaiting
-          ? "Waiting for your engine to finish registering."
-          : "Your engine has not registered yet. Finish connecting it, then choose Try again.",
+          ? "Waiting for your woofx3 to finish registering."
+          : "Your woofx3 has not registered yet. Finish connecting it, then choose Try again.",
         stalled: !stillWaiting,
       });
       if (stillWaiting) {

@@ -81,7 +81,7 @@ export function buildTriggerOptions(input: {
     if (bytes > MAX_TRIGGER_DATA_BYTES) {
       return {
         ok: false,
-        error: `The sample is ${Math.ceil(bytes / 1024)} KiB; the engine accepts at most ${MAX_TRIGGER_DATA_BYTES / 1024} KiB.`,
+        error: `The sample is ${Math.ceil(bytes / 1024)} KiB; woofx3 accepts at most ${MAX_TRIGGER_DATA_BYTES / 1024} KiB.`,
       };
     }
     options.triggerData = input.triggerData;

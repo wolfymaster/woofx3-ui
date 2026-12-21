@@ -339,9 +339,9 @@ describe("installBundleThroughEngine", () => {
 
 describe("engineFailure", () => {
   test("passes the engine's message on as a ConvexError", () => {
-    const err = engineFailure(new Error("Marketplace installs are turned off on this engine"));
+    const err = engineFailure(new Error("Marketplace installs are turned off on this woofx3"));
     expect(err).toBeInstanceOf(ConvexError);
-    expect(err.data).toBe("Marketplace installs are turned off on this engine");
+    expect(err.data).toBe("Marketplace installs are turned off on this woofx3");
   });
 
   test("keeps a ConvexError as it is", () => {
@@ -354,7 +354,7 @@ describe("engineFailure", () => {
     [
       "activation_limit",
       409,
-      "This module's license is already on as many engines as it allows. Remove it from another engine, then try again.",
+      "This module's license is already on as many copies of woofx3 as it allows. Remove it from another one, then try again.",
     ],
     ["not_entitled", 403, "This account's license doesn't unlock this module. Reload the page, then install it again."],
     ["buyer_mismatch", 403, "This module's license belongs to another account, so it can't be installed here."],
@@ -366,7 +366,7 @@ describe("engineFailure", () => {
     ["listing_not_found", 404, "This listing is no longer in the marketplace."],
     ["module_not_found", 404, "This listing is no longer in the marketplace."],
     ["listing_unavailable", 409, unavailable],
-    ["engine_too_old", 409, "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0."],
+    ["engine_too_old", 409, "This module needs woofx3 0.90.0 or newer; yours is on 0.88.0."],
     ...["constructor", "__proto__", "toString"].map(
       (code) =>
         [
@@ -400,9 +400,9 @@ describe("engineFailure", () => {
   });
 
   test.each([
-    ["timeout", "Your engine couldn't reach the marketplace. Try again in a moment."],
-    ["unreachable", "Your engine couldn't reach the marketplace. Try again in a moment."],
-    ["disabled", "Marketplace installs are turned off on this engine."],
+    ["timeout", "Your woofx3 couldn't reach the marketplace. Try again in a moment."],
+    ["unreachable", "Your woofx3 couldn't reach the marketplace. Try again in a moment."],
+    ["disabled", "Marketplace installs are turned off on this woofx3."],
   ] as const)("a marketplace %s is told in the streamer's words", (kind, expected) => {
     expect(engineFailure(new Error(formatMarketplaceCatalogError({ kind, message: "raw" }))).data).toBe(expected);
   });

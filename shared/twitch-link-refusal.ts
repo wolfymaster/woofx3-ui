@@ -4,7 +4,7 @@
 // scope was asked for keeps working for everything else, so the gap is
 // invisible until it isn't.
 
-export const TWITCH_NOT_CONNECTED_MESSAGE = "Twitch is not connected for this instance";
+export const TWITCH_NOT_CONNECTED_MESSAGE = "Twitch is not connected for this woofx3";
 
 export function missingTwitchScopeMessage(scope: string): string {
   return `Your Twitch connection is missing the "${scope}" permission. Reconnect Twitch in Settings → Integrations to grant it.`;

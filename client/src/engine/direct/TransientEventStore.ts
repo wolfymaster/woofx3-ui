@@ -66,7 +66,7 @@ const PROJECTIONS: { readonly [T in EngineEventType]?: Projection<T> } = {
     correlationKey: event.moduleKey,
     type: "module.install",
     status: "error",
-    message: event.error || "Module installation failed on the engine.",
+    message: event.error || "Module installation failed in woofx3.",
     data: { moduleName: event.moduleName, moduleVersion: event.version },
   }),
   [EngineEventType.MODULE_DELETED]: (event) => ({
@@ -80,7 +80,7 @@ const PROJECTIONS: { readonly [T in EngineEventType]?: Projection<T> } = {
     correlationKey: event.moduleKey,
     type: "module.uninstall",
     status: "error",
-    message: event.error || "Module delete was refused by the engine.",
+    message: event.error || "Module delete was refused by woofx3.",
     data: { moduleName: event.moduleName, conflicts: event.inUseResources ?? [] },
   }),
   [EngineEventType.MODULE_STORAGE_CHANGED]: (event) => ({

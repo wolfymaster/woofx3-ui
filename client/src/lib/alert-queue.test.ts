@@ -49,7 +49,7 @@ describe("replayResultToast", () => {
   });
 
   test("never reads a refusal as success", () => {
-    const toast = replayResultToast({ ok: false, reason: "the engine no longer has this alert" });
+    const toast = replayResultToast({ ok: false, reason: "woofx3 no longer has this alert" });
     expect(toast.title).toBe("Couldn't replay the alert");
     expect(toast.variant).toBe("destructive");
   });

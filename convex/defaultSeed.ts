@@ -112,7 +112,7 @@ export async function applyDefaultSeed(
 ): Promise<DefaultSeedRecord> {
   const bundle = await ctx.runQuery(internal.engineSyncInternal.getInstanceBundle, { instanceId });
   if (!bundle) {
-    const error = "Instance is not registered with the engine";
+    const error = "Your woofx3 has not finished setting up";
     return {
       scene: { status: "pending", error },
       alerts: DEFAULT_ALERT_ITEMS.map((item) => ({ itemId: item.id, status: "pending", error })),

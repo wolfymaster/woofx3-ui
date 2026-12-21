@@ -9,7 +9,7 @@ woofx3 runs the interactive parts of your stream: alerts, chat commands, reactio
 - **[Chat commands](/guide/commands)**: add your own `!commands`
 - **[Reactions and starter packs](/guide/reactions)**: install ready-made thank-yous and hype
 - **[Scenes and overlays](/guide/scenes)**: lay out what shows on your stream
-- **[Add-ons](/guide/add-ons)**: find extras in the Marketplace
+- **[Modules](/guide/add-ons)**: find extras in the Marketplace
 - **[Plans and awake hours](/guide/plans)**: what each plan includes
 - **[The desktop app](/guide/desktop-app)**: run woofx3 on your own Windows PC
 

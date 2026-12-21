@@ -77,7 +77,7 @@ export async function putUISetting(
 ): Promise<void> {
   const result = await runtime.call("setUISetting", (api) => api.setUISetting(namespace, key, value));
   if (!result.ok) {
-    throw new Error(`${member}: the engine refused an unconditional write to ${namespace}/${key}`);
+    throw new Error(`${member}: woofx3 refused an unconditional write to ${namespace}/${key}`);
   }
   await runtime.queryClient.invalidateQueries({ queryKey: k.uiSettings.namespace(namespace) });
 }
@@ -97,7 +97,7 @@ export async function storeUISetting(
 ): Promise<void> {
   const result = await runtime.call("setUISetting", (api) => api.setUISetting(namespace, key, value));
   if (!result.ok) {
-    throw new Error(`${member}: the engine refused an unconditional write to ${namespace}/${key}`);
+    throw new Error(`${member}: woofx3 refused an unconditional write to ${namespace}/${key}`);
   }
   cacheWritten(runtime, result.setting);
 }
@@ -171,7 +171,7 @@ export async function removeUISetting(
 ): Promise<void> {
   const result = await runtime.call("deleteUISetting", (api) => api.deleteUISetting(namespace, key));
   if (!result.ok) {
-    throw new Error(`${member}: the engine refused an unconditional delete of ${namespace}/${key}`);
+    throw new Error(`${member}: woofx3 refused an unconditional delete of ${namespace}/${key}`);
   }
   cacheWritten(runtime, result.setting);
 }

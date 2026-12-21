@@ -17,5 +17,5 @@ export async function readAllWorkflows(runtime: DirectRuntime): Promise<Workflow
       return all;
     }
   }
-  throw new Error(`The engine's workflow list ran past ${workflowMaxPages} pages of ${pageSize}.`);
+  throw new Error(`The woofx3 workflow list ran past ${workflowMaxPages} pages of ${pageSize}.`);
 }

@@ -112,7 +112,7 @@ describe("acquireOutcomeOfError", () => {
       expected: {
         status: "refused",
         reason: "engine_too_old",
-        message: "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0.",
+        message: "This module needs woofx3 0.90.0 or newer; yours is on 0.88.0.",
       },
     },
     {

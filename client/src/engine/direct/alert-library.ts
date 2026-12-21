@@ -74,7 +74,7 @@ export function directAlertLibraryGateway(runtime: DirectRuntime): AlertLibraryG
       return null;
     }
     if (typeof answer.url !== "string" || !(answer.expiresInSeconds > 0)) {
-      throw new Error("The engine answered the preview request with something that is not a preview URL.");
+      throw new Error("woofx3 answered the preview request with something that is not a preview URL.");
     }
     // Counted from before the request, so the page never holds it past the engine's own expiry.
     return { url: answer.url, expiresAt: requestedAt + answer.expiresInSeconds * 1000 };

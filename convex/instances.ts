@@ -195,7 +195,7 @@ export const update = mutation({
       if (!updates.name || updates.name.length > ENGINE_NAME_MAX_LENGTH) {
         throw new ConvexError({
           code: "invalid_name",
-          message: `An engine name is 1 to ${ENGINE_NAME_MAX_LENGTH} characters`,
+          message: `A woofx3 name is 1 to ${ENGINE_NAME_MAX_LENGTH} characters`,
         });
       }
     }

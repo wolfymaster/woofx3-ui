@@ -29,7 +29,7 @@ Curated sets of workflows and chat commands (raid welcome, follower thanks, sub 
 - Twitch actions (`woofx3_twitch:action:twitch.shoutout`, `twitch.clip`, `twitch.marker`) come from the Twitch platform module, like every trigger the packs bind to. OBS scene switches (`woofx3_obs:action:obs.switch_scene`) come from the OBS platform module. Chat replies (`woofx3:action:chat.reply`) are the engine's own. Availability is read from the engine's action catalog, per item:
   - **Requires the Twitch module**: the catalog has nothing from `woofx3_twitch`, and the item needs a Twitch trigger or action.
   - **Requires the OBS module**: the catalog has nothing from `woofx3_obs`, and the item switches scenes.
-  - **Requires engine update**: an engine action is missing, or an ad-break trigger is (`sinceEngineUpdate`), since those arrived in a later engine release.
+  - **Requires a woofx3 update**: an engine action is missing, or an ad-break trigger is (`sinceEngineUpdate`), since those arrived in a later engine release.
   - **Requires the Twitch module (update it)** / **Requires the OBS module (update it)**: the module is installed but lacks an action or input the item uses, which means it is an older version.
 
   The ad break scene is its own pack rather than part of the heads-up so a streamer without OBS can take the chat warning alone. The rest of the pack still installs.

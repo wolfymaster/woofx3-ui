@@ -610,7 +610,7 @@ export const STARTER_PACKS: readonly StarterPack[] = [
     id: "ad-break-scene",
     name: "Ad break scene",
     why: "Viewers who sit through an ad come back to whatever the stream was showing. Switch to a holding scene while the ad runs and back when it ends, so nobody returns mid-sentence.",
-    note: "Needs OBS connected to the engine and Twitch reconnected with ad access. Switches when Twitch reports the ad starting, and back when woofx3 sees the ad's length run out, to the main scene below rather than whichever scene was showing before.",
+    note: "Needs OBS connected to woofx3 and Twitch reconnected with ad access. Switches when Twitch reports the ad starting, and back when woofx3 sees the ad's length run out, to the main scene below rather than whichever scene was showing before.",
     fields: [
       {
         id: "adScene",
@@ -800,7 +800,7 @@ export function validateStarterValues(pack: StarterPack, input: Record<string, u
     // and has no escape for it: text that could carry one could post the
     // engine's environment to chat.
     if (text.includes("${")) {
-      errors[field.id] = "Engine expressions (${...}) aren't allowed here. Use the placeholders.";
+      errors[field.id] = "Expressions (${...}) aren't allowed here. Use the placeholders.";
       continue;
     }
     if (field.maxLength !== undefined && estimatedLength(text) > field.maxLength) {
@@ -934,7 +934,7 @@ export function requirementsMessage(missing: StarterRequirements): string | null
     return "Requires the OBS module";
   }
   if (missingFrom(STARTER_MODULES.engine) || missing.triggersNeedEngineUpdate) {
-    return "Requires engine update";
+    return "Requires a woofx3 update";
   }
   if (needsTwitch) {
     return "Requires the Twitch module (update it)";

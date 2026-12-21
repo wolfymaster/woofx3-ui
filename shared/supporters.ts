@@ -193,7 +193,7 @@ const UNKNOWN_METHOD = /'([\w.]+)' is not a function/;
 export function engineFailureMessage(what: string, err: unknown): string {
   const reason = err instanceof Error ? err.message : String(err);
   if (UNKNOWN_METHOD.test(reason)) {
-    return "Your engine is too old for supporter stats. Update it to the latest release to use this page.";
+    return "Your woofx3 is too old for supporter stats. Update it to the latest release to use this page.";
   }
-  return `Could not load ${what} from your engine: ${reason}`;
+  return `Could not load ${what} from your woofx3: ${reason}`;
 }

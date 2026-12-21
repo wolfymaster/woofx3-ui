@@ -175,7 +175,7 @@ function useInstallReport(moduleKey: string | null, onReport: (report: InstallRe
     if (installEvent?.status === "error") {
       report.current({
         status: "failed",
-        message: installEvent.message || "Module installation failed on the engine.",
+        message: installEvent.message || "Module installation failed in woofx3.",
       });
     }
   }, [installEvent]);

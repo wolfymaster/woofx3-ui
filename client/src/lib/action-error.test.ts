@@ -15,9 +15,9 @@ describe("actionErrorMessage", () => {
 
   test("cuts the message out of Convex's wrapper around a plain Error", () => {
     const wrapped = new Error(
-      "[CONVEX A(moderation:banUser)] [Request ID: abc] Server Error\nUncaught Error: Twitch is not connected for this instance\n    at handler (../convex/moderation.ts:10:5)"
+      "[CONVEX A(moderation:banUser)] [Request ID: abc] Server Error\nUncaught Error: Twitch is not connected for this woofx3\n    at handler (../convex/moderation.ts:10:5)"
     );
-    expect(actionErrorMessage(wrapped)).toBe("Twitch is not connected for this instance");
+    expect(actionErrorMessage(wrapped)).toBe("Twitch is not connected for this woofx3");
   });
 
   test("turns production's bare Server Error into a line with the request id", () => {

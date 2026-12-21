@@ -46,7 +46,7 @@ export async function performRegistration(
     throw new Error("Instance not found");
   }
   if (!instance.url) {
-    return { ok: false, error: "The engine has no URL yet" };
+    return { ok: false, error: "Your woofx3 has no address yet" };
   }
 
   const siteUrl = process.env.CONVEX_SITE_URL;

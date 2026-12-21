@@ -16,8 +16,8 @@ import { OUTBOUND_ARCHIVE_TIMEOUT_MS } from "./lib/outboundTimeouts";
 function toFriendlyEngineError(err: unknown, instanceUrl: string): Error {
   if (err instanceof TypeError && err.message === "fetch failed") {
     return new Error(
-      `Could not reach the engine at ${engineApiUrl(instanceUrl)}. ` +
-        "Check that the engine is running and the URL in Settings is correct."
+      `Could not reach woofx3 at ${engineApiUrl(instanceUrl)}. ` +
+        "Check that woofx3 is running and the URL in Settings is correct."
     );
   }
   if (err instanceof Error) {

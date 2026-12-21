@@ -349,7 +349,7 @@ export const startNewEngine = action({
     if (!engineName || engineName.length > ENGINE_NAME_MAX_LENGTH) {
       throw new ConvexError({
         code: "invalid_name",
-        message: `An engine name is 1 to ${ENGINE_NAME_MAX_LENGTH} characters`,
+        message: `A woofx3 name is 1 to ${ENGINE_NAME_MAX_LENGTH} characters`,
       });
     }
     const prepared = await ctx.runMutation(internal.provisioningInternal.prepareNewEngine, {
@@ -439,8 +439,8 @@ const RENAME_REFUSALS: Readonly<Record<string, string>> = {
   slug_taken: "That name is taken. Try another.",
   slug_invalid: "Names are 3 to 30 lowercase letters, numbers or single hyphens, and some are reserved.",
   rename_too_soon: "You can change your name once every 30 days.",
-  engine_not_ready: "Your engine is busy right now. Try again once it's back to running.",
-  run_in_progress: "Your engine is busy right now. Try again in a few minutes.",
+  engine_not_ready: "Your woofx3 is busy right now. Try again once it's back to running.",
+  run_in_progress: "Your woofx3 is busy right now. Try again in a few minutes.",
 };
 
 /**
@@ -458,7 +458,7 @@ export const renameManagedEngine = action({
     await requireActionInAction(ctx, { engine: instanceId }, "renameEngine");
     const { row } = await requireManagedRow(ctx, instanceId);
     if (!row.maintenanceEngineId || row.status !== "registered") {
-      return { ok: false, reason: "Your engine has to be up and running before you can change its name." };
+      return { ok: false, reason: "Your woofx3 has to be up and running before you can change its name." };
     }
     const next = normalizeSlug(slug);
     try {
