@@ -29,6 +29,21 @@ export default defineConfig({
       { text: "GitHub", link: "https://github.com/wolfymaster/woofx3-ui" },
     ],
     sidebar: {
+      "/guide/": [
+        {
+          text: "Guide",
+          items: [
+            { text: "Getting started", link: "/guide/getting-started" },
+            { text: "Alerts", link: "/guide/alerts" },
+            { text: "Chat commands", link: "/guide/commands" },
+            { text: "Reactions and starter packs", link: "/guide/reactions" },
+            { text: "Scenes and overlays", link: "/guide/scenes" },
+            { text: "Add-ons", link: "/guide/add-ons" },
+            { text: "Plans and awake hours", link: "/guide/plans" },
+            { text: "The desktop app", link: "/guide/desktop-app" },
+          ],
+        },
+      ],
       "/developers/ui/": [
         {
           text: "Product UI",
