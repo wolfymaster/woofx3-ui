@@ -1,10 +1,12 @@
 "use node";
 
 import { unescapeDollarKeys } from "@shared/dollar-keys";
+import { numberSettingsProblem } from "@shared/resource-settings";
 import type { ActionStep, ModuleResourceUsage } from "@woofx3/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
-import { action } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { type ActionCtx, action } from "./_generated/server";
 import { createEngineRpcSession, type EngineApi } from "./lib/engineInstanceUrl";
 import { requireInstanceRoleInAction } from "./lib/instanceAccess";
 
@@ -12,6 +14,23 @@ interface CreatedInstance {
   canonicalId: string;
   displayName: string;
   instanceId: string;
+}
+
+/**
+ * Refuses settings outside the bounds the kind's manifest declares. A kind no installed
+ * module declares is left to the engine, which stays the authority on what it stores.
+ */
+async function requireSettingsInBounds(
+  ctx: ActionCtx,
+  instanceId: Id<"instances">,
+  qualifiedKind: string,
+  settings: Record<string, unknown>
+): Promise<void> {
+  const declaration = await ctx.runQuery(api.resourceKinds.getForInstance, { instanceId, kind: qualifiedKind });
+  const problem = declaration ? numberSettingsProblem(declaration.schema, settings) : null;
+  if (problem !== null) {
+    throw new ConvexError(problem);
+  }
 }
 
 export const createResourceInstance = action({
@@ -29,6 +48,7 @@ export const createResourceInstance = action({
     { instanceId, moduleName, kind, resourceInstanceId, displayName, settings }
   ): Promise<CreatedInstance> => {
     await requireInstanceRoleInAction(ctx, instanceId);
+    await requireSettingsInBounds(ctx, instanceId, `${moduleName}:${kind}`, settings ?? {});
     const instance = await ctx.runQuery(internal.instances.getInternal, { instanceId });
     if (!instance) {
       throw new Error("Instance not found");
@@ -58,6 +78,8 @@ export const updateResourceInstance = action({
   },
   handler: async (ctx, { instanceId, canonicalId, displayName, settings }): Promise<void> => {
     await requireInstanceRoleInAction(ctx, instanceId);
+    const [moduleName, kind] = canonicalId.split(":");
+    await requireSettingsInBounds(ctx, instanceId, `${moduleName}:${kind}`, settings);
     const instance = await ctx.runQuery(internal.instances.getInternal, { instanceId });
     if (!instance?.clientId || !instance.clientSecret) {
       throw new Error("Instance is not registered with the engine");

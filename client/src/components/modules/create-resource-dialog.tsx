@@ -1,3 +1,4 @@
+import { numberSettingsProblem } from "@shared/resource-settings";
 import { Loader2, Plus } from "lucide-react";
 import { type ElementType, type ReactNode, useId, useMemo, useState } from "react";
 import { ConfigurationForm, type FieldDescriptor, type FieldValues } from "@/components/common/configuration-form";
@@ -101,7 +102,9 @@ export function CreateResourceForm({
     const value = settings[field.id];
     return field.required && (value === undefined || value === null || value === "");
   });
-  const canCreate = displayName.trim() !== "" && idIsValid && missingRequired.length === 0 && !creating;
+  const settingsProblem = numberSettingsProblem(kind.schema ?? [], settings);
+  const canCreate =
+    displayName.trim() !== "" && idIsValid && missingRequired.length === 0 && settingsProblem === null && !creating;
 
   async function handleCreate() {
     if (!canCreate) {
@@ -162,6 +165,11 @@ export function CreateResourceForm({
             onChange={setSettings}
             customRenderers={configFieldRenderers}
           />
+        )}
+        {settingsProblem !== null && (
+          <p className="text-xs text-destructive" data-testid="text-resource-settings-problem">
+            {settingsProblem}
+          </p>
         )}
       </div>
       <Actions>
