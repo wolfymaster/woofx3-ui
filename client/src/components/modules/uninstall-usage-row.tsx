@@ -3,9 +3,15 @@ import type { WorkflowDefinition } from "@woofx3/api";
 import { Check, Loader2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  useChatCommands,
+  useDeleteChatCommandRequest,
+  useUpdateChatCommandRequest,
+} from "@/engine/hooks/use-chat-commands";
 import { useScene, useUpdateSceneRequest } from "@/engine/hooks/use-scenes";
 import { useDeleteWorkflowRequest, useUpdateWorkflowRequest, useWorkflow } from "@/engine/hooks/use-workflows";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { withCommandSteps } from "@/lib/command-steps";
 import { stepSummary } from "@/lib/step-summary";
 import { manualFixNote, stepIdsUsing, type UsageRow, withoutThemedWidgets } from "@/lib/uninstall-conflicts";
 import { resolveCatalogAction, triggerNodeLabel } from "@/lib/workflow-node-label";
@@ -123,7 +129,9 @@ function ManualUsageRow({ row, isRemoved, note }: Omit<UsageRowProps, "onRemoved
 /**
  * A workflow using the module, read as its trigger and the steps the module
  * runs. Removing takes those steps out, or deletes the workflow when its
- * trigger is the module's or nothing would be left to run.
+ * trigger is the module's or nothing would be left to run. A chat command's
+ * workflow belongs to its command, which the engine refuses to let the
+ * workflow calls change or delete, so those go through the command instead.
  */
 function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
   const engineWorkflowId = row.user?.sourceId ?? null;
@@ -132,6 +140,9 @@ function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
   const { catalogTriggers, catalogActions } = useWorkflowCatalog();
   const updateWorkflow = useUpdateWorkflowRequest();
   const deleteWorkflow = useDeleteWorkflowRequest();
+  const commands = useChatCommands();
+  const updateCommand = useUpdateChatCommandRequest();
+  const deleteCommand = useDeleteChatCommandRequest();
 
   const read = useMemo(() => {
     if (!workflow) {
@@ -203,6 +214,19 @@ function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
         : undefined;
 
   const run = async () => {
+    if (definition.trigger?.type === "command") {
+      const command = commands?.find((candidate) => candidate.engineWorkflowId === engineWorkflowId);
+      if (!command) {
+        throw new Error("Couldn't find the chat command this runs. Open Commands and remove it there.");
+      }
+      if (deletesWorkflow) {
+        await deleteCommand(command.engineCommandId);
+      } else {
+        await updateCommand(withCommandSteps(command, { ...tree, steps: remaining }));
+      }
+      onRemoved(row.key);
+      return;
+    }
     if (deletesWorkflow) {
       await deleteWorkflow(engineWorkflowId);
       onRemoved(row.key);

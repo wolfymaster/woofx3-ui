@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { TaskDefinition } from "@woofx3/api";
-import { chainActions, commandFlow, commandSteps, commandTrigger } from "@/lib/command-steps";
+import type { ChatCommand } from "@/engine/types";
+import { chainActions, commandFlow, commandSteps, commandTrigger, withCommandSteps } from "@/lib/command-steps";
 
 const reply = (id: string, message: string): TaskDefinition => ({
   id,
@@ -82,5 +83,51 @@ describe("commandFlow", () => {
   test("steps the tree can't hold are not editable, with the reason", () => {
     const flow = commandFlow("hug", [{ ...reply("a", "x"), dependsOn: ["missing"] }], []);
     expect(flow.editable).toBe(false);
+  });
+});
+
+describe("withCommandSteps", () => {
+  const command: ChatCommand = {
+    engineCommandId: "cmd-1",
+    command: "dadjoke",
+    actions: [],
+    engineWorkflowId: "wf-1",
+    steps: [],
+    argumentPattern: "{topic}",
+    cooldown: 30,
+    priority: 3,
+    enabled: false,
+    visibility: "restricted",
+    groupIds: ["g1"],
+    usernames: ["wolfy"],
+  };
+
+  test("saves the tree's steps and keeps every other setting of the command", () => {
+    const flow = commandFlow("dadjoke", [reply("keep", "hi")], []);
+    if (!flow.editable) {
+      throw new Error(flow.reason);
+    }
+    expect(withCommandSteps(command, flow.tree)).toEqual({
+      engineCommandId: "cmd-1",
+      command: "dadjoke",
+      steps: [reply("keep", "hi")],
+      argumentPattern: "{topic}",
+      cooldown: 30,
+      priority: 3,
+      enabled: false,
+      visibility: "restricted",
+      groupIds: ["g1"],
+      usernames: ["wolfy"],
+    });
+  });
+
+  test("escapes $ keys the way the command editor does", () => {
+    const task: TaskDefinition = { id: "t", type: "action", action: "chat.reply", parameters: { $ref: "x" } };
+    const flow = commandFlow("dadjoke", [task], []);
+    if (!flow.editable) {
+      throw new Error(flow.reason);
+    }
+    const steps = withCommandSteps(command, flow.tree).steps as Array<{ parameters: Record<string, unknown> }>;
+    expect(Object.keys(steps[0].parameters)).not.toContain("$ref");
   });
 });

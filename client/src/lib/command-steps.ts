@@ -1,4 +1,6 @@
+import { escapeDollarKeys } from "@shared/dollar-keys";
 import type { ActionStep, TaskDefinition, WorkflowDefinition } from "@woofx3/api";
+import type { ChatCommand, ChatCommandChanges } from "@/engine/types";
 import { commandNameToSubjectSegment } from "@/lib/command-slug";
 import { definitionToTree, treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 
@@ -77,4 +79,20 @@ export function commandFlow(
 /** The tasks a save sends as the command's `steps`. */
 export function commandSteps(tree: WorkflowTree): TaskDefinition[] {
   return treeToDefinition(tree).tasks;
+}
+
+/** The save that gives `command` the steps of `tree` and leaves every other setting as it is. */
+export function withCommandSteps(command: ChatCommand, tree: WorkflowTree): ChatCommandChanges {
+  return {
+    engineCommandId: command.engineCommandId,
+    command: command.command,
+    steps: escapeDollarKeys(commandSteps(tree)) as unknown[],
+    cooldown: command.cooldown,
+    priority: command.priority,
+    enabled: command.enabled,
+    visibility: command.visibility,
+    groupIds: command.groupIds,
+    usernames: command.usernames,
+    argumentPattern: command.argumentPattern,
+  };
 }
