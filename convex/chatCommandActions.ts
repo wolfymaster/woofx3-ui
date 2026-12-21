@@ -1,8 +1,9 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { commandWordKey, duplicateCommandMessage, findCommandWithSameWord } from "@shared/command-names";
 import { escapeDollarKeys, unescapeDollarKeys } from "@shared/dollar-keys";
 import type { ActionStep, CreateCommandInput } from "@woofx3/api";
 import type { TaskDefinition } from "@woofx3/api/workflow-definition";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, action } from "./_generated/server";
@@ -59,6 +60,28 @@ const stepsValidator = v.array(v.any());
 const visibilityValidator = v.union(v.literal("public"), v.literal("restricted"));
 
 export type NewCommand = Omit<CreateCommandInput, "correlationKey">;
+
+/**
+ * Refuses a word another command already answers to, whatever its case. The engine's own
+ * list is read rather than the Convex cache, which can lag a write made from elsewhere.
+ */
+async function requireUnusedCommandWord(
+  rpc: EngineApi,
+  command: string,
+  savingEngineCommandId: string | null
+): Promise<void> {
+  const existing = await rpc.listCommands();
+  // Keeping a word it already has can't make a clash worse, and a pair created before this
+  // check existed must still be editable, so an unchanged word passes.
+  const current = existing.find((other) => other.id === savingEngineCommandId);
+  if (current && commandWordKey(current.command) === commandWordKey(command)) {
+    return;
+  }
+  const taken = findCommandWithSameWord(existing, command, savingEngineCommandId);
+  if (taken) {
+    throw new ConvexError<string>(duplicateCommandMessage(taken));
+  }
+}
 
 /**
  * What a save sends for the command's steps: `steps` when the editor has them,
@@ -128,6 +151,11 @@ export const createCommand = action({
   },
   handler: async (ctx, args): Promise<{ engineCommandId: string }> => {
     const bundle = await requireInstanceContext(ctx, args.instanceId);
+    await requireUnusedCommandWord(
+      createEngineRpcSession<EngineApi>(bundle.url, bundle.clientId, bundle.clientSecret),
+      args.command,
+      null
+    );
     const engineCommandId = await createCommandInEngine(ctx, args.instanceId, bundle, {
       command: args.command,
       ...stepsInput(args),
@@ -163,6 +191,7 @@ export const updateCommand = action({
     const correlationKey = crypto.randomUUID();
 
     const rpc = createEngineRpcSession<EngineApi>(bundle.url, bundle.clientId, bundle.clientSecret);
+    await requireUnusedCommandWord(rpc, args.command, args.engineCommandId);
     const result = await rpc.updateCommand(args.engineCommandId, {
       command: args.command,
       ...stepsInput(args),
