@@ -50,6 +50,7 @@ describe("publishGate", () => {
 
   test("an engine without an address cannot publish", () => {
     expect(publishGate({ ...ready, slug: null })).toEqual({ kind: "disabled", reason: NO_SLUG_MESSAGE });
+    expect(NO_SLUG_MESSAGE).toContain("woofx3's name");
   });
 
   test("a plan without pages cannot publish", () => {

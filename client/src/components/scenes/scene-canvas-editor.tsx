@@ -37,6 +37,7 @@ import { useRefusedToast } from "@/hooks/use-refused-toast";
 import { useToast } from "@/hooks/use-toast";
 import { DRAFT_COPY } from "@/lib/copy";
 import { draftSaveStatus } from "@/lib/draft-save-status";
+import { blockedEditMessage } from "@/lib/editor-connection";
 import {
   type CanvasSettings,
   canvasSettingsOf,
@@ -48,6 +49,7 @@ import {
 import { endedUnreadable, repairResultToast } from "@/lib/scene-unread";
 import type { Scene, Widget } from "@/types";
 import { DraftLiveControls, type DraftLiveCopy, type DraftLiveTestIds } from "./draft-live-controls";
+import { EditorOfflineNotice } from "./editor-offline-notice";
 import { LiveScenePreview } from "./live-scene-preview";
 import { OrphanedAlertTargetsNotice } from "./orphaned-alert-targets-notice";
 import { UnreadSceneNotice } from "./unread-scene-notice";
@@ -175,6 +177,10 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
   const rotateBrowserSourceUrl = useRotateBrowserSourceUrlRequest();
 
   const reportRefused = useRefusedToast();
+  const reportBlockedEdit = useCallback(
+    () => toast({ title: "Edits are paused", description: blockedEditMessage(conn, "scene"), variant: "destructive" }),
+    [toast, conn]
+  );
 
   // The canvas's own settings are an editor change like any other: one
   // undo, and refused with the editor's reason (a size that is not a
@@ -560,6 +566,7 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
       header={
         <>
           {header}
+          <EditorOfflineNotice conn={conn} noun="scene" />
           <UnreadSceneNotice conn={conn} unread={syncState?.unread} noun="scene" onRepair={handleRepair} />
           <OrphanedAlertTargetsNotice targets={orphanedTargets} />
         </>
@@ -569,6 +576,7 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
       catalog={catalogRows ?? NO_ROWS}
       renderers={configFieldRenderers}
       readOnly={canvasReadOnly}
+      onBlockedEdit={reportBlockedEdit}
       remoteSelections={remoteSelections}
       onRefused={reportRefused}
       preview={

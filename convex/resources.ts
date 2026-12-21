@@ -1,4 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { isMediaContentType, MEDIA_ONLY_MESSAGE } from "@shared/media-types";
 import type { UploadGrant } from "@woofx3/api";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -126,6 +127,9 @@ export const requestUpload = action({
   handler: async (ctx, args): Promise<UploadGrant> => {
     if (!Number.isSafeInteger(args.size) || args.size <= 0) {
       throw new ConvexError<string>("Empty files cannot be uploaded.");
+    }
+    if (!isMediaContentType(args.contentType)) {
+      throw new ConvexError<string>(MEDIA_ONLY_MESSAGE);
     }
     const bundle = await requireInstanceContext(ctx, args.instanceId);
     const requestGrant = () =>

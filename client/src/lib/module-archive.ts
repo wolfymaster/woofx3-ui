@@ -32,6 +32,22 @@ export function readModuleArchive(bytes: Uint8Array): Record<string, Uint8Array>
   return files;
 }
 
+export type UploadedArchive = { ok: true; files: Record<string, Uint8Array> } | { ok: false; message: string };
+
+/** What the upload page does with a chosen file: its files, or the reason it can't be a module. */
+export function readUploadedArchive(bytes: Uint8Array): UploadedArchive {
+  let files: Record<string, Uint8Array>;
+  try {
+    files = readModuleArchive(bytes);
+  } catch {
+    return { ok: false, message: "That file isn't a valid zip. Choose a different one." };
+  }
+  if (Object.keys(files).length === 0) {
+    return { ok: false, message: "That zip is empty. Choose the zip of a module." };
+  }
+  return { ok: true, files };
+}
+
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /**

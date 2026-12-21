@@ -1,3 +1,4 @@
+import { isMediaContentType, MEDIA_ONLY_MESSAGE } from "@shared/media-types";
 import { useCallback, useState } from "react";
 import { useEngineGateway, useEngineScope } from "@/engine/context";
 import type { Resource } from "@/engine/types";
@@ -11,6 +12,13 @@ import { actionErrorMessage } from "@/lib/action-error";
  */
 const UNREACHABLE_STORAGE =
   "the browser could not reach storage. If assets are stored on S3 or R2, that bucket needs a CORS policy allowing PUT from this site — or set the engine's storage.uploadMode to relay.";
+
+/** Files the Media library doesn't take; refused before anything is sent. `message` is meant for the person. */
+export class UnsupportedMediaError extends Error {
+  constructor(readonly fileNames: string[]) {
+    super(`${MEDIA_ONLY_MESSAGE} Not uploaded: ${fileNames.join(", ")}.`);
+  }
+}
 
 /**
  * Uploads files to engine-backed storage.
@@ -43,6 +51,11 @@ export function useResourceUpload() {
       const list = Array.from(files);
       if (list.length === 0 || !instanceId) {
         return [];
+      }
+
+      const unsupported = list.filter((file) => !isMediaContentType(file.type));
+      if (unsupported.length > 0) {
+        throw new UnsupportedMediaError(unsupported.map((file) => file.name));
       }
 
       setIsUploading(true);

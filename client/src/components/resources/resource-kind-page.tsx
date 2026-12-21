@@ -1,4 +1,5 @@
 import { bareKind, parseKindRef, WOOFX3_MODULE } from "@shared/resource-kinds";
+import { numberSettingsProblem } from "@shared/resource-settings";
 import { Boxes, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -362,6 +363,7 @@ function SettingsCard({
   );
   const [draft, setDraft] = useState<{ displayName: string; settings: FieldValues } | null>(null);
   const [saving, setSaving] = useState(false);
+  const settingsProblem = draft === null ? null : numberSettingsProblem(schema, draft.settings);
 
   return (
     <Card className="p-4">
@@ -384,7 +386,7 @@ function SettingsCard({
             </Button>
             <Button
               size="sm"
-              disabled={saving || draft.displayName.trim() === ""}
+              disabled={saving || draft.displayName.trim() === "" || settingsProblem !== null}
               onClick={async () => {
                 setSaving(true);
                 try {
@@ -438,6 +440,11 @@ function SettingsCard({
               onChange={(values) => setDraft({ ...draft, settings: values })}
               customRenderers={configFieldRenderers}
             />
+          )}
+          {settingsProblem !== null && (
+            <p className="text-xs text-destructive" data-testid="text-resource-settings-problem">
+              {settingsProblem}
+            </p>
           )}
         </div>
       )}

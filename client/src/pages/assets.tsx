@@ -1,3 +1,4 @@
+import { MEDIA_ACCEPT } from "@shared/media-types";
 import {
   ChevronRight,
   Copy,
@@ -57,7 +58,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Toggle } from "@/components/ui/toggle";
 import { useEngineScope } from "@/engine/context";
 import { useHostedStorageUsage } from "@/engine/hooks/use-hosted-storage-usage";
-import { useResourceUpload } from "@/engine/hooks/use-resource-upload";
+import { UnsupportedMediaError, useResourceUpload } from "@/engine/hooks/use-resource-upload";
 import {
   type Resource,
   useCreateResourceFolderRequest,
@@ -287,8 +288,12 @@ function UploadResourcesModal({ open, onOpenChange, parentId, onUploaded }: Uplo
       try {
         await upload(files, parentId);
         onOpenChange(false);
-      } catch {
-        toast({ title: "Couldn't upload. Try again.", variant: "destructive" });
+      } catch (err) {
+        toast(
+          err instanceof UnsupportedMediaError
+            ? { title: "Can't upload that", description: err.message, variant: "destructive" }
+            : { title: "Couldn't upload. Try again.", variant: "destructive" }
+        );
       } finally {
         // Even a partial batch changed the listing.
         onUploaded();
@@ -342,6 +347,7 @@ function UploadResourcesModal({ open, onOpenChange, parentId, onUploaded }: Uplo
           ref={inputRef}
           type="file"
           multiple
+          accept={MEDIA_ACCEPT}
           className="hidden"
           onChange={(e) => void handleFiles(e.target.files)}
           data-testid="input-upload-files"

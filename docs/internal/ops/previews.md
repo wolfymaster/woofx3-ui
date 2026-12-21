@@ -91,6 +91,9 @@ These live in the `preview` GitHub Environment (**Settings → Environments → 
 | `STAGING_MAINTENANCE_API_KEY` | secret | Staging API key with `billing:read`, `billing:write`, `engines:read`, `engines:write`, `email:send` and `engine-events:write`. Set on the Convex deployment as `MAINTENANCE_API_KEY`, which billing uses for both owners until `MAINTENANCE_BILLING_ORG_KEY` and `MAINTENANCE_BILLING_USER_KEY` are set |
 | `STAGING_MAINTENANCE_WEBHOOK_SECRET` | secret | the callback secret of that same API client, printed once by `keys:create`. The staging API signs every engine callback with it and the preview rejects the callbacks (HTTP 401) when it differs, which leaves a new engine at "Setting up" |
 | `STAGING_OPS_API_SECRET` | secret | The secret the staging API presents to a preview's ops API. Set on the Convex deployment as `OPS_API_SECRET` |
+| `MARKETPLACE_API_URL` | variable | The production marketplace's origin. Previews and staging have no marketplace of their own; set on the preview's Convex deployment as `MARKETPLACE_API_URL` |
+| `MARKETPLACE_CONVEX_TOKEN` | secret | The production marketplace's service token for the UI's Convex deployment. Set on the Convex deployment under the same name; without it free installs and purchases are refused |
+| `MARKETPLACE_BUYER_SIGNING_KEY`, `MARKETPLACE_BUYER_SIGNING_KEY_ID` | secret | The keys that sign buyer tokens, the same as production's |
 
 Other Convex environment variables a preview needs (`AUTH_TWITCH_*`, JWT keys, storage configuration, and the two OAuth variables below) come from the Convex project's default environment variables for preview deployments, set in the Convex dashboard.
 

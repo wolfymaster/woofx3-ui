@@ -10,6 +10,7 @@ import {
   computeModuleKey,
   getCommonDirectoryPrefix,
   readModuleArchive,
+  readUploadedArchive,
   textFilesOf,
   textOf,
 } from "./module-archive";
@@ -115,5 +116,25 @@ describe("computeModuleKey", () => {
     const engineKey = `hello_world:1.2.0:${engineHash.slice(0, 7)}`;
 
     expect(await computeModuleKey("hello_world", "1.2.0", archive)).toBe(engineKey);
+  });
+});
+
+describe("readUploadedArchive", () => {
+  test("a zip reads as its files", () => {
+    const result = readUploadedArchive(wrappedUpload());
+    expect(result.ok && Object.keys(result.files)).toContain("hello/manifest.json");
+  });
+
+  test.each([
+    ["bytes that are not a zip", strToU8("not a zip at all"), "That file isn't a valid zip. Choose a different one."],
+    ["no bytes", new Uint8Array(0), "That file isn't a valid zip. Choose a different one."],
+    ["a zip with nothing in it", zipSync({}), "That zip is empty. Choose the zip of a module."],
+    [
+      "a zip of only folders",
+      zipSync({ "hello/": new Uint8Array(0) }),
+      "That zip is empty. Choose the zip of a module.",
+    ],
+  ])("%s says why", (_name, bytes, message) => {
+    expect(readUploadedArchive(bytes)).toEqual({ ok: false, message });
   });
 });

@@ -11,6 +11,7 @@ import { parseConfigFields } from "@/lib/parse-config-fields";
 import { placementChoices, type SceneRow, sceneChoices } from "@/lib/scene-field-options";
 import { describeWaitTimeout, isDelayWait, waitNodeLabel } from "@/lib/wait-config";
 import { waitEventIncomplete, waitSentence } from "@/lib/wait-event";
+import { resolveCatalogAction } from "@/lib/workflow-node-label";
 import { type ActionNode, isEditableStep, type StepNode, stepKindLabel } from "@/lib/workflow-tree";
 
 /** How a collapsed step reads in the flow. */
@@ -212,4 +213,28 @@ export function stepSummary(step: StepNode, context: StepSummaryContext = {}): S
     ...(base.needs && base.needs.length > 0 ? { needs: base.needs } : {}),
     editable,
   };
+}
+
+/**
+ * The first step, at any depth, that can't run because a required setting is empty, in the
+ * streamer's words; null when every step is complete. Turned-off steps never run, so they pass.
+ */
+export function missingSettingsProblem(steps: readonly StepNode[], catalog: CatalogActionRow[]): string | null {
+  for (const step of steps) {
+    if (step.type === "condition") {
+      const nested = missingSettingsProblem([...step.thenBranch, ...step.elseBranch], catalog);
+      if (nested !== null) {
+        return nested;
+      }
+    }
+    if (step.type !== "action" || step.disabled) {
+      continue;
+    }
+    const action = resolveCatalogAction(step, catalog);
+    const needs = action ? missingSettings(parseConfigFields(action.configFields), step.parameters) : [];
+    if (action && needs.length > 0) {
+      return `"${action.name}" still needs: ${needs.map((field) => field.label).join(", ")}.`;
+    }
+  }
+  return null;
 }

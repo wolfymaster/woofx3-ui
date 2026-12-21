@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { MarketplaceError } from "./marketplaceApi";
 import { acquireRefusal, contentRefusal, publicListingIsFree } from "./marketplaceEntitlement";
 
@@ -77,10 +77,12 @@ describe("contentRefusal", () => {
     expect(contentRefusal(err, "Cozy Alerts")).toBe("Cozy Alerts hasn't been bought in this account.");
   });
 
-  test("content refused for want of a token says so", () => {
-    expect(contentRefusal(new MarketplaceError(401, "unauthorized", "x"), "Cozy Alerts")).toContain(
-      "MARKETPLACE_CONVEX_TOKEN"
-    );
+  test("content refused for want of a token gives friendly copy and logs the cause", () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    const message = contentRefusal(new MarketplaceError(401, "unauthorized", "x"), "Cozy Alerts");
+    expect(message).toBe("Installing from the marketplace isn't available right now. Try again later.");
+    expect(logged.mock.calls.join(" ")).toContain("MARKETPLACE_CONVEX_TOKEN");
+    logged.mockRestore();
   });
 
   test("anything else is a failure, not a refusal", () => {

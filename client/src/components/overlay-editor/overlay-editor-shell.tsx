@@ -33,6 +33,8 @@ interface OverlayEditorShellProps {
    * or one that no longer exists. The header stays live.
    */
   readOnly?: boolean;
+  /** A press on the locked body, so the user is told why nothing happened. */
+  onBlockedEdit?: () => void;
 }
 
 /**
@@ -66,18 +68,27 @@ export function OverlayEditorShell({
   inspectorFallback,
   className = "h-full",
   readOnly = false,
+  onBlockedEdit,
 }: OverlayEditorShellProps) {
   return (
     <div className={cn("flex min-h-0 flex-col overflow-hidden", className)}>
       {header}
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto transition-opacity md:grid md:grid-cols-[216px_minmax(0,1fr)_320px] md:overflow-visible",
-          readOnly && "pointer-events-none select-none opacity-60"
+          "relative flex min-h-0 flex-1 flex-col overflow-y-auto transition-opacity md:grid md:grid-cols-[216px_minmax(0,1fr)_320px] md:overflow-visible",
+          readOnly && "select-none opacity-60"
         )}
         aria-disabled={readOnly}
         data-testid="overlay-editor-body"
       >
+        {readOnly && (
+          // Catches presses a disabled body would otherwise swallow without a word.
+          <div
+            className="absolute inset-0 z-50 cursor-not-allowed"
+            onPointerDown={onBlockedEdit}
+            data-testid="overlay-editor-blocker"
+          />
+        )}
         <aside className="flex min-h-0 flex-col overflow-y-auto border-b p-4 md:border-b-0 md:border-r">
           {palette}
         </aside>

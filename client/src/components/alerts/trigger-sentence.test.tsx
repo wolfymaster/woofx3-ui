@@ -50,6 +50,7 @@ const save: FlowSave = {
   phase: "idle",
   problem: null,
   notSavedYet: null,
+  check: () => null,
   commit: async () => true,
   markSaved: () => undefined,
 };

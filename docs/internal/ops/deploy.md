@@ -16,6 +16,8 @@ Both call `deploy.yml`, which does the work for one commit and one environment. 
 
 The UI job runs only if the Convex deploy succeeded, so a client never goes live calling functions that are not deployed yet. If the Railway deployment fails or crashes, the job fails and the run is red.
 
+Staging has no marketplace of its own. Its deploy sets the production marketplace's address, service token and buyer-token keys on the staging Convex deployment from the `staging` environment's `MARKETPLACE_API_URL` variable and `MARKETPLACE_*` secrets, before the functions deploy.
+
 Deploys to one environment queue behind each other and are never cancelled partway.
 
 ## Releasing to production
