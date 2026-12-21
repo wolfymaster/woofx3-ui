@@ -38,6 +38,15 @@ export function afterRegisterPath(search: string): string {
   return safeNextPath(new URLSearchParams(search).get("next"), "/auth/onboarding");
 }
 
+/**
+ * Whether the register page offers email and password. Onboarding stops at a
+ * step only a Twitch account passes, so an account headed there must start with
+ * Twitch. An invitee or a sponsor never reaches that step.
+ */
+export function offersEmailSignUp(search: string): boolean {
+  return !afterRegisterPath(search).startsWith("/auth/onboarding");
+}
+
 /** A link to another auth page that carries this page's `?next=` along. */
 export function withNext(path: string, next: string | null): string {
   return next ? `${path}?next=${encodeURIComponent(next)}` : path;

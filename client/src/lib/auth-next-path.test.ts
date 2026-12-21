@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { afterRegisterPath, safeNextPath, withNext } from "./auth-next-path";
+import { afterRegisterPath, offersEmailSignUp, safeNextPath, withNext } from "./auth-next-path";
 
 describe("safeNextPath", () => {
   test("keeps a path on this site", () => {
@@ -66,5 +66,17 @@ describe("afterRegisterPath", () => {
 
   test("a next naming another site falls back to onboarding", () => {
     expect(afterRegisterPath("?next=%2F%2Fevil.example")).toBe("/auth/onboarding");
+  });
+});
+
+describe("offersEmailSignUp", () => {
+  test("is off when the account is headed for onboarding", () => {
+    expect(offersEmailSignUp("")).toBe(false);
+    expect(offersEmailSignUp(`?next=${encodeURIComponent("/auth/onboarding?new-engine=1")}`)).toBe(false);
+  });
+
+  test("is on for an invitee or a sponsor", () => {
+    expect(offersEmailSignUp(`?next=${encodeURIComponent("/auth/accept-invite?token=a")}`)).toBe(true);
+    expect(offersEmailSignUp(`?next=${encodeURIComponent("/sponsor/start?amountCents=500")}`)).toBe(true);
   });
 });
