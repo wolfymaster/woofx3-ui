@@ -243,7 +243,7 @@ describe("startAwakePackCheckout", () => {
     [
       "pack_subscription_inactive",
       409,
-      "Your subscription isn't active, so extra hours can't be added. Fix your payment in Manage billing first.",
+      "Extra hours need a paying plan. Choose a plan, or fix your payment in Manage billing, then try again.",
     ],
     ["subscription_not_found", 404, "Your billing is still being set up. Try again in a moment."],
   ])("%s reaches the browser with its code and wording", async (code, status, message) => {
