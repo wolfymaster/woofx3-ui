@@ -83,7 +83,7 @@ export function missingRequirementMessage(item: ImportItem, catalog: StarterCata
     .map((moduleId) => {
       const name = MODULE_NAMES[moduleId];
       if (name === undefined) {
-        return "a newer engine";
+        return "a newer version of woofx3";
       }
       return installed(moduleId) ? `a newer version of ${name}` : name;
     });

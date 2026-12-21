@@ -189,7 +189,7 @@ describe("status", () => {
     const harness = createDirectHarness();
     const test = renderDirect(() => directStatusGateway(harness.runtime).useConnectionTestRequest(), null).current();
     expect(await test("  http://engine.local  ")).toEqual({ ok: true });
-    expect(await test(" ")).toEqual({ ok: false, error: "No engine URL provided" });
+    expect(await test(" ")).toEqual({ ok: false, error: "No woofx3 address provided" });
     expect(harness.pings).toEqual(["http://engine.local"]);
   });
 });
@@ -1728,7 +1728,7 @@ describe("clips", () => {
     linkTwitch(state, []);
     state.twitchAnswer = () => ({ ok: false, code: "unavailable", error: "twitch is off" });
     const create = renderDirect(() => directClipsGateway(runtime).useCreateRequest()).current();
-    expect(String(await failure(create()))).toContain("The engine's Twitch connection is not running");
+    expect(String(await failure(create()))).toContain("The woofx3 Twitch connection is not running");
   });
 });
 

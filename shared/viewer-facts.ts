@@ -26,7 +26,7 @@ const PATH = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/;
  */
 export function parseViewerFacts(raw: unknown): ViewerFact[] {
   if (!Array.isArray(raw)) {
-    throw new Error("The engine's viewer facts are not a list");
+    throw new Error("The woofx3 viewer facts are not a list");
   }
   const facts: ViewerFact[] = [];
   for (const entry of raw) {

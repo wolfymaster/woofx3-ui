@@ -119,7 +119,7 @@ describe("helixResponse", () => {
       });
     }
 
-    test(`a ${kind} the engine refused as invalid goes to Helix, logged as a bug`, async () => {
+    test(`a ${kind} woofx3 refused as invalid goes to Helix, logged as a bug`, async () => {
       const { helixRequest, direct } = request(kind);
       await helixResponse(
         routeAnswering(async () => ({ ok: false, code: "invalid_arguments", error: "unknown parameter" })),

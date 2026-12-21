@@ -89,7 +89,7 @@ export function createDirectConnection(deps: DirectConnectionDeps): DirectConnec
             },
             request: answer,
             missed: () => resync("gap"),
-            ended: () => lost(new Error("the engine ended the event subscription")),
+            ended: () => lost(new Error("woofx3 ended the event subscription")),
           },
           logger,
           config.seenEnvelopeIds

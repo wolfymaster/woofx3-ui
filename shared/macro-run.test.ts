@@ -247,7 +247,7 @@ describe("macroRunActionsInput", () => {
 describe("macroCommandRefusal", () => {
   const cases: Array<{ name: string; message: string; expected: string }> = [
     { name: "the engine's reason", message: "Command is disabled", expected: "Command is disabled" },
-    { name: "a refusal with no reason", message: "", expected: 'the engine refused "!so"' },
+    { name: "a refusal with no reason", message: "", expected: 'woofx3 refused "!so"' },
   ];
   for (const { name, message, expected } of cases) {
     test(name, () => {

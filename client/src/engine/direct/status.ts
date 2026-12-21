@@ -42,7 +42,7 @@ export function directStatusGateway(runtime: DirectRuntime): StatusGateway {
   const testConnection = async (url: string): Promise<EngineConnectionTest> => {
     const target = url.trim();
     if (target === "") {
-      return { ok: false, error: "No engine URL provided" };
+      return { ok: false, error: "No woofx3 address provided" };
     }
     try {
       await runtime.ping(target);

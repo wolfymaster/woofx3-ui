@@ -135,7 +135,7 @@ export function navigationCommands(
     },
     {
       id: "create:asset",
-      title: "Upload asset",
+      title: "Upload media",
       kind: "action",
       group: CREATE_GROUP,
       keywords: ["file", "image", "sound", "media", "add"],

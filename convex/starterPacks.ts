@@ -368,7 +368,7 @@ async function installStarterPack(
       });
       const unsynced = built.restrictTo.filter((name) => ids[name] === undefined);
       if (unsynced.length > 0) {
-        throw new Error(`The ${unsynced.join(" and ")} command groups have not synced from the engine yet.`);
+        throw new Error(`The ${unsynced.join(" and ")} command groups have not synced from woofx3 yet.`);
       }
       groupIds = built.restrictTo.map((name) => ids[name]);
     }

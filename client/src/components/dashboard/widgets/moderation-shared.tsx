@@ -37,7 +37,7 @@ export function CapabilityNote({
   if (status === "unavailable") {
     return (
       <p className="text-xs text-muted-foreground" data-testid={testId}>
-        Twitch is not connected to the engine right now.
+        Twitch is not connected to woofx3 right now.
       </p>
     );
   }

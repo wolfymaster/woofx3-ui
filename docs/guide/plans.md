@@ -30,7 +30,7 @@ Desktop is free and runs on your own Windows PC. The other plans are run for you
 **Pro.** For full-time streamers who run their channel like a business.
 - Everything in Starter
 - As many team members as you need
-- Up to 3 woofx3 engines in one account
+- Up to 3 woofx3 setups in one account
 - 100 GB for modules and 500 GB for images, sounds and clips
 - 90 days of stream stats, so you can spot trends over a season
 

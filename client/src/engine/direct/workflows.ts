@@ -131,7 +131,7 @@ function healthRead(runtime: DirectRuntime): EngineRead<NotRunningWorkflow[]> {
       }
       const parsed = parseWorkflowHealthList(raw);
       if (!parsed.ok) {
-        throw new Error(`The engine's workflow health is malformed: ${parsed.reason}`);
+        throw new Error(`The woofx3 workflow health is malformed: ${parsed.reason}`);
       }
       const workflows = await runtime.queryClient.fetchQuery(workflowsRead(runtime));
       const enabled = new Set(workflows.filter((w) => w.isEnabled).map((w) => w.engineWorkflowId));
@@ -225,7 +225,7 @@ export function directWorkflowsGateway(runtime: DirectRuntime): WorkflowsGateway
       })
     );
     if (updated === null) {
-      throw new Error("That workflow no longer exists on the engine.");
+      throw new Error("That workflow no longer exists in woofx3.");
     }
     if ("conflict" in updated) {
       await workflowStale(engineWorkflowId);
@@ -244,7 +244,7 @@ export function directWorkflowsGateway(runtime: DirectRuntime): WorkflowsGateway
       api.deleteWorkflow(engineWorkflowId, crypto.randomUUID())
     );
     if (!deleted) {
-      throw new Error("That workflow no longer exists on the engine.");
+      throw new Error("That workflow no longer exists in woofx3.");
     }
     await workflowStale(engineWorkflowId);
     return { deleted: true as const };

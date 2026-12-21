@@ -56,7 +56,7 @@ function useHostedSettingSources(moduleId: string): ModuleSettingSources {
   const returnToCompanion = useCallback(
     async (key: string) => {
       if (!instanceId) {
-        throw new Error("No engine selected");
+        throw new Error("No woofx3 selected");
       }
       await handBack({ instanceId, moduleId, key });
     },

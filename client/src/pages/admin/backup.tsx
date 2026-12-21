@@ -644,7 +644,7 @@ export default function AdminBackup() {
       {access === undefined ? (
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       ) : !engineInstanceId || access === null ? (
-        <p className="text-sm text-muted-foreground">Select an engine you are a member of to back it up.</p>
+        <p className="text-sm text-muted-foreground">Select a woofx3 you are a member of to back it up.</p>
       ) : (
         <>
           <ExportCard access={access} />

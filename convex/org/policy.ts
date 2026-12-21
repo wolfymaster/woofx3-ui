@@ -238,7 +238,7 @@ export async function requireActionFor<A extends Action>(
       code: "not_authorized",
       action,
       message: isEngineAction(action)
-        ? "Your role on this engine doesn't allow this"
+        ? "Your role on this woofx3 doesn't allow this"
         : "Your account role doesn't allow this",
     });
   }

@@ -448,7 +448,7 @@ export function isEngineTransportFailure(err: unknown): boolean {
 export function engineRefusalReason(err: Error): string {
   const reason = err.message.trim();
   if (reason === "") {
-    return "the engine refused the command";
+    return "woofx3 refused the command";
   }
   return reason.length > MAX_ENGINE_REASON_LENGTH ? `${reason.slice(0, MAX_ENGINE_REASON_LENGTH)}...` : reason;
 }

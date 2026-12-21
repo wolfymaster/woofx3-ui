@@ -171,7 +171,7 @@ export function macroRunActionsInput(step: MacroActionStep, triggeredBy: string)
 
 /** What a caller is told when the engine answers a chat-command macro's `executeCommand` with a refusal. */
 export function macroCommandRefusal(commandName: string, engineMessage: string): string {
-  return engineMessage || `the engine refused "!${commandName}"`;
+  return engineMessage || `woofx3 refused "!${commandName}"`;
 }
 
 /** Variable values as they cross a Convex or gateway boundary: pairs, because a Convex record key may not start with `_`. */

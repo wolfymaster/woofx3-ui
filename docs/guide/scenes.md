@@ -1,6 +1,6 @@
 # Scenes and overlays
 
-A scene is a layout of widgets that shows on your stream: your alerts, chat, counters and anything an add-on provides. Your streaming software loads a scene through its overlay link.
+A scene is a layout of widgets that shows on your stream: your alerts, chat, counters and anything a module provides. Your streaming software loads a scene through its overlay link.
 
 ## Make a scene
 

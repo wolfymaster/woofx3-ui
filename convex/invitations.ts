@@ -212,10 +212,10 @@ async function twitchInviteRefusal(
     .first();
   if (authAccount) {
     if (authAccount.userId === inviterUserId) {
-      return "You're already on this engine";
+      return "You're already on this woofx3";
     }
     if ((await getInstanceMembership(ctx, instance._id, authAccount.userId)) !== null) {
-      return "That Twitch user is already on this engine";
+      return "That Twitch user is already on this woofx3";
     }
   }
 
@@ -226,12 +226,12 @@ async function twitchInviteRefusal(
     )
     .take(50);
   if (invites.some((r) => isPendingFor(r, instance._id, Date.now()))) {
-    return "An invitation to this engine is already pending for that Twitch account";
+    return "An invitation to this woofx3 is already pending for that Twitch account";
   }
   return null;
 }
 
-/** A live invitation to this engine. */
+/** A live invitation to this woofx3. */
 function isPendingFor(invitation: Doc<"invitations">, instanceId: Id<"instances">, now: number): boolean {
   return invitation.status === "pending" && invitation.expiresAt > now && invitation.instanceId === instanceId;
 }
@@ -387,7 +387,7 @@ const TARGET_VALIDATOR = v.union(
 
 /** The one refusal a caller without `viewMemberEmails` gets for a full org or an address already on the engine. */
 const INVITE_REFUSED =
-  "This invitation couldn't be sent. Your account may have no free seats, or this person may already be on this engine";
+  "This invitation couldn't be sent. Your account may have no free seats, or this person may already be on this woofx3";
 
 const NOT_IN_ORGANIZATION =
   "You can invite people who are already in your account. Ask an owner or admin to invite someone new";

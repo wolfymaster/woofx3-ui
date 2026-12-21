@@ -81,7 +81,7 @@ describe("transientOf", () => {
         correlationKey: "obs:1.0.0",
         type: "module.install",
         status: "error",
-        message: "Module installation failed on the engine.",
+        message: "Module installation failed in woofx3.",
         data: { moduleName: "obs", moduleVersion: "1.0.0" },
       },
     },

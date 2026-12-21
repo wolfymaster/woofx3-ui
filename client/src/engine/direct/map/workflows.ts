@@ -32,7 +32,7 @@ import { toEngineAlert } from "./alerts";
 function epochMs(iso: string, what: string): number {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) {
-    throw new Error(`The engine sent a ${what} that is not a time: ${JSON.stringify(iso)}`);
+    throw new Error(`woofx3 sent a ${what} that is not a time: ${JSON.stringify(iso)}`);
   }
   return ms;
 }

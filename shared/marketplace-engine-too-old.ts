@@ -12,7 +12,7 @@ export const ENGINE_TOO_OLD_CODE = "engine_too_old";
 const VERSIONS = /requires engine (\S+) or newer, but the engine is (\S+?)\s*$/;
 
 const UNNAMED_VERSIONS_COPY =
-  "This add-on needs a newer woofx3 than your engine is running. Update your engine, then try again.";
+  "This module needs a newer version of woofx3 than yours. Update your woofx3, then try again.";
 
 /** What to tell a streamer whose engine is too old for a listing, from the marketplace's message. */
 export function engineTooOldMessage(marketplaceMessage: string): string {
@@ -20,5 +20,5 @@ export function engineTooOldMessage(marketplaceMessage: string): string {
   if (match === null) {
     return UNNAMED_VERSIONS_COPY;
   }
-  return `This add-on needs woofx3 ${match[1]} or newer; your engine is on ${match[2]}.`;
+  return `This module needs woofx3 ${match[1]} or newer; yours is on ${match[2]}.`;
 }

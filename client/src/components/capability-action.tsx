@@ -10,7 +10,7 @@ const CONNECT_PATH = "/admin/integrations";
 const DISABLED_REASONS: Record<Exclude<AccessStatus, "ready" | "not-allowed" | "unsupported">, string> = {
   "not-linked": "Connect your account to use this.",
   "needs-reconnect": "Reconnect your account to grant the missing permission.",
-  unavailable: "This platform is not connected to the engine right now.",
+  unavailable: "This platform is not connected to woofx3 right now.",
 };
 
 /** Whether a control is left out: the caller may not, the platform cannot, or the facts are not known. */

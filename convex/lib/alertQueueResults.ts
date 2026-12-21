@@ -42,7 +42,7 @@ export interface AlertQueueEngineApi extends Omit<EngineApi, "replayAlert" | "sk
 }
 
 /** What an older engine's `false` from replayAlert meant. */
-export const LEGACY_REPLAY_REFUSAL = "the engine no longer has this alert, or its stored payload cannot be read";
+export const LEGACY_REPLAY_REFUSAL = "woofx3 no longer has this alert, or its stored payload cannot be read";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

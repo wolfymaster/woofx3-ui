@@ -802,7 +802,7 @@ http.route({
       return htmlResponse(
         buildBrowserSourcePlaceholderHtml({
           sceneName,
-          reason: "This scene has not finished syncing with the engine yet.",
+          reason: "This scene has not finished syncing with woofx3 yet.",
         })
       );
     }
@@ -867,7 +867,7 @@ const inboundWebhookHandler = httpAction(async (ctx, request) => {
 
   const instance = await ctx.runQuery(internal.instances.getInternal, { instanceId: endpoint.instanceId });
   if (!instance?.url || !instance.clientId || !instance.clientSecret) {
-    await recordDelivery(503, "instance is not registered with an engine");
+    await recordDelivery(503, "woofx3 has not finished setting up");
     return new Response(null, { status: 503 });
   }
 
@@ -882,14 +882,14 @@ const inboundWebhookHandler = httpAction(async (ctx, request) => {
   } catch (err) {
     const timedOut = err instanceof EngineTimeoutError;
     const status = timedOut ? 504 : 503;
-    await recordDelivery(status, timedOut ? "engine did not answer in time" : "engine unreachable");
+    await recordDelivery(status, timedOut ? "woofx3 did not answer in time" : "woofx3 unreachable");
     return new Response(null, { status });
   }
 
   const response = toHttpResponse(engineResponse);
   await recordDelivery(
     response.status,
-    response.status >= 500 ? `engine answered ${engineResponse.status}` : undefined
+    response.status >= 500 ? `woofx3 answered ${engineResponse.status}` : undefined
   );
   return response;
 });
@@ -990,7 +990,7 @@ const macroTriggerHandler = httpAction(async (ctx, request) => {
     // A transport failure's text can carry internals (hosts, stack traces);
     // the caller only learns that the engine did not take the run.
     logger.warn("macro trigger: engine call failed", { error: String(err), timedOut });
-    const error = timedOut ? "the engine did not answer in time" : "the engine did not accept the run";
+    const error = timedOut ? "woofx3 did not answer in time" : "woofx3 did not accept the run";
     await recordOutcome(error);
     return macroTriggerJson(timedOut ? 504 : 502, { ok: false, error });
   }

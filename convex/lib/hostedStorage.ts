@@ -93,11 +93,11 @@ export function isByteLimit(value: unknown): value is number | null {
  */
 export function hostedUploadRefusal(limits: HostedStorageLimits, usedBytes: number, size: number): string | null {
   if (limits.fileBytes !== null && size > limits.fileBytes) {
-    return `This file is ${formatStorageBytes(size)}; this engine allows uploads of up to ${formatStorageBytes(limits.fileBytes)} each.`;
+    return `This file is ${formatStorageBytes(size)}; your woofx3 allows uploads of up to ${formatStorageBytes(limits.fileBytes)} each.`;
   }
   if (limits.totalBytes !== null && usedBytes + size > limits.totalBytes) {
     const left = Math.max(0, limits.totalBytes - usedBytes);
-    return `Uploading this would exceed this engine's ${formatStorageBytes(limits.totalBytes)} of media storage (${formatStorageBytes(left)} left). Delete media you no longer need, or upgrade your plan for more room.`;
+    return `Uploading this would exceed your woofx3's ${formatStorageBytes(limits.totalBytes)} of media storage (${formatStorageBytes(left)} left). Delete media you no longer need, or upgrade your plan for more room.`;
   }
   return null;
 }

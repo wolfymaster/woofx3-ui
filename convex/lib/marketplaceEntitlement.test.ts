@@ -23,9 +23,7 @@ describe("acquireRefusal", () => {
       "engine_too_old",
       'module "mod" requires engine 0.90.0 or newer, but the engine is 0.88.0'
     );
-    expect(acquireRefusal(err, "Cozy Alerts")).toBe(
-      "This add-on needs woofx3 0.90.0 or newer; your engine is on 0.88.0."
-    );
+    expect(acquireRefusal(err, "Cozy Alerts")).toBe("This module needs woofx3 0.90.0 or newer; yours is on 0.88.0.");
   });
 
   test("a missing listing is gone from the marketplace", () => {

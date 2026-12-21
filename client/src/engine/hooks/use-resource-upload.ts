@@ -11,7 +11,7 @@ import { actionErrorMessage } from "@/lib/action-error";
  * a CORS policy fails exactly this way, so the message names that first.
  */
 const UNREACHABLE_STORAGE =
-  "the browser could not reach storage. If assets are stored on S3 or R2, that bucket needs a CORS policy allowing PUT from this site — or set the engine's storage.uploadMode to relay.";
+  "the browser could not reach storage. If media is stored on S3 or R2, that bucket needs a CORS policy allowing PUT from this site — or set the storage.uploadMode setting in woofx3 to relay.";
 
 /** Files the Media library doesn't take; refused before anything is sent. `message` is meant for the person. */
 export class UnsupportedMediaError extends Error {

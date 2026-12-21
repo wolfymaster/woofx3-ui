@@ -18,8 +18,8 @@ import type {
 /** Why an engine never called Twitch, in words for the streamer. */
 const REFUSALS = {
   not_linked: () => TWITCH_NOT_CONNECTED_MESSAGE,
-  unavailable: () => "The engine's Twitch connection is not running. Check that Twitch is turned on in the engine.",
-  invalid_arguments: (error: string) => `The engine refused the call to Twitch: ${error}`,
+  unavailable: () => "The woofx3 Twitch connection is not running. Check that Twitch is turned on in woofx3.",
+  invalid_arguments: (error: string) => `woofx3 refused the call to Twitch: ${error}`,
 } as const;
 
 /**

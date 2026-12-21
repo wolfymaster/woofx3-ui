@@ -135,7 +135,7 @@ export function problemText(problem: PreviewProblem, labelOf: (id: string) => st
   const because = problem.detail ? `: ${problem.detail}` : "";
   switch (problem.kind) {
     case "unknown-widget":
-      return `${subject} uses a widget that isn't installed on the engine.`;
+      return `${subject} uses a widget that isn't installed in woofx3.`;
     case "unframed-widget":
       return `${subject} can't play inside an alert.`;
     case "invalid-entry":
@@ -143,7 +143,7 @@ export function problemText(problem: PreviewProblem, labelOf: (id: string) => st
     case "bind":
       return `The alert's inputs couldn't be filled in${because}.`;
     case "frames-unavailable":
-      return `The engine couldn't load the widgets${because}.`;
+      return `woofx3 couldn't load the widgets${because}.`;
     case "timeline":
       return `An animation on ${object} can't be timed as set${because}.`;
     case "plan":

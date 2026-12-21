@@ -8,13 +8,13 @@ export class EngineDisconnectedError extends Error {
     readonly operation: string,
     options?: ErrorOptions
   ) {
-    super(`Not connected to the engine (${operation})`, options);
+    super(`Not connected to woofx3 (${operation})`, options);
     this.name = "EngineDisconnectedError";
   }
 }
 
 /**
- * The engine did not answer within the deadline. The call is abandoned, not
+ * woofx3 did not answer within the deadline. The call is abandoned, not
  * cancelled: a write that timed out may still have happened.
  */
 export class EngineTimeoutError extends Error {
@@ -22,7 +22,7 @@ export class EngineTimeoutError extends Error {
     readonly operation: string,
     readonly timeoutMs: number
   ) {
-    super(`The engine did not answer ${operation} within ${timeoutMs}ms`);
+    super(`woofx3 did not answer ${operation} within ${timeoutMs}ms`);
     this.name = "EngineTimeoutError";
   }
 }
@@ -35,7 +35,7 @@ export class EngineTimeoutError extends Error {
  */
 export class GatewayUnsupportedError extends Error {
   constructor(readonly member: string) {
-    super(`This connection to the engine cannot serve ${member}`);
+    super(`This connection to woofx3 cannot serve ${member}`);
     this.name = "GatewayUnsupportedError";
   }
 }

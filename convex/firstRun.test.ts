@@ -221,7 +221,7 @@ describe("first run", () => {
           .first(),
       };
     });
-    expect(facts.instance).toBe("Wolfy_Master's Engine");
+    expect(facts.instance).toBe("Wolfy_Master's woofx3");
     expect(facts.account).toBe("Wolfy_Master");
     expect(facts.user).toBe("Wolfy_Master");
     expect(facts.setup?.completedAt).toBeDefined();
@@ -588,7 +588,9 @@ describe("first run", () => {
       const { asUser, instanceId } = await ownerWithInstance(t);
       await t.run((ctx) => ctx.db.patch(instanceId, { hosting: "external" }));
 
-      await expect(asUser.action(api.provisioning.retry, { instanceId })).rejects.toThrow("The engine has no URL yet");
+      await expect(asUser.action(api.provisioning.retry, { instanceId })).rejects.toThrow(
+        "Your woofx3 has no address yet"
+      );
     });
   });
 

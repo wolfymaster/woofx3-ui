@@ -389,7 +389,7 @@ describe("validateStarterValues", () => {
     const result = validateStarterValues(raid, { raidMessage: "Leaked: ${env.TWITCH_TOKEN}" });
     expect(result).toEqual({
       ok: false,
-      errors: { raidMessage: "Engine expressions (${...}) aren't allowed here. Use the placeholders." },
+      errors: { raidMessage: "Expressions (${...}) aren't allowed here. Use the placeholders." },
     });
   });
 
@@ -537,7 +537,7 @@ describe("missingRequirements", () => {
       twitchModuleInstalled: true,
       obsModuleInstalled: true,
     });
-    expect(requirementsMessage(missing)).toBe("Requires engine update");
+    expect(requirementsMessage(missing)).toBe("Requires a woofx3 update");
   });
 
   test("raid welcome needs twitch.marker, so Twitch module 0.7.0 (shoutout, no marker) never runs it", () => {
@@ -604,6 +604,6 @@ describe("missingRequirements", () => {
     };
     const missing = missingRequirements(raidItem, catalog);
     expect(missing.actions).toEqual([STARTER_ACTION_REFS.chatReply, STARTER_ACTION_REFS.marker]);
-    expect(requirementsMessage(missing)).toBe("Requires engine update");
+    expect(requirementsMessage(missing)).toBe("Requires a woofx3 update");
   });
 });

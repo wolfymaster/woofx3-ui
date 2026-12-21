@@ -23,8 +23,8 @@ export interface WebhookTransient {
   data?: unknown;
 }
 
-export const MODULE_INSTALL_FAILED_FALLBACK = "Module installation failed on the engine.";
-export const MODULE_DELETE_REFUSED_FALLBACK = "Module delete was refused by the engine.";
+export const MODULE_INSTALL_FAILED_FALLBACK = "Module installation failed in woofx3.";
+export const MODULE_DELETE_REFUSED_FALLBACK = "Module delete was refused by woofx3.";
 
 export function engineResponseTransient(event: EngineResponseReceivedEvent): WebhookTransient {
   return {

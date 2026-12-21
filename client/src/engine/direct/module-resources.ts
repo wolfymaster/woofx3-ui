@@ -133,7 +133,7 @@ export function directModuleResourcesGateway(runtime: DirectRuntime): ModuleReso
     const modules = await runtime.call("listEngineModules", (api) => api.listEngineModules());
     const module = modules.find((candidate) => candidate.moduleId === manifestId);
     if (module === undefined) {
-      throw new Error(`No installed module ${JSON.stringify(manifestId)} on the engine.`);
+      throw new Error(`No installed module ${JSON.stringify(manifestId)} in woofx3.`);
     }
     const instances = await runtime.call("listResourceInstancesForModule", (api) =>
       api.listResourceInstancesForModule(module.moduleKey, manifestId)

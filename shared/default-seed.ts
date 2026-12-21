@@ -76,7 +76,7 @@ export function defaultAlertImagesBaseUrl(
 ): string | null {
   const row = modules.find((module) => module.moduleId === WOOFX3_MODULE_ID);
   if (row === undefined) {
-    throw new Error("The engine does not list its woofx3 module yet.");
+    throw new Error("woofx3 does not list its own module yet.");
   }
   const [, version, hash] = row.moduleKey.split(":");
   if (version === undefined || !hash) {
@@ -95,7 +95,7 @@ export function defaultAlertImagesBaseUrl(
   }
   const origin = info.overlayPublicUrl.replace(/\/+$/, "");
   if (origin === "") {
-    throw new Error("The engine does not report its overlay address yet.");
+    throw new Error("woofx3 does not report its overlay address yet.");
   }
   return `${origin}/assets/modules/${WOOFX3_MODULE_ID}/${hash}/widgets/image/defaults`;
 }
@@ -455,7 +455,7 @@ export async function seedDefaultScene(engine: DefaultSeedEngine): Promise<Defau
     .filter((widget) => stableWidgetId(widget.canonicalId) !== undefined);
   const alertWidget = alertWidgets[0];
   if (alertWidget === undefined) {
-    return { status: "pending", error: "The engine has not registered its alert widget yet." };
+    return { status: "pending", error: "woofx3 has not registered its alert widget yet." };
   }
   const alertWidgetIds = new Set(alertWidgets.map((widget) => widget.canonicalId));
   const { scenes } = await engine.listSceneSnapshots();

@@ -30,6 +30,6 @@ The app lives in your system tray. Choose **Open woofx3** to open the dashboard,
 
 ## What's different without an account
 
-- The Marketplace works: you can browse and install free add-ons. A paid add-on asks you to sign in.
+- The Marketplace works: you can browse and install free modules. A paid module asks you to sign in.
 - There is no Getting started checklist. That belongs to an account's setup.
 - Some dashboard pieces that depend on an account, like pinned messages, aren't available.

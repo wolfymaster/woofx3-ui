@@ -228,7 +228,7 @@ const cases: Case[] = [
       step: "failed",
       reason: "payment_elsewhere",
       message:
-        "This payment belongs to a different account or engine. Switch to the engine you bought it on, then open the link again.",
+        "This payment belongs to a different account or woofx3. Switch to the woofx3 you bought it on, then open the link again.",
     },
     command: null,
   },

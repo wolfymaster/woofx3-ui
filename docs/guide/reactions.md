@@ -17,7 +17,7 @@ A starter pack is a ready-made set of reactions and commands you install in one 
 
 Your dashboard shows a banner linking to them until you have any reactions of your own, and your Getting started checklist has an item for adding chat commands and thank-yous. Installing a pack twice doesn't make duplicates.
 
-Some packs need something first. If a pack says it requires the Twitch module or the OBS module, install that add-on from the [Marketplace](./add-ons) and come back. If it says it requires an update, your woofx3 needs to update first.
+Some packs need something first. If a pack says it requires the Twitch module or the OBS module, install that module from the [Marketplace](./add-ons) and come back. If it says it requires an update, your woofx3 needs to update first.
 
 ## Make a pack your own
 

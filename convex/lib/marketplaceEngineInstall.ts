@@ -72,8 +72,8 @@ export function buyerTokensConfigured(env: Record<string, string | undefined> = 
   return Boolean(env[BUYER_SIGNING_KEY_ENV]?.trim() && env[BUYER_SIGNING_KEY_ID_ENV]?.trim());
 }
 
-const ENGINE_UNREACHABLE_COPY = "Your engine isn't answering right now. Make sure it is running, then try again.";
-const ENGINE_UNAVAILABLE_COPY = "Marketplace installs aren't available for this engine right now.";
+const ENGINE_UNREACHABLE_COPY = "Your woofx3 isn't answering right now. Make sure it is running, then try again.";
+const ENGINE_UNAVAILABLE_COPY = "Marketplace installs aren't available for this woofx3 right now.";
 const LISTING_UNREADABLE_COPY = "This module's marketplace listing couldn't be read. Try again in a moment.";
 
 /**
@@ -166,14 +166,14 @@ const INSTALL_REFUSAL_COPY: ReadonlyMap<string, string> = new Map(
     not_entitled: "This account's license doesn't unlock this module. Reload the page, then install it again.",
     buyer_mismatch: "This module's license belongs to another account, so it can't be installed here.",
     activation_limit:
-      "This module's license is already on as many engines as it allows. Remove it from another engine, then try again.",
+      "This module's license is already on as many copies of woofx3 as it allows. Remove it from another one, then try again.",
   })
 );
 
 const INSTALL_REFUSED_COPY =
   "The marketplace refused this install. Try again, or contact woofx3 support if it keeps happening.";
-const MARKETPLACE_UNREACHABLE_COPY = "Your engine couldn't reach the marketplace. Try again in a moment.";
-const MARKETPLACE_DISABLED_COPY = "Marketplace installs are turned off on this engine.";
+const MARKETPLACE_UNREACHABLE_COPY = "Your woofx3 couldn't reach the marketplace. Try again in a moment.";
+const MARKETPLACE_DISABLED_COPY = "Marketplace installs are turned off on this woofx3.";
 
 /**
  * What to tell the streamer about a marketplace failure the engine passed on
