@@ -103,25 +103,6 @@ jobs:
         working-directory: woofx3-ui
         run: bun install --frozen-lockfile
 
-      # Staging has no marketplace of its own: it talks to the production
-      # marketplace with the same service token and buyer-token keys. The
-      # values live in this environment's secrets, so they are set before the
-      # functions deploy and the deploy restarts the runtime with them.
-      - name: Point staging at the production marketplace
-        if: inputs.environment == 'staging'
-        working-directory: woofx3-ui
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          MARKETPLACE_API_URL: ${{ vars.MARKETPLACE_API_URL }}
-          MARKETPLACE_CONVEX_TOKEN: ${{ secrets.MARKETPLACE_CONVEX_TOKEN }}
-          MARKETPLACE_BUYER_SIGNING_KEY: ${{ secrets.MARKETPLACE_BUYER_SIGNING_KEY }}
-          MARKETPLACE_BUYER_SIGNING_KEY_ID: ${{ secrets.MARKETPLACE_BUYER_SIGNING_KEY_ID }}
-        run: |
-          bunx convex env set MARKETPLACE_API_URL "$MARKETPLACE_API_URL"
-          bunx convex env set MARKETPLACE_CONVEX_TOKEN "$MARKETPLACE_CONVEX_TOKEN"
-          bunx convex env set MARKETPLACE_BUYER_SIGNING_KEY_ID "$MARKETPLACE_BUYER_SIGNING_KEY_ID"
-          bunx convex env set MARKETPLACE_BUYER_SIGNING_KEY "$MARKETPLACE_BUYER_SIGNING_KEY"
-
       # The environment's deploy key selects its Convex deployment by itself.
       # Schema changes that existing documents fail to validate against make
       # this step fail, which also stops the UI deploy below.
