@@ -391,8 +391,8 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
 
   const notice = sessionNotice(syncState);
   const header = (
-    <div className="h-14 border-b border-border bg-background flex items-center justify-between gap-4 px-4 shrink-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-4 py-2 md:h-14 md:flex-nowrap md:gap-4 md:py-0">
+      <div className="flex w-full min-w-0 items-center gap-3 md:w-auto">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon" onClick={() => navigate("/stream/scenes")} aria-label="Back to scenes">
@@ -404,7 +404,7 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
         <Input
           value={scene.name}
           onChange={(e) => updateDetails({ name: e.target.value })}
-          className="font-semibold border-none bg-transparent focus-visible:ring-0 w-56"
+          className="min-w-0 flex-1 border-none bg-transparent font-semibold focus-visible:ring-0 md:w-56 md:flex-none"
           data-testid="input-scene-name"
         />
         {/* On the left so its changing length never moves the controls on the right. */}
@@ -414,7 +414,7 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
           </span>
         )}
       </div>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
         {/* Browser source: copying the URL is the common action, rotating it the rare one. */}
         <div className="flex items-center">
           <Button
@@ -449,7 +449,7 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
           </DropdownMenu>
         </div>
 
-        <Separator orientation="vertical" className="h-6" />
+        <Separator orientation="vertical" className="hidden h-6 md:block" />
 
         <DraftLiveControls
           live={live}
@@ -463,7 +463,7 @@ export function SceneCanvasEditor({ instanceId, engineSceneId }: SceneCanvasEdit
           testIds={SCENE_DRAFT_TEST_IDS}
         />
 
-        <Separator orientation="vertical" className="h-6" />
+        <Separator orientation="vertical" className="hidden h-6 md:block" />
 
         {/* Scene settings */}
         <Popover>
