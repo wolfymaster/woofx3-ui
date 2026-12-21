@@ -2,13 +2,13 @@ import type { LogRecordItem } from "@woofx3/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEngineGateway } from "@/engine/context";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { parseLogRecord, type ReconnectConfig, reconnectDelay } from "./log-tail";
+import { parseLogRecord, type RetryConfig, reconnectDelay, withRetries } from "./log-tail";
 import { type LogFilter, logStreamUrl } from "./log-urls";
 
 /** Whether new records are pushed into the list as the engine writes them. */
 export type TailMode = "paused" | "live";
 
-export interface LogExplorerConfig extends ReconnectConfig {
+export interface LogExplorerConfig extends RetryConfig {
   /** How long a search box must sit still before it queries. */
   searchDebounceMs: number;
   /** Records kept in memory; the oldest drop off once a live tail passes it. */
@@ -22,6 +22,7 @@ export const DEFAULT_LOG_EXPLORER_CONFIG: LogExplorerConfig = {
   pageSize: 200,
   reconnectBaseMs: 1000,
   reconnectMaxMs: 30000,
+  requestRetries: 2,
 };
 
 export interface LogExplorer {
@@ -68,7 +69,16 @@ export function useLogExplorer(
     text,
   };
 
-  const { listFiles, query, access } = requests;
+  const { listFiles: listFilesOnce, query: queryOnce, access } = requests;
+  const sleep = useCallback((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)), []);
+  const listFiles = useCallback(
+    () => withRetries(listFilesOnce, config, Math.random, sleep),
+    [listFilesOnce, config, sleep]
+  );
+  const query = useCallback(
+    (logQuery: Parameters<typeof queryOnce>[0]) => withRetries(() => queryOnce(logQuery), config, Math.random, sleep),
+    [queryOnce, config, sleep]
+  );
 
   useEffect(() => {
     let cancelled = false;
