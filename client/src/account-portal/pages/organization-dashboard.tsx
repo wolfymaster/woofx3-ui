@@ -52,7 +52,10 @@ function BillingStats({ organization, planPrices }: { organization: MyOrganizati
   const { prices, names } = planPrices;
   const { subscription, seats, engines } = organization;
   const plan = subscription?.plan ?? null;
-  const price = plan !== null && subscription?.interval ? formatPrice(prices, plan, subscription.interval) : undefined;
+  // A lapsed plan has ended: no price is charged and no bill is coming, so neither is shown.
+  const lapsed = subscription?.state === "payment_lapsed";
+  const price =
+    plan !== null && subscription?.interval && !lapsed ? formatPrice(prices, plan, subscription.interval) : undefined;
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="section-dashboard-stats">
       {subscription ? (
@@ -64,7 +67,7 @@ function BillingStats({ organization, planPrices }: { organization: MyOrganizati
           detail={[stateLabel(subscription), price].filter(Boolean).join(" · ")}
         />
       ) : null}
-      {subscription ? (
+      {subscription && !lapsed ? (
         <Stat
           testId="stat-next-billing"
           icon={<CalendarClock className="h-4 w-4" />}
