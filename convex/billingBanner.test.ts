@@ -26,6 +26,18 @@ describe("billingBanner", () => {
       T0,
       { kind: "payment_needed", dateIso: new Date(ends).toISOString() },
     ],
+    [
+      "a bank payment clearing",
+      { state: "payment_processing", nextBillingAt: ends, graceEndsAt: null },
+      T0,
+      { kind: "payment_processing", dateIso: new Date(ends).toISOString() },
+    ],
+    [
+      "a plan the provider ended unpaid",
+      { state: "payment_lapsed", nextBillingAt: null, graceEndsAt: ends },
+      T0,
+      { kind: "payment_lapsed", dateIso: new Date(ends).toISOString() },
+    ],
     ["exempt", { state: "exempt", nextBillingAt: null, graceEndsAt: null }, T0, null],
     ["active", { state: "active", nextBillingAt: ends, graceEndsAt: null }, ends - DAY, null],
   ];

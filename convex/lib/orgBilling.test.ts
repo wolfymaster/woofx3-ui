@@ -61,6 +61,8 @@ describe("standing drives the gates", () => {
     ["trialing", true],
     ["active", true],
     ["past_due", true],
+    ["payment_processing", true],
+    ["payment_lapsed", true],
     ["exempt", true],
     ["suspended", false],
   ])("%s: usable is %p", async (standing, usable) => {
@@ -81,6 +83,8 @@ describe("a projection with no tier keeps its standing", () => {
     ["trialing", true],
     ["active", true],
     ["past_due", true],
+    ["payment_processing", true],
+    ["payment_lapsed", true],
     ["exempt", true],
     ["suspended", false],
   ])("%s: usable is %p, and no plan or add-on feature is granted", async (standing, usable) => {
@@ -91,7 +95,8 @@ describe("a projection with no tier keeps its standing", () => {
       tier: null,
       standing,
       reason,
-      trialEndsAt: standing === "trialing" ? 111 : null,
+      trialEndsAt: standing === "trialing" || standing === "payment_processing" ? 111 : null,
+      graceEndsAt: standing === "payment_lapsed" ? 222 : null,
       addOns: ["userPages"],
     });
     expect(await refusal(t, accountId)).toBe(usable ? null : "org_suspended");
@@ -164,6 +169,11 @@ describe("with and without a projection", () => {
       await ctx.db.patch(row?._id as Id<"orgBilling">, { standing: "active" });
     });
     expect((await entitlements(t, accountId)).subscription?.nextBillingAt).toBe(222);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("orgBilling").unique();
+      await ctx.db.patch(row?._id as Id<"orgBilling">, { standing: "payment_processing" });
+    });
+    expect((await entitlements(t, accountId)).subscription?.nextBillingAt).toBe(111);
   });
 });
 

@@ -4,8 +4,10 @@ import { formatDay, planName } from "@/billing/format";
 
 const STATE_LABELS: Record<SubscriptionState, string> = {
   trialing: "Trial",
+  payment_processing: "Payment processing",
   active: "Active",
   past_due: "Payment needed",
+  payment_lapsed: "Plan ended",
   suspended: "Paused",
   exempt: "Free",
 };
@@ -28,11 +30,13 @@ export function stateLabel(subscription: OrgSubscription): string {
     case "trialing":
       return subscription.nextBillingAt === null ? label : `${label}, ends ${formatDay(subscription.nextBillingAt)}`;
     case "past_due":
+    case "payment_lapsed":
       return subscription.graceEndsAt === null ? label : `${label} by ${formatDay(subscription.graceEndsAt)}`;
     case "exempt":
       return subscription.exemptUntil === null ? label : `${label} until ${formatDay(subscription.exemptUntil)}`;
     case "active":
     case "suspended":
+    case "payment_processing":
       return label;
   }
 }
@@ -48,6 +52,12 @@ export function subscriptionNotice(subscription: OrgSubscription): string | null
       return subscription.graceEndsAt === null
         ? "Payment failed. Update your payment method or woofx3 will pause."
         : `Payment failed. Update your payment method by ${formatDay(subscription.graceEndsAt)} or woofx3 will pause.`;
+    case "payment_processing":
+      return "Your bank payment is processing and can take a few business days. Nothing to do: we will email you when it clears.";
+    case "payment_lapsed":
+      return subscription.graceEndsAt === null
+        ? "Your plan ended because payment could not be collected. Choose a plan to keep woofx3 running."
+        : `Your plan ended because payment could not be collected. Choose a plan by ${formatDay(subscription.graceEndsAt)} or woofx3 will pause.`;
     case "suspended":
       return subscription.spinDownAt === null
         ? "Your subscription ended. woofx3 is paused."

@@ -179,8 +179,19 @@ export interface SubscriptionSummary {
   exemptUntil: number | null;
 }
 
-/** States in which the subscription's plan applies; `suspended` grants none. */
-export const USABLE_SUBSCRIPTION_STATES: readonly SubscriptionState[] = ["trialing", "active", "past_due", "exempt"];
+/**
+ * States in which the subscription's plan applies; `suspended` grants none. A bank payment in flight keeps the trial's
+ * plan, as `trialing` does, and a subscription the provider ended for non-payment keeps running through its grace, as
+ * `past_due` does.
+ */
+export const USABLE_SUBSCRIPTION_STATES: readonly SubscriptionState[] = [
+  "trialing",
+  "payment_processing",
+  "active",
+  "past_due",
+  "payment_lapsed",
+  "exempt",
+];
 
 export function isUsable(subscription: SubscriptionSummary): boolean {
   return USABLE_SUBSCRIPTION_STATES.includes(subscription.state);

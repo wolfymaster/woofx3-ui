@@ -68,7 +68,11 @@ function BillingStats({ organization, planPrices }: { organization: MyOrganizati
         <Stat
           testId="stat-next-billing"
           icon={<CalendarClock className="h-4 w-4" />}
-          label={subscription.state === "trialing" ? "Trial ends" : "Next billing"}
+          label={
+            subscription.state === "trialing" || subscription.state === "payment_processing"
+              ? "Trial ends"
+              : "Next billing"
+          }
           value={subscription.nextBillingAt === null ? "None scheduled" : formatDay(subscription.nextBillingAt)}
         />
       ) : null}

@@ -193,6 +193,26 @@ describe("access.planPrompt", () => {
     expect(await as(t, ownerId).query(api.access.planPrompt, { instanceId })).toEqual({ kind: "choosePlan" });
   });
 
+  test("asks the owner of a lapsed org to choose a plan, and leaves one whose bank payment is clearing alone", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seedOrg(t);
+    const instanceId = await addEngine(t, accountId, [ownerId], "managed");
+    const owner = as(t, ownerId);
+    await t.run((ctx) =>
+      insertProjection(ctx, accountId, { standing: "payment_lapsed", graceEndsAt: Date.now() + 14 * DAY })
+    );
+    expect(await owner.query(api.access.planPrompt, { instanceId })).toEqual({ kind: "choosePlan" });
+    await t.run(async (ctx) => {
+      const row = await orgBillingRow(ctx, accountId);
+      await ctx.db.patch(row?._id as Id<"orgBilling">, {
+        standing: "payment_processing",
+        graceEndsAt: null,
+        trialEndsAt: Date.now() + 10 * DAY,
+      });
+    });
+    expect(await owner.query(api.access.planPrompt, { instanceId })).toBeNull();
+  });
+
   test("an invitee never sees the trial or a plan prompt", async () => {
     const t = newBackend();
     const { ownerId, adminId, accountId } = await seedOrg(t);

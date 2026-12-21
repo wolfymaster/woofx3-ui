@@ -59,7 +59,8 @@ export function toOrgBilling(row: Doc<"orgBilling">): OrgBilling {
       interval: row.interval,
       state: row.standing,
       stateReason: row.reason,
-      nextBillingAt: row.standing === "trialing" ? row.trialEndsAt : row.periodEnd,
+      nextBillingAt:
+        row.standing === "trialing" || row.standing === "payment_processing" ? row.trialEndsAt : row.periodEnd,
       graceEndsAt: row.graceEndsAt,
       exemptUntil: row.exemptUntil,
     },

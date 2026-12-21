@@ -5491,9 +5491,9 @@ export interface components {
                 /** Format: date-time */
                 at: string;
                 /** @enum {string} */
-                event: "TrialStarted" | "EvaluationDue" | "RetryDue" | "GraceExpired" | "SpinDownDue" | "ExemptionExpired" | "ProviderActivated" | "PaymentSucceeded" | "PaymentFailed" | "ProviderEnded" | "ExemptionGranted" | "ExemptionRevoked" | "OperatorSuspended" | "OperatorUnsuspended" | "EnginesStopped" | "PlanChanged" | "DiscountApplied" | "OverridesChanged" | "OverridesExpired" | "RewardGranted" | "PlanOverrideChanged";
+                event: "TrialStarted" | "EvaluationDue" | "RetryDue" | "GraceExpired" | "SpinDownDue" | "ExemptionExpired" | "ProviderActivated" | "PaymentSucceeded" | "PaymentFailed" | "ProviderEnded" | "ExemptionGranted" | "ExemptionRevoked" | "OperatorSuspended" | "OperatorUnsuspended" | "EnginesStopped" | "PaymentProcessing" | "DelayedPaymentFailed" | "ProviderEndedUnpaid" | "PlanChanged" | "DiscountApplied" | "OverridesChanged" | "OverridesExpired" | "RewardGranted" | "PlanOverrideChanged";
                 /** @enum {string} */
-                to: "trialing" | "active" | "past_due" | "suspended" | "exempt";
+                to: "trialing" | "payment_processing" | "active" | "past_due" | "payment_lapsed" | "suspended" | "exempt";
                 transitionId: string;
                 version: number;
             }[];
@@ -6028,7 +6028,7 @@ export interface components {
             /** Format: date-time */
             spinDownAt: string | null;
             /** @enum {string} */
-            state: "trialing" | "active" | "past_due" | "suspended" | "exempt";
+            state: "trialing" | "payment_processing" | "active" | "past_due" | "payment_lapsed" | "suspended" | "exempt";
             /** @enum {string|null} */
             stateReason: "no_payment_method" | "payment_failed" | "subscription_canceled" | "provider_ended" | "operator" | "exemption_lapsed" | null;
             /** Format: date-time */
@@ -6045,15 +6045,15 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            event: "TrialStarted" | "EvaluationDue" | "RetryDue" | "GraceExpired" | "SpinDownDue" | "ExemptionExpired" | "ProviderActivated" | "PaymentSucceeded" | "PaymentFailed" | "ProviderEnded" | "ExemptionGranted" | "ExemptionRevoked" | "OperatorSuspended" | "OperatorUnsuspended" | "EnginesStopped" | "PlanChanged" | "DiscountApplied" | "OverridesChanged" | "OverridesExpired" | "RewardGranted" | "PlanOverrideChanged";
+            event: "TrialStarted" | "EvaluationDue" | "RetryDue" | "GraceExpired" | "SpinDownDue" | "ExemptionExpired" | "ProviderActivated" | "PaymentSucceeded" | "PaymentFailed" | "ProviderEnded" | "ExemptionGranted" | "ExemptionRevoked" | "OperatorSuspended" | "OperatorUnsuspended" | "EnginesStopped" | "PaymentProcessing" | "DelayedPaymentFailed" | "ProviderEndedUnpaid" | "PlanChanged" | "DiscountApplied" | "OverridesChanged" | "OverridesExpired" | "RewardGranted" | "PlanOverrideChanged";
             /** @enum {string|null} */
-            from: "trialing" | "active" | "past_due" | "suspended" | "exempt" | null;
+            from: "trialing" | "payment_processing" | "active" | "past_due" | "payment_lapsed" | "suspended" | "exempt" | null;
             note: string | null;
             ownerEmailMissing: boolean;
             /** @enum {string|null} */
             reason: "no_payment_method" | "payment_failed" | "subscription_canceled" | "provider_ended" | "operator" | "exemption_lapsed" | null;
             /** @enum {string} */
-            to: "trialing" | "active" | "past_due" | "suspended" | "exempt";
+            to: "trialing" | "payment_processing" | "active" | "past_due" | "payment_lapsed" | "suspended" | "exempt";
             version: number;
         };
         BillingAdminWaiverCorrection: {
@@ -6200,7 +6200,7 @@ export interface components {
             plan: "basic" | "starter" | "pro";
         };
         /** @enum {string} */
-        BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "promotion_code_not_applicable" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined" | "payment_authentication_required" | "pack_tier_not_metered" | "pack_subscription_inactive" | "twitch_user_in_use" | "checkouts_paused";
+        BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "payment_processing" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "promotion_code_not_applicable" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined" | "payment_authentication_required" | "pack_tier_not_metered" | "pack_subscription_inactive" | "twitch_user_in_use" | "checkouts_paused";
         BillingRefusalError: {
             error: {
                 code: components["schemas"]["BillingRefusalCode"];
@@ -6273,7 +6273,7 @@ export interface components {
             /** @enum {string} */
             plan: "basic" | "starter" | "pro";
             /** @enum {string} */
-            state: "trialing" | "active" | "past_due" | "suspended" | "exempt";
+            state: "trialing" | "payment_processing" | "active" | "past_due" | "payment_lapsed" | "suspended" | "exempt";
             stateReason: string | null;
             /** Format: date-time */
             trialStartedAt: string | null;

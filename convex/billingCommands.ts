@@ -42,6 +42,7 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   already_subscribed: "This account already has a subscription. Change it in Manage billing.",
   subscription_exists: "Your payment method needs attention. Update it in the billing portal.",
   suspended_by_operator: "Your account is suspended. Contact woofx3 support.",
+  payment_processing: "Your bank payment is processing. We will email you when it clears.",
   checkout_in_progress: "A payment for this account is being confirmed. Check back in a few minutes.",
   account_not_found: "We could not find this account's billing. Contact woofx3 support.",
   checkout_not_found: "We could not find that checkout. Choose a plan to start again.",

@@ -1,4 +1,5 @@
 import { api } from "@convex/_generated/api";
+import type { BannerKind } from "@convex/lib/billingBanner";
 import { useQuery } from "convex/react";
 import { CreditCard } from "lucide-react";
 import { useRef } from "react";
@@ -8,6 +9,22 @@ import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { useBillingUi } from "@/lib/feature-source";
 
 const BILLING_PATH = "/account";
+
+const BANNER_MESSAGES: Record<BannerKind, (date: string) => string> = {
+  trial_ending: (date) => `Your trial ends ${date}.`,
+  payment_processing: (date) =>
+    `Your bank payment is processing. Nothing to do: your trial keeps going until it clears, up to ${date}.`,
+  payment_needed: (date) => `Add a payment method by ${date} or your stream tools will pause.`,
+  payment_lapsed: (date) =>
+    `Your plan ended because payment could not be collected. Choose a plan by ${date} or your stream tools will pause.`,
+};
+
+const BANNER_LINKS: Record<BannerKind, string> = {
+  trial_ending: "Add a payment method",
+  payment_processing: "Manage billing",
+  payment_needed: "Manage billing",
+  payment_lapsed: "Choose a plan",
+};
 
 function day(dateIso: string): string {
   return new Date(dateIso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -36,10 +53,7 @@ export function BillingBanner() {
   if (!visible || !banner) {
     return null;
   }
-  const message =
-    banner.kind === "trial_ending"
-      ? `Your trial ends ${day(banner.dateIso)}.`
-      : `Add a payment method by ${day(banner.dateIso)} or your stream tools will pause.`;
+  const message = BANNER_MESSAGES[banner.kind](day(banner.dateIso));
   return (
     <div
       className="flex items-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm shrink-0"
@@ -52,7 +66,7 @@ export function BillingBanner() {
           <>
             {" "}
             <Link href={BILLING_PATH} className="underline underline-offset-2">
-              {banner.kind === "trial_ending" ? "Add a payment method" : "Manage billing"}
+              {BANNER_LINKS[banner.kind]}
             </Link>
           </>
         ) : null}
