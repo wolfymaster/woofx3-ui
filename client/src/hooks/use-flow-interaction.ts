@@ -124,17 +124,17 @@ export function useFlowInteraction({
     setFocusTarget(null);
   }, [focusTarget]);
 
-  /** The caller's save, refused while a step holds an expression that can't work. */
+  /** The caller's save, refused while a step can't work: a broken expression or an empty required setting. */
   const commitChecked = useCallback(
     async (next: WorkflowTree): Promise<boolean> => {
-      const problem = storedExpressionProblem(next.steps);
+      const problem = save ? save.check(next.steps) : storedExpressionProblem(next.steps);
       if (problem !== null) {
-        toast({ title: "Fix this expression to save", description: problem, variant: "destructive" });
+        toast({ title: "Fix this to save", description: problem, variant: "destructive" });
         return false;
       }
       return onCommit(next);
     },
-    [onCommit, toast]
+    [onCommit, save, toast]
   );
 
   const leaveExpanded = useCallback(async (): Promise<boolean> => {
