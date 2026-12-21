@@ -10,7 +10,8 @@ import { isHoursExhausted, isSubscriptionRequired } from "@/lib/awake-hours-view
 /** The shared awake-hours reading of an engine with the way to wake it or put it to sleep. */
 export function useEnginePower(instanceId: Id<"instances">) {
   const setPower = useAction(api.awakeHours.setPower);
-  const { snapshot, setPowerState } = useAwakeHours(instanceId);
+  const extendIdleSleep = useAction(api.awakeHours.extendIdleSleepBy);
+  const { snapshot, setPowerState, setIdleSleepAt } = useAwakeHours(instanceId);
   const [changing, setChanging] = useState(false);
   const [subscriptionRequired, setSubscriptionRequired] = useState(false);
   const [hoursExhausted, setHoursExhausted] = useState(false);
@@ -31,5 +32,17 @@ export function useEnginePower(instanceId: Id<"instances">) {
     }
   }
 
-  return { snapshot, changing, subscriptionRequired, hoursExhausted, requestPower };
+  async function requestExtend(hours: 1 | 2 | 4 | 8) {
+    setChanging(true);
+    try {
+      const { idleSleepAt } = await extendIdleSleep({ instanceId, hours });
+      setIdleSleepAt(idleSleepAt);
+    } catch (error) {
+      toast({ title: "Couldn't extend your woofx3", description: actionErrorMessage(error), variant: "destructive" });
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  return { snapshot, changing, subscriptionRequired, hoursExhausted, requestPower, requestExtend };
 }

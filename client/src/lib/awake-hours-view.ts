@@ -88,3 +88,22 @@ export function powerRequest(state: MaintenancePowerState): "awake" | "asleep" |
   }
   return state === "awake" ? "asleep" : null;
 }
+
+/** The hours an awake engine's automatic sleep can be pushed out by, as the maintenance API accepts them. */
+export const EXTEND_HOURS = [1, 2, 4, 8] as const;
+
+/**
+ * Whether to offer the automatic-sleep time and the way to extend it: only an
+ * awake engine with a pending deadline. A reading from a maintenance that has
+ * no idle sleep yet has no deadline.
+ */
+export function pendingIdleSleep(reading: {
+  powerState: MaintenancePowerState;
+  idleSleepAt?: string | null;
+}): string | null {
+  return reading.powerState === "awake" ? (reading.idleSleepAt ?? null) : null;
+}
+
+export function formatIdleSleepAt(idleSleepAt: string): string {
+  return new Date(idleSleepAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}

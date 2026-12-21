@@ -8,11 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { useEnginePower } from "@/hooks/use-engine-power";
 import {
+  EXTEND_HOURS,
   formatHours,
+  formatIdleSleepAt,
   formatTimeLeft,
   formatTimeUsed,
   PACK_HOURS,
   POWER_TEXT,
+  pendingIdleSleep,
   percentUsed,
   powerRequest,
   WARNING_TEXT,
@@ -26,7 +29,7 @@ import { PLANS_PATH } from "./portal-pages";
  */
 export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"instances">; settingUp: boolean }) {
   const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
-  const { snapshot, changing, subscriptionRequired, requestPower } = useEnginePower(instanceId);
+  const { snapshot, changing, subscriptionRequired, requestPower, requestExtend } = useEnginePower(instanceId);
   const reading = snapshot?.reading ?? null;
 
   if (reading === null) {
@@ -50,6 +53,7 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
   const { meter } = reading;
   // Out of hours a wake is refused, so the button would only fail; the buy and upgrade buttons below are the way forward.
   const request = meter.warning === "out" && reading.powerState === "asleep" ? null : powerRequest(reading.powerState);
+  const idleSleepAt = pendingIdleSleep(reading);
   const resets = new Date(meter.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric" });
   return (
     <Card data-testid="card-awake-hours">
@@ -75,6 +79,26 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
             </Button>
           )}
         </div>
+        {idleSleepAt === null ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="idle-sleep">
+            <span data-testid="text-idle-sleep-at">Sleeps automatically at {formatIdleSleepAt(idleSleepAt)}</span>
+            <div className="flex items-center gap-1">
+              <span className="text-muted-foreground">Extend</span>
+              {EXTEND_HOURS.map((hours) => (
+                <Button
+                  key={hours}
+                  size="sm"
+                  variant="outline"
+                  disabled={changing}
+                  onClick={() => requestExtend(hours)}
+                  data-testid={`button-extend-idle-sleep-${hours}`}
+                >
+                  +{hours}h
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex justify-between text-sm" data-testid="meter-awake-hours">
           <span>{formatTimeUsed(meter.usedSeconds)}</span>
           <span className="text-muted-foreground">
