@@ -20,6 +20,7 @@ import type { ActionCtx } from "../_generated/server";
 import { type MarketplaceAccess, marketplaceAccessFor } from "./marketplaceAccess";
 import {
   type AcquireBody,
+  MARKETPLACE_UNAVAILABLE_MESSAGE,
   MarketplaceError,
   marketplaceAuthed,
   marketplaceGet,
@@ -141,9 +142,10 @@ export async function acquireListing(
     if (publicListingIsFree(payload)) {
       return;
     }
-    throw new ConvexError(
-      `${listingName} is not free, and purchases cannot be checked on this deployment (MARKETPLACE_CONVEX_TOKEN is not set).`
+    console.error(
+      `${listingName} is not free and MARKETPLACE_CONVEX_TOKEN is not set, so its purchase cannot be checked`
     );
+    throw new ConvexError(MARKETPLACE_UNAVAILABLE_MESSAGE);
   }
 
   const buyerRef = await buyerRefFor(ctx, instanceId);
@@ -204,7 +206,8 @@ export function contentRefusal(err: unknown, listingName: string): string | null
     return notBoughtMessage(listingName);
   }
   if (err.status === 401) {
-    return `${listingName} is not free, and purchases cannot be checked on this deployment (MARKETPLACE_CONVEX_TOKEN is not set).`;
+    console.error(`${listingName} content refused with 401: MARKETPLACE_CONVEX_TOKEN is not set`);
+    return MARKETPLACE_UNAVAILABLE_MESSAGE;
   }
   return null;
 }
