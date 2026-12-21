@@ -85,7 +85,11 @@ async function main(): Promise<void> {
   if (!response.ok) {
     throw new Error(`staging flag list answered ${response.status}`);
   }
-  const { flags } = (await response.json()) as { flags: StagingFlag[] };
+  const body = (await response.json()) as { data?: { flags?: StagingFlag[] } };
+  const flags = body.data?.flags;
+  if (!Array.isArray(flags)) {
+    throw new Error("staging flag list answered without data.flags");
+  }
 
   for (const flag of flags) {
     if (targetsNamedIds(flag)) {
