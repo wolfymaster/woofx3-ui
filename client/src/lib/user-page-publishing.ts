@@ -7,7 +7,8 @@ import { ADMIN_ONLY } from "@/lib/copy";
  * from offering a button that is certain to be refused, and says why.
  */
 
-export const NO_SLUG_MESSAGE = "Pick an address to publish your page. You can build it now.";
+export const NO_SLUG_MESSAGE =
+  "Your page address is your woofx3's name, and this woofx3 doesn't have one, so the page can't go live. You can still build it now.";
 export const NOT_ENTITLED_MESSAGE = "Publishing needs a plan with public pages.";
 export const ADMINS_ONLY_MESSAGE = ADMIN_ONLY;
 
