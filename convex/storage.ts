@@ -1,5 +1,6 @@
+import { maxFileSizeProblem } from "@shared/storage-limits";
 import type { StorageConfig } from "@woofx3/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { createEngineRpcSession, type EngineApi } from "./lib/engineInstanceUrl";
@@ -45,6 +46,11 @@ export const setConfig = action({
     config: v.record(v.string(), v.any()),
   },
   handler: async (ctx, args): Promise<{ success: boolean }> => {
+    const { maxFileSize } = args.config;
+    const problem = maxFileSize === undefined ? null : maxFileSizeProblem(maxFileSize);
+    if (problem !== null) {
+      throw new ConvexError(problem);
+    }
     // Replaces the engine's storage backend and its S3 credentials for
     // everyone on the instance, so it is an owner's or admin's change.
     const userId = await requireInstanceRoleInAction(ctx, args.instanceId, "admin");
