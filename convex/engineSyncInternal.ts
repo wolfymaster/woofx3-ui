@@ -31,7 +31,7 @@ import { upsertWorkflowGroupFromWebhook, workflowGroupFields } from "./workflowG
  *
  * The engine's `CommandSnapshot` (see `@woofx3/api`) carries the actions the
  * command runs, plus the `visibility`/`groupIds`/`usernames` permission
- * fields — see docs/services/commands-ui.md in the woofx3 engine repo.
+ * fields — see docs/services/api/chat-commands.md in the woofx3 engine repo.
  */
 export const reconcileCommands = internalMutation({
   args: {
@@ -798,7 +798,7 @@ export const reconcileFunctions = internalMutation({
       // this RPC returns. moduleKey (module_manifest.rs::compute_module_key:
       // `{id}:{version}:{hash}`) is built from that same manifest id, so
       // derive it from moduleKey's first segment instead. See
-      // docs/services/commands-ui.md in the woofx3 engine repo.
+      // docs/services/api/chat-commands.md in the woofx3 engine repo.
       const moduleKey = moduleKeyByName.get(snap.moduleName);
       const engineModuleId = moduleKey?.split(":")[0];
       const fields = {

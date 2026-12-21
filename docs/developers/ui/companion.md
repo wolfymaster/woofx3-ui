@@ -249,7 +249,7 @@ It refreshes every two seconds from the `debug_snapshot` command (`core/src/wind
 
 "Copy report" puts all of it on the clipboard as plain text. The host redacts before anything leaves it (`core/src/window/debug_collect.rs`): the value of any `token`, `secret`, `password`, `authorization`, `cookie`, `api key` or `credential` field, query parameter or `Bearer` header, in log text and in log metadata alike. A section with nothing to show says why, so an empty one is never a blank.
 
-The engine is configured as a local engine (`core/src/host/engine.rs`), following the desktop recipe in the engine's `docs/services/deployment.md`:
+The engine is configured as a local engine (`core/src/host/engine.rs`), following the desktop recipe in the engine's `docs/operations/deployment.md`:
 
 | Variable | Value |
 |---|---|

@@ -9,7 +9,7 @@ import { EngineTimeoutError, withEngineTimeout } from "./inboundWebhookRelay";
 
 // The one place a dashboard Helix call chooses between the engine and Twitch.
 // A registered engine makes the call itself (woofx3
-// docs/services/twitch-channel.md) and answers with Twitch's own status and
+// docs/services/connectors/twitch/channel-controls.md) and answers with Twitch's own status and
 // body. Every answer is handed back as a `Response`, so the callers' status
 // checks, parsers and error sentences read an engine answer exactly as they
 // read Twitch's.

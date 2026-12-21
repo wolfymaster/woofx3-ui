@@ -3,7 +3,7 @@
 //! scripts run it (build/scripts/package.sh in the engine repository), and
 //! configured as a local engine. The settings follow "Host and Origin
 //! checks" and "Client registration" in the engine's
-//! docs/services/deployment.md.
+//! docs/operations/deployment.md.
 
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};

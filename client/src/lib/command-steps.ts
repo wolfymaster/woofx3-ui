@@ -6,7 +6,7 @@ import { definitionToTree, treeToDefinition, type WorkflowTree } from "@/lib/wor
  * A chat command's steps as the flow editor holds them, or why they can't be edited there.
  *
  * A command's steps are the tasks of a stored workflow of its own, whose trigger has type
- * "command": only the command starts it (see docs/services/commands-ui.md in the woofx3
+ * "command": only the command starts it (see docs/services/api/chat-commands.md in the woofx3
  * engine repo). The editor reads those tasks into a WorkflowTree like any workflow's, and a
  * save sends the tree's tasks back as the command's `steps`.
  */

@@ -1,7 +1,7 @@
 //! The orchestrator's status output: one JSON object per line on its stdout,
 //! written when it runs with `WOOFX3_SUPERVISOR_STATUS=stdout-jsonl`. The
 //! format is described under "Supervision by a parent process" in the
-//! engine's docs/services/deployment.md, and written by `statusReporter` in
+//! engine's docs/operations/deployment.md, and written by `statusReporter` in
 //! build/orchestrator/supervision.go.
 //!
 //! The orchestrator may add event types, fields and service statuses, and a

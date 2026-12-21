@@ -4,7 +4,7 @@ import type { SyncStep, SyncStepContext } from "../steps";
 /**
  * functionsStep — full-snapshot reconciliation of module-exposed functions
  * (the catalog backing "function"-type chat commands, see
- * docs/services/commands-ui.md in the woofx3 engine repo).
+ * docs/services/api/chat-commands.md in the woofx3 engine repo).
  *
  * Pulls the engine's `listAvailableFunctions()` and forwards it to
  * `internal.engineSyncInternal.reconcileFunctions`. This exists alongside the
@@ -23,7 +23,7 @@ import type { SyncStep, SyncStepContext } from "../steps";
  * module's `moduleKey` (already stored per-module in moduleRepository,
  * looked up by `moduleName`) instead — moduleKey's first colon segment is
  * built from that same manifest id at install time. See
- * docs/services/commands-ui.md in the woofx3 engine repo.
+ * docs/services/api/chat-commands.md in the woofx3 engine repo.
  */
 export const functionsStep: SyncStep = {
   name: "functions",

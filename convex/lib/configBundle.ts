@@ -5,7 +5,7 @@
  *
  * The option, plan and result shapes below must match
  * `shared/clients/typescript/api/config-bundle.ts` in woofx3 (format and import
- * rules: docs/services/config-bundles.md there). The bundle itself is never
+ * rules: docs/services/api/config-bundles.md there). The bundle itself is never
  * parsed here: it travels as the file's raw text, the engine validates it, and
  * Convex could not hold it as a value anyway, because a workflow definition may
  * carry `$`-prefixed keys that Convex rejects.

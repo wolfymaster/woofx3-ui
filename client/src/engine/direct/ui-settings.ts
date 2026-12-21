@@ -10,7 +10,7 @@ import type { DirectRuntime } from "./runtime";
 // of data, the engine storing values it never reads. Each namespace is read
 // whole and cached; `ui.setting.changed` refreshes it, whichever window or
 // device wrote. Rules for revisions and conflicts:
-// docs/services/local-ui-settings.md in the engine repository.
+// docs/services/api/local-ui-settings.md in the engine repository.
 
 /** Names the namespaces the dashboard keeps, so no two features share one by accident. */
 export const UI_SETTING_NAMESPACES = {

@@ -484,7 +484,7 @@ function GroupsTab({
   const deleteGroup = useDeleteChatCommandGroupRequest();
 
   // No server-side "used by N commands" lookup exists — computed client-side
-  // from the already-loaded commands list, per docs/services/commands-ui.md.
+  // from the already-loaded commands list, per docs/services/api/chat-commands.md.
   const usageByGroupId = useMemo(() => {
     const map = new Map<string, number>();
     for (const cmd of commands) {

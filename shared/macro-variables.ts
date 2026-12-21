@@ -1,7 +1,7 @@
 // A macro's `{{name}}` variables.
 //
 // The `{{…}}` delimiter is deliberately neither of the project's two existing
-// template syntaxes: the Go workflow engine resolves `${…}` (docs/workflow/
+// template syntaxes: the Go workflow engine resolves `${…}` (docs/services/workflow/
 // expressions.md) and the shared TS resolver handles `{…}`
 // (shared/common/typescript/templates/resolver.ts), and those two are already
 // kept disjoint so one string can pass through both untouched. Macro variables

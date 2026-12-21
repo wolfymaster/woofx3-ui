@@ -6,7 +6,7 @@ Choosing a kind of event on the Alerts rail (`/stream/alerts/<platform>/<kind>â€
 
 Every trigger the streamer writes is a workflow. Its trigger block names the event, holds the trigger's conditions (`trigger.conditions`) and its place in the list (`trigger.order`); its steps are the workflow's steps. There is nothing on the Alerts side to keep in step with the engine: the list is every workflow on the event (`lib/alert-triggers.ts`, `eventTriggers`), however it was made, so a trigger written in the workflow builder shows here and one written here opens in the builder.
 
-**Every trigger that matches runs.** Nothing stops at the first match: a cheer of 500 bits runs both "at least 100 bits" and "at least 500 bits". Triggers that carry an order run one after another, top to bottom, each starting once the one above it finishes or pauses at a wait, so the alerts they raise queue up in list order. The engine does the ordering (`trigger.order`, documented in the engine's `docs/workflow/execution.md` under Ordered workflows); `eventTriggers` sorts the same way (order, then workflow id). The engine gives every one of the streamer's workflows an order. A new trigger takes the next order and goes to the bottom.
+**Every trigger that matches runs.** Nothing stops at the first match: a cheer of 500 bits runs both "at least 100 bits" and "at least 500 bits". Triggers that carry an order run one after another, top to bottom, each starting once the one above it finishes or pauses at a wait, so the alerts they raise queue up in list order. The engine does the ordering (`trigger.order`, documented in the engine's `docs/services/workflow/execution.md` under Ordered workflows); `eventTriggers` sorts the same way (order, then workflow id). The engine gives every one of the streamer's workflows an order. A new trigger takes the next order and goes to the bottom.
 
 ## Cards and the step editor
 
@@ -24,7 +24,7 @@ Under the steps, **Also runs** lists the module workflows on the trigger, each w
 
 ## Workflows sharing a trigger
 
-The engine merges the streamer's switched-on workflows with the same event and conditions into one, when one is saved or switched on and at every start (the engine's `docs/workflow/execution.md`, under Ordered workflows). The one being saved keeps its id. A merged-away workflow's `workflow.deleted` callback carries `mergedInto`, and `workflowInternal.deleteFromWebhook` points macros and starter pack rows holding its id at the survivor. An open editor reloads when the stored steps gain ones it doesn't hold (`storedStepsGained`), because it saves its whole list. Identity must match between `conditionsKey` here and `triggerIdentity` in the engine.
+The engine merges the streamer's switched-on workflows with the same event and conditions into one, when one is saved or switched on and at every start (the engine's `docs/services/workflow/execution.md`, under Ordered workflows). The one being saved keeps its id. A merged-away workflow's `workflow.deleted` callback carries `mergedInto`, and `workflowInternal.deleteFromWebhook` points macros and starter pack rows holding its id at the survivor. An open editor reloads when the stored steps gain ones it doesn't hold (`storedStepsGained`), because it saves its whole list. Identity must match between `conditionsKey` here and `triggerIdentity` in the engine.
 
 ## Triggers saved together
 

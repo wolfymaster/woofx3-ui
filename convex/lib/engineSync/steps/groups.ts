@@ -7,7 +7,7 @@ import type { SyncStep, SyncStepContext } from "../steps";
  *
  * Pulls the engine's `listGroups()` snapshot, then `listGroupMembers(id)`
  * per group (there is no bulk membership endpoint — see
- * docs/services/commands-ui.md in the woofx3 engine repo), and forwards the
+ * docs/services/api/chat-commands.md in the woofx3 engine repo), and forwards the
  * combined result to `internal.engineSyncInternal.reconcileGroups`.
  */
 export const groupsStep: SyncStep = {

@@ -10,7 +10,7 @@ import { type ActionCtx, action } from "./_generated/server";
 import { createEngineRpcSession, type EngineApi } from "./lib/engineInstanceUrl";
 
 // Chat commands and their permission groups are engine-authoritative (see
-// docs/services/commands-ui.md in the woofx3 engine repo). Every write here
+// docs/services/api/chat-commands.md in the woofx3 engine repo). Every write here
 // calls the engine RPC first, then immediately mirrors the engine's own
 // response into the local read cache (convex/chatCommands.ts /
 // convex/chatCommandGroups.ts) so the calling browser sees its own change
