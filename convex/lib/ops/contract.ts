@@ -797,8 +797,14 @@ export const billingProjectionRequestSchema = z
     if (projection.standing === "past_due" && projection.graceEndsAt === null) {
       need("a past_due standing needs graceEndsAt");
     }
+    if (projection.standing === "payment_lapsed" && projection.graceEndsAt === null) {
+      need("a payment_lapsed standing needs graceEndsAt");
+    }
     if (projection.standing === "trialing" && projection.trialEndsAt === null) {
       need("a trialing standing needs trialEndsAt");
+    }
+    if (projection.standing === "payment_processing" && projection.trialEndsAt === null) {
+      need("a payment_processing standing needs trialEndsAt");
     }
   })
   .openapi("BillingProjectionRequest", {

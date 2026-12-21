@@ -18,7 +18,15 @@ export type EngineRole = Infer<typeof engineRoleValidator>;
 // Cheapest first: plan-change classifies upgrade and downgrade by index in this array.
 export const PLAN_TIERS = ["basic", "starter", "pro"] as const;
 export const BILLING_INTERVALS = ["month", "year"] as const;
-export const SUBSCRIPTION_STATES = ["trialing", "active", "past_due", "suspended", "exempt"] as const;
+export const SUBSCRIPTION_STATES = [
+  "trialing",
+  "payment_processing",
+  "active",
+  "past_due",
+  "payment_lapsed",
+  "suspended",
+  "exempt",
+] as const;
 
 /** The billed plan. Wire values, shared with the Stripe price lookup keys `woofx3_<tier>_<interval>`. */
 export const planTierValidator = v.union(v.literal("basic"), v.literal("starter"), v.literal("pro"));
@@ -26,8 +34,10 @@ export const planTierValidator = v.union(v.literal("basic"), v.literal("starter"
 export const billingIntervalValidator = v.union(v.literal("month"), v.literal("year"));
 export const subscriptionStateValidator = v.union(
   v.literal("trialing"),
+  v.literal("payment_processing"),
   v.literal("active"),
   v.literal("past_due"),
+  v.literal("payment_lapsed"),
   v.literal("suspended"),
   v.literal("exempt")
 );
