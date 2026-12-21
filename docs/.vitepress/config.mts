@@ -15,11 +15,14 @@ export default defineConfig({
   description: "The woofx3 guide for streamers, and the developer documentation for the dashboard",
   base,
   cleanUrls: true,
+  appearance: "force-dark",
   srcExclude: ["**/superpowers/**", "internal/**"],
   // The engine docs are a separate site on the same host, so links to them are absolute and unchecked here.
   ignoreDeadLinks: [/^https:\/\/docs\.woofx3\.tv\/engine\//],
   sitemap: { hostname: `${origin}${base}` },
   themeConfig: {
+    // The wordmark in the theme's nav title slot replaces the text title.
+    siteTitle: false,
     // Keep in step with the nav in woofx3's docs/.vitepress/config.mts: both sites carry the same top nav.
     nav: [
       { text: "Guide", link: "/" },
