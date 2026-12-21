@@ -22,12 +22,15 @@ import { useExpiringFlag } from "@/hooks/use-expiring-flag";
 import { useFireTestEvent } from "@/hooks/use-fire-test-event";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import type { EngineBuild } from "@/lib/engine-build";
+import { useLogger } from "@/lib/logger-context";
 import {
   followAlertOf,
   INITIAL_OVERLAY_STATE,
+  OVERLAY_URL_MAX_FAILURES,
   type OverlayPhase,
   overlayReducer,
   overlaySceneOf,
+  overlayUrlRetryDelayMs,
   seedHasRecordedError,
   seedIsSlow,
   showsOverlayLink,
@@ -218,9 +221,14 @@ function NewTabLink({ url }: { url: string }) {
   );
 }
 
-/** The overlay's link, asked for once per scene. The engine answers the same link every time until it is rotated. */
+/**
+ * The overlay's link, asked for once per scene. The engine answers the same link every time until it is rotated.
+ * A failed request is logged and asked again with backoff, since the engine may still be waking; after
+ * OVERLAY_URL_MAX_FAILURES in a row the answer is `null` and the page offers a retry button.
+ */
 function useOverlayUrl(sceneId: SceneId | undefined) {
   const request = useBrowserSourceUrlRequest();
+  const logger = useLogger();
   const [answer, setAnswer] = useState<{ sceneId: SceneId; url: string | null }>();
   const [attempt, setAttempt] = useState(0);
 
@@ -230,22 +238,35 @@ function useOverlayUrl(sceneId: SceneId | undefined) {
       return;
     }
     let cancelled = false;
-    request(sceneId).then(
-      (url) => {
-        if (!cancelled) {
-          setAnswer({ sceneId, url });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = (failures: number) => {
+      request(sceneId).then(
+        (url) => {
+          if (!cancelled) {
+            setAnswer({ sceneId, url });
+          }
+        },
+        (error: unknown) => {
+          if (cancelled) {
+            return;
+          }
+          const failed = failures + 1;
+          if (failed >= OVERLAY_URL_MAX_FAILURES) {
+            logger.error("Giving up on the overlay link", { error, sceneId, failures: failed });
+            setAnswer({ sceneId, url: null });
+            return;
+          }
+          logger.warn("Overlay link request failed, asking again", { error, sceneId, failures: failed });
+          timer = setTimeout(() => ask(failed), overlayUrlRetryDelayMs(failed));
         }
-      },
-      () => {
-        if (!cancelled) {
-          setAnswer({ sceneId, url: null });
-        }
-      }
-    );
+      );
+    };
+    ask(0);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [sceneId, request, attempt]);
+  }, [sceneId, request, logger, attempt]);
 
   const current = answer?.sceneId === sceneId ? answer : undefined;
   const retry = useCallback(async () => {

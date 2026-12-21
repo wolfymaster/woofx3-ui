@@ -9,6 +9,21 @@ import { isMissingAlertTarget } from "@/lib/alert-failure";
 
 export const OVERLAY_HINT_AFTER_MS = 60_000;
 export const OVERLAY_TROUBLESHOOT_AFTER_MS = 180_000;
+
+/**
+ * The overlay link is minted by the engine, which can still be booting or waking when this page opens. The page
+ * asks again, waiting twice as long after each failure up to a cap, and gives up after this many failures in a
+ * row (about a minute and a half in all) so a real fault shows the retry button instead of spinning.
+ */
+export const OVERLAY_URL_RETRY_BASE_MS = 2_000;
+export const OVERLAY_URL_RETRY_CAP_MS = 15_000;
+export const OVERLAY_URL_MAX_FAILURES = 8;
+
+/** How long to wait before asking for the link again after `failures` failed requests in a row (at least 1). */
+export function overlayUrlRetryDelayMs(failures: number): number {
+  return Math.min(OVERLAY_URL_RETRY_CAP_MS, OVERLAY_URL_RETRY_BASE_MS * 2 ** (failures - 1));
+}
+
 /** No engine service reports an alert that never played in time, so the page gives up by itself. */
 export const TEST_UNCONFIRMED_AFTER_MS = 60_000;
 /** How long a seed item may sit on a recorded error before the page stops presenting it as ordinary progress. */

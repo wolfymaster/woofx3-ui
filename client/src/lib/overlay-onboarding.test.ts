@@ -3,11 +3,14 @@ import type { DefaultSeedStatus, EngineAlert, SceneRecord } from "@/engine/types
 import {
   followAlertOf,
   INITIAL_OVERLAY_STATE,
+  OVERLAY_URL_MAX_FAILURES,
+  OVERLAY_URL_RETRY_CAP_MS,
   type OverlayEvent,
   type OverlayFacts,
   type OverlayState,
   overlayReducer,
   overlaySceneOf,
+  overlayUrlRetryDelayMs,
   SEED_MIRROR_GRACE_MS,
   SEED_SLOW_AFTER_MS,
   seedHasRecordedError,
@@ -466,5 +469,17 @@ describe("a test sent to an overlay the engine has not noticed closing", () => {
     const failed = run(sent, observe({ presence: "closed", test: failure }, 70_000));
     const resent = run(failed, { type: "send" });
     expect(run(resent, observe({ presence: "closed" }, 72_000)).phase.name).toBe("waiting");
+  });
+});
+
+describe("overlayUrlRetryDelayMs", () => {
+  test.each([
+    [1, 2_000],
+    [2, 4_000],
+    [3, 8_000],
+    [4, 15_000],
+    [OVERLAY_URL_MAX_FAILURES, OVERLAY_URL_RETRY_CAP_MS],
+  ])("after %i failures it waits %i ms", (failures, expected) => {
+    expect(overlayUrlRetryDelayMs(failures)).toBe(expected);
   });
 });
