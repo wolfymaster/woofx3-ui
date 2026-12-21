@@ -75,7 +75,7 @@ export function OverlayEditorShell({
       {header}
       <div
         className={cn(
-          "relative grid min-h-0 flex-1 grid-cols-[216px_minmax(0,1fr)_320px] transition-opacity",
+          "relative flex min-h-0 flex-1 flex-col overflow-y-auto transition-opacity md:grid md:grid-cols-[216px_minmax(0,1fr)_320px] md:overflow-visible",
           readOnly && "select-none opacity-60"
         )}
         aria-disabled={readOnly}
@@ -89,11 +89,19 @@ export function OverlayEditorShell({
             data-testid="overlay-editor-blocker"
           />
         )}
-        <aside className="flex min-h-0 flex-col overflow-y-auto border-r p-4">{palette}</aside>
-        <StageArea canvas={canvas} zoomControl={zoomControl} toolbar={stageToolbar} onBackgroundPress={onDeselect}>
+        <aside className="flex min-h-0 flex-col overflow-y-auto border-b p-4 md:border-b-0 md:border-r">
+          {palette}
+        </aside>
+        <StageArea
+          canvas={canvas}
+          zoomControl={zoomControl}
+          toolbar={stageToolbar}
+          onBackgroundPress={onDeselect}
+          className="order-first h-[55vh] min-h-72 shrink-0 md:order-none md:h-auto md:min-h-0 md:shrink"
+        >
           {stage}
         </StageArea>
-        <aside className="flex min-h-0 flex-col border-l">
+        <aside className="flex min-h-0 flex-col border-t md:border-l md:border-t-0">
           <div className="max-h-[40%] shrink-0 overflow-y-auto border-b p-4" data-testid="editor-layers">
             {layers}
           </div>
