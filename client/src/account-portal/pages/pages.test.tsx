@@ -943,6 +943,24 @@ describe("Overview and Sponsorship pages", () => {
     expect(textOf(byTestId(renderer, "stat-plan")[0])).not.toContain("$");
   });
 
+  test("an exempt organization can still choose a paid plan", async () => {
+    subscription = {
+      plan: "basic",
+      interval: null,
+      state: "exempt",
+      stateReason: null,
+      nextBillingAt: null,
+      graceEndsAt: null,
+      exemptUntil: Date.parse("2027-12-31T12:00:00Z"),
+      spinDownAt: null,
+      hasProviderSubscription: false,
+      discount: null,
+    };
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "button-choose-pro")[0])).toBe("Choose Pro");
+    expect(textOf(byTestId(renderer, "button-choose-starter")[0])).toBe("Choose Starter");
+  });
+
   test("an open-ended exemption says nothing about an end", async () => {
     subscription = {
       plan: "basic",
