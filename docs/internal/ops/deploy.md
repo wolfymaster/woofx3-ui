@@ -143,3 +143,18 @@ bunx convex run migrations/index:run '{"fn":"migrations/organizations:orgOwnerRo
 Then watch the last one (`migrations/organizations:orgMembershipFromEngines`) with `lib:getStatus` until it reports `success`, and run M5 (`bunx convex run migrations/organizations:checkOrgInvariantsAll`). If one in the chain fails, the chain stops there: fix the cause and run the same command again; finished migrations are skipped.
 
 M5 returns `total` and a list of `violations`, each with an `invariant`, the `accountId` and, where it applies, the `userId` or `instanceId`. `total` must be `0` before the old plan-assignment shapes are removed. `overSeatLimit` lists orgs with more members than their plan's seats; that is on purpose (M2 keeps everyone who already had access) and is not a violation: those orgs keep their members and only stop taking new ones. What each violation means and how to resolve it is in [Organization migration runbook](./org-migrations.md).
+
+## The docs site
+
+`docs.woofx3.tv` serves the guide and developer pages from this repository's `docs/` and the engine pages from woofx3, behind a small router Worker (`docs-router/` in woofx3-maintenance). Each repo deploys its own Worker with static assets; the router reaches them through service bindings, so they have no address of their own.
+
+`docs.yml` builds `docs/` and runs `wrangler deploy` for the `woofx3-docs-guide` Worker on every push to `master` that touches `docs/**`, and on **Actions → docs → Run workflow**. Pull requests only build (the `docs` job in `ci.yml`); they are never deployed. After the deploy it fetches `/` and `/developers/` on the live host and fails on anything but 200.
+
+The job runs in the `docs` GitHub environment, restricted to `master`, which holds:
+
+- the secret `CLOUDFLARE_API_TOKEN`: a token limited to Workers Scripts (edit) on the account;
+- the variable `CLOUDFLARE_ACCOUNT_ID`.
+
+The workflow fails first with the missing name if either is unset.
+
+**First deploy.** A router deploy fails while a Worker it binds to does not exist, so deploy both docs Workers before the router: run `docs.yml` here with **skip_smoke** ticked (the host does not answer yet), run the same workflow in woofx3, then deploy the router. Add a Worker-less route for `docs.woofx3.tv` in the backoffice zone editor before the router's custom domain goes live; the production edge router answers 404 for a host it has no route row for. Later deploys need no ordering.
