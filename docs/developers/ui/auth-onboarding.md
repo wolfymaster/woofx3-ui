@@ -17,6 +17,8 @@
 
 ### Sign-up challenge
 
+A password change, whether through `users.changePassword` or the forgot-password code flow (the `reset-verification` step in `convex/auth.ts`), schedules `accountEmails.sendPasswordChanged`. It mails the account's address the `account-password-changed` template with a link to `/auth/forgot-password`, and a failure is logged without undoing the change.
+
 Password sign-up carries a Cloudflare Turnstile token, checked in Convex before the user is created. `convex/auth.ts` wraps the `Password` provider's `authorize`: for the `signUp` flow it calls `requireSignUpChallenge` (`convex/lib/signUpChallenge.ts`), which verifies the token with `verifyTurnstile` (`convex/lib/turnstile.ts`, shared with user page forms) and throws a `ConvexError` with code `sign_up_challenge_failed` (no token, or Cloudflare refused it) or `sign_up_challenge_unavailable` (Cloudflare could not be asked). `Password`'s `profile` hook cannot do this because it is synchronous. Sign-in and Twitch sign-up are not checked.
 
 The page renders the widget with `TurnstileChallenge` (`client/src/user-page/widgets/turnstile.tsx`), keeps Create account disabled until it has a token, and remounts the widget after a refused attempt, because a token works once. The desktop app offers only Twitch sign-up there: its window is not a host name a Turnstile widget can allow.

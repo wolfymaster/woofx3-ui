@@ -12,6 +12,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import { sendInvitationEmail } from "./accountEmails";
 import { spendActionLimit } from "./lib/actionRateLimits";
 import { roleSatisfies } from "./lib/instanceRoles";
 import { invitationEngine } from "./lib/invitationEngine";
@@ -513,17 +514,25 @@ export const create = action({
       v.object({ kind: v.literal("twitch"), twitchUserId: v.string() })
     ),
   },
-  handler: async (ctx, args): Promise<{ token: string; expiresAt: number }> => {
+  handler: async (ctx, args): Promise<{ token: string; expiresAt: number; emailSent: boolean }> => {
     const { userId, twitchLink } = await requireEngineInviter(ctx, args.instanceId);
     await spendActionLimit(ctx, "inviteCreate", args.instanceId);
 
     if (args.target.kind === "email") {
-      return ctx.runMutation(internal.invitations.insertInvitation, {
+      const created = await ctx.runMutation(internal.invitations.insertInvitation, {
         instanceId: args.instanceId,
         inviterUserId: userId,
         engineRole: args.engineRole,
         target: args.target,
       });
+      const outcome = await sendInvitationEmail(ctx, {
+        instanceId: args.instanceId,
+        inviterUserId: userId,
+        email: normalizeEmail(args.target.email),
+        token: created.token,
+        role: args.engineRole,
+      });
+      return { ...created, emailSent: outcome.sent };
     }
 
     const { credentials } = await lookupCredentials(ctx, twitchLink);
@@ -531,7 +540,7 @@ export const create = action({
     if (!user) {
       throw new ConvexError({ code: "no_twitch_user", message: "No Twitch user by that name" });
     }
-    return ctx.runMutation(internal.invitations.insertInvitation, {
+    const created = await ctx.runMutation(internal.invitations.insertInvitation, {
       instanceId: args.instanceId,
       inviterUserId: userId,
       engineRole: args.engineRole,
@@ -543,6 +552,7 @@ export const create = action({
         profileImageUrl: user.profileImageUrl,
       },
     });
+    return { ...created, emailSent: false };
   },
 });
 
