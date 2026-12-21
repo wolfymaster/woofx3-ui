@@ -28,7 +28,14 @@ function passwordWithSignUpChallenge(): ConvexCredentialsConfig {
       if (params.flow === "signUp") {
         await requireSignUpChallenge(params.turnstileToken);
       }
-      return password.authorize(params, ctx);
+      const result = await password.authorize(params, ctx);
+      if (params.flow === "reset-verification" && result !== null) {
+        await ctx.scheduler.runAfter(0, internal.accountEmails.sendPasswordChanged, {
+          userId: result.userId,
+          changedAtMs: Date.now(),
+        });
+      }
+      return result;
     },
   });
 }

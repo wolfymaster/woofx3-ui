@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { newBackend } from "./lib/convexTest.testing";
+import { finishScheduledChain, newBackend } from "./lib/convexTest.testing";
+import { stubFetch } from "./lib/fetchStub.testing";
 
 async function fixture() {
   const t = newBackend();
@@ -155,6 +156,61 @@ describe("users profile", () => {
     expect(result).toEqual({ ok: true });
     const left = await f.t.run((ctx) => ctx.db.query("authSessions").collect());
     expect(left.map((row) => row._id)).toEqual([sessions.current]);
+  });
+
+  test("a successful change mails the account a notice with a reset link", async () => {
+    const f = await fixture();
+    const sent: { to: string; template: string; resetUrl: string }[] = [];
+    const env = {
+      url: process.env.MAINTENANCE_API_URL,
+      key: process.env.MAINTENANCE_API_KEY,
+      site: process.env.SITE_URL,
+    };
+    process.env.MAINTENANCE_API_URL = "https://maintenance.example";
+    process.env.MAINTENANCE_API_KEY = "key";
+    process.env.SITE_URL = "https://app.example";
+    const restoreFetch = stubFetch((_url, body) => {
+      const message = body as { to: string; template: string; variables: { resetUrl: string } };
+      sent.push({ to: message.to, template: message.template, resetUrl: message.variables.resetUrl });
+      return new Response("{}", { status: 202 });
+    });
+    try {
+      const sessionId = await f.t.run(async (ctx) => {
+        const account = await ctx.db
+          .query("authAccounts")
+          .withIndex("userIdAndProvider", (q) => q.eq("userId", f.passwordUserId).eq("provider", "password"))
+          .unique();
+        const hashSecret = Password().options.crypto?.hashSecret;
+        if (account === null || hashSecret === undefined) {
+          throw new Error("fixture has no password account or hasher");
+        }
+        await ctx.db.patch(account._id, { secret: await hashSecret("oldpassword1") });
+        return ctx.db.insert("authSessions", { userId: f.passwordUserId, expirationTime: Date.now() + 60_000 });
+      });
+      const pat = f.t.withIdentity({ subject: `${f.passwordUserId}|${sessionId}` });
+      await pat.action(api.users.changePassword, { currentPassword: "oldpassword1", newPassword: "newpassword1" });
+      await finishScheduledChain(f.t);
+    } finally {
+      restoreFetch();
+      for (const [name, value] of [
+        ["MAINTENANCE_API_URL", env.url],
+        ["MAINTENANCE_API_KEY", env.key],
+        ["SITE_URL", env.site],
+      ] as const) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    }
+    expect(sent).toEqual([
+      {
+        to: "pat@example.com",
+        template: "account-password-changed",
+        resetUrl: "https://app.example/auth/forgot-password",
+      },
+    ]);
   });
 
   test("a too-short new password is refused before the old one is checked", async () => {

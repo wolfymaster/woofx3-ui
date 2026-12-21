@@ -9,6 +9,7 @@
  */
 
 import type * as access from "../access.js";
+import type * as accountEmails from "../accountEmails.js";
 import type * as accountMembers from "../accountMembers.js";
 import type * as accountRemoval from "../accountRemoval.js";
 import type * as accounts from "../accounts.js";
@@ -68,6 +69,7 @@ import type * as instanceLiveState from "../instanceLiveState.js";
 import type * as instances from "../instances.js";
 import type * as integrationCredentials from "../integrationCredentials.js";
 import type * as invitations from "../invitations.js";
+import type * as lib_accountEmails from "../lib/accountEmails.js";
 import type * as lib_accountRemoval from "../lib/accountRemoval.js";
 import type * as lib_actionRateLimits from "../lib/actionRateLimits.js";
 import type * as lib_alertQueueResults from "../lib/alertQueueResults.js";
@@ -355,6 +357,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   access: typeof access;
+  accountEmails: typeof accountEmails;
   accountMembers: typeof accountMembers;
   accountRemoval: typeof accountRemoval;
   accounts: typeof accounts;
@@ -414,6 +417,7 @@ declare const fullApi: ApiFromModules<{
   instances: typeof instances;
   integrationCredentials: typeof integrationCredentials;
   invitations: typeof invitations;
+  "lib/accountEmails": typeof lib_accountEmails;
   "lib/accountRemoval": typeof lib_accountRemoval;
   "lib/actionRateLimits": typeof lib_actionRateLimits;
   "lib/alertQueueResults": typeof lib_alertQueueResults;
