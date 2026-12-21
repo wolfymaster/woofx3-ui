@@ -100,3 +100,14 @@ export function isActivePage(location: string, path: string): boolean {
   }
   return location === path || location.startsWith(`${path}/`);
 }
+
+/**
+ * Whether a location is a page only the personal scope has, such as the sponsorship page a checkout returns to. A full
+ * page load starts in an organization scope, which would redirect such a page away, so the portal opens in the
+ * personal scope instead.
+ */
+export function isPersonalOnlyPage(location: string): boolean {
+  return PORTAL_PAGES.some(
+    (page) => page.scopes.length === 1 && page.scopes[0] === "personal" && isActivePage(location, page.path)
+  );
+}
