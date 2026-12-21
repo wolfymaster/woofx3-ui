@@ -70,4 +70,4 @@ recognized by `@woofx3/api/ui-schema`:
 
 - `@woofx3/api/ui-schema` — the authoritative TypeScript shape.
 - `convex/moduleWebhook.ts` — engine payload → Convex row translator.
-- `docs/ui/modules.md` — end-to-end install / uninstall pipeline.
+- `docs/developers/ui/modules.md` — end-to-end install / uninstall pipeline.

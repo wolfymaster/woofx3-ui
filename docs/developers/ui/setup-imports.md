@@ -2,7 +2,7 @@
 
 A streamer moving to woofx3 can bring their setup from Firebot or Streamer.bot. The import rebuilds it as ordinary woofx3 objects (workflows, chat commands, command groups and counters), created through the same functions the workflow builder, command editor, groups page and counters page use. The engine cannot tell an imported item from one a person built, and nothing about it is a module.
 
-It lives in a card on the **Backup** page (`/admin/backup`), which uses `SetupImportPanel` (`client/src/components/setup-import/`). The dashboard's Todo panel offers it as "Bring your setup from Firebot or Streamer.bot" (see [Dashboard](/ui/dashboard#getting-started-checklist)); onboarding no longer asks.
+It lives in a card on the **Backup** page (`/admin/backup`), which uses `SetupImportPanel` (`client/src/components/setup-import/`). The dashboard's Todo panel offers it as "Bring your setup from Firebot or Streamer.bot" (see [Dashboard](/developers/ui/dashboard#getting-started-checklist)); onboarding no longer asks.
 
 Only owners and admins can import.
 

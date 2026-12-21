@@ -3,7 +3,7 @@ import type { ExchangeHandoffResult } from "@convex/viewerSession";
 import type { Logger } from "@/lib/logger";
 
 /**
- * The page's half of viewer sign-in (docs/ui/viewer-sign-in.md): build the
+ * The page's half of viewer sign-in (docs/developers/ui/viewer-sign-in.md): build the
  * start URL, read what the callback put on the page URL, and say what went
  * wrong in words a viewer understands. Kept free of React and of the browser
  * globals so each step can be tested on its own.

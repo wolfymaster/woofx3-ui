@@ -7,7 +7,7 @@ import type { VariableOption } from "@/lib/workflow-variables";
 /**
  * The alert editor's live preview: sceneManager's composition preview page,
  * framed behind the stage and driven by `@woofx3/scene/runtime`'s preview
- * protocol (see docs/ui/commands.md, "Alert editor preview"). These are the
+ * protocol (see docs/developers/ui/commands.md, "Alert editor preview"). These are the
  * parts that need no React: what the page is posted, and how its reports
  * are read.
  */
