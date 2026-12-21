@@ -6,7 +6,7 @@ A streamer's public user page can show sections and actions only to viewers who 
 
 ## Viewers are not dashboard users
 
-Streamers and their team sign in through Convex Auth (see [Auth and onboarding](/ui/auth-onboarding)). Viewers don't. They have their own `viewers` table and their own session tokens in `viewerSessions`. No dashboard check (`getAuthUserId`, `requireInstanceRole`) reads a viewer session, and no viewer helper reads Convex Auth. So a viewer session can never open the dashboard, and a dashboard session can't stand in for a viewer.
+Streamers and their team sign in through Convex Auth (see [Auth and onboarding](/developers/ui/auth-onboarding)). Viewers don't. They have their own `viewers` table and their own session tokens in `viewerSessions`. No dashboard check (`getAuthUserId`, `requireInstanceRole`) reads a viewer session, and no viewer helper reads Convex Auth. So a viewer session can never open the dashboard, and a dashboard session can't stand in for a viewer.
 
 ## The sign-in flow
 
@@ -18,7 +18,7 @@ A page can live on a custom domain, which can't share cookies with the Convex de
    The Convex route first checks the edge secret (`convex/lib/viewerEdgeGate.ts`), in constant time: a start without it gets a plain 401, so the per-address limit can't be skipped by calling Convex directly. It then checks that the `return_to` origin is on the allowlist. Today the allowlist holds only the origin of `USER_PAGES_BASE_URL`. The route mints a signed OAuth state (`convex/lib/oauthState.ts`) and stores the login in `viewerLoginStates` under the SHA-256 of that state, together with the return origin, the clamped return path and the nonce's hash. It then redirects to Twitch, asking for `user:read:follows` and `user:read:subscriptions` only.
 2. **Twitch.** The viewer approves (or declines) on Twitch's consent page.
 3. **Callback.** Twitch redirects to `GET /api/viewer-auth/twitch/callback`. The route:
-   - forwards the callback to the deployment that minted the state, when that is another deployment (pull request previews; see [Previews](/ops/previews));
+   - forwards the callback to the deployment that minted the state, when that is another deployment (pull request previews; see Previews (`docs/internal/ops/previews.md`));
    - deletes the login state on first use, so a replayed callback finds nothing, and refuses a state older than ten minutes;
    - checks the return origin against the allowlist again, since it can shrink while the viewer is on Twitch;
    - exchanges the code, reads the viewer's Twitch profile, upserts the `viewers` row, and stores the encrypted grant in `viewerPlatformTokens`;

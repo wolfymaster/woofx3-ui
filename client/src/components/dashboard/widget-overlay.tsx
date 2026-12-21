@@ -16,7 +16,7 @@ interface WidgetOverlayProps {
  * opened over the dashboard instead of expanded inside the widget. A widget
  * keeps one height for as long as it is on screen, because its zone has a
  * fixed size and an expanding section would push the rest of the widget out
- * of view. See docs/patterns/dashboard-widgets.md.
+ * of view. See docs/developers/patterns/dashboard-widgets.md.
  */
 export function WidgetOverlay({ trigger, title, description, testId, children }: WidgetOverlayProps) {
   const [open, setOpen] = useState(false);

@@ -18,7 +18,7 @@ statement: >
   inside the widget. A widget keeps one layout while it is on screen;
   secondary content opens over the dashboard through `WidgetOverlay`
   (`client/src/components/dashboard/widget-overlay.tsx`), whose trigger is
-  one fixed row carrying the count. See `docs/patterns/dashboard-widgets.md`.
+  one fixed row carrying the count. See `docs/developers/patterns/dashboard-widgets.md`.
 rationale: >
   A widget's zone has a fixed size set by the panel layout, never by its
   content. Unfolding a section pushes the rest of the widget, usually the

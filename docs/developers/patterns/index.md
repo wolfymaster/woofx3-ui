@@ -2,7 +2,7 @@
 
 Use this section to record decisions that are easy to lose in chat or PR threads: auth flows, Convex boundaries, instance vs application IDs, transport usage, and UI conventions.
 
-For a **tour of screens and data paths** (Convex vs transport vs stubs), see **[UI areas](/ui/overview)**.
+For a **tour of screens and data paths** (Convex vs transport vs stubs), see **[UI areas](/developers/ui/overview)**.
 
 ## Suggested format for new pages
 
@@ -10,7 +10,7 @@ For a **tour of screens and data paths** (Convex vs transport vs stubs), see **[
 - **Decision** — what we chose  
 - **Consequences** — tradeoffs and what to avoid  
 
-Add new files under `docs/patterns/` and link them from the sidebar in `.vitepress/config.mts`.
+Add new files under `docs/developers/patterns/` and link them from the sidebar in `.vitepress/config.mts`.
 
 ## Related sources in-repo
 

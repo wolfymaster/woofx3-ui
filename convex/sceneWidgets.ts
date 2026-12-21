@@ -14,7 +14,7 @@ import { resolveModuleDisplayNames } from "./lib/moduleDisplayName";
 export type SceneWidgetCatalogRow = Doc<"moduleWidgets"> & { moduleName: string };
 
 // Built-in widgets (createdByType "SYSTEM", e.g. the bundled Alert and Text
-// widgets) have no moduleId — see docs/ui/scenes.md "Widget System" for how
+// widgets) have no moduleId — see docs/developers/ui/scenes.md "Widget System" for how
 // they arrive via the engine's startup webhook rather than a module install.
 
 async function isInstanceMember(ctx: QueryCtx, instanceId: Id<"instances">): Promise<boolean> {

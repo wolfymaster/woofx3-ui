@@ -33,7 +33,7 @@ The desktop app is released separately from the same repository with `woofx3-v*`
 The UI is a static Vite build served by Caddy (`deploy/Caddyfile`):
 
 - Any path that is not a file serves `index.html`, because Wouter routes on the client. Deep links and refreshes work.
-- `/u/<slug>` is the public user page, a separate build in `dist/u` (see [User pages](/ui/user-pages)). Every `/u/` path that is not under `/u/assets/` serves `/u/index.html`, so the dashboard never answers one; bare `/u` and `/u/` redirect to `/`.
+- `/u/<slug>` is the public user page, a separate build in `dist/u` (see [User pages](../../developers/ui/user-pages.md)). Every `/u/` path that is not under `/u/assets/` serves `/u/index.html`, so the dashboard never answers one; bare `/u` and `/u/` redirect to `/`.
 - Files under `/assets/` and `/u/assets/` are content-hashed and cached for a year. A missing asset is a 404, not `index.html`.
 - Everything else, including `index.html`, is served `no-cache`, so a new deploy is picked up on the next load.
 - Caddy listens on `$PORT`, which Railway sets (8080 when unset).
@@ -63,7 +63,7 @@ Everything environment-specific lives in the `staging` and `production` GitHub E
 | `RAILWAY_TOKEN` | secret | Railway project token for the woofx3 project, scoped to that environment |
 | `VITE_CONVEX_URL` | variable | The environment's Convex URL (`*.convex.cloud`), baked into the bundle |
 | `VITE_CONVEX_SITE_URL` | variable | The environment's Convex HTTP actions URL (`*.convex.site`), baked into the bundle |
-| `VITE_TURNSTILE_SITE_KEY` | variable | Cloudflare Turnstile site key, baked into the dashboard and user page bundles. Required: password sign-up needs it (see [Sign-up challenge](../ui/auth-onboarding.md#sign-up-challenge)), and user page forms use it (see [Forms](../ui/user-pages.md#forms)) |
+| `VITE_TURNSTILE_SITE_KEY` | variable | Cloudflare Turnstile site key, baked into the dashboard and user page bundles. Required: password sign-up needs it (see [Sign-up challenge](../../developers/ui/auth-onboarding.md#sign-up-challenge)), and user page forms use it (see [Forms](../../developers/ui/user-pages.md#forms)) |
 | `VITE_MARKETING_URL` | variable | Optional. Origin of the marketing site the dashboard links to; defaults to `https://woofx3.tv`. Set on staging |
 | `RAILWAY_ENVIRONMENT_ID` | variable | Railway environment of the UI service |
 | `RAILWAY_SERVICE_ID` | variable | Railway UI service in that environment |
@@ -81,7 +81,7 @@ Each kind of token has its own key, so one can be replaced without touching the 
 | Convex variable | Seals | Key id |
 |-----------------|-------|--------|
 | `PLATFORM_TOKEN_ENCRYPTION_KEY` | Streamer grants in `platformLinks` and the Twitch connect handoff | `p1` |
-| `VIEWER_TOKEN_ENCRYPTION_KEY` | Viewer grants in `viewerPlatformTokens` ([Viewer sign-in](../ui/viewer-sign-in.md)) | `v1` |
+| `VIEWER_TOKEN_ENCRYPTION_KEY` | Viewer grants in `viewerPlatformTokens` ([Viewer sign-in](../../developers/ui/viewer-sign-in.md)) | `v1` |
 
 Each key is 32 random bytes, base64url: `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`. Set it on the production deployment and in the preview default variables (previews get their own value; their links are thrown away with the deployment). A sealed value starts with its key id (`p1.…`), so a later rotation can tell values sealed under the old key from the new one. Changing a key without resealing makes every grant it sealed unreadable: streamers would have to reconnect Twitch.
 

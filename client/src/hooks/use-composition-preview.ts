@@ -96,7 +96,7 @@ const NOTHING_PLAYS: ReadonlySet<PreviewProblem["kind"]> = new Set(["bind", "fra
 
 /**
  * Drives sceneManager's composition preview page from the composition
- * editor (see docs/ui/commands.md, "Alert editor preview").
+ * editor (see docs/developers/ui/commands.md, "Alert editor preview").
  *
  * - The document is posted as a `load` once the page is listening, and again
  *   once it has held still for PREVIEW_LOAD_DEBOUNCE_MS: a load remounts

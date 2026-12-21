@@ -457,7 +457,7 @@ function AlertRowActions({ alert }: { alert: EngineAlert }) {
 /**
  * An event's fields, labelled from its trigger's `emits`. A popover rather
  * than an expanding row: a dashboard widget keeps one layout (see
- * docs/patterns/dashboard-widgets.md).
+ * docs/developers/patterns/dashboard-widgets.md).
  */
 function EventDetailsButton({
   row,
