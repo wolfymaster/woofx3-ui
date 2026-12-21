@@ -81,7 +81,7 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   sponsorship_not_recurring: "A one-time sponsorship has nothing to change or cancel.",
   pack_tier_not_metered: "Extra hours are only for the Basic plan. Your plan has no hours to add.",
   pack_subscription_inactive:
-    "Your subscription isn't active, so extra hours can't be added. Fix your payment in Manage billing first.",
+    "Extra hours need a paying plan. Choose a plan, or fix your payment in Manage billing, then try again.",
   invalid_sponsorship_amount: "That amount isn't one we can accept for a sponsorship.",
   twitch_user_in_use: "That Twitch account already covers another organization.",
 };
