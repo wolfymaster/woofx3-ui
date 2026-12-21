@@ -47,6 +47,8 @@ interface WidgetLayoutCanvasProps {
   remoteSelections?: Record<string, RemoteSelection[]>;
   /** See OverlayEditorShell.readOnly. */
   readOnly?: boolean;
+  /** See OverlayEditorShell.onBlockedEdit. */
+  onBlockedEdit?: () => void;
   /** Told when the editor refused a change made here, with its reason. */
   onRefused: (result: CommandResult) => void;
 }
@@ -70,6 +72,7 @@ export function WidgetLayoutCanvas({
   className,
   remoteSelections,
   readOnly = false,
+  onBlockedEdit,
   onRefused,
 }: WidgetLayoutCanvasProps) {
   const settings = useMemo(() => (state.doc === null ? null : canvasSettingsOf(state.doc)), [state.doc]);
@@ -132,6 +135,7 @@ export function WidgetLayoutCanvas({
       canvas={canvasSize}
       className={className}
       readOnly={readOnly}
+      onBlockedEdit={onBlockedEdit}
       header={header}
       zoomControl={stage.zoomControl ?? undefined}
       stageToolbar={`${width} × ${height}`}
