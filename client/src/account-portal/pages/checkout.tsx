@@ -109,8 +109,8 @@ export default function CheckoutPage() {
   return (
     <>
       <PageHeader
-        title={purchase?.kind === "card" ? "Update your card" : "Checkout"}
-        description={purchase?.kind === "card" ? "Your next payment uses the new card." : "Check your order, then pay."}
+        title={purchase?.kind === "card" ? "Update your payment method" : "Checkout"}
+        description={purchase?.kind === "card" ? "Your next payment uses the new one." : "Check your order, then pay."}
       />
       {failure !== null ? (
         <StatusBanner
