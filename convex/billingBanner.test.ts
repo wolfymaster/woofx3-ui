@@ -13,33 +13,50 @@ describe("billingBanner", () => {
   const ends = T0 + 30 * DAY;
   const cases: Array<[string, Parameters<typeof billingBanner>[0], number, ReturnType<typeof billingBanner>]> = [
     ["no billing", null, T0, null],
-    ["early in a trial", { state: "trialing", nextBillingAt: ends, graceEndsAt: null }, T0, null],
+    ["early in a trial", { state: "trialing", nextBillingAt: ends, graceEndsAt: null, exemptUntil: null }, T0, null],
     [
       "the last week of a trial",
-      { state: "trialing", nextBillingAt: ends, graceEndsAt: null },
+      { state: "trialing", nextBillingAt: ends, graceEndsAt: null, exemptUntil: null },
       ends - 7 * DAY,
       { kind: "trial_ending", dateIso: new Date(ends).toISOString() },
     ],
     [
       "past due",
-      { state: "past_due", nextBillingAt: null, graceEndsAt: ends },
+      { state: "past_due", nextBillingAt: null, graceEndsAt: ends, exemptUntil: null },
       T0,
       { kind: "payment_needed", dateIso: new Date(ends).toISOString() },
     ],
     [
       "a bank payment clearing",
-      { state: "payment_processing", nextBillingAt: ends, graceEndsAt: null },
+      { state: "payment_processing", nextBillingAt: ends, graceEndsAt: null, exemptUntil: null },
       T0,
       { kind: "payment_processing", dateIso: new Date(ends).toISOString() },
     ],
     [
       "a plan the provider ended unpaid",
-      { state: "payment_lapsed", nextBillingAt: null, graceEndsAt: ends },
+      { state: "payment_lapsed", nextBillingAt: null, graceEndsAt: ends, exemptUntil: null },
       T0,
       { kind: "payment_lapsed", dateIso: new Date(ends).toISOString() },
     ],
-    ["exempt", { state: "exempt", nextBillingAt: null, graceEndsAt: null }, T0, null],
-    ["active", { state: "active", nextBillingAt: ends, graceEndsAt: null }, ends - DAY, null],
+    [
+      "exempt with no end date",
+      { state: "exempt", nextBillingAt: null, graceEndsAt: null, exemptUntil: null },
+      T0,
+      null,
+    ],
+    [
+      "more than 30 days before a free plan ends",
+      { state: "exempt", nextBillingAt: null, graceEndsAt: null, exemptUntil: ends },
+      ends - 30 * DAY - 1,
+      null,
+    ],
+    [
+      "the last 30 days of a free plan",
+      { state: "exempt", nextBillingAt: null, graceEndsAt: null, exemptUntil: ends },
+      ends - 30 * DAY,
+      { kind: "exemption_ending", dateIso: new Date(ends).toISOString() },
+    ],
+    ["active", { state: "active", nextBillingAt: ends, graceEndsAt: null, exemptUntil: null }, ends - DAY, null],
   ];
   for (const [name, billing, now, expected] of cases) {
     test(name, () => {

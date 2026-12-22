@@ -12,6 +12,7 @@ const BILLING_PATH = "/account";
 
 const BANNER_MESSAGES: Record<BannerKind, (date: string) => string> = {
   trial_ending: (date) => `Your trial ends ${date}.`,
+  exemption_ending: (date) => `Your free plan ends ${date}.`,
   payment_processing: (date) =>
     `Your bank payment is processing. Nothing to do: your trial keeps going until it clears, up to ${date}.`,
   payment_needed: (date) => `Add a payment method by ${date} or your stream tools will pause.`,
@@ -21,6 +22,7 @@ const BANNER_MESSAGES: Record<BannerKind, (date: string) => string> = {
 
 const BANNER_LINKS: Record<BannerKind, string> = {
   trial_ending: "Add a payment method",
+  exemption_ending: "Choose a plan",
   payment_processing: "Manage billing",
   payment_needed: "Manage billing",
   payment_lapsed: "Choose a plan",
@@ -31,8 +33,8 @@ function day(dateIso: string): string {
 }
 
 /**
- * A strip under the shell header near the end of a trial and while a payment
- * is needed. Only the owner gets the link to Billing; everyone else sees the
+ * A strip under the shell header near the end of a trial or free plan and
+ * while a payment is needed. Only the owner gets the link to Billing; everyone else sees the
  * date. Never on a self-hosted engine or in the desktop app.
  */
 export function BillingBanner() {
