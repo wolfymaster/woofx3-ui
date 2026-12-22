@@ -11,6 +11,7 @@ import {
 import { useScene, useUpdateSceneRequest } from "@/engine/hooks/use-scenes";
 import { useDeleteWorkflowRequest, useUpdateWorkflowRequest, useWorkflow } from "@/engine/hooks/use-workflows";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { actionErrorMessage } from "@/lib/action-error";
 import { withCommandSteps } from "@/lib/command-steps";
 import { stepSummary } from "@/lib/step-summary";
 import { manualFixNote, stepIdsUsing, type UsageRow, withoutThemedWidgets } from "@/lib/uninstall-conflicts";
@@ -42,10 +43,6 @@ interface RowShellProps {
   action?: { label: string; run: () => Promise<void> };
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 /**
  * One thing still using the module. Removed, it stays in the list as a quiet
  * dashed line, so the streamer sees what went and the list doesn't jump.
@@ -73,7 +70,7 @@ function RowShell({ title, label, detail, note, isRemoved, action }: RowShellPro
     try {
       await action.run();
     } catch (err) {
-      setError(errorText(err));
+      setError(actionErrorMessage(err));
     } finally {
       setIsBusy(false);
     }
@@ -214,8 +211,12 @@ function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
         : undefined;
 
   const run = async () => {
-    if (definition.trigger?.type === "command") {
-      const command = commands?.find((candidate) => candidate.engineWorkflowId === engineWorkflowId);
+    if (commands === undefined) {
+      throw new Error("Still loading your commands. Try again in a moment.");
+    }
+    // The engine refuses generic workflow writes for any workflow a command runs, whatever its trigger says.
+    const command = commands.find((candidate) => candidate.engineWorkflowId === engineWorkflowId);
+    if (command || definition.trigger?.type === "command") {
       if (!command) {
         throw new Error("Couldn't find the chat command this runs. Open Commands and remove it there.");
       }
