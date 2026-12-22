@@ -68,15 +68,7 @@ function ProfileBody({ profile, platform }: { profile: ViewerProfile; platform: 
   }
 }
 
-function Profile({
-  channel,
-  platform,
-  now = Date.now(),
-}: {
-  channel: TwitchChannel;
-  platform: string;
-  now?: number;
-}) {
+function Profile({ channel, platform, now = Date.now() }: { channel: TwitchChannel; platform: string; now?: number }) {
   const age = channel.createdAt === null ? null : describeAccountAge(channel.createdAt, now);
   return (
     <div className="space-y-1.5" data-testid="viewer-card-profile">
