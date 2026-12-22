@@ -9,7 +9,11 @@ import type { UsageLevel } from "@/lib/usage-banner";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const convexReact = await import("convex/react");
-mock.module("convex/react", () => ({ ...convexReact, useAction: () => async () => null }));
+mock.module("convex/react", () => ({
+  ...convexReact,
+  useAction: () => async () => null,
+  useQuery: () => undefined,
+}));
 const { UsageBannerView } = await import("./usage-banner");
 
 const meter = (used: number): AwakeHoursMeter => ({

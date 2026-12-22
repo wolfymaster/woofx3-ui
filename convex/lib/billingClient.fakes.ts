@@ -6,6 +6,8 @@ import {
   type BillingResult,
   type BillingTier,
   billingOk,
+  type CheckoutOwner,
+  type CheckoutPurchase,
   type CheckoutRequest,
   type CheckoutView,
   type Invoice,
@@ -29,6 +31,9 @@ export interface BillingCall {
     | "ensure"
     | "reportEnsureMiss"
     | "startCheckout"
+    | "startEmbeddedCheckout"
+    | "acceptCheckoutTerms"
+    | "embeddedSponsorshipPaymentMethodSession"
     | "startMarketplaceCheckout"
     | "startAwakePackCheckout"
     | "openPortal"
@@ -109,6 +114,27 @@ export class FakeBillingClient implements BillingClient {
   async startCheckout(request: CheckoutRequest) {
     this.calls.push({ command: "startCheckout", args: [request] });
     return this.checkoutAnswer;
+  }
+
+  async startEmbeddedCheckout(purchase: CheckoutPurchase) {
+    this.calls.push({ command: "startEmbeddedCheckout", args: [purchase] });
+    return billingOk({
+      clientSecret: "cs_fake_secret",
+      publishableKey: "pk_test_fake",
+      checkoutId: "11111111-1111-4111-8111-111111111111",
+      returnUrl: "https://app.test/account?checkout=done",
+      cancelUrl: "https://app.test/account?checkout=cancelled",
+    });
+  }
+
+  async acceptCheckoutTerms(checkoutId: string, owner: CheckoutOwner) {
+    this.calls.push({ command: "acceptCheckoutTerms", args: [checkoutId, owner] });
+    return billingOk(null);
+  }
+
+  async embeddedSponsorshipPaymentMethodSession(userId: string, sponsorshipId: string, returnUrl: string) {
+    this.calls.push({ command: "embeddedSponsorshipPaymentMethodSession", args: [userId, sponsorshipId, returnUrl] });
+    return billingOk({ clientSecret: "cs_fake_secret", publishableKey: "pk_test_fake" });
   }
 
   async startMarketplaceCheckout(request: MarketplaceCheckoutRequest) {

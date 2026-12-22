@@ -15,8 +15,9 @@ import {
   UserCog,
   UsersRound,
 } from "lucide-react";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from "wouter";
+import { CHECKOUT_PATH } from "@/billing/purchase";
 import type { NavItem } from "@/components/layout/nav-config";
 import { SectionMenu } from "@/components/layout/section-menu";
 import { SectionSidebar } from "@/components/layout/section-sidebar";
@@ -64,6 +65,9 @@ import {
 } from "./portal-pages";
 import { PERSONAL_SCOPE, type PortalScope, resolveScope } from "./portal-scope";
 import { resumesOnboarding, START_TRIAL_PATH, startsTrial } from "./start-trial";
+
+// Apart from the portal's own bundle, because it carries the payment provider's library.
+const CheckoutPage = lazy(() => import("./pages/checkout"));
 
 const PAGES: Record<PortalPageId, () => React.ReactElement> = {
   overview: OverviewPage,
@@ -290,6 +294,7 @@ export default function AccountPortal() {
         ))}
         <Route path={TEAM_INVITE_PATH} component={TeamInvitePage} />
         <Route path={`${ENGINES_PATH}/:instanceId`} component={EngineDetailPage} />
+        <Route path={CHECKOUT_PATH} component={CheckoutPage} />
         <Route>
           <p className="text-muted-foreground">
             We couldn&apos;t find that page.{" "}

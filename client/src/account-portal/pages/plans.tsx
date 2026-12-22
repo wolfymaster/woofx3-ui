@@ -12,6 +12,7 @@ import { describeDiscount, formatDay, formatPrice, planName } from "@/billing/fo
 import { billedInterval, isSoldYearly, PLAN_DETAILS, planMove } from "@/billing/plan-details";
 import { ProviderRedirectButton, useProviderRedirect } from "@/billing/provider-redirect";
 import { StatusBanner } from "@/billing/status-banner";
+import { useOwnCheckout } from "@/billing/use-own-checkout";
 import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +73,7 @@ function UpgradeOptions({
   const [code, setCode] = useState("");
   const [preview, setPreview] = useState<{ code: string; discount: AppliedDiscount | null } | null>(null);
   const { busy, go } = useProviderRedirect();
+  const ownCheckout = useOwnCheckout();
   const readOnly = isReadOnly(view);
   const changesExisting = view.kind === "provider_managed";
 
@@ -122,9 +124,13 @@ function UpgradeOptions({
       onChange({ plan, interval: billed });
       return;
     }
+    const terms = { accountId: organization.accountId, plan, interval: billed, promotionCode };
+    if (ownCheckout) {
+      return ownCheckout({ kind: "plan", ...terms });
+    }
     return go(async () => {
       try {
-        return await startCheckout({ accountId: organization.accountId, plan, interval: billed, promotionCode });
+        return await startCheckout(terms);
       } catch (error) {
         const action = checkoutRefusalAction(error);
         if (action === "open_portal") {

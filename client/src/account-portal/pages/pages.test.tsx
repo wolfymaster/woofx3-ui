@@ -44,6 +44,8 @@ const useTestSearch = () => search;
 const NEVER = Symbol("never");
 let actionAnswers: Record<string, unknown> = {};
 let askedActions: string[] = [];
+// The feature flags that are on, by key.
+let flags: Record<string, boolean> = {};
 // The arguments of each action's last ask, by function name.
 let actionArgs: Record<string, unknown> = {};
 const actionFns = new Map<string, (args?: unknown) => Promise<unknown>>();
@@ -98,6 +100,9 @@ mock.module("convex/react", () => ({
     }
     if (name === "users:getMe") {
       return { _id: answers.meId };
+    }
+    if (name === "featureFlags:forViewer") {
+      return flags;
     }
     throw new Error(`pages.test: no fake for query ${name}`);
   },
@@ -188,6 +193,7 @@ beforeEach(() => {
   actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
   askedActions = [];
   actionArgs = {};
+  flags = {};
 });
 
 function selection(role: "owner" | "admin"): OrganizationSelection {
@@ -554,6 +560,26 @@ describe("Plan changes", () => {
     const renderer = await render("owner", <PlansPage />);
     expect(byTestId(renderer, "badge-current-starter").length).toBe(0);
     expect(askedActions).not.toContain("billingCommands:scheduledPlanChange");
+  });
+
+  test("with our own payment page on, choosing a plan opens it and asks for no provider page", async () => {
+    flags = { "custom-checkout": true };
+    const renderer = await render(
+      "owner",
+      <>
+        <PlansPage />
+        {/* The memory location keeps the query in the path, which a browser's does not. */}
+        <Route path="/account/*">{(params) => <p data-testid="own-checkout">{params["*"]}</p>}</Route>
+      </>
+    );
+    expect(byTestId(renderer, "own-checkout").length).toBe(0);
+    await act(async () => {
+      byTestId(renderer, "button-choose-pro")[0]?.props.onClick();
+    });
+    expect(textOf(byTestId(renderer, "own-checkout")[0])).toBe(
+      `checkout?kind=plan&accountId=${ACCOUNT_ID}&plan=pro&interval=month`
+    );
+    expect(askedActions).not.toContain("billingCommands:startCheckout");
   });
 });
 

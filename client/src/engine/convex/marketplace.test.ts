@@ -9,6 +9,8 @@ import { renderInScope, TEST_INSTANCE_ID } from "./render-in-scope";
 const calls: Array<{ name: string; args: unknown }> = [];
 // stylegate:ignore ANY-LAY-005 reason="bun module mocks are file-scoped; this fixture is reset in beforeEach"
 let result: unknown = null;
+// stylegate:ignore ANY-LAY-005 reason="bun module mocks are file-scoped; this fixture is reset in beforeEach"
+let flags: Record<string, boolean> = {};
 
 // Bun runs every test file in one process and a module mock is not undone,
 // so the rest of convex/react stays real for the files loaded after this one.
@@ -20,6 +22,8 @@ mock.module("convex/react", () => ({
     calls.push({ name: getFunctionName(action), args });
     return Promise.resolve(result);
   },
+  useQuery: (query: Parameters<typeof getFunctionName>[0]) =>
+    getFunctionName(query) === "featureFlags:forViewer" ? flags : undefined,
 }));
 
 const { checkoutReadOfError, convexMarketplaceGateway } = await import("./marketplace");
@@ -27,6 +31,7 @@ const { checkoutReadOfError, convexMarketplaceGateway } = await import("./market
 beforeEach(() => {
   calls.length = 0;
   result = null;
+  flags = {};
 });
 
 describe("marketplace.useAcquireForInstallRequest", () => {
@@ -71,6 +76,16 @@ describe("marketplace purchase checkouts", () => {
     expect(calls).toEqual([
       { name: "billingCommands:startMarketplaceCheckout", args: { instanceId: TEST_INSTANCE_ID, intentId: "pi_1" } },
     ]);
+  });
+
+  test("with our own payment page on, paying opens it for the scope's engine and asks billing nothing", async () => {
+    flags = { "custom-checkout": true };
+    const start = renderInScope(() => convexMarketplaceGateway.usePurchaseCheckoutRequest());
+    expect(await start("pi_1")).toEqual({
+      url: `/account/checkout?kind=module&instanceId=${TEST_INSTANCE_ID}&intentId=pi_1`,
+      checkoutId: null,
+    });
+    expect(calls).toEqual([]);
   });
 
   test("a returned checkout's state is read for the scope's engine", async () => {
