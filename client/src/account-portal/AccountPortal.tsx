@@ -228,7 +228,8 @@ function PortalLayout({ children }: { children: React.ReactNode }) {
       <AccountUsageBanner />
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <SectionSidebar title="Account" items={nav} location={location} />
-        <main className="flex-1 overflow-auto">
+        {/* `relative` keeps absolutely positioned children, such as a checkbox's hidden input, inside this scroll area. */}
+        <main className="relative flex-1 overflow-auto">
           <div
             key={location}
             className="p-6 lg:p-8 max-w-[1100px] mx-auto animate-in fade-in duration-200 motion-reduce:animate-none"
