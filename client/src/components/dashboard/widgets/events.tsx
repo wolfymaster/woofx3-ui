@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertQueueControls } from "@/components/alerts/alert-queue-controls";
 import { FinishSetupNote } from "@/components/dashboard/finish-setup-note";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { openUserPopover } from "@/components/user-popover/user-popover-store";
+import { ViewerCard } from "@/components/viewer-card/viewer-card";
 import { useEngineScope } from "@/engine/context";
 import { useEngineAlerts } from "@/engine/hooks/use-alert-queue";
 import { type EventLogStatus, useEventLog } from "@/engine/hooks/use-event-log";
@@ -18,6 +19,7 @@ import { type EventLogSettingsHandle, useEventLogSettings } from "@/engine/hooks
 import { useReplayAlert } from "@/engine/hooks/use-replay-alert";
 import type { EngineAlert } from "@/engine/types";
 import { useToast } from "@/hooks/use-toast";
+import { useViewerProfiles, type ViewerProfile } from "@/hooks/use-viewer-profiles";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import {
   type ActivityRow,
@@ -51,8 +53,16 @@ function rowSubject(row: EventsRow, trigger: TriggerPreset | undefined): EventSu
   return eventSubject(event, row.platform, trigger?.emits);
 }
 
-/** The text with the viewer's name, where it appears, as the button that opens their popover. */
-function ViewerText({ text, subject, testId }: { text: string; subject: EventSubject | null; testId: string }) {
+interface ViewerTextProps {
+  text: string;
+  subject: EventSubject | null;
+  testId: string;
+  open: boolean;
+  onToggle: () => void;
+}
+
+/** The text with the viewer's name, where it appears, as the button that opens their card. */
+function ViewerText({ text, subject, testId, open, onToggle }: ViewerTextProps) {
   const login = subject?.viewer.login;
   const parts = subject && login ? splitAtViewer(text, login) : null;
   if (!subject || !login || !parts) {
@@ -64,7 +74,8 @@ function ViewerText({ text, subject, testId }: { text: string; subject: EventSub
       <button
         type="button"
         className="text-primary underline-offset-2 hover:underline"
-        onClick={() => openUserPopover(subject)}
+        aria-expanded={open}
+        onClick={onToggle}
         data-testid={testId}
       >
         {login}
@@ -112,6 +123,12 @@ export function EventsWidget({ onSaveHighlight }: EventsWidgetProps) {
   const { events, status } = useEventLog(enabled);
   const rows = useMemo(() => mergeActivity(events, alerts ?? [], enabledTypes), [events, alerts, enabledTypes]);
 
+  const subjects = useMemo(
+    () => rows.flatMap((row) => rowSubject(row, triggerForEvent(byEvent, row.event?.type)) ?? []),
+    [rows, byEvent]
+  );
+  const profiles = useViewerProfiles(subjects);
+
   const failures = rows.filter((row) => row.alerts[0] && isFailureStatus(row.alerts[0].status)).length;
   const historyStatus: EventLogStatus = settings.status === "error" ? "error" : status;
   const loading = alerts === undefined || historyStatus === "loading";
@@ -158,6 +175,7 @@ export function EventsWidget({ onSaveHighlight }: EventsWidgetProps) {
                   row={row}
                   trigger={trigger}
                   summary={describeRow(row, trigger)}
+                  profiles={profiles}
                   onSaveHighlight={onSaveHighlight}
                 />
               );
@@ -307,109 +325,136 @@ interface EventsRowItemProps {
   row: EventsRow;
   trigger: TriggerPreset | undefined;
   summary: AlertSummary;
+  profiles: ReadonlyMap<string, ViewerProfile>;
   onSaveHighlight?: (row: EventsRow, summary: AlertSummary) => void;
 }
 
-function EventsRowItem({ row, trigger, summary, onSaveHighlight }: EventsRowItemProps) {
+function EventsRowItem({ row, trigger, summary, profiles, onSaveHighlight }: EventsRowItemProps) {
   const alert = row.alerts[0];
   const style = alert ? engineAlertStyle(alert) : null;
   const Icon = style?.icon ?? trigger?.icon ?? Radio;
   const origin = row.origin ?? trigger?.source;
   const failure = alert?.error ? describeAlertFailure(alert.error) : null;
   const subject = rowSubject(row, trigger);
+  const profile = subject?.platform === "twitch" ? profiles.get(subject.viewer.id) : { status: "missing" as const };
+  const avatarUrl = subject && profile?.status === "found" ? profile.channel.profileImageUrl : null;
   const [expanded, setExpanded] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const toggleViewer = () => setViewerOpen((open) => !open);
   const detailText = summary.details.join(" · ");
   const clipped = detailText.length > DETAILS_PREVIEW_CHARS;
   const titleNamesViewer = subject?.viewer.login ? splitAtViewer(summary.title, subject.viewer.login) !== null : false;
 
   return (
-    <div
-      className="flex items-start gap-3 p-2.5 rounded-md hover:bg-muted/50 transition-colors"
-      data-testid={`events-row-${row.key}`}
-    >
+    // With a card open, one frame holds the row and the card and keeps them apart from the neighbouring events.
+    <div className={cn(viewerOpen && "my-2 rounded-md border border-border bg-muted/40 shadow-sm")}>
       <div
-        className={cn("h-8 w-8 rounded-md flex items-center justify-center shrink-0 mt-0.5", style?.bg ?? "bg-muted")}
+        className={cn("flex items-start gap-3 p-2.5 transition-colors", !viewerOpen && "rounded-md hover:bg-muted/50")}
+        data-testid={`events-row-${row.key}`}
       >
-        <Icon className={cn("h-4 w-4", style?.color ?? "text-primary")} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate" title={summary.title}>
-          <ViewerText text={summary.title} subject={subject} testId={`events-viewer-${row.key}`} />
-        </p>
-        {detailText && (
-          <div className="flex items-start gap-1">
-            <p
-              className={cn(
-                "text-xs text-foreground/80 min-w-0",
-                expanded ? "whitespace-pre-wrap break-words" : "break-words"
-              )}
-            >
-              <ViewerText
-                text={clipped && !expanded ? `${detailText.slice(0, DETAILS_PREVIEW_CHARS).trimEnd()}…` : detailText}
-                subject={titleNamesViewer ? null : subject}
-                testId={`events-viewer-${row.key}`}
-              />
-            </p>
-            {clipped && (
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-5 w-5 shrink-0"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((open) => !open)}
-                data-testid={`button-events-expand-${row.key}`}
-              >
-                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                <span className="sr-only">{expanded ? "Show less" : "Keep reading"}</span>
-              </Button>
+        {avatarUrl ? (
+          <Avatar className="mt-0.5 h-8 w-8 shrink-0">
+            <AvatarImage src={avatarUrl} alt="" />
+            <AvatarFallback>{subject?.viewer.login?.slice(0, 2).toUpperCase()}</AvatarFallback>
+          </Avatar>
+        ) : (
+          <div
+            className={cn(
+              "h-8 w-8 rounded-md flex items-center justify-center shrink-0 mt-0.5",
+              style?.bg ?? "bg-muted"
             )}
+          >
+            <Icon className={cn("h-4 w-4", style?.color ?? "text-primary")} />
           </div>
         )}
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span>{formatTimeAgo(new Date(row.time).toISOString())}</span>
-          {origin && (
-            <>
-              <span>·</span>
-              <span className="truncate">{origin}</span>
-            </>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium truncate" title={summary.title}>
+            <ViewerText
+              text={summary.title}
+              subject={subject}
+              testId={`events-viewer-${row.key}`}
+              open={viewerOpen}
+              onToggle={toggleViewer}
+            />
+          </p>
+          {detailText && (
+            <div className="flex items-start gap-1">
+              <p
+                className={cn(
+                  "text-xs text-foreground/80 min-w-0",
+                  expanded ? "whitespace-pre-wrap break-words" : "break-words"
+                )}
+              >
+                <ViewerText
+                  text={clipped && !expanded ? `${detailText.slice(0, DETAILS_PREVIEW_CHARS).trimEnd()}…` : detailText}
+                  subject={titleNamesViewer ? null : subject}
+                  testId={`events-viewer-${row.key}`}
+                  open={viewerOpen}
+                  onToggle={toggleViewer}
+                />
+              </p>
+              {clipped && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-5 w-5 shrink-0"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((open) => !open)}
+                  data-testid={`button-events-expand-${row.key}`}
+                >
+                  {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                  <span className="sr-only">{expanded ? "Show less" : "Keep reading"}</span>
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span>{formatTimeAgo(new Date(row.time).toISOString())}</span>
+            {origin && (
+              <>
+                <span>·</span>
+                <span className="truncate">{origin}</span>
+              </>
+            )}
+          </div>
+          {/* The readable title on the row and the advice on hover. A failure the mapping does not know reads generically. */}
+          {alert?.error && style && (
+            <p className={cn("text-xs truncate mt-0.5", style.color)} title={failure?.hint}>
+              {failure?.title ?? "Something went wrong"}
+            </p>
           )}
         </div>
-        {/* The readable title on the row and the advice on hover. A failure the mapping does not know reads generically. */}
-        {alert?.error && style && (
-          <p className={cn("text-xs truncate mt-0.5", style.color)} title={failure?.hint}>
-            {failure?.title ?? "Something went wrong"}
-          </p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {alert && style ? (
-          <>
-            <Badge variant="secondary" className={cn("text-[10px]", style.color)}>
-              {style.label}
-            </Badge>
-            {row.alerts.length > 1 && (
-              <Badge variant="outline" className="text-[10px]">
-                {row.alerts.length} alerts
+        <div className="flex shrink-0 items-center gap-1">
+          {alert && style ? (
+            <>
+              <Badge variant="secondary" className={cn("text-[10px]", style.color)}>
+                {style.label}
               </Badge>
-            )}
-            <AlertRowActions alert={alert} />
-          </>
-        ) : (
-          <EventDetailsButton row={row} trigger={trigger} title={summary.title} />
-        )}
-        {onSaveHighlight && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7"
-            onClick={() => onSaveHighlight(row, summary)}
-            data-testid={`button-save-highlight-${row.key}`}
-          >
-            <Star className="h-3.5 w-3.5" />
-            <span className="sr-only">Save as a highlight</span>
-          </Button>
-        )}
+              {row.alerts.length > 1 && (
+                <Badge variant="outline" className="text-[10px]">
+                  {row.alerts.length} alerts
+                </Badge>
+              )}
+              <AlertRowActions alert={alert} />
+            </>
+          ) : (
+            <EventDetailsButton row={row} trigger={trigger} title={summary.title} />
+          )}
+          {onSaveHighlight && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7"
+              onClick={() => onSaveHighlight(row, summary)}
+              data-testid={`button-save-highlight-${row.key}`}
+            >
+              <Star className="h-3.5 w-3.5" />
+              <span className="sr-only">Save as a highlight</span>
+            </Button>
+          )}
+        </div>
       </div>
+      {viewerOpen && subject && <ViewerCard subject={subject} profile={profile} onClose={() => setViewerOpen(false)} />}
     </div>
   );
 }
