@@ -261,6 +261,8 @@ jobs:
             # the cloud browsers that test previews cannot solve a real challenge, and
             # a preview's Convex checks sign-ups with the matching test secret.
             VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
+            VITE_SENTRY_ENVIRONMENT=preview
           push: true
           tags: ghcr.io/${{ github.repository }}:${{ steps.preview.outputs.image_tag }}
           cache-from: type=gha

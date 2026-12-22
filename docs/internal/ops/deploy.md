@@ -67,12 +67,18 @@ Everything environment-specific lives in the `staging` and `production` GitHub E
 | `VITE_CONVEX_SITE_URL` | variable | The environment's Convex HTTP actions URL (`*.convex.site`), baked into the bundle |
 | `VITE_TURNSTILE_SITE_KEY` | variable | Cloudflare Turnstile site key, baked into the dashboard and user page bundles. Required: password sign-up needs it (see [Sign-up challenge](../../developers/ui/auth-onboarding.md#sign-up-challenge)), and user page forms use it (see [Forms](../../developers/ui/user-pages.md#forms)) |
 | `VITE_MARKETING_URL` | variable | Optional. Origin of the marketing site the dashboard links to; defaults to `https://woofx3.tv`. Set on staging |
+| `VITE_SENTRY_DSN` | variable | Optional. DSN of the Sentry project the web app reports errors, traces and logs to, baked into the bundle. Empty turns it off. The desktop app never reports, and neither does the public user page |
+| `SENTRY_AUTH_TOKEN` | secret | Optional. Sentry token used to upload source maps while the image builds. Without it no source maps are made and Sentry shows minified stack traces. Docker reuses a cached build of an unchanged commit, so set it before the deploy that should upload |
 | `RAILWAY_ENVIRONMENT_ID` | variable | Railway environment of the UI service |
 | `RAILWAY_SERVICE_ID` | variable | Railway UI service in that environment |
 
 The deploy does not manage Convex environment variables (`AUTH_TWITCH_*`, `SITE_URL`, JWT keys, storage configuration). They are set on the production deployment in the Convex dashboard.
 
 Railway pulls the image from GHCR. The `woofx3-ui` package must be public, or the Railway service needs registry credentials (a GitHub token with `read:packages`). The image holds only the public client bundle.
+
+### Error tracking
+
+The Convex backend's errors reach Sentry through Convex's own exception reporting integration, set up per deployment in the Convex dashboard; no code or variable here is involved. Preview images take `VITE_SENTRY_DSN` from the `preview` environment and upload no source maps.
 
 ## Platform token encryption
 

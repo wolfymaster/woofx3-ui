@@ -1,3 +1,4 @@
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { defineConfig } from "vite";
@@ -11,6 +12,11 @@ import { userPageDevPort } from "./client/src/user-page/build/dev-server";
  * `__WOOFX3_DESKTOP__` is false and desktop code drops out.
  */
 const DESKTOP_MODE = "desktop";
+
+/** The Sentry project the web build's source maps belong to. */
+// stylegate:ignore ANY-LAY-007 reason="one Sentry project serves every environment; the environment tag tells them apart"
+const SENTRY_ORG = "wolfymaster-media";
+const SENTRY_PROJECT = "woofx3-app";
 
 function desktopDefines(): Record<string, string> {
   const convexUrl = process.env.WOOFX3_CONVEX_URL?.trim();
@@ -30,6 +36,8 @@ function desktopDefines(): Record<string, string> {
 
 export default defineConfig(async ({ mode }) => {
   const desktop = mode === DESKTOP_MODE;
+  // Source maps are made only to be uploaded; the Dockerfile removes them from the image.
+  const sentryAuthToken = desktop ? undefined : process.env.SENTRY_AUTH_TOKEN?.trim();
   return {
     define: desktop ? desktopDefines() : { __WOOFX3_DESKTOP__: "false" },
     plugins: [
@@ -38,6 +46,16 @@ export default defineConfig(async ({ mode }) => {
         ? [
             await import("@replit/vite-plugin-cartographer").then((m) => m.cartographer()),
             await import("@replit/vite-plugin-dev-banner").then((m) => m.devBanner()),
+          ]
+        : []),
+      ...(sentryAuthToken
+        ? [
+            sentryVitePlugin({
+              org: SENTRY_ORG,
+              project: SENTRY_PROJECT,
+              authToken: sentryAuthToken,
+              telemetry: false,
+            }),
           ]
         : []),
     ],
@@ -77,6 +95,7 @@ export default defineConfig(async ({ mode }) => {
         ? path.resolve(import.meta.dirname, "companion", "dist")
         : path.resolve(import.meta.dirname, "dist"),
       emptyOutDir: true,
+      sourcemap: sentryAuthToken ? "hidden" : false,
     },
     server: {
       // The public user page is its own app (vite.user-page.config.ts);
