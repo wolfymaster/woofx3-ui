@@ -1,7 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { ENGINE_NAME_MAX_LENGTH } from "@convex/instances";
 import { useStore } from "@nanostores/react";
+import { ENGINE_NAME_MAX_LENGTH } from "@shared/engine-name";
 import { useAction, useMutation as useConvexMutation, useQuery } from "convex/react";
 import { AlertTriangle, CheckCircle2, Loader2, Server, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
