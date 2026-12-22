@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { ENGINE_NAME_MAX_LENGTH } from "@convex/instances";
+import { ENGINE_NAME_MAX_LENGTH } from "@convex/lib/engineName";
 import { useStore } from "@nanostores/react";
 import { useAction, useMutation as useConvexMutation, useQuery } from "convex/react";
 import { AlertTriangle, CheckCircle2, Loader2, Server, XCircle } from "lucide-react";

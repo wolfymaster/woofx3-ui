@@ -1,0 +1,1 @@
+export const ENGINE_NAME_MAX_LENGTH = 100;

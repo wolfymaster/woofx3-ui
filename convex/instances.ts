@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, type QueryCtx, query } from "./_generated/server";
 import { resyncRelayIfBridging } from "./lib/companionEndpoints";
 import { deleteCompanion } from "./lib/companionRecords";
+import { ENGINE_NAME_MAX_LENGTH } from "./lib/engineName";
 import { engineActivityPatch } from "./lib/engineSync/activity";
 import { ensureSyncRow } from "./lib/engineSync/syncRow";
 import { validateExternalEngineUrl } from "./lib/externalEngineUrl";
@@ -174,7 +175,6 @@ export const create = mutation({
 });
 
 /** Matches the display name cap (users.ts DISPLAY_NAME_MAX_LENGTH). */
-export const ENGINE_NAME_MAX_LENGTH = 100;
 
 export const update = mutation({
   args: {
