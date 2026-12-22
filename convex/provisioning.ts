@@ -1,9 +1,9 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { ENGINE_NAME_MAX_LENGTH } from "@shared/engine-name";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type ActionCtx, action, internalAction, query } from "./_generated/server";
-import { ENGINE_NAME_MAX_LENGTH } from "./lib/engineName";
 import { slugCandidates } from "./lib/firstRun";
 import {
   createEngine,

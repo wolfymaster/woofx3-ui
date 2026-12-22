@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { ENGINE_NAME_MAX_LENGTH } from "@shared/engine-name";
 import { api } from "./_generated/api";
 import { newBackend } from "./lib/convexTest.testing";
-import { ENGINE_NAME_MAX_LENGTH } from "./lib/engineName";
 
 async function fixture() {
   const t = newBackend();
