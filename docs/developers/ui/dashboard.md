@@ -137,6 +137,12 @@ built by `mergeActivity` in `client/src/lib/activity-feed.ts`:
   event-only row opens its fields in a popover, labelled from the trigger's
   `emits` descriptions, so the row itself never grows. The header carries the
   counts, the alert queue controls (skip, clear) and the filter.
+- **A viewer's name** in a summary opens their card inside the row
+  (`components/viewer-card`), and a Twitch profile image replaces the event icon
+  (`hooks/use-viewer-profiles.ts`, one lookup per viewer in the feed). Shout out
+  joins the shoutout queue, whether or not the Shoutout widget is placed. Time
+  out swaps in place for preset lengths or a custom one (the timer's duration
+  format, so a bare number is seconds), and Ban asks for a second click.
 
 The Activity panel's Events tab is the same feed with a star on each row that
 saves it to Highlights (`dashboard.useSaveHighlightRequest`; `activityPanel.saveHighlight`

@@ -4,7 +4,6 @@ import { Route, Switch, useLocation } from "wouter";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { UserPopover } from "@/components/user-popover/user-popover";
 import { LocalEngineGatewayProvider } from "@/engine/boot/local";
 import { useDefaultSeedStatus } from "@/engine/hooks/use-default-seed";
 import { AdminAccessProvider } from "@/lib/admin-access";
@@ -114,7 +113,6 @@ function LocalPages({ session }: { session: ReadySession }) {
                     </LocalSetupGuard>
                   </Route>
                 </Switch>
-                <UserPopover />
                 <Toaster />
               </TooltipProvider>
             </FeatureSourceProvider>
