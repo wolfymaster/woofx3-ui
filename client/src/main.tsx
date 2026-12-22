@@ -1,5 +1,8 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { ConsentBanner } from "@/components/analytics/consent-banner";
+import { Analytics } from "@/lib/analytics";
+import { AnalyticsContext } from "@/lib/analytics-context";
 import { appLogger } from "@/lib/app-logger";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { consoleSink, createAppLogger } from "@/lib/logger";
@@ -12,6 +15,15 @@ import "./index.css";
 // app alone. IS_DESKTOP is a build constant, so each build carries only its
 // own root.
 const Root = IS_DESKTOP ? lazy(() => import("./desktop/DesktopApp")) : lazy(() => import("./App"));
+
+// Reading localStorage throws when the browser blocks site storage; the app must still load.
+function analyticsStorage(): Pick<Storage, "getItem" | "setItem"> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => undefined };
+  }
+}
 
 const container = document.getElementById("root");
 if (container === null) {
@@ -27,6 +39,18 @@ const logger = IS_DESKTOP
       ...initSentry(import.meta.env.VITE_SENTRY_DSN, import.meta.env.VITE_SENTRY_ENVIRONMENT, import.meta.env.DEV),
     ]);
 
+// Unset leaves analytics off: no banner, no requests. The desktop app never has it.
+const analytics = IS_DESKTOP
+  ? Analytics.disabled()
+  : new Analytics({
+      key: import.meta.env.VITE_POSTHOG_KEY ?? "",
+      host: import.meta.env.VITE_POSTHOG_HOST,
+      load: () => import("posthog-js").then((module) => module.default),
+      storage: analyticsStorage(),
+      signals: navigator as Navigator & { globalPrivacyControl?: boolean },
+    });
+analytics.boot();
+
 startThemeSync();
 if (IS_DESKTOP) {
   import("./desktop/external-links").then(
@@ -36,8 +60,11 @@ if (IS_DESKTOP) {
 }
 createRoot(container).render(
   <LoggerProvider logger={logger}>
-    <Suspense fallback={null}>
-      <Root />
-    </Suspense>
+    <AnalyticsContext.Provider value={analytics}>
+      <Suspense fallback={null}>
+        <Root />
+      </Suspense>
+      <ConsentBanner />
+    </AnalyticsContext.Provider>
   </LoggerProvider>
 );

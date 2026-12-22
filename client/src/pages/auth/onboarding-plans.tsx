@@ -12,6 +12,8 @@ import { usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import { AnalyticsEvent } from "@/lib/analytics";
+import { useAnalytics, useTrackCheckoutCompleted } from "@/lib/analytics-context";
 import { CHECKOUT_POLL_TEXT } from "@/lib/checkout-return";
 import { useLogger } from "@/lib/logger-context";
 import { useCheckoutPoll } from "@/lib/use-checkout-poll";
@@ -34,6 +36,7 @@ interface OnboardingPlansProps {
  */
 export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
   const logger = useLogger();
+  const analytics = useAnalytics();
   const ensureMyAccount = useMutation(api.accounts.ensureMyAccount);
   const startCheckout = useAction(api.billingCommands.startCheckout);
   const { prices, names } = usePlanPrices();
@@ -44,7 +47,9 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
     return go(async () => {
       try {
         const accountId = await ensureMyAccount({});
-        return await startCheckout({ accountId, plan, interval });
+        const target = await startCheckout({ accountId, plan, interval });
+        analytics.track(AnalyticsEvent.CheckoutStarted, { plan, interval });
+        return target;
       } catch (error) {
         logger.error("Could not start checkout", { error });
         toast({ title: "Couldn't start checkout. Try again.", variant: "destructive" });
@@ -168,6 +173,7 @@ export function PaymentConfirming({ accountId, checkoutId, reflected, onConfirme
   );
   const poll = useCheckoutPoll(ask, checkoutId, reflected);
   const phase = poll?.phase ?? "polling";
+  useTrackCheckoutCompleted(poll, checkoutId);
   useEffect(() => {
     if (phase === "complete") {
       onConfirmed();

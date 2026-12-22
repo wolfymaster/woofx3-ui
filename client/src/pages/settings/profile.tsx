@@ -4,6 +4,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
+import { AnalyticsChoiceCard } from "@/components/analytics/analytics-choice-card";
 import { VerifyEmail } from "@/components/auth/verify-email";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -289,6 +290,7 @@ export default function ProfileSettings() {
           <PasswordCard hasPassword={methods.password} />
           <DefaultEngineCard />
           <SetUpOwnEngineCard />
+          <AnalyticsChoiceCard />
         </div>
       ) : (
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

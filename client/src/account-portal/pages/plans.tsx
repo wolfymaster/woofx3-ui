@@ -21,6 +21,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
+import { AnalyticsEvent } from "@/lib/analytics";
+import { useAnalytics, useTrackCheckoutCompleted } from "@/lib/analytics-context";
 import { CHECKOUT_CANCELLED_TEXT, CHECKOUT_POLL_TEXT, parseCheckoutReturn } from "@/lib/checkout-return";
 import { useLogger } from "@/lib/logger-context";
 import { useCheckoutPoll } from "@/lib/use-checkout-poll";
@@ -72,6 +74,7 @@ function UpgradeOptions({
   const [code, setCode] = useState("");
   const [preview, setPreview] = useState<{ code: string; discount: AppliedDiscount | null } | null>(null);
   const { busy, go } = useProviderRedirect();
+  const analytics = useAnalytics();
   const readOnly = isReadOnly(view);
   const changesExisting = view.kind === "provider_managed";
 
@@ -124,7 +127,14 @@ function UpgradeOptions({
     }
     return go(async () => {
       try {
-        return await startCheckout({ accountId: organization.accountId, plan, interval: billed, promotionCode });
+        const target = await startCheckout({
+          accountId: organization.accountId,
+          plan,
+          interval: billed,
+          promotionCode,
+        });
+        analytics.track(AnalyticsEvent.CheckoutStarted, { plan, interval: billed });
+        return target;
       } catch (error) {
         const action = checkoutRefusalAction(error);
         if (action === "open_portal") {
@@ -423,6 +433,8 @@ export default function PlansPage() {
     checkoutReturn.kind === "done" ? checkoutReturn.checkoutId : null,
     view.kind === "provider_managed"
   );
+
+  useTrackCheckoutCompleted(poll, checkoutReturn.kind === "done" ? checkoutReturn.checkoutId : null);
 
   const current = currentTarget(view);
   const scheduled = useScheduledChange(accountId, view.kind === "provider_managed");

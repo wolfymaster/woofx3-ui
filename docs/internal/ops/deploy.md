@@ -69,6 +69,8 @@ Everything environment-specific lives in the `staging` and `production` GitHub E
 | `VITE_MARKETING_URL` | variable | Optional. Origin of the marketing site the dashboard links to; defaults to `https://woofx3.tv`. Set on staging |
 | `VITE_SENTRY_DSN` | variable | Optional. DSN of the Sentry project the web app reports errors, traces and logs to, baked into the bundle. Empty turns it off. The desktop app never reports, and neither does the public user page |
 | `SENTRY_AUTH_TOKEN` | secret | Optional. Sentry token used to upload source maps while the image builds. Without it no source maps are made and Sentry shows minified stack traces. Docker reuses a cached build of an unchanged commit, so set it before the deploy that should upload |
+| `VITE_POSTHOG_KEY` | variable | Optional. PostHog project key (`phc_...`), the marketing site's variable name, baked into the bundle. Empty turns analytics off: no banner, no requests |
+| `VITE_POSTHOG_HOST` | variable | Optional. PostHog's ingestion host; defaults to `https://us.i.posthog.com` (`https://eu.i.posthog.com` for an EU project) |
 | `RAILWAY_ENVIRONMENT_ID` | variable | Railway environment of the UI service |
 | `RAILWAY_SERVICE_ID` | variable | Railway UI service in that environment |
 
@@ -79,6 +81,16 @@ Railway pulls the image from GHCR. The `woofx3-ui` package must be public, or th
 ### Error tracking
 
 The Convex backend's errors reach Sentry through Convex's own exception reporting integration, set up per deployment in the Convex dashboard; no code or variable here is involved. Preview images take `VITE_SENTRY_DSN` from the `preview` environment and upload no source maps.
+
+### Funnel analytics
+
+The web app records the funnel steps the marketing site cannot see, only after the person answers **Allow** on the consent banner (changeable under Your settings). A browser sending Do Not Track or Global Privacy Control is never asked or tracked. There are no pageviews, autocapture, session recording or `identify`, and query strings are stripped from the URLs PostHog adds. The browser sends straight to PostHog's host: unlike the marketing site's server, the app's static file server has no proxy, so blockers that drop PostHog drop these events.
+
+| Event | Properties | Recorded when |
+|---|---|---|
+| `sign_up_completed` | none | A signed-in account is under ten minutes old, once per browser |
+| `checkout_started` | `plan`, `interval` | A plan checkout was created and the browser is about to leave for it |
+| `checkout_completed` | none | The page waiting on that checkout confirms the payment |
 
 ## Platform token encryption
 

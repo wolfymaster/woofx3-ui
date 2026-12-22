@@ -56,6 +56,9 @@ ARG VITE_MARKETING_URL
 # Optional: browser error tracking; empty turns it off. The environment labels its events.
 ARG VITE_SENTRY_DSN
 ARG VITE_SENTRY_ENVIRONMENT
+# Optional: funnel analytics, asked for consent first; an empty key turns it off.
+ARG VITE_POSTHOG_KEY
+ARG VITE_POSTHOG_HOST
 RUN test -n "$VITE_CONVEX_URL" || { echo "VITE_CONVEX_URL build arg is required" >&2; exit 1; }; \
     test -n "$VITE_CONVEX_SITE_URL" || { echo "VITE_CONVEX_SITE_URL build arg is required" >&2; exit 1; }; \
     test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "VITE_TURNSTILE_SITE_KEY build arg is required" >&2; exit 1; }

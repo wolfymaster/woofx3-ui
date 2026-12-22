@@ -1,7 +1,7 @@
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { userPageDevPort } from "./client/src/user-page/build/dev-server";
 
 /**
@@ -38,6 +38,11 @@ export default defineConfig(async ({ mode }) => {
   const desktop = mode === DESKTOP_MODE;
   // Source maps are made only to be uploaded; the Dockerfile removes them from the image.
   const sentryAuthToken = desktop ? undefined : process.env.SENTRY_AUTH_TOKEN?.trim();
+  // A wrong value (a personal API key, say) would otherwise be published in the bundle.
+  const posthogKey = loadEnv(mode, import.meta.dirname).VITE_POSTHOG_KEY;
+  if (posthogKey && !posthogKey.startsWith("phc_")) {
+    throw new Error("VITE_POSTHOG_KEY must be a PostHog project key (phc_...)");
+  }
   return {
     define: desktop ? desktopDefines() : { __WOOFX3_DESKTOP__: "false" },
     plugins: [
