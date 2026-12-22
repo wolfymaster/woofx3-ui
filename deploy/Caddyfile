@@ -40,6 +40,10 @@
 		file_server
 	}
 
+	# The payment provider's frames on the checkout page load this font from
+	# their own origin (client/src/account-portal/pages/checkout.tsx).
+	header /fonts/* Access-Control-Allow-Origin "*"
+
 	# Wouter routes on the client, so any other path that is not a file gets
 	# index.html. no-cache makes browsers revalidate it and pick up a new deploy.
 	handle {
