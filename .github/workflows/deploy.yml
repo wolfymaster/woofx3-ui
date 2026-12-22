@@ -197,6 +197,12 @@ jobs:
             VITE_CONVEX_SITE_URL=${{ vars.VITE_CONVEX_SITE_URL }}
             VITE_TURNSTILE_SITE_KEY=${{ vars.VITE_TURNSTILE_SITE_KEY }}
             VITE_MARKETING_URL=${{ vars.VITE_MARKETING_URL }}
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
+            VITE_SENTRY_ENVIRONMENT=${{ inputs.environment }}
+            VITE_POSTHOG_KEY=${{ vars.VITE_POSTHOG_KEY }}
+            VITE_POSTHOG_HOST=${{ vars.VITE_POSTHOG_HOST }}
+          # Unset leaves the secret out, and the build then skips the source map upload.
+          secrets: ${{ secrets.SENTRY_AUTH_TOKEN && format('SENTRY_AUTH_TOKEN={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
           push: true
           tags: |
             ghcr.io/${{ github.repository }}:${{ steps.sha.outputs.sha }}

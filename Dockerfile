@@ -53,10 +53,19 @@ ARG VITE_CONVEX_SITE_URL
 ARG VITE_TURNSTILE_SITE_KEY
 # Optional: where the marketing site lives when it is not woofx3.tv (staging).
 ARG VITE_MARKETING_URL
+# Optional: browser error tracking; empty turns it off. The environment labels its events.
+ARG VITE_SENTRY_DSN
+ARG VITE_SENTRY_ENVIRONMENT
+# Optional: funnel analytics, asked for consent first; an empty key turns it off.
+ARG VITE_POSTHOG_KEY
+ARG VITE_POSTHOG_HOST
 RUN test -n "$VITE_CONVEX_URL" || { echo "VITE_CONVEX_URL build arg is required" >&2; exit 1; }; \
     test -n "$VITE_CONVEX_SITE_URL" || { echo "VITE_CONVEX_SITE_URL build arg is required" >&2; exit 1; }; \
     test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "VITE_TURNSTILE_SITE_KEY build arg is required" >&2; exit 1; }
-RUN bun run build
+# With the SENTRY_AUTH_TOKEN build secret, source maps are uploaded to Sentry; without it none are made. A secret,
+# not a build arg, so the token stays out of the image's history.
+# A failed upload does not fail the build, so the maps are removed here whether or not it worked.
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN bun run build && find dist -name '*.map' -delete
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
