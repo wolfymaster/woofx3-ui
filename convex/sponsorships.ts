@@ -8,12 +8,11 @@ import {
   type SponsorshipTerms,
   sponsorshipCheckoutIdempotencyKey,
 } from "./lib/billingClient";
+import { sponsorshipIntervalValidator } from "./lib/purchase";
 
 // What a signed-in person does with their own sponsorship. Every action
 // derives the user from the session and takes no user id from the caller; the
 // plane owns the data and the provider, Convex stores nothing.
-
-const intervalValidator = v.union(v.literal("month"), v.literal("once"));
 
 /**
  * The page the provider returns the sponsor to; the plane adds the outcome
@@ -24,9 +23,9 @@ const intervalValidator = v.union(v.literal("month"), v.literal("once"));
 const RETURN_PATH = "/account/sponsorship";
 
 /** Marks the card-update return; the Sponsorship page reads it as `PAYMENT_METHOD_RETURN_KEY` in sponsorship-return.ts. */
-const PAYMENT_METHOD_RETURN_QUERY = "?sponsorshipPaymentMethod=returned";
+export const PAYMENT_METHOD_RETURN_QUERY = "?sponsorshipPaymentMethod=returned";
 
-function returnUrl(query = ""): string {
+export function returnUrl(query = ""): string {
   const siteUrl = process.env.SITE_URL;
   let origin: string;
   try {
@@ -37,7 +36,7 @@ function returnUrl(query = ""): string {
   return `${origin}${RETURN_PATH}${query}`;
 }
 
-function assertAmount(amountCents: number): void {
+export function assertAmount(amountCents: number): void {
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
     throw billingConvexError({ code: "invalid_sponsorship_amount", message: "Not a positive whole number of cents." });
   }
@@ -63,7 +62,7 @@ export const mine = action({
 
 /** A checkout for a new sponsorship; the browser goes to the returned `url`. */
 export const start = action({
-  args: { amountCents: v.number(), interval: intervalValidator },
+  args: { amountCents: v.number(), interval: sponsorshipIntervalValidator },
   handler: async (ctx, { amountCents, interval }): Promise<{ url: string; checkoutId: string }> => {
     const userId = await requireUser(ctx);
     assertAmount(amountCents);

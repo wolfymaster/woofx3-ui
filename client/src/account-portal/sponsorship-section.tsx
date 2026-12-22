@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/billing/confirm-dialog";
 import { formatDay } from "@/billing/format";
 import { ProviderRedirectButton } from "@/billing/provider-redirect";
 import { StatusBanner } from "@/billing/status-banner";
+import { useOwnCheckout } from "@/billing/use-own-checkout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -113,6 +114,7 @@ function ChangeAmountDialog({ sponsorship, onChanged }: { sponsorship: Sponsorsh
 function SponsorshipCard({ sponsorship, onChanged }: { sponsorship: Sponsorship; onChanged: () => void }) {
   const cancel = useAction(api.sponsorships.cancel);
   const paymentMethodSession = useAction(api.sponsorships.paymentMethodSession);
+  const ownCheckout = useOwnCheckout();
   const notice = sponsorshipNotice(sponsorship);
   const items: BillingSummaryItem[] = [
     { label: "Amount", value: amountSummary(sponsorship), testId: "text-sponsorship-amount" },
@@ -143,7 +145,12 @@ function SponsorshipCard({ sponsorship, onChanged }: { sponsorship: Sponsorship;
           <ProviderRedirectButton
             label="Update payment method"
             testId={`button-update-payment-method-${sponsorship.id}`}
-            open={() => paymentMethodSession({ sponsorshipId: sponsorship.id })}
+            external={ownCheckout === null}
+            open={async () =>
+              ownCheckout
+                ? ownCheckout({ kind: "card", sponsorshipId: sponsorship.id })
+                : paymentMethodSession({ sponsorshipId: sponsorship.id })
+            }
           />
           <ConfirmDialog
             trigger={

@@ -400,7 +400,8 @@ jobs:
 
       - name: Install dependencies
         if: ${{ !cancelled() }}
-        run: bun install --frozen-lockfile
+        # No scripts: the postinstall needs the engine checkout, which removal has no use for.
+        run: bun install --frozen-lockfile --ignore-scripts
 
       # Runs even when removing the UI preview failed: the two are independent,
       # and an idle Convex deployment still counts against the team's quota

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatPrice, planName } from "@/billing/format";
 import { ONBOARDING_OFFER, PLAN_DETAILS, TRIAL_DAYS, TRIAL_PLAN } from "@/billing/plan-details";
 import { useProviderRedirect } from "@/billing/provider-redirect";
+import { useOwnCheckout } from "@/billing/use-own-checkout";
 import { usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,12 +43,18 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
   const { prices, names } = usePlanPrices();
   const [interval, setInterval] = useState<BillingInterval>("month");
   const { busy, go } = useProviderRedirect();
+  const ownCheckout = useOwnCheckout();
 
   function buy(plan: "starter" | "pro") {
     return go(async () => {
       try {
         const accountId = await ensureMyAccount({});
-        const target = await startCheckout({ accountId, plan, interval });
+        const terms = { accountId, plan, interval };
+        if (ownCheckout) {
+          analytics.track(AnalyticsEvent.CheckoutStarted, { plan, interval });
+          return ownCheckout({ kind: "plan", ...terms });
+        }
+        const target = await startCheckout(terms);
         analytics.track(AnalyticsEvent.CheckoutStarted, { plan, interval });
         return target;
       } catch (error) {

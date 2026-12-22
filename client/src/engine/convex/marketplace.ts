@@ -2,6 +2,8 @@ import { api } from "@convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import { useCallback } from "react";
+import { checkoutPath } from "@/billing/purchase";
+import { useOwnCheckoutEnabled } from "@/billing/use-own-checkout";
 import type { MarketplaceGateway } from "@/engine/gateway";
 import type {
   InstallAcquireOutcome,
@@ -9,7 +11,7 @@ import type {
   MarketplaceSearchQuery,
   PurchaseCheckoutRead,
 } from "@/engine/types";
-import { useInstanceAction } from "./scope";
+import { useInstanceAction, useScopeInstanceId } from "./scope";
 
 // The catalog actions read the marketplace for the instance's account: its
 // dev-tier access, and the buyer its quotes, entitlements and checkouts are for.
@@ -82,7 +84,18 @@ function useAcquireForInstallRequest() {
 
 function usePurchaseCheckoutRequest() {
   const start = useInstanceAction(api.billingCommands.startMarketplaceCheckout);
-  return useCallback((intentId: string) => start({ intentId }), [start]);
+  const ownPage = useOwnCheckoutEnabled();
+  const instanceId = useScopeInstanceId();
+  return useCallback(
+    async (intentId: string) =>
+      ownPage && instanceId !== null
+        ? {
+            url: checkoutPath({ kind: "module", instanceId, intentId }),
+            checkoutId: null,
+          }
+        : start({ intentId }),
+    [start, ownPage, instanceId]
+  );
 }
 
 /**
