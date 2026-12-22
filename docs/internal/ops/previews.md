@@ -16,8 +16,8 @@ When the `preview` label is added, and on every later push (and when the descrip
 
 1. **Convex**: `bunx convex deploy --preview-create pr-<n>` pushes the branch's functions and schema to the pull request's preview deployment, creating it on the first push, then seeds it (see [Seeding](#seeding)). `SITE_URL` on that deployment is set to the preview's address. Convex replaces the deployment on every push, so its `*.convex.site` address changes each time; OAuth callbacks go through production instead (see [OAuth in a preview](#oauth-in-a-preview)).
 2. **Image**: the `Dockerfile` is built against that deployment's URLs and pushed as `ghcr.io/wolfymaster/woofx3-ui:pr-<n>-<sha7>`. The production deploy uses the bare commit SHA, so the two never share a tag.
-3. **Maintenance API**: `scripts/preview-ui.sh up` asks the woofx3 maintenance API to create the preview, or to redeploy it to the new tag. The maintenance API places it as a service in the woofx3 project's **staging** environment on Railway, attaches `pr-<n>-woofx3-ui.woofx3.com` as a Railway custom domain, writes the CNAME and ownership TXT record Railway asks for into the `woofx3.com` zone on Cloudflare, and waits for Railway's certificate.
-4. **Engine**: if the preview names an engine release, the maintenance API pairs it with the preview engine running that release, creating the engine in the same staging environment when there is none. The workflow then sets `PREVIEW_ENGINE_URL`, `PREVIEW_ENGINE_VERSION` and `PREVIEW_ENGINE_REGISTRATION_TOKEN` on the Convex preview deployment.
+3. **Maintenance API**: `scripts/preview-ui.sh up` asks the **staging** maintenance API to create the preview, or to redeploy it to the new tag. The staging API (not production's) owns every preview UI and preview engine, so they are listed by staging's database and never by production's. It places it as a service in the staging customer project on Railway, the project every staging engine runs in, attaches `pr-<n>-woofx3-ui.woofx3.com` as a Railway custom domain, writes the CNAME and ownership TXT record Railway asks for into the `woofx3.com` zone on Cloudflare, and waits for Railway's certificate.
+4. **Engine**: if the preview names an engine release, the maintenance API pairs it with the preview engine running that release, creating the engine in the same project when there is none. The workflow then sets `PREVIEW_ENGINE_URL`, `PREVIEW_ENGINE_VERSION` and `PREVIEW_ENGINE_REGISTRATION_TOKEN` on the Convex preview deployment.
 5. A sticky comment on the pull request says where the preview is, or where it failed.
 
 Removing the label stops further deploys but leaves the preview running. When the pull request closes, merged or not, `scripts/preview-ui.sh down` removes the UI preview and its DNS records. The Convex preview deployment is left for Convex to clean up, which it does for preview deployments on its own.
@@ -83,11 +83,10 @@ These live in the `preview` GitHub Environment (**Settings → Environments → 
 | Name | Kind | Purpose |
 |------|------|---------|
 | `CONVEX_PREVIEW_DEPLOY_KEY` | secret | Preview deploy key from the Convex dashboard (**Project settings → Preview deploy keys**) |
-| `MAINTENANCE_API_KEY` | secret | Maintenance API key with `engines:read,previews:write` for owner type `github` (`bun run keys:create` in woofx3-maintenance) |
-| `MAINTENANCE_API_URL` | variable | The production maintenance API |
+| `STAGING_PREVIEWS_API_KEY` | secret | Staging maintenance API key with `engines:read,previews:write` for owner type `github` (`bun run keys:create` against the staging database). It creates and removes the preview UIs and engines. It is not the billing key below |
 | `PREVIEW_BASE_DOMAIN` | variable | `woofx3.com`; must match the maintenance API's `PREVIEW_BASE_DOMAIN` |
 | `ENGINE_VERSION` | variable | Optional. The engine release previews get when their description names none (`latest` when unset) |
-| `STAGING_MAINTENANCE_API_URL` | variable | The staging maintenance API (fake engine providers, Stripe test keys). Set on the preview's Convex deployment as `MAINTENANCE_API_URL` |
+| `STAGING_MAINTENANCE_API_URL` | variable | The staging maintenance API (real providers, Stripe test keys). Previews are provisioned through it, and the preview's Convex deployment gets it as `MAINTENANCE_API_URL` for billing |
 | `STAGING_MAINTENANCE_API_KEY` | secret | Staging API key with `billing:read`, `billing:write`, `engines:read`, `engines:write`, `email:send` and `engine-events:write`. Set on the Convex deployment as `MAINTENANCE_API_KEY`, which billing uses for both owners until `MAINTENANCE_BILLING_ORG_KEY` and `MAINTENANCE_BILLING_USER_KEY` are set |
 | `STAGING_MAINTENANCE_WEBHOOK_SECRET` | secret | the callback secret of that same API client, printed once by `keys:create`. The staging API signs every engine callback with it and the preview rejects the callbacks (HTTP 401) when it differs, which leaves a new engine at "Setting up" |
 | `STAGING_OPS_API_SECRET` | secret | The secret the staging API presents to a preview's ops API. Set on the Convex deployment as `OPS_API_SECRET` |
@@ -97,7 +96,9 @@ These live in the `preview` GitHub Environment (**Settings → Environments → 
 
 Other Convex environment variables a preview needs (`AUTH_TWITCH_*`, JWT keys, storage configuration, and the two OAuth variables below) come from the Convex project's default environment variables for preview deployments, set in the Convex dashboard.
 
-The maintenance API needs its own configuration for previews, described in its `CLAUDE.md`: a Railway project token for the woofx3 project's staging environment (`RAILWAY_PREVIEW_TOKEN`), that environment registered as its preview pool, the Cloudflare zone of `woofx3.com` (`CLOUDFLARE_PREVIEW_ZONE_ID`, with DNS edit on the API token), and `UI_IMAGE_REPOSITORY`.
+The staging maintenance API needs its own configuration for previews, described in its `CLAUDE.md`: a Railway project token for the staging customer project's environment (its `RAILWAY_TOKEN`, which `RAILWAY_PREVIEW_TOKEN` may repeat), that environment registered as its preview pool, the Cloudflare zone of `woofx3.com` (`CLOUDFLARE_PREVIEW_ZONE_ID`, with DNS edit on the API token), and `UI_IMAGE_REPOSITORY`.
+
+The preview pool shares that Railway project and environment with the customer pool and is registered once against the staging database with `bun run pools:add railway preview <projectId> <environmentId> us-east4` and enabled on the backoffice's Placement page. Keep the fake preview pool disabled: while it is enabled, a preview can be placed on the fake host and never run.
 
 Railway and the maintenance API pull the image anonymously from GHCR, so the `woofx3-ui` package must be public.
 
@@ -134,7 +135,7 @@ In the `preview` GitHub environment:
 
 ### Checks before testing a checkout
 
-1. `curl https://maintenance.woofx3.com/v1/billing/prices` lists Basic, Starter and Pro with the amounts `curl https://maintenance.woofx3.tv/v1/billing/prices` returns. Both read the `billing_prices` table; Checkout charges the Stripe price found by lookup key, so a table that disagrees with Stripe shows one price and charges another. Production's rows were entered in the backoffice after the migration seeded the original list prices; staging has no backoffice, so after a fresh staging database (or whenever production's prices change) add the same rows in staging's database, a month that has begun, never editing a row:
+1. `curl https://maintenance.woofx3.com/v1/billing/prices` lists Basic, Starter and Pro with the amounts `curl https://maintenance.woofx3.tv/v1/billing/prices` returns. Both read the `billing_prices` table; Checkout charges the Stripe price found by lookup key, so a table that disagrees with Stripe shows one price and charges another. Production's rows were entered in the backoffice after the migration seeded the original list prices; staging's database is not behind the production backoffice, so after a fresh staging database (or whenever production's prices change) add the same rows in staging's database, a month that has begun, never editing a row:
 
    ```sql
    INSERT INTO billing_prices (tier, billing_interval, effective_from, amount_cents, lookup_key, created_by, created_at)

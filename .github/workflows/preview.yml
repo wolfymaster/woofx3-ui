@@ -73,9 +73,9 @@ jobs:
     steps:
       - name: Check configuration
         env:
-          MAINTENANCE_API_URL: ${{ vars.MAINTENANCE_API_URL }}
+          MAINTENANCE_API_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
           PREVIEW_BASE_DOMAIN: ${{ vars.PREVIEW_BASE_DOMAIN }}
-          MAINTENANCE_API_KEY: ${{ secrets.MAINTENANCE_API_KEY }}
+          MAINTENANCE_API_KEY: ${{ secrets.STAGING_PREVIEWS_API_KEY }}
           CONVEX_PREVIEW_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
         run: |
           missing=0
@@ -269,8 +269,8 @@ jobs:
       - name: Create or redeploy the preview
         id: up
         env:
-          MAINTENANCE_API_URL: ${{ vars.MAINTENANCE_API_URL }}
-          MAINTENANCE_API_KEY: ${{ secrets.MAINTENANCE_API_KEY }}
+          MAINTENANCE_API_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
+          MAINTENANCE_API_KEY: ${{ secrets.STAGING_PREVIEWS_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_TAG: ${{ steps.preview.outputs.image_tag }}
           ENGINE_VERSION: ${{ steps.preview.outputs.engine_version }}
@@ -383,8 +383,8 @@ jobs:
 
       - name: Remove the preview
         env:
-          MAINTENANCE_API_URL: ${{ vars.MAINTENANCE_API_URL }}
-          MAINTENANCE_API_KEY: ${{ secrets.MAINTENANCE_API_KEY }}
+          MAINTENANCE_API_URL: ${{ vars.STAGING_MAINTENANCE_API_URL }}
+          MAINTENANCE_API_KEY: ${{ secrets.STAGING_PREVIEWS_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEEP_ENGINE: ${{ contains(github.event.pull_request.labels.*.name, 'keep-preview-engine') }}
         run: scripts/preview-ui.sh down "$PR_NUMBER" "$KEEP_ENGINE"
