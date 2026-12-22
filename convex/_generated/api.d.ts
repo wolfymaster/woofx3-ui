@@ -95,6 +95,7 @@ import type * as lib_engineEvents_contract from "../lib/engineEvents/contract.js
 import type * as lib_engineEvents_dispatch from "../lib/engineEvents/dispatch.js";
 import type * as lib_engineEvents_move from "../lib/engineEvents/move.js";
 import type * as lib_engineInstanceUrl from "../lib/engineInstanceUrl.js";
+import type * as lib_engineName from "../lib/engineName.js";
 import type * as lib_engineObsStatus from "../lib/engineObsStatus.js";
 import type * as lib_engineRelay from "../lib/engineRelay.js";
 import type * as lib_engineSwitch from "../lib/engineSwitch.js";
@@ -444,6 +445,7 @@ declare const fullApi: ApiFromModules<{
   "lib/engineEvents/dispatch": typeof lib_engineEvents_dispatch;
   "lib/engineEvents/move": typeof lib_engineEvents_move;
   "lib/engineInstanceUrl": typeof lib_engineInstanceUrl;
+  "lib/engineName": typeof lib_engineName;
   "lib/engineObsStatus": typeof lib_engineObsStatus;
   "lib/engineRelay": typeof lib_engineRelay;
   "lib/engineSwitch": typeof lib_engineSwitch;
