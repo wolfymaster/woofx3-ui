@@ -62,7 +62,7 @@ export const PLAN_DETAILS: Record<PlanTier, PlanDetails> = {
       "A shared dashboard, so your mods see what you see",
       "Your own public page where viewers can find you",
       "50 GB for modules and 100 GB for media",
-      "30 days of stream stats history (coming soon)",
+      "30 days of stream stats history",
     ],
   },
   pro: {
@@ -72,7 +72,7 @@ export const PLAN_DETAILS: Record<PlanTier, PlanDetails> = {
       "Everything in Starter",
       "As many team members as you need",
       "100 GB for modules and 500 GB for media",
-      "90 days of stream stats history (coming soon)",
+      "90 days of stream stats history",
     ],
   },
 };
