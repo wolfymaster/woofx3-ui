@@ -65,7 +65,11 @@ export function TwitchWaiverCard() {
   const connect = useCallback(async () => {
     setBusy(true);
     try {
-      const { authorizeUrl } = await startLink({ accountId, redirectTo: PLANS_PATH });
+      const { authorizeUrl } = await startLink({
+        accountId,
+        redirectTo: PLANS_PATH,
+        appOrigin: window.location.origin,
+      });
       window.location.assign(authorizeUrl);
     } catch (error) {
       toast({

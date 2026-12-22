@@ -47,8 +47,8 @@ async function requireTwitchLinkManager(ctx: ActionCtx, instanceId: Id<"instance
  * the callback to an owner or admin; the HTTP callback accepts nothing else.
  */
 export const startConnect = action({
-  args: { instanceId: v.id("instances"), redirectTo: v.string() },
-  handler: async (ctx, { instanceId, redirectTo }): Promise<{ authorizeUrl: string }> => {
+  args: { instanceId: v.id("instances"), redirectTo: v.string(), appOrigin: v.optional(v.string()) },
+  handler: async (ctx, { instanceId, redirectTo, appOrigin }): Promise<{ authorizeUrl: string }> => {
     const userId = await requireTwitchLinkManager(ctx, instanceId);
 
     const clientId = process.env.AUTH_TWITCH_ID;
@@ -61,6 +61,7 @@ export const startConnect = action({
     await ctx.runMutation(internal.twitchAuth.storeState, {
       state,
       redirectTo: safeRelativePath(redirectTo, "/admin/integrations"),
+      returnOrigin: appOrigin,
       instanceId,
       userId,
     });

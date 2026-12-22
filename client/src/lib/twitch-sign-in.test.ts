@@ -10,7 +10,9 @@ describe("Twitch sign-up from the register page", () => {
     { name: "with no next lands on onboarding", search: "", lands: "/auth/onboarding" },
     { name: "with a sponsor next lands there", search: `?next=${encodeURIComponent(sponsor)}`, lands: sponsor },
   ])("$name", ({ search, lands }) => {
-    const start = new URL(twitchSignInStartUrl("https://site.test", afterRegisterPath(search), "nonce"));
+    const start = new URL(
+      twitchSignInStartUrl("https://site.test", afterRegisterPath(search), "nonce", "https://app.test")
+    );
     // Convex stores the target clamped, and the callback page clamps it again before navigating.
     const stored = safeRelativePath(start.searchParams.get("redirect_to"));
     expect(safeRelativePath(stored)).toBe(lands);

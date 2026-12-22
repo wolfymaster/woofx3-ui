@@ -25,6 +25,7 @@ export const storeState = internalMutation({
   args: {
     state: v.string(),
     redirectTo: v.string(),
+    returnOrigin: v.optional(v.string()),
     instanceId: v.optional(v.id("instances")),
     userId: v.optional(v.id("users")),
     nonceHash: v.optional(v.string()),
@@ -32,7 +33,10 @@ export const storeState = internalMutation({
     waiverAccountId: v.optional(v.id("accounts")),
   },
   returns: v.union(v.literal("stored"), v.literal("nonce_in_use")),
-  handler: async (ctx, { state, redirectTo, instanceId, userId, nonceHash, signInClient, waiverAccountId }) => {
+  handler: async (
+    ctx,
+    { state, redirectTo, returnOrigin, instanceId, userId, nonceHash, signInClient, waiverAccountId }
+  ) => {
     if (waiverAccountId !== undefined) {
       if (userId === undefined || instanceId !== undefined || nonceHash !== undefined || signInClient !== undefined) {
         throw new Error("A waiver link needs the user who started it, and no instance, nonce or sign-in client");
@@ -55,6 +59,7 @@ export const storeState = internalMutation({
       state,
       // The callback page navigates here after Twitch answers.
       redirectTo: safeRelativePath(redirectTo),
+      returnOrigin,
       instanceId,
       userId,
       nonceHash,
@@ -127,6 +132,7 @@ export const validateAndConsumeState = internalMutation({
     const nonceHash = record.nonceHash ?? null;
     return {
       redirectTo: record.redirectTo,
+      returnOrigin: record.returnOrigin ?? null,
       instanceId: record.instanceId ?? null,
       userId: record.userId ?? null,
       nonceHash,

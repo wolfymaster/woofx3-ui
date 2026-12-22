@@ -1407,6 +1407,8 @@ export default defineSchema({
   twitchOAuthState: defineTable({
     state: v.string(),
     redirectTo: v.string(),
+    // The app origin the flow started on, honoured only if allowed (lib/appSiteUrl.ts).
+    returnOrigin: v.optional(v.string()),
     instanceId: v.optional(v.id("instances")),
     // The signed-in owner or admin who started an integration connect. Absent
     // for the sign-in flow, which has no user yet.
