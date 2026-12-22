@@ -347,6 +347,11 @@ plane checks the intent is that organization's, open and payable, and charges
 its amount. A refusal (an intent about to expire, already paid, the listing
 off sale) comes back with its code and a line for the streamer.
 
+Where our own payment page is on (see
+[Account portal](/developers/ui/account-portal#data)), `start_payment` answers
+that page's address instead and opens nothing itself: the page opens the
+checkout, shows a refusal, and remembers the engine for the return.
+
 The payment page returns to the listing with `?checkout=done&checkoutId=...`
 (or `cancelled`, which only shows a banner). The page hands the checkout to
 the flow as `payment_returned`, and `finalizing_payment` follows it in two

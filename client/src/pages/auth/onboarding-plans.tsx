@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatPrice, planName } from "@/billing/format";
 import { ONBOARDING_OFFER, PLAN_DETAILS, TRIAL_DAYS, TRIAL_PLAN } from "@/billing/plan-details";
 import { useProviderRedirect } from "@/billing/provider-redirect";
+import { useOwnCheckout } from "@/billing/use-own-checkout";
 import { usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,12 +40,14 @@ export function OnboardingPlans({ onStartTrial }: OnboardingPlansProps) {
   const { prices, names } = usePlanPrices();
   const [interval, setInterval] = useState<BillingInterval>("month");
   const { busy, go } = useProviderRedirect();
+  const ownCheckout = useOwnCheckout();
 
   function buy(plan: "starter" | "pro") {
     return go(async () => {
       try {
         const accountId = await ensureMyAccount({});
-        return await startCheckout({ accountId, plan, interval });
+        const terms = { accountId, plan, interval };
+        return ownCheckout ? ownCheckout({ kind: "plan", ...terms }) : await startCheckout(terms);
       } catch (error) {
         logger.error("Could not start checkout", { error });
         toast({ title: "Couldn't start checkout. Try again.", variant: "destructive" });

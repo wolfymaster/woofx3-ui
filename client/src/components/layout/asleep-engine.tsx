@@ -1,11 +1,9 @@
-import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { MaintenancePowerState } from "@convex/lib/maintenanceClient";
-import { useAction } from "convex/react";
 import { Loader2, Moon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { ProviderRedirectButton } from "@/billing/provider-redirect";
+import { BuyHoursButton } from "@/billing/buy-hours-button";
 import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
 import { Button } from "@/components/ui/button";
 import { useEnginePower } from "@/hooks/use-engine-power";
@@ -22,7 +20,7 @@ interface AsleepEngineProps {
   changing: boolean;
   subscriptionRequired: boolean;
   /** Set when the month's hours are used up: waking cannot work, so the card offers more hours instead. */
-  outOfHours?: { periodEnd: string; buyHours: () => Promise<{ url: string } | null> } | null;
+  outOfHours?: { periodEnd: string; instanceId: Id<"instances"> } | null;
   onWake: () => void;
 }
 
@@ -61,9 +59,9 @@ export function AsleepEngine({
         </div>
         {outOfHours !== null && powerState === "asleep" ? (
           <div className="flex flex-wrap gap-2" data-testid="actions-asleep-out-of-hours">
-            <ProviderRedirectButton
+            <BuyHoursButton
+              instanceId={outOfHours.instanceId}
               label={`Buy ${PACK_HOURS} hours`}
-              open={outOfHours.buyHours}
               testId="button-asleep-buy-hours"
             />
             <Button asChild size="sm" variant="outline" data-testid="button-asleep-see-plans">
@@ -90,7 +88,6 @@ export function AsleepEngine({
 
 /** Shows the asleep screen while a sleeping-tier engine is not awake, and the page once it is. */
 export function EngineSleepGate({ instanceId, children }: { instanceId: Id<"instances">; children: ReactNode }) {
-  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const { snapshot, changing, subscriptionRequired, hoursExhausted, requestPower } = useEnginePower(instanceId);
   if (!snapshot || snapshot.reading.powerState === "awake") {
     return <>{children}</>;
@@ -105,8 +102,7 @@ export function EngineSleepGate({ instanceId, children }: { instanceId: Id<"inst
         hoursExhausted || meter.warning === "out"
           ? {
               periodEnd: meter.periodEnd,
-              // A new key per click: the plane replays the answer for a key it has seen.
-              buyHours: () => startPackCheckout({ instanceId, idempotencyKey: crypto.randomUUID() }),
+              instanceId,
             }
           : null
       }

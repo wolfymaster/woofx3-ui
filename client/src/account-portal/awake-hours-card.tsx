@@ -1,8 +1,6 @@
-import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { useAction } from "convex/react";
 import { Link } from "wouter";
-import { ProviderRedirectButton } from "@/billing/provider-redirect";
+import { BuyHoursButton } from "@/billing/buy-hours-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -28,7 +26,6 @@ import { PLANS_PATH } from "./portal-pages";
  * engine that has no hours meter, so other plans see no change.
  */
 export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"instances">; settingUp: boolean }) {
-  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const { snapshot, changing, subscriptionRequired, requestPower, requestExtend } = useEnginePower(instanceId);
   const reading = snapshot?.reading ?? null;
 
@@ -135,11 +132,9 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
               <Button asChild size="sm" data-testid="button-upgrade-plan">
                 <Link href={PLANS_PATH}>Upgrade for unlimited hours</Link>
               </Button>
-              <ProviderRedirectButton
+              <BuyHoursButton
+                instanceId={instanceId}
                 label={`Buy ${PACK_HOURS} more hours`}
-                // A new key per click: the plane replays the answer for a key it has seen, which would
-                // send a second purchase to the first, already paid, checkout.
-                open={() => startPackCheckout({ instanceId, idempotencyKey: crypto.randomUUID() })}
                 testId="button-buy-awake-pack"
               />
             </div>

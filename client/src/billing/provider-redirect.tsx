@@ -43,15 +43,17 @@ interface ProviderRedirectButtonProps {
   label: string;
   open: () => Promise<{ url: string } | null>;
   testId?: string;
+  /** False when `open` goes to a page of ours. */
+  external?: boolean;
 }
 
-/** A button that hands the browser to the payment provider. */
-export function ProviderRedirectButton({ label, open, testId }: ProviderRedirectButtonProps) {
+/** A button that hands the browser to the payment provider, or to our own payment page. */
+export function ProviderRedirectButton({ label, open, testId, external = true }: ProviderRedirectButtonProps) {
   const { busy, go } = useProviderRedirect();
   return (
     <Button variant="outline" disabled={busy} onClick={() => go(open)} data-testid={testId}>
       {label}
-      <ExternalLink className="h-4 w-4 ml-2" />
+      {external ? <ExternalLink className="h-4 w-4 ml-2" /> : null}
     </Button>
   );
 }

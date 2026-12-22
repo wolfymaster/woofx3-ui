@@ -4,6 +4,7 @@ import { useAction } from "convex/react";
 import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useProviderRedirect } from "@/billing/provider-redirect";
+import { useOwnCheckout } from "@/billing/use-own-checkout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { amountProblem, dollarsText, parseDollars, prefillFromSearch } from "./amount";
@@ -25,6 +26,7 @@ export default function SponsorStart() {
   const terms = useSponsorshipTerms();
   const start = useAction(api.sponsorships.start);
   const { busy, go } = useProviderRedirect();
+  const ownCheckout = useOwnCheckout();
 
   const amountCents = parseDollars(amountText);
   const valid = terms.state === "ready" && amountCents !== null && amountProblem(amountCents, terms.terms) === null;
@@ -72,7 +74,11 @@ export default function SponsorStart() {
               disabled={busy || !valid}
               onClick={() => {
                 if (amountCents !== null) {
-                  void go(() => start({ amountCents, interval }));
+                  void go(async () =>
+                    ownCheckout
+                      ? ownCheckout({ kind: "sponsorship", amountCents, interval })
+                      : start({ amountCents, interval })
+                  );
                 }
               }}
               data-testid="button-continue-to-payment"

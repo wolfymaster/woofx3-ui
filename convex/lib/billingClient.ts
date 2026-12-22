@@ -228,6 +228,7 @@ const checkoutOpenedSchema: z.ZodType<Schemas["BillingCheckoutOpened"]> = z.obje
   url: z.string(),
   checkoutId: z.string(),
 });
+const noContentSchema = z.null();
 const urlSchema: z.ZodType<Schemas["BillingUrl"]> = z.object({ url: z.string() });
 const ensureSchema: z.ZodType<Pick<Schemas["BillingSubscription"], "accountId" | "version">> = z.object({
   accountId: z.string(),
@@ -330,12 +331,43 @@ export interface SponsorshipCheckoutRequest {
   idempotencyKey: string;
 }
 
+/** One thing a person buys, as the plane's checkout routes take it. */
+export type CheckoutPurchase =
+  | ({ kind: "plan" } & CheckoutRequest)
+  | ({ kind: "pack" } & AwakePackCheckoutRequest)
+  | ({ kind: "module" } & MarketplaceCheckoutRequest)
+  | ({ kind: "sponsorship" } & SponsorshipCheckoutRequest);
+
+/** What our payment page mounts. The secret is for the buyer's browser only: never log or store it. */
+export type EmbeddedSession = Schemas["BillingEmbeddedSession"];
+const embeddedSessionSchema: z.ZodType<EmbeddedSession> = z.object({
+  clientSecret: z.string(),
+  publishableKey: z.string(),
+});
+
+/** An embedded checkout, with where the buyer goes once paid and on backing out. */
+export type EmbeddedCheckout = Schemas["BillingEmbeddedCheckout"];
+const embeddedCheckoutSchema: z.ZodType<EmbeddedCheckout> = z.object({
+  clientSecret: z.string(),
+  publishableKey: z.string(),
+  checkoutId: z.string(),
+  returnUrl: z.string(),
+  cancelUrl: z.string(),
+});
+
+/** Whose checkout or sponsorship a call is about. */
+export type CheckoutOwner = { accountId: string } | { userId: string };
+
 export interface BillingClient {
   /** Starts the org's trial if it has no billing yet. Idempotent. */
   ensure(accountId: string): Promise<BillingResult<{ accountId: string; version: number }>>;
   /** Tells the plane an org's `ensure` still fails, so operators see it; each call counts one more attempt. */
   reportEnsureMiss(accountId: string, reason: string): Promise<BillingResult<{ attempts: number }>>;
   startCheckout(request: CheckoutRequest): Promise<BillingResult<{ url: string; checkoutId: string }>>;
+  /** Opens a checkout for our own payment page instead of the provider's. */
+  startEmbeddedCheckout(purchase: CheckoutPurchase): Promise<BillingResult<EmbeddedCheckout>>;
+  /** Records that the buyer accepted the terms on our payment page, before the payment is confirmed. */
+  acceptCheckoutTerms(checkoutId: string, owner: CheckoutOwner): Promise<BillingResult<null>>;
   /** A checkout for a module purchase; paying it returns the buyer to the listing's page. */
   startMarketplaceCheckout(
     request: MarketplaceCheckoutRequest
@@ -387,6 +419,12 @@ export interface BillingClient {
     sponsorshipId: string,
     returnUrl: string
   ): Promise<BillingResult<{ url: string }>>;
+  /** The same card form for our own page. */
+  embeddedSponsorshipPaymentMethodSession(
+    userId: string,
+    sponsorshipId: string,
+    returnUrl: string
+  ): Promise<BillingResult<EmbeddedSession>>;
   /** `userId` is the viewer; another person's checkout answers `checkout_not_found`. */
   sponsorshipCheckoutState(checkoutId: string, userId: string): Promise<BillingResult<SponsorshipCheckoutView>>;
 }
@@ -531,6 +569,59 @@ interface Call {
   idempotencyKey?: string;
 }
 
+type CheckoutSurface = Schemas["BillingCheckoutBody"]["surface"];
+
+/** `hosted` is the plane's default and is left out, because a plane too old for the choice refuses a field it does not know. */
+type WithDefaultSurface<Body extends { surface: CheckoutSurface }> = Omit<Body, "surface"> &
+  Partial<Pick<Body, "surface">>;
+
+function checkoutCall(purchase: CheckoutPurchase, surface: CheckoutSurface): Call {
+  const post = { method: "POST", idempotencyKey: purchase.idempotencyKey } as const;
+  const choice = surface === "hosted" ? {} : { surface };
+  switch (purchase.kind) {
+    case "plan":
+      return {
+        ...post,
+        owner: "org",
+        path: `/v1/billing/accounts/${encodeURIComponent(purchase.accountId)}/checkouts`,
+        body: {
+          plan: purchase.tier,
+          interval: purchase.interval,
+          promotionCode: purchase.promotionCode ?? null,
+          ...choice,
+        } satisfies WithDefaultSurface<Schemas["BillingCheckoutBody"]>,
+      };
+    case "pack":
+      return {
+        ...post,
+        owner: "org",
+        path: `/v1/billing/accounts/${encodeURIComponent(purchase.accountId)}/awake-pack-checkouts`,
+        body: { packs: 1, ...choice } satisfies WithDefaultSurface<Schemas["BillingAwakePackCheckoutBody"]>,
+      };
+    case "module":
+      return {
+        ...post,
+        owner: "org",
+        path: `/v1/billing/accounts/${encodeURIComponent(purchase.accountId)}/marketplace-checkouts`,
+        body: { intentId: purchase.intentId, ...choice } satisfies WithDefaultSurface<
+          Schemas["BillingMarketplaceCheckoutBody"]
+        >,
+      };
+    case "sponsorship":
+      return {
+        ...post,
+        owner: "user",
+        path: `${userPath(purchase.userId)}/sponsorship-checkouts`,
+        body: {
+          amountCents: purchase.amountCents,
+          interval: purchase.interval,
+          returnUrl: purchase.returnUrl,
+          ...choice,
+        } satisfies WithDefaultSurface<Schemas["BillingSponsorshipCheckoutBody"]>,
+      };
+  }
+}
+
 /** The facade over HTTP. Built per action call; it holds no state beyond its credential. */
 export class HttpBillingClient implements BillingClient {
   constructor(private readonly config: BillingClientConfig) {}
@@ -560,46 +651,30 @@ export class HttpBillingClient implements BillingClient {
   }
 
   startCheckout(request: CheckoutRequest) {
-    return this.sendForUrl(
+    return this.sendForUrl(checkoutCall({ ...request, kind: "plan" }, "hosted"), checkoutOpenedSchema);
+  }
+
+  startEmbeddedCheckout(purchase: CheckoutPurchase) {
+    return this.send(checkoutCall(purchase, "embedded"), embeddedCheckoutSchema);
+  }
+
+  acceptCheckoutTerms(checkoutId: string, owner: CheckoutOwner) {
+    return this.send(
       {
-        owner: "org",
+        owner: "userId" in owner ? "user" : "org",
         method: "POST",
-        path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/checkouts`,
-        idempotencyKey: request.idempotencyKey,
-        body: {
-          plan: request.tier,
-          interval: request.interval,
-          promotionCode: request.promotionCode ?? null,
-        } satisfies Schemas["BillingCheckoutBody"],
+        path: `/v1/billing/checkouts/${encodeURIComponent(checkoutId)}/terms-acceptance?${new URLSearchParams(owner)}`,
       },
-      checkoutOpenedSchema
+      noContentSchema
     );
   }
 
   startMarketplaceCheckout(request: MarketplaceCheckoutRequest) {
-    return this.sendForUrl(
-      {
-        owner: "org",
-        method: "POST",
-        path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/marketplace-checkouts`,
-        idempotencyKey: request.idempotencyKey,
-        body: { intentId: request.intentId } satisfies Schemas["BillingMarketplaceCheckoutBody"],
-      },
-      checkoutOpenedSchema
-    );
+    return this.sendForUrl(checkoutCall({ ...request, kind: "module" }, "hosted"), checkoutOpenedSchema);
   }
 
   startAwakePackCheckout(request: AwakePackCheckoutRequest) {
-    return this.sendForUrl(
-      {
-        owner: "org",
-        method: "POST",
-        path: `/v1/billing/accounts/${encodeURIComponent(request.accountId)}/awake-pack-checkouts`,
-        idempotencyKey: request.idempotencyKey,
-        body: { packs: 1 } satisfies Schemas["BillingAwakePackCheckoutBody"],
-      },
-      checkoutOpenedSchema
-    );
+    return this.sendForUrl(checkoutCall({ ...request, kind: "pack" }, "hosted"), checkoutOpenedSchema);
   }
 
   openPortal(accountId: string) {
@@ -747,20 +822,7 @@ export class HttpBillingClient implements BillingClient {
   }
 
   startSponsorshipCheckout(request: SponsorshipCheckoutRequest) {
-    return this.sendForUrl(
-      {
-        owner: "user",
-        method: "POST",
-        path: `${userPath(request.userId)}/sponsorship-checkouts`,
-        idempotencyKey: request.idempotencyKey,
-        body: {
-          amountCents: request.amountCents,
-          interval: request.interval,
-          returnUrl: request.returnUrl,
-        } satisfies Schemas["BillingSponsorshipCheckoutBody"],
-      },
-      checkoutOpenedSchema
-    );
+    return this.sendForUrl(checkoutCall({ ...request, kind: "sponsorship" }, "hosted"), checkoutOpenedSchema);
   }
 
   async listSponsorships(userId: string) {
@@ -813,9 +875,21 @@ export class HttpBillingClient implements BillingClient {
         owner: "user",
         method: "POST",
         path: `${sponsorshipPath(userId, sponsorshipId)}/payment-method-sessions`,
-        body: { returnUrl } satisfies Schemas["BillingReturnUrlBody"],
+        body: { returnUrl } satisfies WithDefaultSurface<Schemas["BillingPaymentMethodSessionBody"]>,
       },
       urlSchema
+    );
+  }
+
+  embeddedSponsorshipPaymentMethodSession(userId: string, sponsorshipId: string, returnUrl: string) {
+    return this.send(
+      {
+        owner: "user",
+        method: "POST",
+        path: `${sponsorshipPath(userId, sponsorshipId)}/payment-method-sessions`,
+        body: { returnUrl, surface: "embedded" } satisfies Schemas["BillingPaymentMethodSessionBody"],
+      },
+      embeddedSessionSchema
     );
   }
 
@@ -876,7 +950,7 @@ export class HttpBillingClient implements BillingClient {
     }
     let body: unknown;
     try {
-      body = JSON.parse(text);
+      body = response.status === 204 ? null : JSON.parse(text);
     } catch {
       return billingErr("unexpected_response", "The billing service answered with something that is not JSON.");
     }

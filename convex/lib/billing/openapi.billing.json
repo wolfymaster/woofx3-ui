@@ -852,6 +852,57 @@
         ],
         "type": "object"
       },
+      "BillingAdminModulePurchases": {
+        "properties": {
+          "purchases": {
+            "items": {
+              "properties": {
+                "amountCents": {
+                  "type": "integer"
+                },
+                "checkoutId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "entitlementId": {
+                  "description": "The marketplace entitlement the payment wrote.",
+                  "type": "string"
+                },
+                "listingName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "refundedAt": {
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "checkoutId",
+                "entitlementId",
+                "listingName",
+                "amountCents",
+                "currency",
+                "refundedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "purchases"
+        ],
+        "type": "object"
+      },
       "BillingAdminOverrides": {
         "allOf": [
           {
@@ -1865,6 +1916,106 @@
         ],
         "type": "object"
       },
+      "BillingAdminRefund": {
+        "oneOf": [
+          {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "refunded"
+                ],
+                "type": "string"
+              },
+              "overridden": {
+                "type": "boolean"
+              },
+              "refundRef": {
+                "type": "string"
+              },
+              "replay": {
+                "description": "True when an earlier request had already refunded the payment.",
+                "type": "boolean"
+              },
+              "verdict": {
+                "enum": [
+                  "refundable",
+                  "installed_too_long_ago",
+                  "downloaded",
+                  "not_refundable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "refundRef",
+              "verdict",
+              "overridden",
+              "replay"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "refused"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "installed_too_long_ago",
+                  "downloaded",
+                  "not_refundable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BillingAdminRefundBody": {
+        "additionalProperties": false,
+        "properties": {
+          "override": {
+            "description": "Refund although the policy refuses. The operator's reason (`X-Woofx3-Reason`) is recorded as the override's.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "override"
+        ],
+        "type": "object"
+      },
+      "BillingAdminRefundVerdict": {
+        "properties": {
+          "checkoutId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "verdict": {
+            "description": "`refundable`, or why the policy refuses: `installed_too_long_ago` (on a managed engine for an hour or more), `downloaded` (on an engine that is not managed) or `not_refundable` (nothing paid to refund, or already refunded).",
+            "enum": [
+              "refundable",
+              "installed_too_long_ago",
+              "downloaded",
+              "not_refundable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkoutId",
+          "verdict"
+        ],
+        "type": "object"
+      },
       "BillingAdminRefusalCode": {
         "enum": [
           "no_subscription",
@@ -2862,6 +3013,15 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "surface": {
+            "default": "hosted",
+            "description": "`hosted` answers the provider's page to send the buyer to; `embedded` answers what a page of ours mounts to take the payment itself.",
+            "enum": [
+              "hosted",
+              "embedded"
+            ],
+            "type": "string"
           }
         },
         "type": "object"
@@ -2930,6 +3090,15 @@
               "string",
               "null"
             ]
+          },
+          "surface": {
+            "default": "hosted",
+            "description": "`hosted` answers the provider's page to send the buyer to; `embedded` answers what a page of ours mounts to take the payment itself.",
+            "enum": [
+              "hosted",
+              "embedded"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2984,6 +3153,52 @@
         },
         "required": [
           "error"
+        ],
+        "type": "object"
+      },
+      "BillingEmbeddedCheckout": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BillingEmbeddedSession"
+          },
+          {
+            "properties": {
+              "cancelUrl": {
+                "description": "Where the buyer goes when they back out.",
+                "format": "uri",
+                "type": "string"
+              },
+              "checkoutId": {
+                "type": "string"
+              },
+              "returnUrl": {
+                "description": "Where the buyer goes once paid, and comes back to from a bank's page.",
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "checkoutId",
+              "returnUrl",
+              "cancelUrl"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BillingEmbeddedSession": {
+        "properties": {
+          "clientSecret": {
+            "description": "For the buyer's browser only; never store or log it.",
+            "type": "string"
+          },
+          "publishableKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientSecret",
+          "publishableKey"
         ],
         "type": "object"
       },
@@ -3093,10 +3308,42 @@
             "maxLength": 255,
             "minLength": 1,
             "type": "string"
+          },
+          "surface": {
+            "default": "hosted",
+            "description": "`hosted` answers the provider's page to send the buyer to; `embedded` answers what a page of ours mounts to take the payment itself.",
+            "enum": [
+              "hosted",
+              "embedded"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "intentId"
+        ],
+        "type": "object"
+      },
+      "BillingPaymentMethodSessionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "returnUrl": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "surface": {
+            "default": "hosted",
+            "description": "`hosted` answers the provider's page to send the buyer to; `embedded` answers what a page of ours mounts to take the payment itself.",
+            "enum": [
+              "hosted",
+              "embedded"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "returnUrl"
         ],
         "type": "object"
       },
@@ -3344,20 +3591,6 @@
         ],
         "type": "object"
       },
-      "BillingReturnUrlBody": {
-        "additionalProperties": false,
-        "properties": {
-          "returnUrl": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "returnUrl"
-        ],
-        "type": "object"
-      },
       "BillingScheduledPlanChange": {
         "properties": {
           "at": {
@@ -3527,6 +3760,15 @@
           "returnUrl": {
             "maxLength": 2000,
             "minLength": 1,
+            "type": "string"
+          },
+          "surface": {
+            "default": "hosted",
+            "description": "`hosted` answers the provider's page to send the buyer to; `embedded` answers what a page of ours mounts to take the payment itself.",
+            "enum": [
+              "hosted",
+              "embedded"
+            ],
             "type": "string"
           }
         },
@@ -4507,6 +4749,73 @@
           }
         ],
         "summary": "Exempt an organization from paying, on a plan"
+      }
+    },
+    "/v1/admin/billing/accounts/{id}/module-purchases": {
+      "get": {
+        "description": "`billing:admin-read`. Newest first. Each is a checkout the refund route can be asked about; `refundedAt` is set once the provider reported the payment refunded in full.",
+        "parameters": [
+          {
+            "description": "The organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The organization.",
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminModulePurchases"
+                }
+              }
+            },
+            "description": "The purchases"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The module purchases of an organization that were granted"
       }
     },
     "/v1/admin/billing/accounts/{id}/overrides": {
@@ -5776,6 +6085,250 @@
           }
         ],
         "summary": "Close a checkout stuck open after its provider session ended"
+      }
+    },
+    "/v1/admin/billing/checkouts/{id}/refund": {
+      "post": {
+        "description": "`billing:operate`. The one place a module refund starts. The policy is applied and either the payment is refunded in full, or the answer is `refused` with the policy's reason (recorded). With `override` the operator refunds against a refusal and `X-Woofx3-Reason` is kept as the override's reason. Repeating the request refunds once. 503 `marketplace_unavailable` when the usage cannot be read: nothing is refunded, retry later. The refund's revoke and the buyer's email follow from the provider's event.",
+        "parameters": [
+          {
+            "description": "The module purchase's checkout.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The module purchase's checkout.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. A repeat with the same key returns the original response.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Required. A repeat with the same key returns the original response.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operator's email address; recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-actor",
+            "required": true,
+            "schema": {
+              "description": "The operator's email address; recorded with the change.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+            "in": "header",
+            "name": "x-woofx3-reason",
+            "required": true,
+            "schema": {
+              "description": "Why, percent-encoded UTF-8 (1 to 500 characters); recorded with the change.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAdminRefundBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefund"
+                }
+              }
+            },
+            "description": "The outcome"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refund a module purchase under the refund policy"
+      }
+    },
+    "/v1/admin/billing/checkouts/{id}/refund-verdict": {
+      "get": {
+        "description": "`billing:admin-read`. Reads what the purchase was used for from the marketplace. 503 `marketplace_unavailable` when that cannot be read: nothing is guessed.",
+        "parameters": [
+          {
+            "description": "The module purchase's checkout.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The module purchase's checkout.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefundVerdict"
+                }
+              }
+            },
+            "description": "The verdict"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, the operator or reason is missing, or refused as invalid_exemption"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAdminRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "The payment provider is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What the refund policy says about a module purchase now"
       }
     },
     "/v1/admin/billing/effects/{id}/abandon": {
@@ -7998,7 +8551,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingCheckoutOpened"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingEmbeddedCheckout"
+                    }
+                  ]
                 }
               }
             },
@@ -8136,7 +8696,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingCheckoutOpened"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingEmbeddedCheckout"
+                    }
+                  ]
                 }
               }
             },
@@ -8457,7 +9024,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingCheckoutOpened"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingEmbeddedCheckout"
+                    }
+                  ]
                 }
               }
             },
@@ -9402,6 +9976,105 @@
         "summary": "Where a checkout stands, for the success page"
       }
     },
+    "/v1/billing/checkouts/{id}/terms-acceptance": {
+      "post": {
+        "description": "Call it before confirming an `embedded` checkout's payment; the provider's page records the acceptance of a `hosted` one itself. The first acceptance stands. The owner is named as for the checkout's state; 409 `checkout_in_progress` once the checkout is paid or closed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organization the caller acts for.",
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "description": "The organization the caller acts for.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person the caller acts for, for a sponsorship's checkout.",
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "description": "The person the caller acts for, for a sponsorship's checkout.",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record that the buyer accepted the terms on our checkout page"
+      }
+    },
     "/v1/billing/prices": {
       "get": {
         "description": "Public, unauthenticated and cacheable: the price in effect today for every plan and interval, in whole cents. Every client shows these and none keeps a copy.",
@@ -9837,7 +10510,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingCheckoutOpened"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingCheckoutOpened"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingEmbeddedCheckout"
+                    }
+                  ]
                 }
               }
             },
@@ -10239,7 +10919,7 @@
     },
     "/v1/billing/users/{userId}/sponsorships/{id}/payment-method-sessions": {
       "post": {
-        "description": "Not idempotent: each call opens a new session. The provider sends the sponsor back to `returnUrl` (an allowed origin) with `sponsorshipPaymentMethod=returned`, whether or not they finished.",
+        "description": "Not idempotent: each call opens a new session. The provider's page sends the sponsor back to `returnUrl` (an allowed origin) with `sponsorshipPaymentMethod=returned`, whether or not they finished; our page returns there from a bank's.",
         "parameters": [
           {
             "description": "The UI's id for the person; every row read or changed is theirs.",
@@ -10266,7 +10946,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BillingReturnUrlBody"
+                "$ref": "#/components/schemas/BillingPaymentMethodSessionBody"
               }
             }
           },
@@ -10277,11 +10957,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillingUrl"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingUrl"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingEmbeddedSession"
+                    }
+                  ]
                 }
               }
             },
-            "description": "The form"
+            "description": "The form, by the request's `surface`"
           },
           "400": {
             "content": {
