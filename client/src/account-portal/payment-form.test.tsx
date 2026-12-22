@@ -30,7 +30,9 @@ mock.module("convex/react", () => ({
 mock.module("@stripe/react-stripe-js/checkout", () => ({
   useCheckoutElements: () => checkoutResult,
   BillingAddressElement: () => <div data-testid="element-address" />,
-  PaymentElement: () => <div data-testid="element-payment" />,
+  PaymentElement: (props: { options?: unknown }) => (
+    <div data-testid="element-payment" data-options={JSON.stringify(props.options ?? null)} />
+  ),
   TaxIdElement: () => <div data-testid="element-tax-id" />,
 }));
 // Radix's checkbox measures the DOM, which the test renderer lacks.
@@ -176,6 +178,18 @@ describe("PaymentForm", () => {
     await form.submit();
     expect(steps.map((step) => (step as unknown[])[0])).toEqual(["embeddedCheckout:acceptTerms"]);
     expect(form.all("text-payment-problem").length).toBe(1);
+  });
+
+  test("offers to save details with the provider only to a first-time buyer", async () => {
+    const offered = async (purchase: Purchase) => {
+      const { all } = await render(purchase);
+      return all("element-payment")[0]?.props["data-options"];
+    };
+    expect(await offered(PLAN)).toBe("null");
+    const hidden = JSON.stringify({ wallets: { link: "never" } });
+    expect(await offered({ kind: "card", sponsorshipId: "s1" })).toBe(hidden);
+    checkoutResult = session({ email: "known@example.com" });
+    expect(await offered(PLAN)).toBe(hidden);
   });
 
   test("a returning customer's email is the session's, and is not asked for", async () => {

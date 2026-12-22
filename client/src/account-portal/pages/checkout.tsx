@@ -55,6 +55,12 @@ function usePaymentPage(purchase: Purchase | null): Opened {
   return opened;
 }
 
+// The provider's frames load the font themselves, so the address is absolute and deploy/Caddyfile lets them read it.
+// Must match the Inter @font-face in client/src/index.css.
+const FIELD_FONTS = [
+  { family: "Inter", src: `url(${window.location.origin}/fonts/inter-latin-wght.woff2)`, weight: "100 900" },
+];
+
 /** The provider's fields in the portal's colors. They render in the provider's own frames, which our styles cannot reach. */
 function useFieldAppearance() {
   const { mode, colors } = useTheme();
@@ -79,7 +85,7 @@ function PaymentFields({ purchase, page }: { purchase: Purchase; page: PaymentPa
   const appearance = useFieldAppearance();
   const stripe = useMemo(() => loadStripe(page.publishableKey), [page.publishableKey]);
   const options = useMemo(
-    () => ({ clientSecret: page.clientSecret, elementsOptions: { appearance } }),
+    () => ({ clientSecret: page.clientSecret, elementsOptions: { appearance, fonts: FIELD_FONTS } }),
     [page.clientSecret, appearance]
   );
   return (
@@ -103,8 +109,8 @@ export default function CheckoutPage() {
   return (
     <>
       <PageHeader
-        title={purchase?.kind === "card" ? "Update your card" : "Checkout"}
-        description={purchase?.kind === "card" ? "Your next payment uses the new card." : "Check your order, then pay."}
+        title={purchase?.kind === "card" ? "Update your payment method" : "Checkout"}
+        description={purchase?.kind === "card" ? "Your next payment uses the new one." : "Check your order, then pay."}
       />
       {failure !== null ? (
         <StatusBanner
