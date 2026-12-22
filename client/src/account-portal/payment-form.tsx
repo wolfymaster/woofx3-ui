@@ -172,6 +172,10 @@ function StartAgain() {
   );
 }
 
+// For a customer whose email the provider has, its offer to save their details (Link) starts ticked, and then nothing
+// can be paid or saved without a phone number.
+const KNOWN_CUSTOMER_FIELDS = { wallets: { link: "never" } } as const;
+
 function OpenForm({
   checkout,
   purchase,
@@ -250,7 +254,7 @@ function OpenForm({
           {charges && purchase.kind !== "sponsorship" ? <TaxIdElement options={{ visibility: "auto" }} /> : null}
           <section className="space-y-2">
             <h2 className="text-sm font-medium">{charges ? "Payment method" : "New card"}</h2>
-            <PaymentElement />
+            <PaymentElement options={asksEmail ? undefined : KNOWN_CUSTOMER_FIELDS} />
           </section>
           {charges ? (
             <div className="flex items-start gap-2">
