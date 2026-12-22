@@ -159,6 +159,7 @@ describe("web sign-in", () => {
 
     expect(await t.mutation(internal.twitchAuth.validateAndConsumeState, { state: "s1" })).toEqual({
       redirectTo: "/",
+      returnOrigin: null,
       instanceId: null,
       userId: null,
       nonceHash,
@@ -316,5 +317,42 @@ describe("waiver link state", () => {
     expect(await t.mutation(internal.twitchAuth.validateAndConsumeState, { state: signIn.state })).toMatchObject({
       waiverAccountId: null,
     });
+  });
+});
+
+describe("the app a sign-in returns to", () => {
+  test("a sign-in started on a listed origin ends there, an unlisted one at SITE_URL", async () => {
+    const env = {
+      SITE_URL: "https://staging.example",
+      ADDITIONAL_SITE_URLS: "https://local.example",
+      CONVEX_SITE_URL: "https://api.example",
+      AUTH_TWITCH_ID: "id",
+      AUTH_TWITCH_SECRET: "secret",
+    };
+    const saved = Object.keys(env).map((name) => [name, process.env[name]] as const);
+    Object.assign(process.env, env);
+    try {
+      const t = newBackend();
+      for (const [appOrigin, landsOn] of [
+        ["https://local.example", "https://local.example"],
+        ["https://evil.example", "https://staging.example"],
+      ]) {
+        const query = new URLSearchParams({ nonce: generateOpaqueToken(), app_origin: appOrigin });
+        const start = await t.fetch(`/api/auth/twitch/start?${query}`);
+        const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state") ?? "";
+        // A declined consent comes back with no code.
+        const answer = new URLSearchParams({ state, error: "access_denied" });
+        const callback = await t.fetch(`/api/auth/twitch/callback?${answer}`);
+        expect(new URL(callback.headers.get("Location") ?? "").origin).toBe(landsOn);
+      }
+    } finally {
+      for (const [name, value] of saved) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    }
   });
 });

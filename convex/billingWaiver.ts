@@ -36,8 +36,8 @@ export const read = action({
  * owner; the HTTP callback accepts nothing else.
  */
 export const startLink = action({
-  args: { accountId: v.id("accounts"), redirectTo: v.optional(v.string()) },
-  handler: async (ctx, { accountId, redirectTo }): Promise<{ authorizeUrl: string }> => {
+  args: { accountId: v.id("accounts"), redirectTo: v.optional(v.string()), appOrigin: v.optional(v.string()) },
+  handler: async (ctx, { accountId, redirectTo, appOrigin }): Promise<{ authorizeUrl: string }> => {
     const client = await requireManagerClient(ctx, accountId, "twitchWaiverStart");
     const waiver = waiverView(unwrap(await client.twitchWaiver(accountId)));
     if (waiver === null) {
@@ -52,6 +52,7 @@ export const startLink = action({
     await ctx.runMutation(internal.twitchAuth.storeState, {
       state,
       redirectTo: safeRelativePath(redirectTo, WAIVER_RETURN_PATH),
+      returnOrigin: appOrigin,
       userId,
       waiverAccountId: accountId,
     });

@@ -9,6 +9,7 @@ import { type ActionCtx, httpAction } from "./_generated/server";
 import { auth } from "./auth";
 import type { WebhookEventResult } from "./engineEvents";
 import { registerEngineEventRoutes } from "./engineEventsHttp";
+import { appSiteUrl } from "./lib/appSiteUrl";
 import { buildBrowserSourcePlaceholderHtml, buildBrowserSourceRedirect } from "./lib/browserSourceHtml";
 import { createEngineRpcSession, type EngineApi } from "./lib/engineInstanceUrl";
 import { RELAY_CREDENTIAL_REQUESTED_EVENT_TYPE } from "./lib/engineRelay";
@@ -153,14 +154,15 @@ http.route({
   path: "/api/auth/twitch/start",
   method: "GET",
   handler: httpAction(async (ctx, request) => {
-    assert(process.env.SITE_URL, "SITE_URL env var is not set");
     assert(process.env.AUTH_TWITCH_ID, "AUTH_TWITCH_ID env var is not set");
 
     const url = new URL(request.url);
+    const appOrigin = url.searchParams.get("app_origin") ?? undefined;
+    const siteUrl = appSiteUrl(appOrigin);
     const redirectTo = url.searchParams.get("redirect_to") ?? "/";
     const signInClient = parseSignInClient(url.searchParams.get("client"));
     if (signInClient === null) {
-      return signInErrorRedirect(process.env.SITE_URL, "sign_in_not_started_here");
+      return signInErrorRedirect(siteUrl, "sign_in_not_started_here");
     }
     let nonceHash: string;
     if (signInClient === "desktop") {
@@ -169,7 +171,7 @@ http.route({
       // system browser.
       const presented = url.searchParams.get("nonce_hash");
       if (!isNonceHash(presented)) {
-        return desktopSignInErrorRedirect(ctx, process.env.SITE_URL, null, "sign_in_not_started_here");
+        return desktopSignInErrorRedirect(ctx, siteUrl, null, "sign_in_not_started_here");
       }
       nonceHash = presented;
     } else {
@@ -178,7 +180,7 @@ http.route({
       // tab presents it again.
       const nonce = url.searchParams.get("nonce");
       if (!isOpaqueToken(nonce)) {
-        return signInErrorRedirect(process.env.SITE_URL, "sign_in_not_started_here");
+        return signInErrorRedirect(siteUrl, "sign_in_not_started_here");
       }
       nonceHash = await hashOpaqueToken(nonce);
     }
@@ -187,11 +189,12 @@ http.route({
     const stored = await ctx.runMutation(internal.twitchAuth.storeState, {
       state,
       redirectTo,
+      returnOrigin: appOrigin,
       nonceHash,
       signInClient,
     });
     if (stored === "nonce_in_use") {
-      return desktopSignInErrorRedirect(ctx, process.env.SITE_URL, null, "sign_in_not_started_here");
+      return desktopSignInErrorRedirect(ctx, siteUrl, null, "sign_in_not_started_here");
     }
 
     const params = new URLSearchParams({
@@ -211,11 +214,11 @@ http.route({
   path: OAUTH_CALLBACK_PATHS.twitch,
   method: "GET",
   handler: httpAction(async (ctx, request) => {
-    assert(process.env.SITE_URL, "SITE_URL env var is not set");
     assert(process.env.AUTH_TWITCH_ID, "AUTH_TWITCH_ID env var is not set");
     assert(process.env.AUTH_TWITCH_SECRET, "AUTH_TWITCH_SECRET env var is not set");
 
-    const siteUrl = process.env.SITE_URL;
+    // Until the state is read, the app the flow started on is unknown.
+    const defaultSiteUrl = appSiteUrl(null);
     const url = new URL(request.url);
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
@@ -223,20 +226,21 @@ http.route({
     logger.info("callback received", { hasCode: !!code, hasState: !!state });
 
     if (!state) {
-      return signInErrorRedirect(siteUrl, "missing_params", { hasCode: !!code });
+      return signInErrorRedirect(defaultSiteUrl, "missing_params", { hasCode: !!code });
     }
     const route = await routeOAuthState(state, oauthStateConfigFromEnv());
     if (route.kind === "forward") {
       return redirect(forwardedCallbackUrl(route.origin, url));
     }
     if (route.kind === "invalid") {
-      return signInErrorRedirect(siteUrl, "invalid_state");
+      return signInErrorRedirect(defaultSiteUrl, "invalid_state");
     }
     const stateResult = await ctx.runMutation(internal.twitchAuth.validateAndConsumeState, { state });
     if (!stateResult) {
-      return signInErrorRedirect(siteUrl, "invalid_state");
+      return signInErrorRedirect(defaultSiteUrl, "invalid_state");
     }
     const { redirectTo, instanceId, userId, nonceHash, signInClient, waiverAccountId } = stateResult;
+    const siteUrl = appSiteUrl(stateResult.returnOrigin);
     const fail = async (errorCode: OAuthErrorCode, detail: LogDetail = {}): Promise<Response> => {
       if (waiverAccountId) {
         return waiverLinkRedirect(siteUrl, redirectTo, { twitch_waiver: "error", error: errorCode }, detail);

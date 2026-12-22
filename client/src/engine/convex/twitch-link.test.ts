@@ -96,12 +96,18 @@ describe("twitchLink.useLinkFlow", () => {
 
   test("asks Convex for the authorize URL with the page to come back to", async () => {
     actionResult = () => Promise.reject(new Error("Only an owner or admin can connect Twitch"));
+    // The flow tells Convex which app to return to; this runtime has no window.
+    Object.assign(globalThis, { window: { location: { origin: "https://app.test" } } });
     const flow = renderInScope(() => convexTwitchLinkGateway.useLinkFlow());
     flow.start({ returnTo: "/admin/integrations" });
     await Promise.resolve();
     expect(actions).toEqual([
-      { name: "twitchIntegration:startConnect", args: { instanceId, redirectTo: "/admin/integrations" } },
+      {
+        name: "twitchIntegration:startConnect",
+        args: { instanceId, redirectTo: "/admin/integrations", appOrigin: "https://app.test" },
+      },
     ]);
+    Reflect.deleteProperty(globalThis, "window");
   });
 });
 

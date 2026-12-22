@@ -22,12 +22,12 @@ export const TWITCH_SIGN_IN_STORAGE_ERROR =
 export function startTwitchSignIn(redirectTo: string): void {
   const nonce = generateOpaqueToken();
   window.sessionStorage.setItem(NONCE_KEY, nonce);
-  window.location.href = twitchSignInStartUrl(convexSiteUrl(), redirectTo, nonce);
+  window.location.href = twitchSignInStartUrl(convexSiteUrl(), redirectTo, nonce, window.location.origin);
 }
 
 /** The Convex route that starts a Twitch sign-in, carrying where to land afterwards. */
-export function twitchSignInStartUrl(siteUrl: string, redirectTo: string, nonce: string): string {
-  const params = new URLSearchParams({ redirect_to: redirectTo, nonce });
+export function twitchSignInStartUrl(siteUrl: string, redirectTo: string, nonce: string, appOrigin: string): string {
+  const params = new URLSearchParams({ redirect_to: redirectTo, nonce, app_origin: appOrigin });
   return `${siteUrl}/api/auth/twitch/start?${params}`;
 }
 

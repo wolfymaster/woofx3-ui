@@ -94,7 +94,7 @@ function useLinkFlow(): TwitchLinkFlow {
         return;
       }
       apply({ type: "start" });
-      startConnect({ redirectTo: returnTo })
+      startConnect({ redirectTo: returnTo, appOrigin: window.location.origin })
         .then(({ authorizeUrl }) => {
           apply({ type: "authorizeUrlReady" });
           window.location.assign(authorizeUrl);
