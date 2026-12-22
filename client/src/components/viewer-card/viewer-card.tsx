@@ -68,8 +68,16 @@ function ProfileBody({ profile, platform }: { profile: ViewerProfile; platform: 
   }
 }
 
-function Profile({ channel, platform }: { channel: TwitchChannel; platform: string }) {
-  const age = channel.createdAt === null ? null : describeAccountAge(channel.createdAt, Date.now());
+function Profile({
+  channel,
+  platform,
+  now = Date.now(),
+}: {
+  channel: TwitchChannel;
+  platform: string;
+  now?: number;
+}) {
+  const age = channel.createdAt === null ? null : describeAccountAge(channel.createdAt, now);
   return (
     <div className="space-y-1.5" data-testid="viewer-card-profile">
       {channel.description ? (
@@ -99,9 +107,9 @@ function Profile({ channel, platform }: { channel: TwitchChannel; platform: stri
 const ACTION_CLASS = "h-7 shrink-0 gap-1.5 px-2 text-xs";
 
 /**
- * The card's moderation buttons. None of them moves once shown: timeout lengths
- * open on their own line, and Ban confirms in place, growing away from its
- * right edge so the pointer stays on it.
+ * The card's moderation buttons. Timeout lengths take the Time out button's
+ * place, and Ban confirms in place, growing away from its right edge so the
+ * pointer stays on it.
  */
 interface ViewerActionsProps {
   subject: EventSubject;
