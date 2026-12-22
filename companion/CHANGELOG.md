@@ -1,5 +1,21 @@
 # woofx3 desktop changelog
 
+## [0.48.1](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.48.0...woofx3-v0.48.1) (2026-12-22)
+
+### Bug Fixes
+
+* **auth:** offer email sign-up only to invitees and sponsors ([dae0d3f](https://github.com/wolfymaster/woofx3-ui/commit/dae0d3f8ec132e9616226c520bf8fe89bb44be11))
+* **auth:** return Twitch flows to the app they started on ([e7add66](https://github.com/wolfymaster/woofx3-ui/commit/e7add66e591b0ab748735972bdfc477f5e2e0fcb))
+* **copy:** call the engine woofx3, and add-ons modules, in user-facing text ([6f9fed7](https://github.com/wolfymaster/woofx3-ui/commit/6f9fed7f60d0cea1d744c977f8b550279db90689))
+* **desktop:** bundle engine v0.98.2 ([0344d22](https://github.com/wolfymaster/woofx3-ui/commit/0344d22d71a67fbbea2baeb4bc235296981499a7))
+* **modules:** remove a chat command's use of a module through the command ([2ff0b5b](https://github.com/wolfymaster/woofx3-ui/commit/2ff0b5b10ef2b63e0e62c619923b77d54d3db14b))
+* **modules:** remove a module's step from a command through the command ([3aead0a](https://github.com/wolfymaster/woofx3-ui/commit/3aead0a074147c1375b67e6cc587af4045de994f))
+* **plans:** let an exempt organization choose a paid plan ([02e8642](https://github.com/wolfymaster/woofx3-ui/commit/02e86421d7f90d217bc10069c73b6aba711950a6))
+* **portal:** hide the next bill and price once a plan has lapsed ([5d42d9d](https://github.com/wolfymaster/woofx3-ui/commit/5d42d9d98ec65f96f18bf2d1167c44a324490bd8))
+* **portal:** open personal-only pages in the personal scope ([473a87c](https://github.com/wolfymaster/woofx3-ui/commit/473a87c596a374d94a10094acb5c134be49e8550))
+* **ui:** keep the engine name limit in shared ([e629404](https://github.com/wolfymaster/woofx3-ui/commit/e629404b4efc78b35a6fb5d8d063f3dd762a5451))
+* **ui:** stop the engine page loading a Convex function module ([67d7187](https://github.com/wolfymaster/woofx3-ui/commit/67d71875bd589a9c5c8dc9b78e9414c30f447914))
+
 ## [0.48.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.47.0...woofx3-v0.48.0) (2026-12-21)
 
 ### Features
