@@ -27,7 +27,7 @@ import {
 export interface InstallRequests {
   acquireForInstall: (listingId: string) => Promise<InstallAcquireOutcome>;
   installWithLicense: (install: LicensedInstall) => Promise<LicensedInstallOutcome>;
-  startPayment: (intentId: string) => Promise<{ url: string; checkoutId: string }>;
+  startPayment: (intentId: string) => Promise<{ url: string; checkoutId: string | null }>;
   readCheckout: (checkoutId: string) => Promise<PurchaseCheckoutRead>;
 }
 
@@ -145,7 +145,9 @@ export function createInstallRunner(deps: InstallRunnerDeps): InstallRunner {
         return;
       case "start_payment":
         requests.startPayment(command.intent.id).then(({ url, checkoutId }) => {
-          deps.onCheckoutOpened(checkoutId);
+          if (checkoutId !== null) {
+            deps.onCheckoutOpened(checkoutId);
+          }
           answer(flow, { type: "payment_answered", url });
         }, failed);
         return;

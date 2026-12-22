@@ -578,8 +578,10 @@ export interface MarketplaceGateway {
    * The payment page returns the browser to the listing with
    * `?checkout=done&checkoutId=...` (or `cancelled`). Rejects with billing's
    * refusal, written for the streamer, for an intent it will not charge.
+   * `checkoutId` is null when `url` is our own payment page, which opens the
+   * checkout itself.
    */
-  usePurchaseCheckoutRequest(): (intentId: string) => Promise<{ url: string; checkoutId: string }>;
+  usePurchaseCheckoutRequest(): (intentId: string) => Promise<{ url: string; checkoutId: string | null }>;
   /** Where a purchase checkout the browser came back from stands. Rejects only for an outage worth retrying. */
   usePurchaseCheckoutStateRequest(): (checkoutId: string) => Promise<PurchaseCheckoutRead>;
 }

@@ -1,10 +1,18 @@
 import { describe, expect, mock, test } from "bun:test";
+import type { Id } from "@convex/_generated/dataModel";
 import { act, create } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
-import { AsleepEngine } from "@/components/layout/asleep-engine";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const convexReact = await import("convex/react");
+mock.module("convex/react", () => ({
+  ...convexReact,
+  useAction: () => async () => null,
+  useQuery: () => undefined,
+}));
+const { AsleepEngine } = await import("@/components/layout/asleep-engine");
 
 type Props = Parameters<typeof AsleepEngine>[0];
 
@@ -46,7 +54,7 @@ describe("AsleepEngine", () => {
 
   test("out of hours offers more hours and the plans instead of a wake button", async () => {
     const { json } = await render({
-      outOfHours: { periodEnd: "2026-12-31T12:00:00.000Z", buyHours: async () => null },
+      outOfHours: { periodEnd: "2026-12-31T12:00:00.000Z", instanceId: "inst1" as Id<"instances"> },
     });
     expect(json).toContain("out of awake hours");
     expect(json).toContain("button-asleep-buy-hours");

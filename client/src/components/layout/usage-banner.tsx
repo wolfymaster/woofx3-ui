@@ -5,7 +5,7 @@ import { useStore } from "@nanostores/react";
 import { useAction } from "convex/react";
 import { Clock, OctagonAlert, TriangleAlert, X } from "lucide-react";
 import { Link } from "wouter";
-import { ProviderRedirectButton } from "@/billing/provider-redirect";
+import { BuyHoursButton } from "@/billing/buy-hours-button";
 import { Button } from "@/components/ui/button";
 import { useAwakeHoursOf } from "@/hooks/use-awake-hours";
 import { useInstance } from "@/hooks/use-instance";
@@ -50,7 +50,6 @@ function resetDay(periodEnd: string): string {
 }
 
 export function UsageBannerView({ level, meter, instanceId, engineName, onDismiss }: UsageBannerViewProps) {
-  const startPackCheckout = useAction(api.billingCommands.startAwakePackCheckout);
   const { strip, icon, Icon } = LEVEL_STYLE[level];
   const subject = engineName === undefined ? "Your woofx3" : `${engineName} (woofx3)`;
   const percent = usedPercent(meter);
@@ -68,12 +67,7 @@ export function UsageBannerView({ level, meter, instanceId, engineName, onDismis
         {message}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <ProviderRedirectButton
-          label={`Buy ${PACK_HOURS} hours`}
-          // A new key per click: the plane replays the answer for a key it has seen.
-          open={() => startPackCheckout({ instanceId, idempotencyKey: crypto.randomUUID() })}
-          testId="button-usage-buy-hours"
-        />
+        <BuyHoursButton instanceId={instanceId} label={`Buy ${PACK_HOURS} hours`} testId="button-usage-buy-hours" />
         <Button asChild size="sm" variant="outline" data-testid="button-usage-change-plan">
           <Link href={USAGE_BANNER_PLANS_PATH}>Change plan</Link>
         </Button>
