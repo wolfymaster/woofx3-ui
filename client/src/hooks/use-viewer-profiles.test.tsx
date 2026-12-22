@@ -20,6 +20,7 @@ test("each Twitch viewer is looked up once, others not at all", async () => {
     asked.push(twitchUserId);
     return null;
   };
+  // stylegate:ignore ANY-TST-004 reason="the hook reads one gateway member; a full double of EngineGateway would bury it"
   const gateway = { streamOps: { useTwitchViewerRequest: () => lookUp } } as unknown as EngineGateway;
   const instanceId = "instance-1" as InstanceId;
   const scope = { instanceId, optimisticInstanceId: instanceId, isInstanceLoading: false };
