@@ -73,6 +73,7 @@ import type * as lib_accountEmails from "../lib/accountEmails.js";
 import type * as lib_accountRemoval from "../lib/accountRemoval.js";
 import type * as lib_actionRateLimits from "../lib/actionRateLimits.js";
 import type * as lib_alertQueueResults from "../lib/alertQueueResults.js";
+import type * as lib_appSiteUrl from "../lib/appSiteUrl.js";
 import type * as lib_awakeHours from "../lib/awakeHours.js";
 import type * as lib_billingBanner from "../lib/billingBanner.js";
 import type * as lib_billingClient from "../lib/billingClient.js";
@@ -421,6 +422,7 @@ declare const fullApi: ApiFromModules<{
   "lib/accountRemoval": typeof lib_accountRemoval;
   "lib/actionRateLimits": typeof lib_actionRateLimits;
   "lib/alertQueueResults": typeof lib_alertQueueResults;
+  "lib/appSiteUrl": typeof lib_appSiteUrl;
   "lib/awakeHours": typeof lib_awakeHours;
   "lib/billingBanner": typeof lib_billingBanner;
   "lib/billingClient": typeof lib_billingClient;
