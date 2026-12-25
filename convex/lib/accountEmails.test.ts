@@ -5,6 +5,7 @@ describe("invitationMessage", () => {
   test("carries the names the template expects and a link to accept", () => {
     const message = invitationMessage({
       to: "new@example.com",
+      accountId: "acct1",
       token: "a b/c",
       siteUrl: "https://app.example",
       inviterName: "Wolfy",
@@ -20,6 +21,7 @@ describe("invitationMessage", () => {
         roleName: "an admin",
         inviteUrl: "https://app.example/auth/accept-invite?token=a%20b%2Fc",
       },
+      accountId: "acct1",
       idempotencyKey: "org-invitation:a b/c",
     });
   });
@@ -34,6 +36,7 @@ describe("passwordChangedMessage", () => {
       changedAtMs: 7,
     });
     expect(message.variables).toEqual({ resetUrl: "https://app.example/auth/forgot-password" });
+    expect(message.userRef).toBe("u1");
     expect(message.idempotencyKey).toBe("password-changed:u1:7");
   });
 });

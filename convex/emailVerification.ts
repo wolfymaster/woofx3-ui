@@ -48,7 +48,12 @@ export async function issueVerificationCode(
     email: normalizeEmail(target.email),
     codeHash,
   });
-  await deps.mailer.sendCode({ to: target.email, code, idempotencyKey: `verify-email:${target.userId}:${codeHash}` });
+  await deps.mailer.sendCode({
+    to: target.email,
+    code,
+    userRef: target.userId,
+    idempotencyKey: `verify-email:${target.userId}:${codeHash}`,
+  });
 }
 
 export const verificationTarget = internalQuery({

@@ -8,12 +8,19 @@ import { logger } from "./logger";
 /** What an invitation email says about who invited and to what. */
 export const invitationContext = internalQuery({
   args: { instanceId: v.id("instances"), inviterUserId: v.id("users") },
-  handler: async (ctx, args): Promise<{ inviterName: string; engineName: string } | null> => {
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ inviterName: string; engineName: string; accountId: Id<"accounts"> } | null> => {
     const [instance, inviter] = await Promise.all([ctx.db.get(args.instanceId), ctx.db.get(args.inviterUserId)]);
     if (instance === null || inviter === null) {
       return null;
     }
-    return { inviterName: inviter.name ?? inviter.email ?? "A woofx3 user", engineName: instance.name };
+    return {
+      inviterName: inviter.name ?? inviter.email ?? "A woofx3 user",
+      engineName: instance.name,
+      accountId: instance.accountId,
+    };
   },
 });
 
@@ -55,6 +62,7 @@ export async function sendInvitationEmail(
     await mailer.send(
       invitationMessage({
         to: invitation.email,
+        accountId: context.accountId,
         token: invitation.token,
         siteUrl,
         inviterName: context.inviterName,
