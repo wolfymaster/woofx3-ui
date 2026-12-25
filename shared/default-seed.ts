@@ -202,6 +202,9 @@ function alertItem(spec: DefaultAlertSpec, imagesBaseUrl: string | null): Starte
   };
 }
 
+/** One event for every way a sub happens, once per occurrence, whatever the platform. */
+const SUBSCRIPTION_TRIGGER = { event: "subscription.received", sinceEngineUpdate: true } as const;
+
 const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
   {
     id: "follow",
@@ -217,50 +220,44 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
     name: "Sub alert",
     description: "Shows new subscribers on your overlay. Gifted subs show through their gifter instead.",
     trigger: {
-      event: "subscription.started",
+      ...SUBSCRIPTION_TRIGGER,
       label: "Someone subscribes",
-      conditions: [{ path: "isGift", operator: "eq", value: false }],
+      conditions: [
+        { path: "isGift", operator: "eq", value: false },
+        { path: "months", operator: "lte", value: 1 },
+      ],
     },
     tokens: { user: "${trigger.data.userName}" },
     text: "{user} just subscribed!",
     art: "sub",
   },
   {
-    id: "gifted-sub",
-    name: "Gifted sub alert",
-    description: "Shows a sub gifted to one viewer. A community gift shows once, through its gifter.",
-    trigger: {
-      event: "subscription.started",
-      label: "Someone is gifted a sub",
-      conditions: [
-        { path: "isGift", operator: "eq", value: true },
-        { path: "isCommunityGift", operator: "eq", value: false },
-      ],
-    },
-    tokens: { user: "${trigger.data.userName}" },
-    text: "{user} was gifted a sub!",
-    art: "gift",
-  },
-  {
     id: "resub",
     name: "Resub alert",
     description: "Shows resubs shared in chat on your overlay.",
-    trigger: { event: "subscription.renewed", label: "Someone shares a resub" },
-    tokens: {
-      user: "${trigger.data.chatterName}",
-      months: "${trigger.data.cumulativeMonths}",
-      monthUnit: "${trigger.data.cumulativeMonths > 1 ? 'months' : 'month'}",
+    trigger: {
+      ...SUBSCRIPTION_TRIGGER,
+      label: "Someone shares a resub",
+      conditions: [
+        { path: "isGift", operator: "eq", value: false },
+        { path: "months", operator: "gt", value: 1 },
+      ],
     },
-    text: "{user} resubscribed for {months} {monthUnit}!",
+    tokens: { user: "${trigger.data.userName}", months: "${trigger.data.months}" },
+    text: "{user} resubscribed for {months} months!",
     art: "resub",
   },
   {
     id: "gift",
-    name: "Community gift alert",
-    description: "Shows a gift of subs to the community, once for the whole gift.",
-    trigger: { event: "subscription.gifted", label: "Someone gifts subs" },
+    name: "Gifted subs alert",
+    description: "Shows gifted subs on your overlay, once for the whole gift.",
+    trigger: {
+      ...SUBSCRIPTION_TRIGGER,
+      label: "Someone gifts subs",
+      conditions: [{ path: "isGift", operator: "eq", value: true }],
+    },
     tokens: {
-      user: "${trigger.data.isAnonymous ? 'An anonymous gifter' : trigger.data.gifterName}",
+      user: "${trigger.data.isAnonymous ? 'An anonymous gifter' : trigger.data.userName}",
       count: "${trigger.data.amount}",
       subUnit: "${trigger.data.amount > 1 ? 'subs' : 'sub'}",
     },
@@ -316,9 +313,9 @@ const DEFAULT_ALERT_SPECS: readonly DefaultAlertSpec[] = [
 ];
 
 /**
- * The default alerts, each its own workflow: one per trigger, so "Subs" is a
- * new sub, a gifted sub, a shared resub, a community gift, both upgrades and a
- * gift paid forward, which the Alerts page groups by trigger.
+ * The default alerts, each its own workflow. New subs, resubs and gifts share
+ * one trigger under conditions that never overlap; both upgrades and a gift
+ * paid forward have their own.
  * `imagesBaseUrl` null leaves the image layers out.
  */
 export function defaultAlertsPack(imagesBaseUrl: string | null): StarterPack {
@@ -331,6 +328,13 @@ export function defaultAlertsPack(imagesBaseUrl: string | null): StarterPack {
   };
 }
 
+/** By alert id, the platform events that fire for the same sub as its trigger: a workflow on one covers the alert. */
+const REPLACED_EVENTS: Readonly<Record<string, readonly string[]>> = {
+  sub: ["subscription.started"],
+  resub: ["subscription.renewed"],
+  gift: ["subscription.started", "subscription.gifted"],
+};
+
 /** The seed's alerts by id and trigger, the same whether or not the images are included. */
 export const DEFAULT_ALERT_ITEMS: readonly Pick<StarterWorkflowItem, "id" | "name" | "trigger">[] = DEFAULT_ALERT_SPECS;
 
@@ -339,7 +343,8 @@ export const DEFAULT_ALERT_ITEMS: readonly Pick<StarterWorkflowItem, "id" | "nam
  * engine, and the ids of those left out. The engine merges workflows on the
  * same event into one list of steps, so a default added beside the streamer's
  * own alert would play with it on every event. Any workflow counts, paused or
- * conditioned, because the streamer already chose what that event does. The
+ * conditioned, because the streamer already chose what that event does, and so
+ * does one on a platform event the alert's trigger stands for. The
  * seed's own workflows (`seededWorkflowIds`) never count, since several
  * defaults share an event under different conditions.
  */
@@ -355,7 +360,9 @@ export function defaultAlertsToInstall(
       events.add(trigger.event);
     }
   }
-  const covered = (item: StarterPack["items"][number]) => item.kind === "workflow" && events.has(item.trigger.event);
+  const covered = (item: StarterPack["items"][number]) =>
+    item.kind === "workflow" &&
+    [item.trigger.event, ...(REPLACED_EVENTS[item.id] ?? [])].some((event) => events.has(event));
   return {
     pack: { ...pack, items: pack.items.filter((item) => !covered(item)) },
     coveredItemIds: pack.items.filter(covered).map((item) => item.id),

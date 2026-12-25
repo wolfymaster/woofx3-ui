@@ -70,13 +70,12 @@ describe("default alert images", () => {
 });
 
 describe("default alerts", () => {
-  test("there is one workflow per trigger, with subs covering every kind of sub", () => {
+  test("new subs, resubs and gifts share the one subscription trigger", () => {
     expect(DEFAULT_ALERT_ITEMS.map((item) => [item.id, item.trigger.event])).toEqual([
       ["follow", "follow.received"],
-      ["sub", "subscription.started"],
-      ["gifted-sub", "subscription.started"],
-      ["resub", "subscription.renewed"],
-      ["gift", "subscription.gifted"],
+      ["sub", "subscription.received"],
+      ["resub", "subscription.received"],
+      ["gift", "subscription.received"],
       ["prime-upgrade", "subscription.prime_upgraded"],
       ["gift-upgrade", "subscription.gift_upgraded"],
       ["pay-it-forward", "subscription.gift_forwarded"],
@@ -84,13 +83,30 @@ describe("default alerts", () => {
     ]);
   });
 
-  test("a gifted sub alert skips the recipients of a community gift, which the gift alert shows once", () => {
+  test("the subscription alerts split by gift and by months, so one sub plays one alert", () => {
     const conditions = (id: string) => DEFAULT_ALERT_ITEMS.find((item) => item.id === id)?.trigger.conditions;
-    expect(conditions("sub")).toEqual([{ path: "isGift", operator: "eq", value: false }]);
-    expect(conditions("gifted-sub")).toEqual([
-      { path: "isGift", operator: "eq", value: true },
-      { path: "isCommunityGift", operator: "eq", value: false },
+    expect(conditions("sub")).toEqual([
+      { path: "isGift", operator: "eq", value: false },
+      { path: "months", operator: "lte", value: 1 },
     ]);
+    expect(conditions("resub")).toEqual([
+      { path: "isGift", operator: "eq", value: false },
+      { path: "months", operator: "gt", value: 1 },
+    ]);
+    expect(conditions("gift")).toEqual([{ path: "isGift", operator: "eq", value: true }]);
+  });
+
+  test.each([
+    ["subscription.started", ["sub", "gift"]],
+    ["subscription.renewed", ["resub"]],
+    ["subscription.gifted", ["gift"]],
+    ["subscription.received", ["sub", "resub", "gift"]],
+  ])("a streamer's own workflow on %s leaves out the alerts it would double", (event, covered) => {
+    const own = {
+      id: "own",
+      definition: { name: "mine", trigger: { type: "event" as const, event }, tasks: [] },
+    };
+    expect(defaultAlertsToInstall(defaultAlertsPack(null), [own], new Set()).coveredItemIds).toEqual(covered);
   });
 
   test("a layout is an object filled with the viewer's details, on the widget's canvas", () => {
@@ -128,7 +144,6 @@ describe("default alerts", () => {
 
   // The engine evaluates these; workflow/internal/expression/compound_test.go pins this exact form.
   test.each([
-    ["resub", "${trigger.data.cumulativeMonths} ${trigger.data.cumulativeMonths > 1 ? 'months' : 'month'}"],
     ["gift", "${trigger.data.amount} ${trigger.data.amount > 1 ? 'subs' : 'sub'}"],
     ["bits", "${trigger.data.amount} ${trigger.data.amount > 1 ? 'bits' : 'bit'}"],
   ])("the %s alert picks its noun by the count, so it reads right at 1", (id, phrase) => {
@@ -169,7 +184,7 @@ describe("default alerts", () => {
   test("the seed's own workflow on an event does not cover the other defaults on it", () => {
     const seededSub = {
       id: "seeded-sub",
-      definition: { name: "Sub alert", trigger: { type: "event" as const, event: "subscription.started" }, tasks: [] },
+      definition: { name: "Sub alert", trigger: { type: "event" as const, event: "subscription.received" }, tasks: [] },
     };
     const { coveredItemIds } = defaultAlertsToInstall(defaultAlertsPack(null), [seededSub], new Set(["seeded-sub"]));
     expect(coveredItemIds).toEqual([]);
