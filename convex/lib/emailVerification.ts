@@ -46,7 +46,8 @@ export interface CodeMessage {
 }
 
 export interface VerificationMailer {
-  sendCode(request: { to: string; code: string; idempotencyKey: string }): Promise<void>;
+  /** `userRef` names the person when the caller knows who they are; a password reset knows only the address. */
+  sendCode(request: { to: string; code: string; idempotencyKey: string; userRef?: string }): Promise<void>;
 }
 
 /** Queues the code as a transactional email through the maintenance API's email route. */
@@ -56,11 +57,12 @@ export class MaintenanceVerificationMailer implements VerificationMailer {
     private readonly message: CodeMessage = EMAIL_VERIFICATION
   ) {}
 
-  async sendCode(request: { to: string; code: string; idempotencyKey: string }): Promise<void> {
+  async sendCode(request: { to: string; code: string; idempotencyKey: string; userRef?: string }): Promise<void> {
     await this.mailer.send({
       template: this.message.template,
       to: request.to,
       variables: { code: request.code, expiresMinutes: this.message.codeTtlMs / 60_000 },
+      userRef: request.userRef,
       idempotencyKey: request.idempotencyKey,
     });
   }

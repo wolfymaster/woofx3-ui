@@ -625,6 +625,7 @@ describe("invitations.create email", () => {
     expect(calls[0].body).toMatchObject({
       template: "account-org-invitation",
       to: "new@example.com",
+      accountId: org.accountId,
       variables: {
         roleName: "a member",
         inviteUrl: `https://app.example/auth/accept-invite?token=${encodeURIComponent(result.token)}`,
