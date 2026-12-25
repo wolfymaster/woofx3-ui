@@ -44,6 +44,7 @@ export function actionPlacementEntry(taxonomy: readonly string[] | undefined): T
  */
 const LABEL_OVERRIDES: Record<string, string> = {
   ai: "AI",
+  any: "Any Platform",
   channelpoints: "Channel Points",
   counter: "Counters",
   lifx: "LIFX",

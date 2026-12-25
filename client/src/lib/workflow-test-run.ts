@@ -82,14 +82,18 @@ export function otherWorkflowsOnEvent(workflows: ListeningWorkflow[], selfId: st
 const STOPPED_TITLE = "The run was stopped";
 const STOPPED_DETAIL = "Stopped from the dashboard.";
 
+/** The `platform.*` axis of a trigger that fires for every platform. */
+const ANY_PLATFORM = "any";
+
 /**
  * The platform a sample from `preset` claims to come from, for
- * `${trigger.platform}` conditions: the `platform.*` axis of its taxonomy.
+ * `${trigger.platform}` conditions: the `platform.*` axis of its taxonomy. An
+ * any-platform trigger (`platform.any`) claims none.
  */
 export function presetPlatform(preset: Pick<TriggerPreset, "taxonomy">): string | undefined {
   const axis = preset.taxonomy?.find((entry) => entry.startsWith("platform."));
   const platform = axis?.slice("platform.".length);
-  return platform ? platform : undefined;
+  return platform && platform !== ANY_PLATFORM ? platform : undefined;
 }
 
 /** How an unmet trigger condition reads, e.g. `viewers gte 10`. */

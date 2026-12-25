@@ -178,6 +178,7 @@ describe("presetPlatform", () => {
     expect(presetPlatform({ taxonomy: ["alert.raid"] })).toBeUndefined();
     expect(presetPlatform({})).toBeUndefined();
     expect(presetPlatform({ taxonomy: ["platform."] })).toBeUndefined();
+    expect(presetPlatform({ taxonomy: ["platform.any", "alert.subscription"] })).toBeUndefined();
   });
 });
 
