@@ -82,7 +82,7 @@ settings do (see [Data sources](#data-sources)).
 | `timer` | stream | One timer's countdown, with start, pause and add time — see below |
 | `workflow-runs` | automation | Recent and in-progress executions |
 | `macro-pad` | automation | One-click buttons — see below |
-| `stream-stats` | utility | Viewers, uptime, category, and follows/subs/bits/raids pushed since the page loaded |
+| `stream-stats` | utility | Viewers, uptime, category, and the engine's own follow/sub/gift/bits/raid totals for the stream in progress, or the last one while offline, through `streamOps.useRecentRecaps` |
 | `recent-streams` | utility | Totals for the last sessions, through `streamOps.useRecentRecaps` — see below |
 | `notes` | utility | Scratch pad shared by everyone on the engine — see below |
 
@@ -150,7 +150,7 @@ with an account), storing the row's summary as it read then.
 
 ### One stream subscription per page
 
-Every widget that listens to pushed events (Events, Stream Stats, Ad Breaks)
+Every widget that listens to pushed events (Events, Ad Breaks)
 goes through the gateway's `eventLog.useStreamEventsSubscription()`
 (`useStreamEventsSubscription` in `client/src/engine/hooks/use-event-log.ts`),
 declaring the event types it takes. Under the Convex gateway that is the
@@ -160,9 +160,9 @@ with `subscribeStreamEvents(subscriber, types)`. Calling it again replaces the
 previous registration, so the transport registers again whenever the union
 changes (debounced by 100 ms, so a widget changing its types or several
 mounting together cost one call) and after every reconnect. Each listener
-receives only frames of its own types. Events asks for its `enabled` types,
-Stream Stats for the five it counts (`STREAM_TALLY_EVENTS`) and Ad Breaks for
-the three ad-break events.
+receives only frames of its own types. Events asks for its `enabled` types and
+Ad Breaks for the three ad-break events. Totals are never counted from pushed
+events: the engine decides what counts, so a widget reads them from a recap.
 
 ## Getting started checklist
 

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import type { StreamRecapTotals } from "@/engine/types";
+import type { StreamRecap, StreamRecapTotals } from "@/engine/types";
 import {
   formatLiveDuration,
   formatSubsBreakdown,
   formatViewerFigure,
   liveDurationMs,
+  streamStatsTotals,
   summarySegments,
 } from "./session-summary";
 
@@ -108,5 +109,30 @@ describe("summarySegments", () => {
     expect(
       summarySegments({ generatedAt: "2026-09-20T02:30:00.000Z", inProgress: false, summary: unreadable })
     ).toEqual([]);
+  });
+});
+
+describe("streamStatsTotals", () => {
+  const totals = { subs: 3 } as StreamRecapTotals;
+  const session = { status: "open" as const, startedAt: "2026-09-20T00:00:00.000Z", endedAt: null, segments: [] };
+  const recap = (inProgress: boolean): Pick<StreamRecap, "summary" | "inProgress"> => ({
+    inProgress,
+    summary: { kind: "read", session, totals },
+  });
+
+  it("gives the stream in progress while live and the last one once offline", () => {
+    expect(streamStatsTotals(recap(true), true)).toBe(totals);
+    expect(streamStatsTotals(recap(false), false)).toBe(totals);
+  });
+
+  it("never passes the last stream's totals off as the live one's", () => {
+    expect(streamStatsTotals(recap(false), true)).toBeUndefined();
+  });
+
+  it("has nothing for a missing or unreadable recap", () => {
+    expect(streamStatsTotals(undefined, false)).toBeUndefined();
+    expect(
+      streamStatsTotals({ inProgress: false, summary: { kind: "unreadable", schemaVersion: 2 } }, false)
+    ).toBeUndefined();
   });
 });

@@ -1,17 +1,14 @@
 import { Clock, Gamepad2, Gift, HandHeart, Heart, Radio, UserPlus, Users, Zap } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { Uptime } from "@/components/common/uptime";
-import { useEngineScope } from "@/engine/context";
-import { useStreamEventsSubscription } from "@/engine/hooks/use-event-log";
 import { useLiveState } from "@/engine/hooks/use-live-state";
-import { EMPTY_TALLIES, STREAM_TALLY_EVENTS, type StreamTallies, tallyStreamEvent } from "@/lib/stream-tallies";
+import { useRecentRecaps } from "@/engine/hooks/use-stream-recap";
+import { useOpenSessionRefresh } from "@/hooks/use-open-session-refresh";
+import { streamStatsTotals } from "@/lib/session-summary";
 
-// Every number here comes from a path that already exists: the channel facts
-// from the same `instanceLiveState` row the stream-status widget reads, and
-// the tallies from the engine's stream-event push (one engine subscription the
-// live connection fans out, so this widget adds no second connection). Nothing is
-// invented, and no third metrics table was added — the engine reports no
-// running follower/sub/bits totals to read instead.
+// Every number here is read from a path other parts of the dashboard share: the
+// channel facts from the `instanceLiveState` row the stream-status widget reads,
+// and the totals from the recap Recent Streams shows, so the two always agree.
 
 function StatRow({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: ReactNode }) {
   return (
@@ -26,34 +23,14 @@ function StatRow({ icon: Icon, label, value }: { icon: typeof Users; label: stri
 }
 
 export function StreamStatsWidget() {
-  const { instanceId } = useEngineScope();
-  const subscribeStreamEvents = useStreamEventsSubscription();
   const liveState = useLiveState();
-  const [tallies, setTallies] = useState<StreamTallies>(EMPTY_TALLIES);
+  useOpenSessionRefresh();
+  const newest = useRecentRecaps(1)?.[0];
 
   const isLive = liveState?.isLive ?? false;
   const startedAt = liveState?.startedAt;
-  const sessionId = liveState?.sessionId;
-
-  // Tallies belong to the session, not the broadcast: keying this on startedAt
-  // meant a thirty-second dropout reset the counts mid-stream, because
-  // reconnecting mints a new start. Reset during render rather than in an
-  // effect — there's no outside system to sync with, just state derived from a
-  // changed input.
-  const [talliedSession, setTalliedSession] = useState(sessionId);
-  if (talliedSession !== sessionId) {
-    setTalliedSession(sessionId);
-    setTallies(EMPTY_TALLIES);
-  }
-
-  useEffect(() => {
-    if (!instanceId) {
-      return;
-    }
-    return subscribeStreamEvents(STREAM_TALLY_EVENTS, (frame) => {
-      setTallies((previous) => tallyStreamEvent(previous, frame));
-    });
-  }, [instanceId, subscribeStreamEvents]);
+  const totals = streamStatsTotals(newest, isLive);
+  const figure = (value: number | undefined) => value?.toLocaleString() ?? "—";
 
   const uptime = isLive && startedAt ? <Uptime startedAt={startedAt} /> : "—";
 
@@ -80,14 +57,14 @@ export function StreamStatsWidget() {
       </div>
 
       <div className="shrink-0 px-3 pt-3 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-        Since this page loaded
+        {isLive ? "This stream" : "Last stream"}
       </div>
       <div className="divide-y divide-border">
-        <StatRow icon={UserPlus} label="Follows" value={tallies.follows.toLocaleString()} />
-        <StatRow icon={Heart} label="Subs" value={tallies.subscribes.toLocaleString()} />
-        <StatRow icon={HandHeart} label="Gifted subs" value={tallies.giftedSubs.toLocaleString()} />
-        <StatRow icon={Gift} label="Bits" value={tallies.bits.toLocaleString()} />
-        <StatRow icon={Zap} label="Raids" value={tallies.raids.toLocaleString()} />
+        <StatRow icon={UserPlus} label="Follows" value={figure(totals?.follows)} />
+        <StatRow icon={Heart} label="Subs" value={figure(totals?.subs)} />
+        <StatRow icon={HandHeart} label="Gifted subs" value={figure(totals?.giftedSubs)} />
+        <StatRow icon={Gift} label="Bits" value={figure(totals?.bits)} />
+        <StatRow icon={Zap} label="Raids" value={figure(totals?.raids)} />
       </div>
     </div>
   );

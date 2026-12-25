@@ -1,4 +1,4 @@
-import type { StreamRecap } from "@/engine/types";
+import type { StreamRecap, StreamRecapTotals } from "@/engine/types";
 
 export interface SummarySegment {
   id: string;
@@ -91,4 +91,19 @@ export function formatSubsBreakdown(subs: number, giftedSubs: number): string {
     return taken;
   }
   return `${taken} · ${giftedSubs.toLocaleString()} gifted`;
+}
+
+/**
+ * The totals to show beside the live state: the stream in progress while live,
+ * the last one otherwise. Undefined just after going live, until the new
+ * stream has a recap, so the last stream's figures never pass for this one's.
+ */
+export function streamStatsTotals(
+  newest: Pick<StreamRecap, "summary" | "inProgress"> | undefined,
+  isLive: boolean
+): StreamRecapTotals | undefined {
+  if (newest === undefined || newest.summary.kind !== "read" || newest.inProgress !== isLive) {
+    return undefined;
+  }
+  return newest.summary.totals;
 }
