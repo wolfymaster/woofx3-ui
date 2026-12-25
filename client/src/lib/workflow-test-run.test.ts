@@ -8,6 +8,7 @@ import {
   otherWorkflowsOnEvent,
   presetPlatform,
   resolveTestRunOutcome,
+  SIMULATED_PLATFORM,
   sampleEventRefusal,
   type TransientRunRow,
   testRunPreset,
@@ -178,7 +179,10 @@ describe("presetPlatform", () => {
     expect(presetPlatform({ taxonomy: ["alert.raid"] })).toBeUndefined();
     expect(presetPlatform({})).toBeUndefined();
     expect(presetPlatform({ taxonomy: ["platform."] })).toBeUndefined();
-    expect(presetPlatform({ taxonomy: ["platform.any", "alert.subscription"] })).toBeUndefined();
+  });
+
+  test("a sample of an any-platform trigger comes from the platform the engine can simulate", () => {
+    expect(presetPlatform({ taxonomy: ["platform.any", "alert.subscription"] })).toBe(SIMULATED_PLATFORM);
   });
 });
 

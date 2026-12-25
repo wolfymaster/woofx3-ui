@@ -85,15 +85,22 @@ const STOPPED_DETAIL = "Stopped from the dashboard.";
 /** The `platform.*` axis of a trigger that fires for every platform. */
 const ANY_PLATFORM = "any";
 
+/** The one platform the engine can simulate events of. */
+export const SIMULATED_PLATFORM = "twitch";
+
 /**
  * The platform a sample from `preset` claims to come from, for
- * `${trigger.platform}` conditions: the `platform.*` axis of its taxonomy. An
- * any-platform trigger (`platform.any`) claims none.
+ * `${trigger.platform}` conditions: the `platform.*` axis of its taxonomy. A
+ * real event of an any-platform trigger (`platform.any`) always names the
+ * platform it came from, so its sample names the one that can be simulated.
  */
 export function presetPlatform(preset: Pick<TriggerPreset, "taxonomy">): string | undefined {
   const axis = preset.taxonomy?.find((entry) => entry.startsWith("platform."));
   const platform = axis?.slice("platform.".length);
-  return platform && platform !== ANY_PLATFORM ? platform : undefined;
+  if (platform === ANY_PLATFORM) {
+    return SIMULATED_PLATFORM;
+  }
+  return platform ? platform : undefined;
 }
 
 /** How an unmet trigger condition reads, e.g. `viewers gte 10`. */

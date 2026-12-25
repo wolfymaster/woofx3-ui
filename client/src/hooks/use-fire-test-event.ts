@@ -5,8 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLogger } from "@/lib/logger-context";
 import { TEST_EVENT_PUBLISH_TIMEOUT_MS, withinTimeout } from "@/lib/test-event-outcome";
 import type { TriggerPreset } from "@/lib/workflow-presets";
-
-const TWITCH_PLATFORM_AXIS = "platform.twitch";
+import { presetPlatform, SIMULATED_PLATFORM } from "@/lib/workflow-test-run";
 
 /**
  * Returns a callback that fires a test event for a trigger at the currently
@@ -28,7 +27,7 @@ const TWITCH_PLATFORM_AXIS = "platform.twitch";
  * whether the engine records them; see convex/lib/manualRunOrigin.ts. A test
  * run is recorded, so the alert it plays links to a run that exists.
  *
- * Twitch triggers go through `simulateTwitchEvent`, which stamps
+ * Twitch and any-platform triggers go through `simulateTwitchEvent`, which stamps
  * `platform: "twitch"` so the event is identical to a real one and passes
  * `${trigger.platform}` filters. Anything else is published as-is — there is no
  * simulator for other platforms.
@@ -62,7 +61,7 @@ export function useFireTestEvent() {
       });
       return null;
     }
-    const fire = preset.taxonomy?.includes(TWITCH_PLATFORM_AXIS) ? simulateTwitchEvent : publishEvent;
+    const fire = presetPlatform(preset) === SIMULATED_PLATFORM ? simulateTwitchEvent : publishEvent;
     const triggerId = crypto.randomUUID();
     try {
       const published = await withinTimeout(
