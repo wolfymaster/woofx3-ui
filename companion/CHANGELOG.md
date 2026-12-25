@@ -1,5 +1,28 @@
 # woofx3 desktop changelog
 
+## [0.49.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.48.1...woofx3-v0.49.0) (2026-12-25)
+
+### Features
+
+* **alerts:** list any-platform triggers under Any Platform ([68eafe2](https://github.com/wolfymaster/woofx3-ui/commit/68eafe28e5cd4d6a1e024a38a8c405a7e8c6c91a))
+* **billing:** show a banner before a free plan ends ([4fec38d](https://github.com/wolfymaster/woofx3-ui/commit/4fec38d3a5135cf3c884d4f591872b28c6b8e95d))
+* **billing:** take payments on our own checkout page ([61978da](https://github.com/wolfymaster/woofx3-ui/commit/61978da0feda18225e3657e3850a80f721a5a42a))
+* **seeds:** play the default sub alerts from subscription.received ([cfc1b42](https://github.com/wolfymaster/woofx3-ui/commit/cfc1b42545ab17c4235bd9e309c5bfba9c57fed4))
+* **ui:** open viewer details inside the event feed ([cb33f36](https://github.com/wolfymaster/woofx3-ui/commit/cb33f369a759e8b1d7a64a8026687cde1822774c))
+* **web:** record sign-up and checkout in PostHog after consent ([81c7bb0](https://github.com/wolfymaster/woofx3-ui/commit/81c7bb035c46d04517c97ad28ea6dac2d5337791))
+* **web:** report errors, traces and logs to Sentry ([8231320](https://github.com/wolfymaster/woofx3-ui/commit/82313208ae288ed292aa55ba39e63883b93d67d9))
+
+### Bug Fixes
+
+* **account-portal:** keep the page from scrolling behind its content ([7b6bac8](https://github.com/wolfymaster/woofx3-ui/commit/7b6bac88a8bb41d2d684b95390997feb3508e332))
+* **alerts:** simulate test events of any-platform triggers ([f7283fc](https://github.com/wolfymaster/woofx3-ui/commit/f7283fcda5edaf987d2b3a545ae81648921495c9))
+* **billing:** stop calling stream stats history coming soon ([b0be9b6](https://github.com/wolfymaster/woofx3-ui/commit/b0be9b616fe822cd7634998c38e9cb8ff32112a5))
+* **checkout:** say payment method where more than cards are offered ([f5c2085](https://github.com/wolfymaster/woofx3-ui/commit/f5c208558e6f567b60f26acd247010f573dc5843))
+* **checkout:** show the card fields in the app's own font ([df75d88](https://github.com/wolfymaster/woofx3-ui/commit/df75d88f35c1e2cb42255a779bb1ac35b151440b))
+* **checkout:** stop a phone number being needed to pay or save a card ([e8432a1](https://github.com/wolfymaster/woofx3-ui/commit/e8432a15fefa3e1cea082054ae31bd22279f3f88))
+* **dashboard:** show the engine's stream totals in Stream Stats ([d2bc6b2](https://github.com/wolfymaster/woofx3-ui/commit/d2bc6b2e8b6e30eded3bd73f65b418aa7a5c273f))
+* **desktop:** bundle engine v0.100.0 ([3d60009](https://github.com/wolfymaster/woofx3-ui/commit/3d60009f3f6ad0b575d260f7f625828158c5b4ae))
+
 ## [0.48.1](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.48.0...woofx3-v0.48.1) (2026-12-22)
 
 ### Bug Fixes
