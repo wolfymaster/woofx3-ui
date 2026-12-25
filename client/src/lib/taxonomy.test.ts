@@ -26,5 +26,6 @@ describe("taxonomy", () => {
   test("known segments keep their owned wording", () => {
     expect(taxonomyLabel("subscriptionGift")).toBe("Subscription Gift");
     expect(taxonomyLabel("obs")).toBe("OBS");
+    expect(taxonomyLabel("any")).toBe("Any Platform");
   });
 });
