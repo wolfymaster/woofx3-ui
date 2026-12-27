@@ -473,6 +473,17 @@ describe("invoices", () => {
   });
 });
 
+describe("purchases", () => {
+  test("null for an admin without asking the plane; the owner's come from it", async () => {
+    const t = newBackend();
+    const { ownerId, adminId, accountId } = await seedOrg(t);
+    expect(await as(t, adminId).action(api.billingCommands.purchases, { accountId })).toBeNull();
+    expect(seen).toEqual([]);
+    answers["/purchases"] = { status: 200, body: { purchases: [] } };
+    expect(await as(t, ownerId).action(api.billingCommands.purchases, { accountId })).toEqual([]);
+  });
+});
+
 describe("previewPromotionCode", () => {
   test("owner only; blank is null without a call; unknown is null", async () => {
     const t = newBackend();

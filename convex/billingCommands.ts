@@ -8,6 +8,7 @@ import {
   type AppliedDiscount,
   type BillingClient,
   type BillingError,
+  type BillingPurchase,
   type BillingResult,
   type BillingSettings,
   billingClientFromEnv,
@@ -275,17 +276,24 @@ export const scheduledPlanChange = action({
 /** The org's invoices for its owner; null for anyone else, so the portal hides the page. */
 export const invoices = action({
   args: { accountId: v.id("accounts") },
-  handler: async (ctx, { accountId }): Promise<Invoice[] | null> => {
-    const userId = await getAuthUserId(ctx);
-    if (
-      userId === null ||
-      (await ctx.runQuery(internal.billingCommands.billingManagerRefusal, { accountId, userId })) !== null
-    ) {
-      return null;
-    }
-    return unwrap(await requireClient().listInvoices(accountId));
-  },
+  handler: async (ctx, { accountId }): Promise<Invoice[] | null> =>
+    (await managesBilling(ctx, accountId)) ? unwrap(await requireClient().listInvoices(accountId)) : null,
 });
+
+/** The org's hours packs and modules for its owner; null for anyone else, as for its invoices. */
+export const purchases = action({
+  args: { accountId: v.id("accounts") },
+  handler: async (ctx, { accountId }): Promise<BillingPurchase[] | null> =>
+    (await managesBilling(ctx, accountId)) ? unwrap(await requireClient().listPurchases(accountId)) : null,
+});
+
+async function managesBilling(ctx: ActionCtx, accountId: Id<"accounts">): Promise<boolean> {
+  const userId = await getAuthUserId(ctx);
+  return (
+    userId !== null &&
+    (await ctx.runQuery(internal.billingCommands.billingManagerRefusal, { accountId, userId })) === null
+  );
+}
 
 /**
  * The state of one of `accountId`'s checkouts. The plane answers another org's checkout as not found; the view's own

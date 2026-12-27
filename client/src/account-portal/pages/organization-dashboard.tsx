@@ -8,10 +8,9 @@ import { StatusBanner } from "@/billing/status-banner";
 import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { invoiceRows } from "../payment-rows";
 import { PLANS_PATH, portalPage } from "../portal-pages";
 import { exemptionText, stateLabel, subscriptionNotice } from "../subscription-text";
-import { useInvoices } from "../use-invoices";
+import { usePayments } from "../use-payments";
 import { EngineList } from "./engine-list";
 
 const RECENT_PAYMENTS = 5;
@@ -94,8 +93,8 @@ function BillingStats({ organization, planPrices }: { organization: MyOrganizati
 }
 
 function RecentPayments({ organization }: { organization: MyOrganization }) {
-  const { list: invoices } = useInvoices(organization.accountId);
-  const rows = invoices.state === "ready" ? invoiceRows(invoices.invoices).slice(0, RECENT_PAYMENTS) : [];
+  const { list: payments } = usePayments(organization.accountId);
+  const rows = payments.state === "ready" ? payments.rows.slice(0, RECENT_PAYMENTS) : [];
   return (
     <Card data-testid="card-recent-payments">
       <CardHeader className="flex-row items-start justify-between space-y-0">
@@ -107,10 +106,10 @@ function RecentPayments({ organization }: { organization: MyOrganization }) {
         </Button>
       </CardHeader>
       <CardContent>
-        {invoices.state === "loading" ? <p className="text-sm text-muted-foreground">Loading payments...</p> : null}
-        {invoices.state === "failed" ? <p className="text-sm text-destructive">{invoices.message}</p> : null}
-        {invoices.state === "ready" ? (
-          <PaymentsTable rows={rows} empty="No payments yet." linkColumn="Invoice" />
+        {payments.state === "loading" ? <p className="text-sm text-muted-foreground">Loading payments...</p> : null}
+        {payments.state === "failed" ? <p className="text-sm text-destructive">{payments.message}</p> : null}
+        {payments.state === "ready" ? (
+          <PaymentsTable rows={rows} empty="No payments yet." linkColumn="Receipt" />
         ) : null}
       </CardContent>
     </Card>

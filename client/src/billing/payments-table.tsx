@@ -21,7 +21,7 @@ export interface PaymentRow {
 interface PaymentsTableProps {
   rows: PaymentRow[];
   empty?: string;
-  /** The heading of the link column — "Invoice" for a plan, "Receipt" for a sponsorship. */
+  /** The heading of the link column — what its links open. */
   linkColumn?: string;
 }
 
@@ -34,7 +34,7 @@ const COLUMN = {
 } as const;
 
 /**
- * A payment history, shared by an organization's invoices and a sponsorship's payments. Each payment is a row of
+ * A payment history, shared by an organization's payments and a sponsorship's. Each payment is a row of
  * columns from `sm` up and a stacked block below it, so nothing scrolls sideways on a phone. The link column exists
  * only while some payment has something to open.
  */
@@ -68,7 +68,7 @@ export function PaymentsTable({ rows, empty = "Nothing here yet.", linkColumn = 
             <span className={`font-medium ${COLUMN.amount}`}>{formatCents(row.amountCents)}</span>
             <span className={COLUMN.status}>
               <Badge variant="outline" className="capitalize">
-                {row.status}
+                {row.status.replaceAll("_", " ")}
               </Badge>
             </span>
             {hasLink ? (

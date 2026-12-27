@@ -170,6 +170,20 @@ const epochOrNull = (at: string | null) => (at === null ? null : Date.parse(at))
 /** `periodStart` is epoch milliseconds; `hostedUrl` is null while the invoice is a draft. */
 export type Invoice = Omit<Schemas["BillingInvoice"], "periodStart"> & { periodStart: number };
 
+const purchaseWireSchema: z.ZodType<Schemas["BillingPurchase"]> = z.object({
+  id: z.string(),
+  kind: z.enum(["awake_pack", "marketplace"]),
+  hours: z.number().nullable(),
+  listingName: z.string().nullable(),
+  amountCents: z.number(),
+  status: z.enum(["paid", "partially_refunded", "refunded"]),
+  paidAt: z.string(),
+  receiptUrl: z.string().nullable(),
+});
+
+/** An hours pack or a module the org bought, which is on no invoice. `paidAt` is epoch milliseconds. */
+export type BillingPurchase = Omit<Schemas["BillingPurchase"], "paidAt"> & { paidAt: number };
+
 /** `needs_review` is a module purchase that was paid but could not be granted; support settles it. */
 export type CheckoutState = Schemas["BillingCheckout"]["state"];
 const checkoutStateSchema = specEnumSchema<CheckoutState>("BillingCheckout", "state");
@@ -281,6 +295,7 @@ const ensureMissSchema: z.ZodType<Pick<Schemas["BillingEnsureMiss"], "attempts">
   attempts: z.number(),
 });
 const invoicesSchema = z.object({ invoices: z.array(invoiceWireSchema) });
+const purchasesSchema = z.object({ purchases: z.array(purchaseWireSchema) });
 const twitchWaiverWireSchema = z.object({
   enabled: z.boolean(),
   planWaivable: z.boolean(),
@@ -400,6 +415,7 @@ export interface BillingClient {
   /** The plane returns the customer to its billing page; it also accepts a `returnPath`, which no page sends yet. */
   openPortal(accountId: string): Promise<BillingResult<{ url: string }>>;
   listInvoices(accountId: string): Promise<BillingResult<Invoice[]>>;
+  listPurchases(accountId: string): Promise<BillingResult<BillingPurchase[]>>;
   billingSettings(accountId: string): Promise<BillingResult<BillingSettings>>;
   /** Where the provider sends the org's receipts; the owner's sign-in address is untouched. */
   updateBillingEmail(accountId: string, email: string): Promise<BillingResult<null>>;
@@ -733,6 +749,17 @@ export class HttpBillingClient implements BillingClient {
         pdfUrl: invoice.pdfUrl ?? null,
       }))
     );
+  }
+
+  async listPurchases(accountId: string) {
+    const result = await this.send(
+      { owner: "org", method: "GET", path: `/v1/billing/accounts/${encodeURIComponent(accountId)}/purchases` },
+      purchasesSchema
+    );
+    if (!result.ok) {
+      return result;
+    }
+    return billingOk(result.value.purchases.map((purchase) => ({ ...purchase, paidAt: Date.parse(purchase.paidAt) })));
   }
 
   async billingSettings(accountId: string) {
