@@ -18,6 +18,12 @@ describe("splitCommandInput", () => {
     expect(splitCommandInput("lurk")).toEqual({ command: "lurk", argumentPattern: "" });
   });
 
+  test("lowercases the word and leaves the pattern's case alone", () => {
+    expect(splitCommandInput("!SR {songTitle}")).toEqual({ command: "sr", argumentPattern: "{songTitle}" });
+    expect(splitCommandInput("DISCORD").command).toBe("discord");
+    expect(withCommandWord("sr {songTitle}", "SO")).toBe("so {songTitle}");
+  });
+
   test("drops the leading bang and the padding around either half", () => {
     expect(splitCommandInput("  !so   {user}  ")).toEqual({ command: "so", argumentPattern: "{user}" });
   });
