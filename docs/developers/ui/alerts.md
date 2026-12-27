@@ -2,6 +2,10 @@
 
 Choosing a kind of event on the Alerts rail (`/stream/alerts/<platform>/<kind>…`) replaces the dashboard with that event's **triggers**: what happens when it fires, and when. The same list appears on resource pages (Counters, Timers, Queues), filtered to one engine. A trigger declared with `platform.system` is left out of the rail: its resource page is where it is set up. See [Shell & routing](./overview.md) for the rail, the dashboard and the test sheet.
 
+## Two Alerts pages
+
+`components/alerts/alerts-switch.tsx` picks the page at `/stream/alerts`: `pages/new-alerts.tsx` for viewers with the `alerts.newBuilder` [feature flag](../patterns/feature-flags.md), `pages/alerts.tsx` for everyone else. Every new alert screen reads the flag through `useNewAlerts()`, so one viewer never gets a mix. Local mode has no flags and always serves `pages/alerts.tsx`. The rest of this page describes `pages/alerts.tsx`.
+
 ## Triggers and workflows
 
 Every trigger the streamer writes is a workflow. Its trigger block names the event, holds the trigger's conditions (`trigger.conditions`) and its place in the list (`trigger.order`); its steps are the workflow's steps. There is nothing on the Alerts side to keep in step with the engine: the list is every workflow on the event (`lib/alert-triggers.ts`, `eventTriggers`), however it was made, so a trigger written in the workflow builder shows here and one written here opens in the builder.
