@@ -4,14 +4,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useOrganization } from "../organization-context";
 import { PaymentDetailsCard } from "../payment-details-card";
-import { invoiceRows } from "../payment-rows";
-import { useInvoices } from "../use-invoices";
+import { usePayments } from "../use-payments";
 
-/** The organization's plan invoices. */
+/** What the organization paid for: its plan, extra hours and modules. */
 export default function PaymentsPage() {
   const { organization } = useOrganization();
   const ownSettings = useOwnBillingSettings();
-  const { list: invoices, reload } = useInvoices(organization.accountId);
+  const { list: payments, reload } = usePayments(organization.accountId);
 
   return (
     <>
@@ -21,17 +20,17 @@ export default function PaymentsPage() {
         <Card data-testid="card-payments">
           <CardHeader>
             <CardTitle>Payment history</CardTitle>
-            <CardDescription>Your plan&apos;s invoices and receipts.</CardDescription>
+            <CardDescription>Your plan, extra hours and modules.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {invoices.state === "failed" ? (
+            {payments.state === "failed" ? (
               <p className="text-sm text-destructive" data-testid="text-payments-failed">
-                {invoices.message}
+                {payments.message}
               </p>
             ) : null}
-            {invoices.state === "loading" ? <p className="text-sm text-muted-foreground">Loading payments...</p> : null}
-            {invoices.state === "ready" ? (
-              <PaymentsTable rows={invoiceRows(invoices.invoices)} empty="No payments yet." linkColumn="Invoice" />
+            {payments.state === "loading" ? <p className="text-sm text-muted-foreground">Loading payments...</p> : null}
+            {payments.state === "ready" ? (
+              <PaymentsTable rows={payments.rows} empty="No payments yet." linkColumn="Receipt" />
             ) : null}
           </CardContent>
         </Card>

@@ -753,6 +753,8 @@ describe("Engine dashboard", () => {
     expect(text(asleep, "text-power-state")).toEqual(["asleep"]);
     expect(byTestId(asleep, "button-wake-engine").length).toBe(1);
     expect(byTestId(asleep, "button-sleep-engine").length).toBe(0);
+    expect(byTestId(asleep, "button-buy-awake-pack").length).toBe(1);
+    expect(byTestId(asleep, "button-upgrade-plan").length).toBe(0);
 
     actionAnswers["awakeHours:read"] = { meter, powerState: "waking" };
     await act(async () => asleep.unmount());
@@ -1259,6 +1261,24 @@ describe("Payments page", () => {
     expect(JSON.stringify(renderer.toJSON())).toContain("Plan");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Monthly sponsorship");
     expect(askedActions).not.toContain("sponsorships:mine");
+  });
+
+  test("lists an hours pack bought by an organization with no billing yet to invoice", async () => {
+    actionAnswers["billingCommands:invoices"] = new ConvexError({ code: "subscription_not_found", message: "m" });
+    actionAnswers["billingCommands:purchases"] = [
+      {
+        id: "p1",
+        kind: "awake_pack",
+        hours: 50,
+        listingName: null,
+        amountCents: 500,
+        status: "paid",
+        paidAt: 1,
+        receiptUrl: null,
+      },
+    ];
+    const renderer = await render("owner", <PaymentsPage />);
+    expect(JSON.stringify(renderer.toJSON())).toContain("50 extra hours");
   });
 
   test("an empty history says so once", async () => {

@@ -3566,6 +3566,78 @@
         ],
         "type": "object"
       },
+      "BillingPurchase": {
+        "properties": {
+          "amountCents": {
+            "type": "integer"
+          },
+          "hours": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "awake_pack",
+              "marketplace"
+            ],
+            "type": "string"
+          },
+          "listingName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "receiptUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "partially_refunded",
+              "refunded"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "hours",
+          "listingName",
+          "amountCents",
+          "status",
+          "paidAt",
+          "receiptUrl"
+        ],
+        "type": "object"
+      },
+      "BillingPurchases": {
+        "properties": {
+          "purchases": {
+            "items": {
+              "$ref": "#/components/schemas/BillingPurchase"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "purchases"
+        ],
+        "type": "object"
+      },
       "BillingRefusalCode": {
         "enum": [
           "subscription_not_found",
@@ -9987,6 +10059,62 @@
           }
         ],
         "summary": "Open the provider's customer portal"
+      }
+    },
+    "/v1/billing/accounts/{id}/purchases": {
+      "get": {
+        "description": "Awake-hours packs and module purchases, which are on no invoice. An organization that bought nothing gets an empty list. `hours` is set for `awake_pack` and `listingName` for `marketplace` (null when the catalog gave none).",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPurchases"
+                }
+              }
+            },
+            "description": "Newest first"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The organization's newest one-time purchases"
       }
     },
     "/v1/billing/accounts/{id}/resume": {

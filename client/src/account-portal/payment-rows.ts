@@ -1,23 +1,33 @@
-import type { Invoice, Sponsorship } from "@convex/lib/billingClient";
+import type { BillingPurchase, Invoice, Sponsorship } from "@convex/lib/billingClient";
 import type { PaymentRow } from "@/billing/payments-table";
 import { paymentDescription } from "@/sponsorship/sponsorship-text";
 
-/** Plan invoices as payment rows, newest first. */
-export function invoiceRows(invoices: Invoice[]): PaymentRow[] {
-  return invoices
-    .map(
-      (invoice): PaymentRow => ({
-        id: `invoice:${invoice.id}`,
-        dateMs: invoice.periodStart,
-        description: "Plan",
-        amountCents: invoice.amountCents,
-        status: invoice.status,
-        url: invoice.hostedUrl,
-        urlLabel: invoice.status === "open" ? "Pay" : undefined,
-        pdfUrl: invoice.pdfUrl,
-      })
-    )
-    .sort((a, b) => b.dateMs - a.dateMs);
+/** An organization's plan invoices and one-time purchases as payment rows, newest first. */
+export function paymentRows(invoices: Invoice[], purchases: BillingPurchase[]): PaymentRow[] {
+  const invoiced = invoices.map(
+    (invoice): PaymentRow => ({
+      id: `invoice:${invoice.id}`,
+      dateMs: invoice.periodStart,
+      description: "Plan",
+      amountCents: invoice.amountCents,
+      status: invoice.status,
+      url: invoice.hostedUrl,
+      urlLabel: invoice.status === "open" ? "Pay" : undefined,
+      pdfUrl: invoice.pdfUrl,
+    })
+  );
+  const bought = purchases.map(
+    (purchase): PaymentRow => ({
+      id: `purchase:${purchase.id}`,
+      dateMs: purchase.paidAt,
+      description:
+        purchase.kind === "awake_pack" ? `${purchase.hours} extra hours` : (purchase.listingName ?? "Module"),
+      amountCents: purchase.amountCents,
+      status: purchase.status,
+      url: purchase.receiptUrl,
+    })
+  );
+  return [...invoiced, ...bought].sort((a, b) => b.dateMs - a.dateMs);
 }
 
 /** Sponsor payments as payment rows, newest first. */

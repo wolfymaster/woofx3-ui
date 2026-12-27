@@ -151,6 +151,7 @@ describe("which key a call carries", () => {
     ],
     ["openPortal", () => client.openPortal("acc1"), "Bearer org-key"],
     ["listInvoices", () => client.listInvoices("acc1"), "Bearer org-key"],
+    ["listPurchases", () => client.listPurchases("acc1"), "Bearer org-key"],
     ["billingSettings", () => client.billingSettings("acc1"), "Bearer org-key"],
     ["updateBillingEmail", () => client.updateBillingEmail("acc1", "a@x.test"), "Bearer org-key"],
     ["setPlanCancellation", () => client.setPlanCancellation("acc1", true), "Bearer org-key"],
@@ -245,6 +246,24 @@ describe("requests", () => {
         },
       ],
     });
+  });
+
+  test("purchases come back with epoch-millisecond times", async () => {
+    const purchase = {
+      id: "p1",
+      kind: "awake_pack",
+      hours: 50,
+      listingName: null,
+      amountCents: 500,
+      status: "paid",
+      receiptUrl: null,
+    };
+    const seen = plane(200, { purchases: [{ ...purchase, paidAt: "2026-11-01T00:00:00.000Z" }] });
+    expect(await client.listPurchases("acc1")).toMatchObject({
+      ok: true,
+      value: [{ ...purchase, paidAt: Date.UTC(2026, 10, 1) }],
+    });
+    expect(seen[0]).toMatchObject({ url: "https://plane.test/v1/billing/accounts/acc1/purchases", method: "GET" });
   });
 
   test("startMarketplaceCheckout sends the intent and its Idempotency-Key", async () => {

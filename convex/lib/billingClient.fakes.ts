@@ -3,6 +3,7 @@ import {
   type AwakePackCheckoutRequest,
   type BillingClient,
   type BillingInterval,
+  type BillingPurchase,
   type BillingResult,
   type BillingSettings,
   type BillingTier,
@@ -39,6 +40,7 @@ export interface BillingCall {
     | "startAwakePackCheckout"
     | "openPortal"
     | "listInvoices"
+    | "listPurchases"
     | "billingSettings"
     | "updateBillingEmail"
     | "setPlanCancellation"
@@ -73,6 +75,7 @@ export class FakeBillingClient implements BillingClient {
   });
   portalAnswer: BillingResult<{ url: string }> = billingOk({ url: "https://pay.example/portal" });
   invoicesAnswer: BillingResult<Invoice[]> = billingOk([]);
+  purchasesAnswer: BillingResult<BillingPurchase[]> = billingOk([]);
   settingsAnswer: BillingResult<BillingSettings> = billingOk({ email: null, paymentMethod: null, cancelAt: null });
   previewAnswer: BillingResult<PlanChangePreview> = billingOk({
     timing: "now",
@@ -162,6 +165,11 @@ export class FakeBillingClient implements BillingClient {
   async listInvoices(accountId: string) {
     this.calls.push({ command: "listInvoices", args: [accountId] });
     return this.invoicesAnswer;
+  }
+
+  async listPurchases(accountId: string) {
+    this.calls.push({ command: "listPurchases", args: [accountId] });
+    return this.purchasesAnswer;
   }
 
   async billingSettings(accountId: string) {
