@@ -99,6 +99,10 @@ describe("command inputs round trip", () => {
     expect(withCommandWord(cleared, "sr")).toBe("sr {songTitle}");
   });
 
+  test("a typed word is lowercased and its inputs keep their case", () => {
+    expect(withCommandWord("sr {songTitle}", "DISCORD")).toBe("discord {songTitle}");
+  });
+
   test("spaces and a typed bang never reach the word", () => {
     expect(withCommandWord("sr {songTitle}", "!so lo")).toBe("solo {songTitle}");
   });

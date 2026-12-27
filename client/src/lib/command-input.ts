@@ -34,9 +34,12 @@ function buildCommandInput(word: string, argumentPattern: string): string {
   return word || !argumentPattern ? joinCommandInput(word, argumentPattern) : `! ${argumentPattern}`;
 }
 
-/** The stored command with its word replaced; spaces are dropped because a space would end the word. */
+/** The stored command with its word replaced, in lowercase as the engine stores it; spaces are dropped because a space would end the word. */
 export function withCommandWord(raw: string, word: string): string {
-  return buildCommandInput(word.replace(/\s+/g, "").replace(/^!+/, ""), splitCommandInput(raw).argumentPattern);
+  return buildCommandInput(
+    word.replace(/\s+/g, "").replace(/^!+/, "").toLowerCase(),
+    splitCommandInput(raw).argumentPattern
+  );
 }
 
 export type CommandInputResult = { ok: true; command: string } | { ok: false; error: string };
