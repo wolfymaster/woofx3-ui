@@ -124,20 +124,25 @@ export function AwakeHoursCard({ instanceId, settingUp }: { instanceId: Id<"inst
         ) : null}
         <p className="text-sm text-muted-foreground">Your hours reset on {resets}.</p>
         {meter.warning === "none" ? null : (
-          <div className="space-y-2" data-testid={`alert-awake-hours-${meter.warning}`}>
-            <p className={cn("text-sm", meter.warning === "out" && "text-destructive")}>
-              {WARNING_TEXT[meter.warning]}
-            </p>
-            <div className="flex flex-wrap gap-2">
+          <p
+            className={cn("text-sm", meter.warning === "out" && "text-destructive")}
+            data-testid={`alert-awake-hours-${meter.warning}`}
+          >
+            {WARNING_TEXT[meter.warning]}
+          </p>
+        )}
+        {meter.totalSeconds === null ? null : (
+          <div className="flex flex-wrap gap-2">
+            {meter.warning === "none" ? null : (
               <Button asChild size="sm" data-testid="button-upgrade-plan">
                 <Link href={PLANS_PATH}>Upgrade for unlimited hours</Link>
               </Button>
-              <BuyHoursButton
-                instanceId={instanceId}
-                label={`Buy ${PACK_HOURS} more hours`}
-                testId="button-buy-awake-pack"
-              />
-            </div>
+            )}
+            <BuyHoursButton
+              instanceId={instanceId}
+              label={`Buy ${PACK_HOURS} more hours`}
+              testId="button-buy-awake-pack"
+            />
           </div>
         )}
       </CardContent>

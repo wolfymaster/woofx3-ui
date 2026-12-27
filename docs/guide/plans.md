@@ -42,7 +42,7 @@ Your woofx3 uses awake hours whenever it's running, whether you're live or not. 
 
 150 hours is about 5 hours a day across a month. Streaming 4 hours a night, 5 nights a week uses roughly 90 hours with room to spare.
 
-**Need more hours?** Add a pack of 50 hours for $5, plus applicable tax, as many times as you like. Included hours are used first, and hours left over when your billing month ends don't carry into the next one.
+**Need more hours?** From your woofx3 on your account page, add a pack of 50 hours for $5, plus applicable tax, as many times as you like. Included hours are used first, and hours left over when your billing month ends don't carry into the next one.
 
 **If your hours run out,** your woofx3 goes to sleep until you add a pack or move up to Starter, which is always awake. Your account page offers both.
 
