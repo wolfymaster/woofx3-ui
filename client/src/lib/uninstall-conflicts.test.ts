@@ -3,7 +3,7 @@ import type { StepNode } from "@/lib/workflow-tree";
 import {
   type ConflictResource,
   manualFixNote,
-  stepIdsUsing,
+  stepIdsToRemove,
   usageRows,
   withoutThemedWidgets,
 } from "./uninstall-conflicts";
@@ -37,6 +37,15 @@ describe("usageRows", () => {
     ]);
   });
 
+  test("a step's action and the function that runs it are one row", () => {
+    const usedBy = [{ sourceType: "workflow", sourceId: "w1", context: "step[1]" }];
+    const rows = usageRows([
+      { resourceType: "action", resourceId: "r1", resourceName: SHOUT, usedBy },
+      { resourceType: "function", resourceId: "r2", resourceName: "twitch_platform:function:shoutout", usedBy },
+    ]);
+    expect(rows.map((row) => row.resourceNames)).toEqual([[SHOUT, "twitch_platform:function:shoutout"]]);
+  });
+
   test("a scene wearing the theme clears its widgets; a command or a dependent module is cleared by hand", () => {
     const rows = usageRows([
       {
@@ -67,7 +76,7 @@ describe("usageRows", () => {
   });
 });
 
-describe("stepIdsUsing", () => {
+describe("stepIdsToRemove", () => {
   const action = (id: string, fields: Partial<StepNode> = {}): StepNode =>
     ({ type: "action", id, action: "function", parameters: {}, ...fields }) as StepNode;
 
@@ -83,7 +92,21 @@ describe("stepIdsUsing", () => {
         elseBranch: [],
       },
     ];
-    expect(stepIdsUsing(steps, SHOUT)).toEqual(["a", "d"]);
+    expect(stepIdsToRemove(steps, [SHOUT])).toEqual(["a", "d"]);
+  });
+
+  test("takes steps that only repeat a removed step's result, and keeps those with words of their own", () => {
+    const say = (id: string, message: string) => action(id, { parameters: { message } } as Partial<StepNode>);
+    const steps: StepNode[] = [
+      say("own", "Hello"),
+      action("run", { ref: SHOUT }),
+      say("repeats", "${run.message}"),
+      say("chained", "${repeats.sent}"),
+      say("mixed", "Live for ${run.message}"),
+      say("fallback", "${coalesce(run.message, trigger.data.chatter)}"),
+      say("other", "${runner.message}"),
+    ];
+    expect(stepIdsToRemove(steps, [SHOUT])).toEqual(["run", "repeats", "chained"]);
   });
 });
 

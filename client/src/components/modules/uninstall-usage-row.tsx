@@ -14,7 +14,7 @@ import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { withCommandSteps } from "@/lib/command-steps";
 import { stepSummary } from "@/lib/step-summary";
-import { manualFixNote, stepIdsUsing, type UsageRow, withoutThemedWidgets } from "@/lib/uninstall-conflicts";
+import { manualFixNote, stepIdsToRemove, type UsageRow, withoutThemedWidgets } from "@/lib/uninstall-conflicts";
 import { resolveCatalogAction, triggerNodeLabel } from "@/lib/workflow-node-label";
 import { triggerNodeSummary } from "@/lib/workflow-node-summary";
 import {
@@ -132,7 +132,6 @@ function ManualUsageRow({ row, isRemoved, note }: Omit<UsageRowProps, "onRemoved
  */
 function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
   const engineWorkflowId = row.user?.sourceId ?? null;
-  const canonicalId = row.resource.resourceName ?? "";
   const workflow = useWorkflow(engineWorkflowId);
   const { catalogTriggers, catalogActions } = useWorkflowCatalog();
   const updateWorkflow = useUpdateWorkflowRequest();
@@ -155,9 +154,9 @@ function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
       read
         ? row.fix === "workflow"
           ? read.tree.steps.map((step) => step.id)
-          : stepIdsUsing(read.tree.steps, canonicalId)
+          : stepIdsToRemove(read.tree.steps, row.resourceNames)
         : [],
-    [read, row.fix, canonicalId]
+    [read, row.fix, row.resourceNames]
   );
   const remaining = useMemo(
     () => (read ? stepIds.reduce<StepNode[]>((steps, id) => removeStepFromTree(steps, id), read.tree.steps) : []),
@@ -192,8 +191,10 @@ function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
   }
 
   const { definition, tree } = read;
-  const triggerLabel = triggerNodeLabel(tree.trigger, catalogTriggers);
-  const triggerDetails = triggerNodeSummary(tree.trigger, catalogTriggers).join(", ");
+  // The engine refuses generic workflow writes for any workflow a command runs, whatever its trigger says.
+  const command = commands?.find((candidate) => candidate.engineWorkflowId === engineWorkflowId);
+  const triggerLabel = command ? `!${command.command}` : triggerNodeLabel(tree.trigger, catalogTriggers);
+  const triggerDetails = command ? "" : triggerNodeSummary(tree.trigger, catalogTriggers).join(", ");
   const stepTitles = stepIds
     .map((id) => findStepInTree(tree.steps, id))
     .filter((step): step is StepNode => step !== undefined)
@@ -207,15 +208,13 @@ function WorkflowUsageRow({ row, isRemoved, onRemoved }: UsageRowProps) {
     row.fix === "workflow"
       ? "Its trigger comes from this module, so its steps go with it."
       : deletesWorkflow
-        ? "Nothing else runs on this trigger, so the trigger goes too."
+        ? `Nothing else runs on ${command ? triggerLabel : "this trigger"}, so ${command ? "the command" : "the trigger"} goes too.`
         : undefined;
 
   const run = async () => {
     if (commands === undefined) {
       throw new Error("Still loading your commands. Try again in a moment.");
     }
-    // The engine refuses generic workflow writes for any workflow a command runs, whatever its trigger says.
-    const command = commands.find((candidate) => candidate.engineWorkflowId === engineWorkflowId);
     if (command || definition.trigger?.type === "command") {
       if (!command) {
         throw new Error("Couldn't find the chat command this runs. Open Commands and remove it there.");
