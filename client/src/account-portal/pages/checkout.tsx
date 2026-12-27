@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { PaymentPage } from "@convex/embeddedCheckout";
-import type { Purchase } from "@convex/lib/purchase";
+import { isCharged, type Purchase } from "@convex/lib/purchase";
 import { CheckoutElementsProvider } from "@stripe/react-stripe-js/checkout";
 import { loadStripe } from "@stripe/stripe-js/pure";
 import { useAction } from "convex/react";
@@ -106,11 +106,12 @@ export default function CheckoutPage() {
       : opened.state === "failed"
         ? opened.message
         : null;
+  const newCard = purchase !== null && !isCharged(purchase);
   return (
     <>
       <PageHeader
-        title={purchase?.kind === "card" ? "Update your payment method" : "Checkout"}
-        description={purchase?.kind === "card" ? "Your next payment uses the new one." : "Check your order, then pay."}
+        title={newCard ? "Update your payment method" : "Checkout"}
+        description={newCard ? "Your next payment uses the new one." : "Check your order, then pay."}
       />
       {failure !== null ? (
         <StatusBanner

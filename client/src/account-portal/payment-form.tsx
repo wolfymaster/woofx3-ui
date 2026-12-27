@@ -1,6 +1,6 @@
 import { api } from "@convex/_generated/api";
 import type { PaymentPage } from "@convex/embeddedCheckout";
-import type { Purchase } from "@convex/lib/purchase";
+import { isCharged, type Purchase } from "@convex/lib/purchase";
 import {
   BillingAddressElement,
   PaymentElement,
@@ -188,12 +188,12 @@ function OpenForm({
   const acceptTerms = useAction(api.embeddedCheckout.acceptTerms);
   const { user } = useConvexUser();
   // A returning customer's email is on the session already and cannot be changed here.
-  const [asksEmail] = useState(() => checkout.email === null && purchase.kind !== "card");
+  const [asksEmail] = useState(() => checkout.email === null && isCharged(purchase));
   const [email, setEmail] = useState(user?.email ?? "");
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const charges = purchase.kind !== "card";
+  const charges = isCharged(purchase);
 
   async function pay(event: FormEvent) {
     event.preventDefault();

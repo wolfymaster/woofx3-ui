@@ -13,6 +13,8 @@ export function invoiceRows(invoices: Invoice[]): PaymentRow[] {
         amountCents: invoice.amountCents,
         status: invoice.status,
         url: invoice.hostedUrl,
+        urlLabel: invoice.status === "open" ? "Pay" : undefined,
+        pdfUrl: invoice.pdfUrl,
       })
     )
     .sort((a, b) => b.dateMs - a.dateMs);

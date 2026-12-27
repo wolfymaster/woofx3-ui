@@ -1,9 +1,17 @@
 import { v } from "convex/values";
 import { type ActionCtx, action } from "./_generated/server";
-import { billingConvexError, requireClient, requireManagerClient, requireUser, unwrap } from "./billingCommands";
+import {
+  billingConvexError,
+  PLAN_CARD_RETURN,
+  requireClient,
+  requireManagerClient,
+  requireUser,
+  siteUrl,
+  unwrap,
+} from "./billingCommands";
 import { spendActionLimit } from "./lib/actionRateLimits";
 import type { CheckoutOwner, CheckoutPurchase, EmbeddedSession } from "./lib/billingClient";
-import { type Purchase, purchaseValidator } from "./lib/purchase";
+import { type ChargedPurchase, isCharged, purchaseValidator } from "./lib/purchase";
 import { requireActionInAction } from "./org/policy";
 import { assertAmount, PAYMENT_METHOD_RETURN_QUERY, returnUrl } from "./sponsorships";
 
@@ -17,10 +25,8 @@ export type PaymentPage = EmbeddedSession & { checkoutId: string | null; returnU
 
 const VISIT_KEY = /^[0-9a-f-]{36}$/;
 
-type Charged = Exclude<Purchase, { kind: "card" }>;
-
 /** Who the purchase belongs to, refusing a caller who may not make it, and spending their allowance when asked to. */
-async function purchaseOwner(ctx: ActionCtx, purchase: Charged, spend: boolean): Promise<CheckoutOwner> {
+async function purchaseOwner(ctx: ActionCtx, purchase: ChargedPurchase, spend: boolean): Promise<CheckoutOwner> {
   switch (purchase.kind) {
     case "plan":
       await requireManagerClient(ctx, purchase.accountId, spend ? "billingCheckoutStart" : undefined);
@@ -43,7 +49,7 @@ async function purchaseOwner(ctx: ActionCtx, purchase: Charged, spend: boolean):
   }
 }
 
-function checkoutPurchase(purchase: Charged, owner: CheckoutOwner, idempotencyKey: string): CheckoutPurchase {
+function checkoutPurchase(purchase: ChargedPurchase, owner: CheckoutOwner, idempotencyKey: string): CheckoutPurchase {
   if (purchase.kind === "sponsorship") {
     if (!("userId" in owner)) {
       throw new Error("A sponsorship belongs to a person");
@@ -89,6 +95,13 @@ export const open = action({
       );
       return { ...session, checkoutId: null, returnUrl: back, cancelUrl: returnUrl() };
     }
+    if (purchase.kind === "planCard") {
+      const { accountId } = purchase;
+      const client = await requireManagerClient(ctx, accountId);
+      const back = siteUrl(PLAN_CARD_RETURN);
+      const session = unwrap(await client.embeddedPlanPaymentMethodSession(accountId, back));
+      return { ...session, checkoutId: null, returnUrl: back, cancelUrl: siteUrl("/account/payments") };
+    }
     if (!VISIT_KEY.test(visitKey)) {
       throw billingConvexError({ code: "bad_request", message: "The visit key is not a UUID." });
     }
@@ -102,7 +115,7 @@ export const open = action({
 export const acceptTerms = action({
   args: { purchase: purchaseValidator, checkoutId: v.string() },
   handler: async (ctx, { purchase, checkoutId }): Promise<null> => {
-    if (purchase.kind === "card") {
+    if (!isCharged(purchase)) {
       throw billingConvexError({ code: "bad_request", message: "A new card has no terms to accept." });
     }
     const owner = await purchaseOwner(ctx, purchase, false);

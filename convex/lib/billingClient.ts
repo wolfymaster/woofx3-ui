@@ -134,13 +134,38 @@ const appliedDiscountSchema: z.ZodType<AppliedDiscount> = z.object({
 
 export type InvoiceStatus = Schemas["BillingInvoice"]["status"];
 
-const invoiceWireSchema: z.ZodType<Schemas["BillingInvoice"]> = z.object({
+type InvoiceWire = Omit<Schemas["BillingInvoice"], "pdfUrl"> & { pdfUrl?: string | null };
+
+const invoiceWireSchema: z.ZodType<InvoiceWire> = z.object({
   id: z.string(),
   periodStart: z.string(),
   amountCents: z.number(),
   status: specEnumSchema<InvoiceStatus>("BillingInvoice", "status"),
   hostedUrl: z.string().nullable(),
+  // A plane too old to send it has no PDF to offer; the rest of the invoice still shows.
+  pdfUrl: z.string().nullable().optional(),
 });
+
+export type BillingPaymentMethod = NonNullable<Schemas["BillingSettings"]["paymentMethod"]>;
+
+const billingSettingsWireSchema: z.ZodType<Schemas["BillingSettings"]> = z.object({
+  email: z.string().nullable(),
+  paymentMethod: z
+    .object({
+      kind: z.enum(["card", "other"]),
+      card: z.object({ brand: z.string(), last4: z.string(), expMonth: z.number(), expYear: z.number() }).nullable(),
+    })
+    .nullable(),
+  cancelAt: z.string().nullable(),
+});
+const planCancellationWireSchema: z.ZodType<Schemas["BillingPlanCancellation"]> = z.object({
+  cancelAt: z.string().nullable(),
+});
+
+/** How an org pays for its plan. `cancelAt` is when a booked cancellation ends it, in epoch milliseconds. */
+export type BillingSettings = Omit<Schemas["BillingSettings"], "cancelAt"> & { cancelAt: number | null };
+
+const epochOrNull = (at: string | null) => (at === null ? null : Date.parse(at));
 
 /** `periodStart` is epoch milliseconds; `hostedUrl` is null while the invoice is a draft. */
 export type Invoice = Omit<Schemas["BillingInvoice"], "periodStart"> & { periodStart: number };
@@ -375,6 +400,15 @@ export interface BillingClient {
   /** The plane returns the customer to its billing page; it also accepts a `returnPath`, which no page sends yet. */
   openPortal(accountId: string): Promise<BillingResult<{ url: string }>>;
   listInvoices(accountId: string): Promise<BillingResult<Invoice[]>>;
+  billingSettings(accountId: string): Promise<BillingResult<BillingSettings>>;
+  /** Where the provider sends the org's receipts; the owner's sign-in address is untouched. */
+  updateBillingEmail(accountId: string, email: string): Promise<BillingResult<null>>;
+  /** `cancel` books the plan's end for the end of its paid period; otherwise a booked end is taken back. */
+  setPlanCancellation(accountId: string, cancel: boolean): Promise<BillingResult<{ cancelAt: number | null }>>;
+  /** A provider page where the owner replaces the plan's card; it returns to `returnUrl`. */
+  planPaymentMethodSession(accountId: string, returnUrl: string): Promise<BillingResult<{ url: string }>>;
+  /** The same card form for our own page. */
+  embeddedPlanPaymentMethodSession(accountId: string, returnUrl: string): Promise<BillingResult<EmbeddedSession>>;
   /** Reads what the move would charge; changes nothing. */
   previewPlanChange(
     accountId: string,
@@ -693,7 +727,67 @@ export class HttpBillingClient implements BillingClient {
       return result;
     }
     return billingOk(
-      result.value.invoices.map((invoice) => ({ ...invoice, periodStart: Date.parse(invoice.periodStart) }))
+      result.value.invoices.map((invoice) => ({
+        ...invoice,
+        periodStart: Date.parse(invoice.periodStart),
+        pdfUrl: invoice.pdfUrl ?? null,
+      }))
+    );
+  }
+
+  async billingSettings(accountId: string) {
+    const result = await this.send(
+      { owner: "org", method: "GET", path: `/v1/billing/accounts/${encodeURIComponent(accountId)}/settings` },
+      billingSettingsWireSchema
+    );
+    return result.ok ? billingOk({ ...result.value, cancelAt: epochOrNull(result.value.cancelAt) }) : result;
+  }
+
+  updateBillingEmail(accountId: string, email: string) {
+    return this.send(
+      {
+        owner: "org",
+        method: "PUT",
+        path: `/v1/billing/accounts/${encodeURIComponent(accountId)}/email`,
+        body: { email } satisfies Schemas["BillingEmailBody"],
+      },
+      noContentSchema
+    );
+  }
+
+  async setPlanCancellation(accountId: string, cancel: boolean) {
+    const result = await this.send(
+      {
+        owner: "org",
+        method: "POST",
+        path: `/v1/billing/accounts/${encodeURIComponent(accountId)}/${cancel ? "cancel" : "resume"}`,
+      },
+      planCancellationWireSchema
+    );
+    return result.ok ? billingOk({ cancelAt: epochOrNull(result.value.cancelAt) }) : result;
+  }
+
+  planPaymentMethodSession(accountId: string, returnUrl: string) {
+    return this.sendForUrl(
+      {
+        owner: "org",
+        method: "POST",
+        path: `/v1/billing/accounts/${encodeURIComponent(accountId)}/payment-method-sessions`,
+        body: { returnUrl } satisfies WithDefaultSurface<Schemas["BillingPaymentMethodSessionBody"]>,
+      },
+      urlSchema
+    );
+  }
+
+  embeddedPlanPaymentMethodSession(accountId: string, returnUrl: string) {
+    return this.send(
+      {
+        owner: "org",
+        method: "POST",
+        path: `/v1/billing/accounts/${encodeURIComponent(accountId)}/payment-method-sessions`,
+        body: { returnUrl, surface: "embedded" } satisfies Schemas["BillingPaymentMethodSessionBody"],
+      },
+      embeddedSessionSchema
     );
   }
 

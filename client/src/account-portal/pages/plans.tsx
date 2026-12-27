@@ -12,7 +12,7 @@ import { describeDiscount, formatDay, formatPrice, planName } from "@/billing/fo
 import { billedInterval, isSoldYearly, PLAN_DETAILS, planMove } from "@/billing/plan-details";
 import { ProviderRedirectButton, useProviderRedirect } from "@/billing/provider-redirect";
 import { StatusBanner } from "@/billing/status-banner";
-import { useOwnCheckout } from "@/billing/use-own-checkout";
+import { useOwnBillingSettings, useOwnCheckout } from "@/billing/use-own-checkout";
 import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { type BillingView, billingView, checkoutRefusalAction } from "../billing-view";
 import { useOrganization } from "../organization-context";
 import { PlanChangeDialog, type PlanChangeTarget } from "../plan-change-dialog";
+import { PlanEnding } from "../plan-ending";
 import { exemptionText, planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
 import { TwitchWaiverCard } from "../twitch-waiver-card";
 
@@ -280,11 +281,14 @@ function ActivePlan({
   view,
   planPrices,
   checkoutNotice,
+  onCanceled,
 }: {
   view: BillingView;
   planPrices: PlanPrices;
   checkoutNotice: React.ReactNode;
+  onCanceled: () => void;
 }) {
+  const ownSettings = useOwnBillingSettings();
   const { organization } = useOrganization();
   const openPortal = useAction(api.billingCommands.openPortal);
   const subscription =
@@ -329,7 +333,10 @@ function ActivePlan({
         {items.length > 0 ? <BillingSummary items={items} /> : null}
         {notice ? <StatusBanner tone="warning">{notice}</StatusBanner> : null}
         {plan !== null ? <PlanHighlights items={PLAN_DETAILS[plan].highlights} /> : null}
-        {view.kind === "provider_managed" ? (
+        {view.kind === "provider_managed" && ownSettings ? (
+          <PlanEnding onCanceled={onCanceled} paidUntil={view.subscription.nextBillingAt} />
+        ) : null}
+        {view.kind === "provider_managed" && !ownSettings ? (
           <div className="flex justify-center">
             <ProviderRedirectButton
               label="Manage billing"
@@ -475,7 +482,7 @@ export default function PlansPage() {
             Your plan is updating. This page refreshes in a moment.
           </p>
         ) : null}
-        <ActivePlan view={view} planPrices={planPrices} checkoutNotice={checkoutNotice} />
+        <ActivePlan view={view} planPrices={planPrices} checkoutNotice={checkoutNotice} onCanceled={scheduled.reload} />
         {view.kind === "provider_managed" || view.kind === "choose_plan" || view.kind === "no_plan" ? (
           <TwitchWaiverCard />
         ) : null}

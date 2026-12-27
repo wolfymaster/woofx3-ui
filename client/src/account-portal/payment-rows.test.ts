@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import type { Invoice, Sponsorship } from "@convex/lib/billingClient";
 import { invoiceRows, sponsorshipRows } from "./payment-rows";
 
-const invoice: Invoice = { id: "in1", periodStart: 2_000, amountCents: 6_000, status: "paid", hostedUrl: "https://i" };
+const invoice: Invoice = {
+  id: "in1",
+  periodStart: 2_000,
+  amountCents: 6_000,
+  status: "paid",
+  hostedUrl: "https://i",
+  pdfUrl: "https://i/pdf",
+};
 const sponsorship: Sponsorship = {
   id: "sp1",
   interval: "month",
@@ -29,5 +36,10 @@ describe("sponsorshipRows", () => {
 describe("invoiceRows", () => {
   test("dates an invoice by its period start", () => {
     expect(invoiceRows([invoice]).map((row) => [row.dateMs, row.url])).toEqual([[2_000, "https://i"]]);
+  });
+
+  test("only an unpaid invoice offers to be paid", () => {
+    const rows = invoiceRows([invoice, { ...invoice, id: "in2", status: "open" }]);
+    expect(rows.map((row) => row.urlLabel)).toEqual([undefined, "Pay"]);
   });
 });

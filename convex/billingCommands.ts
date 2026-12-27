@@ -9,6 +9,7 @@ import {
   type BillingClient,
   type BillingError,
   type BillingResult,
+  type BillingSettings,
   billingClientFromEnv,
   type CheckoutState,
   checkoutIdempotencyKey,
@@ -39,8 +40,8 @@ const RETRY_MESSAGE = "Billing is unavailable right now. Try again in a moment."
  * generic message.
  */
 const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
-  already_subscribed: "This account already has a subscription. Change it in Manage billing.",
-  subscription_exists: "Your payment method needs attention. Update it in the billing portal.",
+  already_subscribed: "This account already has a subscription. Change it on the Plans page.",
+  subscription_exists: "Your payment method needs attention. Update it, then try again.",
   suspended_by_operator: "Your account is suspended. Contact woofx3 support.",
   payment_processing: "Your bank payment is processing. We will email you when it clears.",
   checkout_in_progress: "A payment for this account is being confirmed. Check back in a few minutes.",
@@ -70,18 +71,18 @@ const FRIENDLY_MESSAGES: Partial<Record<BillingError["code"], string>> = {
   unreachable: RETRY_MESSAGE,
   not_subscribed: "This account has no subscription to change. Choose a plan first.",
   plan_change_blocked:
-    "Your payment method needs attention, or this subscription is ending. Fix that in Manage billing first.",
+    "Your payment method needs attention, or this plan is set to end. Update your payment method, or keep your plan, first.",
   already_on_plan: "The account is already on that plan.",
-  payment_declined: "Your card was declined. Update your payment method in Manage billing and try again.",
+  payment_declined: "Your card was declined. Update your payment method and try again.",
   payment_authentication_required:
-    "Your bank needs to confirm this payment, which can't be done here. Pay with another card in Manage billing and try again.",
+    "Your bank needs to confirm this payment, which can't be done here. Use another card and try again.",
   checkouts_paused: "New subscriptions are paused right now. Please try again later.",
   sponsorship_not_found: "We could not find that sponsorship.",
   sponsorship_canceled: "This sponsorship has ended. Start a new one instead.",
   sponsorship_not_recurring: "A one-time sponsorship has nothing to change or cancel.",
   pack_tier_not_metered: "Extra hours are only for the Basic plan. Your plan has no hours to add.",
   pack_subscription_inactive:
-    "Extra hours need a paying plan. Choose a plan, or fix your payment in Manage billing, then try again.",
+    "Extra hours need a paying plan. Choose a plan, or update your payment method, then try again.",
   invalid_sponsorship_amount: "That amount isn't one we can accept for a sponsorship.",
   twitch_user_in_use: "That Twitch account already covers another organization.",
 };
@@ -102,6 +103,21 @@ export function unwrap<T>(result: BillingResult<T>): T {
   }
   return result.value;
 }
+
+/** An address on the app itself, where the provider sends people back to. */
+export function siteUrl(pathAndQuery: string): string {
+  try {
+    return new URL(pathAndQuery, new URL(process.env.SITE_URL ?? "").origin).toString();
+  } catch {
+    throw billingConvexError({ code: "not_configured", message: "SITE_URL is not a valid origin." });
+  }
+}
+
+/**
+ * Where the owner returns from giving their plan a new card. The Payments page reads the marker as
+ * `PLAN_CARD_RETURN_KEY` in client/src/account-portal/payment-method-notice.tsx.
+ */
+export const PLAN_CARD_RETURN = "/account/payments?planPaymentMethod=returned";
 
 /** The refusal for a user who may not manage the org's billing, or null when they may. */
 export const billingManagerRefusal = internalQuery({
@@ -184,6 +200,45 @@ export const openPortal = action({
   handler: async (ctx, { accountId }): Promise<{ url: string }> => {
     const client = await requireManagerClient(ctx, accountId);
     return unwrap(await client.openPortal(accountId));
+  },
+});
+
+/** Where receipts go, the saved payment method and any booked end, asked of the plane. */
+export const settings = action({
+  args: { accountId: v.id("accounts") },
+  handler: async (ctx, { accountId }): Promise<BillingSettings> => {
+    const client = await requireManagerClient(ctx, accountId);
+    return unwrap(await client.billingSettings(accountId));
+  },
+});
+
+export const updateEmail = action({
+  args: { accountId: v.id("accounts"), email: v.string() },
+  handler: async (ctx, { accountId, email }): Promise<null> => {
+    const client = await requireManagerClient(ctx, accountId);
+    const result = await client.updateBillingEmail(accountId, email.trim());
+    if (!result.ok && result.error.code === "bad_request") {
+      throw new ConvexError<BillingError>({ code: "bad_request", message: "That isn't a complete email address." });
+    }
+    return unwrap(result);
+  },
+});
+
+/** Books the plan's end for the end of the paid period (`cancel`), or takes a booked end back. */
+export const setPlanCancellation = action({
+  args: { accountId: v.id("accounts"), cancel: v.boolean() },
+  handler: async (ctx, { accountId, cancel }): Promise<{ cancelAt: number | null }> => {
+    const client = await requireManagerClient(ctx, accountId);
+    return unwrap(await client.setPlanCancellation(accountId, cancel));
+  },
+});
+
+/** The provider's page for a new card, for a viewer who does not use our own (embeddedCheckout.ts). */
+export const paymentMethodSession = action({
+  args: { accountId: v.id("accounts") },
+  handler: async (ctx, { accountId }): Promise<{ url: string }> => {
+    const client = await requireManagerClient(ctx, accountId);
+    return unwrap(await client.planPaymentMethodSession(accountId, siteUrl(PLAN_CARD_RETURN)));
   },
 });
 

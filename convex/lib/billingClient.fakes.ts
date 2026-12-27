@@ -4,6 +4,7 @@ import {
   type BillingClient,
   type BillingInterval,
   type BillingResult,
+  type BillingSettings,
   type BillingTier,
   billingOk,
   type CheckoutOwner,
@@ -38,6 +39,11 @@ export interface BillingCall {
     | "startAwakePackCheckout"
     | "openPortal"
     | "listInvoices"
+    | "billingSettings"
+    | "updateBillingEmail"
+    | "setPlanCancellation"
+    | "planPaymentMethodSession"
+    | "embeddedPlanPaymentMethodSession"
     | "previewPlanChange"
     | "changePlan"
     | "scheduledPlanChange"
@@ -67,6 +73,7 @@ export class FakeBillingClient implements BillingClient {
   });
   portalAnswer: BillingResult<{ url: string }> = billingOk({ url: "https://pay.example/portal" });
   invoicesAnswer: BillingResult<Invoice[]> = billingOk([]);
+  settingsAnswer: BillingResult<BillingSettings> = billingOk({ email: null, paymentMethod: null, cancelAt: null });
   previewAnswer: BillingResult<PlanChangePreview> = billingOk({
     timing: "now",
     effectiveAt: 0,
@@ -155,6 +162,31 @@ export class FakeBillingClient implements BillingClient {
   async listInvoices(accountId: string) {
     this.calls.push({ command: "listInvoices", args: [accountId] });
     return this.invoicesAnswer;
+  }
+
+  async billingSettings(accountId: string) {
+    this.calls.push({ command: "billingSettings", args: [accountId] });
+    return this.settingsAnswer;
+  }
+
+  async updateBillingEmail(accountId: string, email: string) {
+    this.calls.push({ command: "updateBillingEmail", args: [accountId, email] });
+    return billingOk(null);
+  }
+
+  async setPlanCancellation(accountId: string, cancel: boolean) {
+    this.calls.push({ command: "setPlanCancellation", args: [accountId, cancel] });
+    return billingOk({ cancelAt: cancel ? 0 : null });
+  }
+
+  async planPaymentMethodSession(accountId: string, returnUrl: string) {
+    this.calls.push({ command: "planPaymentMethodSession", args: [accountId, returnUrl] });
+    return billingOk({ url: "https://pay.example/card" });
+  }
+
+  async embeddedPlanPaymentMethodSession(accountId: string, returnUrl: string) {
+    this.calls.push({ command: "embeddedPlanPaymentMethodSession", args: [accountId, returnUrl] });
+    return billingOk({ clientSecret: "cs_fake_secret", publishableKey: "pk_test_fake" });
   }
 
   async previewPlanChange(accountId: string, target: { plan: BillingTier; interval: BillingInterval }) {

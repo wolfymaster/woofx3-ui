@@ -35,14 +35,14 @@ export const PAYMENT_METHOD_RETURN_KEY = "sponsorshipPaymentMethod";
 
 export const PAYMENT_METHOD_UPDATED_TEXT = "Payment method updated.";
 
-export function paymentMethodReturned(search: string): boolean {
-  return new URLSearchParams(search).get(PAYMENT_METHOD_RETURN_KEY) === "returned";
+export function paymentMethodReturned(search: string, key = PAYMENT_METHOD_RETURN_KEY): boolean {
+  return new URLSearchParams(search).get(key) === "returned";
 }
 
 /** `search` without the card-update marker, so a reload does not confirm it again. Empty, or `?...`. */
-export function withoutPaymentMethodReturn(search: string): string {
+export function withoutPaymentMethodReturn(search: string, key = PAYMENT_METHOD_RETURN_KEY): string {
   const params = new URLSearchParams(search);
-  params.delete(PAYMENT_METHOD_RETURN_KEY);
+  params.delete(key);
   const rest = params.toString();
   return rest === "" ? "" : `?${rest}`;
 }
