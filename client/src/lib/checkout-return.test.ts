@@ -12,9 +12,10 @@ import {
 describe("parseCheckoutReturn", () => {
   test.each([
     ["", { kind: "none" }],
-    ["?checkout=done&checkoutId=c1", { kind: "done", checkoutId: "c1" }],
-    ["checkout=done", { kind: "done", checkoutId: null }],
-    ["?checkout=done&checkoutId=", { kind: "done", checkoutId: null }],
+    ["?checkout=done&checkoutId=c1", { kind: "done", checkoutId: "c1", bought: "plan" }],
+    ["?checkout=done&checkoutId=c1&bought=hours", { kind: "done", checkoutId: "c1", bought: "hours" }],
+    ["checkout=done", { kind: "done", checkoutId: null, bought: "plan" }],
+    ["?checkout=done&checkoutId=", { kind: "done", checkoutId: null, bought: "plan" }],
     ["?checkout=cancelled&checkoutId=c1", { kind: "cancelled" }],
     ["?checkout=weird", { kind: "none" }],
   ])("%p", (search, expected) => {
@@ -87,6 +88,7 @@ describe("withoutCheckoutReturn", () => {
   test.each([
     ["?checkout=done&checkoutId=c1", ""],
     ["?tab=settings&checkout=done&checkoutId=c1", "?tab=settings"],
+    ["?checkout=done&checkoutId=c1&bought=hours", ""],
     ["?purchase=success", ""],
     ["?checkout=cancelled&checkoutId=c1&tab=readme", "?tab=readme"],
     ["", ""],

@@ -1166,6 +1166,21 @@ describe("managing how the organization pays", () => {
     actionAnswers["billingCommands:scheduledPlanChange"] = null;
   });
 
+  test.each([
+    ["a plan", "checkout=done&checkoutId=c1", "Payment received. Your plan is active."],
+    [
+      "an hours pack",
+      "checkout=done&checkoutId=c1&bought=hours",
+      "Payment received. Your extra awake hours are ready to use.",
+    ],
+  ])("back from paying for %s, Plans says what was bought", async (_what, address, shown) => {
+    search = address;
+    actionAnswers["billingCommands:checkoutState"] = { state: "complete" };
+    const renderer = await render("owner", <PlansPage />);
+    await settle();
+    expect(text(renderer, "text-checkout-done")).toEqual([shown]);
+  });
+
   test("Plans offers to cancel in place of the provider's portal", async () => {
     const renderer = await render("owner", <PlansPage />);
     expect(byTestId(renderer, "button-cancel-plan").length).toBe(1);

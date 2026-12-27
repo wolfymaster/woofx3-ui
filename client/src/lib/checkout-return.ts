@@ -4,7 +4,13 @@ import type { CheckoutState } from "@convex/lib/billingClient";
 export const CHECKOUT_POLL = { intervalMs: 2_000, maxAttempts: 30 } as const;
 
 /** What the billing page's address says about a checkout the customer just left. */
-export type CheckoutReturn = { kind: "none" } | { kind: "cancelled" } | { kind: "done"; checkoutId: string | null };
+export type CheckoutReturn =
+  | { kind: "none" }
+  | { kind: "cancelled" }
+  | { kind: "done"; checkoutId: string | null; bought: CheckoutBought };
+
+/** What a checkout that comes back to the Plans page was for. */
+export type CheckoutBought = "plan" | "hours";
 
 export function parseCheckoutReturn(search: string): CheckoutReturn {
   const params = new URLSearchParams(search);
@@ -14,7 +20,12 @@ export function parseCheckoutReturn(search: string): CheckoutReturn {
   }
   if (outcome === "done") {
     const checkoutId = params.get("checkoutId");
-    return { kind: "done", checkoutId: checkoutId === null || checkoutId === "" ? null : checkoutId };
+    return {
+      kind: "done",
+      checkoutId: checkoutId === null || checkoutId === "" ? null : checkoutId,
+      // Must match the hours pack's return address in woofx3/maintenance (prepareAwakePackCheckout).
+      bought: params.get("bought") === "hours" ? "hours" : "plan",
+    };
   }
   return { kind: "none" };
 }
@@ -55,16 +66,23 @@ export const CHECKOUT_POLL_TEXT: Record<CheckoutPoll["phase"], string> = {
   timed_out: "Your payment is still processing. Your plan will update here once it is confirmed.",
 };
 
+export const HOURS_POLL_TEXT: Record<CheckoutPoll["phase"], string> = {
+  polling: "Finalizing your payment...",
+  complete: "Payment received. Your extra awake hours are ready to use.",
+  expired: "That checkout expired before it was paid, so no hours were added.",
+  timed_out: "Your payment is still processing. Your extra hours will be added once it is confirmed.",
+};
+
 export const CHECKOUT_CANCELLED_TEXT = "Checkout canceled. Nothing was charged.";
 
 /**
  * `search` without what a payment page added on its return (`checkout`,
- * `checkoutId`, the marketplace's `purchase`), so a reload after the purchase
+ * `checkoutId`, `bought`, the marketplace's `purchase`), so a reload after the purchase
  * settled does not follow it again. Other parameters stay. Empty, or `?...`.
  */
 export function withoutCheckoutReturn(search: string): string {
   const params = new URLSearchParams(search);
-  for (const key of ["checkout", "checkoutId", "purchase"]) {
+  for (const key of ["checkout", "checkoutId", "bought", "purchase"]) {
     params.delete(key);
   }
   const rest = params.toString();

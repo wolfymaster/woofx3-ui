@@ -24,7 +24,12 @@ import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
 import { AnalyticsEvent } from "@/lib/analytics";
 import { useAnalytics, useTrackCheckoutCompleted } from "@/lib/analytics-context";
-import { CHECKOUT_CANCELLED_TEXT, CHECKOUT_POLL_TEXT, parseCheckoutReturn } from "@/lib/checkout-return";
+import {
+  CHECKOUT_CANCELLED_TEXT,
+  CHECKOUT_POLL_TEXT,
+  HOURS_POLL_TEXT,
+  parseCheckoutReturn,
+} from "@/lib/checkout-return";
 import { useLogger } from "@/lib/logger-context";
 import { useCheckoutPoll } from "@/lib/use-checkout-poll";
 import { cn } from "@/lib/utils";
@@ -461,7 +466,7 @@ export default function PlansPage() {
       <p className="text-center text-sm text-muted-foreground" data-testid="text-checkout-done">
         {poll === null
           ? "Thanks! Your payment is being confirmed, and your plan updates here in a moment."
-          : CHECKOUT_POLL_TEXT[poll.phase]}
+          : (checkoutReturn.bought === "hours" ? HOURS_POLL_TEXT : CHECKOUT_POLL_TEXT)[poll.phase]}
       </p>
     ) : null;
 
