@@ -66,10 +66,12 @@ export type NewCommand = Omit<CreateCommandInput, "correlationKey">;
  * list is read rather than the Convex cache, which can lag a write made from elsewhere.
  */
 async function requireUnusedCommandWord(
-  rpc: EngineApi,
+  instance: InstanceContext,
   command: string,
   savingEngineCommandId: string | null
 ): Promise<void> {
+  // An engine session is spent by its first await, so the check opens its own and the save needs another.
+  const rpc = createEngineRpcSession<EngineApi>(instance.url, instance.clientId, instance.clientSecret);
   const existing = await rpc.listCommands();
   // Keeping a word it already has can't make a clash worse, and a pair created before this
   // check existed must still be editable, so an unchanged word passes.
@@ -151,11 +153,8 @@ export const createCommand = action({
   },
   handler: async (ctx, args): Promise<{ engineCommandId: string }> => {
     const bundle = await requireInstanceContext(ctx, args.instanceId);
-    await requireUnusedCommandWord(
-      createEngineRpcSession<EngineApi>(bundle.url, bundle.clientId, bundle.clientSecret),
-      args.command,
-      null
-    );
+    // stylegate:ignore ANY-CON-005 reason="Only the engine can make the word unique atomically; this check gives a friendly error, and a rare race leaves an editable duplicate."
+    await requireUnusedCommandWord(bundle, args.command, null);
     const engineCommandId = await createCommandInEngine(ctx, args.instanceId, bundle, {
       command: args.command,
       ...stepsInput(args),
@@ -188,10 +187,11 @@ export const updateCommand = action({
   },
   handler: async (ctx, args): Promise<{ engineCommandId: string }> => {
     const bundle = await requireInstanceContext(ctx, args.instanceId);
+    // stylegate:ignore ANY-CON-005 reason="Only the engine can make the word unique atomically; this check gives a friendly error, and a rare race leaves an editable duplicate."
+    await requireUnusedCommandWord(bundle, args.command, args.engineCommandId);
     const correlationKey = crypto.randomUUID();
 
     const rpc = createEngineRpcSession<EngineApi>(bundle.url, bundle.clientId, bundle.clientSecret);
-    await requireUnusedCommandWord(rpc, args.command, args.engineCommandId);
     const result = await rpc.updateCommand(args.engineCommandId, {
       command: args.command,
       ...stepsInput(args),
