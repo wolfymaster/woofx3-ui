@@ -3,7 +3,7 @@ import { argumentNames } from "@/lib/command-variables";
 /**
  * The single field a command is typed into, and the two values the engine stores.
  *
- * Everything up to the first space is the command word, in lowercase as the engine stores it; everything after is the
+ * Everything up to the first space is the command word; everything after is the
  * argumentPattern (e.g. "sr {songTitle}" -> command "sr", pattern "{songTitle}").
  * See CommandSnapshot.argumentPattern in @woofx3/api for the extraction rule the
  * engine applies at chat-message time.
@@ -16,10 +16,10 @@ export function splitCommandInput(raw: string): { command: string; argumentPatte
     .replace(/^!/, "");
   const spaceIndex = trimmed.indexOf(" ");
   if (spaceIndex === -1) {
-    return { command: trimmed.toLowerCase(), argumentPattern: "" };
+    return { command: trimmed, argumentPattern: "" };
   }
   return {
-    command: trimmed.slice(0, spaceIndex).toLowerCase(),
+    command: trimmed.slice(0, spaceIndex),
     argumentPattern: trimmed.slice(spaceIndex + 1).trim(),
   };
 }
@@ -34,7 +34,7 @@ function buildCommandInput(word: string, argumentPattern: string): string {
   return word || !argumentPattern ? joinCommandInput(word, argumentPattern) : `! ${argumentPattern}`;
 }
 
-/** The stored command with its word replaced, in lowercase; spaces are dropped because a space would end the word. */
+/** The stored command with its word replaced, in lowercase as the engine stores it; spaces are dropped because a space would end the word. */
 export function withCommandWord(raw: string, word: string): string {
   return buildCommandInput(
     word.replace(/\s+/g, "").replace(/^!+/, "").toLowerCase(),

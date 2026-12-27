@@ -18,12 +18,6 @@ describe("splitCommandInput", () => {
     expect(splitCommandInput("lurk")).toEqual({ command: "lurk", argumentPattern: "" });
   });
 
-  test("lowercases the word and leaves the pattern's case alone", () => {
-    expect(splitCommandInput("!SR {songTitle}")).toEqual({ command: "sr", argumentPattern: "{songTitle}" });
-    expect(splitCommandInput("DISCORD").command).toBe("discord");
-    expect(withCommandWord("sr {songTitle}", "SO")).toBe("so {songTitle}");
-  });
-
   test("drops the leading bang and the padding around either half", () => {
     expect(splitCommandInput("  !so   {user}  ")).toEqual({ command: "so", argumentPattern: "{user}" });
   });
@@ -103,6 +97,10 @@ describe("command inputs round trip", () => {
     const cleared = withCommandWord("sr {songTitle}", "");
     expect(splitCommandInput(cleared)).toEqual({ command: "", argumentPattern: "{songTitle}" });
     expect(withCommandWord(cleared, "sr")).toBe("sr {songTitle}");
+  });
+
+  test("a typed word is lowercased and its inputs keep their case", () => {
+    expect(withCommandWord("sr {songTitle}", "DISCORD")).toBe("discord {songTitle}");
   });
 
   test("spaces and a typed bang never reach the word", () => {
