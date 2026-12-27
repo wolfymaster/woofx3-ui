@@ -39,6 +39,16 @@ the moment its totals describe, so the live time, the timeline (where it reads
 the viewer chart and leaderboards again with each new snapshot, keeping the
 ones on screen while it does.
 
+## Free trials
+
+"Count free trials as subs" above the list is the engine's own setting, off by
+default (`useAnalyticsSettings`, relayed by `streamRecap.getAnalyticsSettings`
+and `streamRecap.setAnalyticsSettings`). Any member sees it; in the hosted app
+only an owner or admin can change it. It changes the open session's totals from
+the session's start and leaves ended streams as they are. An engine without the
+`analytics.freeTrials` capability has no such setting, and the switch is not
+shown.
+
 ## When a session is in progress
 
 The engine keeps a session open for its grace window after the stream goes
