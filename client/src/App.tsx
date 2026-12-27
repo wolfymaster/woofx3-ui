@@ -4,6 +4,7 @@ import { useConvexAuth } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
 import { Route, Switch, useLocation, useSearch } from "wouter";
+import { AlertsSwitch } from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -61,7 +62,6 @@ const AdminStorage = lazy(() => import("@/pages/admin/storage"));
 const LibraryAlertEditor = lazy(() => import("@/pages/library-alert-editor"));
 const AlertRun = lazy(() => import("@/pages/alert-run"));
 const AlertGroups = lazy(() => import("@/pages/alert-groups"));
-const Alerts = lazy(() => import("@/pages/alerts"));
 const Assets = lazy(() => import("@/pages/assets"));
 const AcceptInvite = lazy(() => import("@/pages/auth/accept-invite"));
 const Login = lazy(() => import("@/pages/auth/login"));
@@ -275,8 +275,8 @@ function AppRoutes() {
                     <Route path={`${ALERT_GROUPS_PATH}/*`} component={AlertGroups} />
                     <Route path={LEGACY_ALERT_GROUPS_PATH} component={LegacyAlertGroupsRedirect} />
                     <Route path={`${LEGACY_ALERT_GROUPS_PATH}/*`} component={LegacyAlertGroupsRedirect} />
-                    <Route path="/stream/alerts" component={Alerts} />
-                    <Route path="/stream/alerts/*" component={Alerts} />
+                    <Route path="/stream/alerts" component={AlertsSwitch} />
+                    <Route path="/stream/alerts/*" component={AlertsSwitch} />
                     <Route path={ALERT_LIBRARY_EDITOR_ROUTE} component={LibraryAlertEditor} />
                     <Route path={ALERT_RUN_ROUTE} component={AlertRun} />
                     {/* Order matters: the fixed segments must be matched before :engineCommandId. */}
