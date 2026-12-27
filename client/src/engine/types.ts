@@ -17,6 +17,7 @@ export type {
   AlertClearResult,
   AlertReplayResult,
   AlertSkipResult,
+  AnalyticsSettings,
   EngineInfo,
   EventLogPage,
   EventLogQuery,

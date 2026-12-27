@@ -545,6 +545,26 @@ describe("streamOps", () => {
     read.unmount();
   });
 
+  test("whether free trials count is read from and saved to the engine", async () => {
+    const { runtime } = await connected();
+    const streamOps = directStreamOpsGateway(runtime);
+    const read = renderDirect(() => streamOps.useAnalyticsSettingsRequest()).current();
+    const save = renderDirect(() => streamOps.useSetAnalyticsSettingsRequest()).current();
+
+    expect(await read()).toEqual({ countFreeTrials: false });
+    await save({ countFreeTrials: true });
+    expect(await read()).toEqual({ countFreeTrials: true });
+  });
+
+  test("an engine without the free trial setting is never asked for it", async () => {
+    const { runtime, state, engine } = await connected();
+    engine.capabilities = [];
+    const streamOps = directStreamOpsGateway(runtime);
+
+    expect(await renderDirect(() => streamOps.useAnalyticsSettingsRequest()).current()()).toBeNull();
+    expect(state.calls.map((call) => call.method)).not.toContain("getAnalyticsSettings");
+  });
+
   test("a session the engine does not have, or has no totals for, has no recap", async () => {
     const { runtime, state } = await connected();
     state.sessions = [{ id: "s-1", status: "closed", startedAt: "2026-10-27T10:00:00Z", endedAt: null, segments: [] }];

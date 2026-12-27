@@ -15,6 +15,10 @@ export interface EmailMessage {
   template: string;
   to: string;
   variables: EmailVariables;
+  /** The organization the message is about, so operators find it in that organization's email history. */
+  accountId?: string;
+  /** The person the message is about, likewise, whatever address they have later. */
+  userRef?: string;
   /** A repeat of the same key queues nothing new, so a retried request cannot mail twice. */
   idempotencyKey: string;
 }
@@ -33,7 +37,13 @@ export class MaintenanceAccountMailer {
         "Content-Type": "application/json",
         "Idempotency-Key": message.idempotencyKey,
       },
-      body: JSON.stringify({ template: message.template, to: message.to, variables: message.variables }),
+      body: JSON.stringify({
+        template: message.template,
+        to: message.to,
+        variables: message.variables,
+        accountId: message.accountId,
+        userRef: message.userRef,
+      }),
       signal: AbortSignal.timeout(EMAIL_REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -61,6 +71,7 @@ const INVITE_ROLE_NAMES: Record<InviteRole, string> = { admin: "an admin", membe
 
 export function invitationMessage(request: {
   to: string;
+  accountId: string;
   token: string;
   siteUrl: string;
   inviterName: string;
@@ -76,6 +87,7 @@ export function invitationMessage(request: {
       roleName: INVITE_ROLE_NAMES[request.role],
       inviteUrl: `${request.siteUrl}/auth/accept-invite?token=${encodeURIComponent(request.token)}`,
     },
+    accountId: request.accountId,
     idempotencyKey: `org-invitation:${request.token}`,
   };
 }
@@ -90,6 +102,7 @@ export function passwordChangedMessage(request: {
     template: ACCOUNT_EMAIL_TEMPLATES.passwordChanged,
     to: request.to,
     variables: { resetUrl: `${request.siteUrl}/auth/forgot-password` },
+    userRef: request.userId,
     idempotencyKey: `password-changed:${request.userId}:${request.changedAtMs}`,
   };
 }

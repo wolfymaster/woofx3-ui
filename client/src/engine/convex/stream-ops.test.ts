@@ -168,6 +168,15 @@ describe("streamOps recap requests", () => {
     await refresh();
     expect(calls).toEqual([{ name: "streamRecap:refreshOpenSession", args: { instanceId } }]);
   });
+
+  test("read and save what counts", async () => {
+    await renderInScope(() => convexStreamOpsGateway.useAnalyticsSettingsRequest())();
+    await renderInScope(() => convexStreamOpsGateway.useSetAnalyticsSettingsRequest())({ countFreeTrials: true });
+    expect(calls).toEqual([
+      { name: "streamRecap:getAnalyticsSettings", args: { instanceId } },
+      { name: "streamRecap:setAnalyticsSettings", args: { instanceId, countFreeTrials: true } },
+    ]);
+  });
 });
 
 describe("streamOps supporter requests", () => {
