@@ -212,6 +212,7 @@ export async function applyEngineEvent(
         moduleName: event.moduleName,
         moduleVersion: event.version,
         statusMessage: event.error || undefined,
+        commandConflicts: event.commandConflicts,
       });
       return APPLIED;
     }

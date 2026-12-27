@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { TechnicalDetails } from "@/components/common/technical-details";
 import { ListDetail } from "@/components/layout/list-detail";
+import { CommandConflictsDialog } from "@/components/modules/command-conflicts-dialog";
 import { InstalledModuleRail } from "@/components/modules/installed-module-rail";
 import { type ModuleDetailMeta, ModuleDetailPanel } from "@/components/modules/module-detail-panel";
 import { ModuleOAuthResultBanner } from "@/components/modules/module-oauth-result";
@@ -388,6 +389,7 @@ export default function Modules() {
       </Dialog>
 
       <ApproveModulePermissionsDialog {...install.approvalDialogProps} />
+      <CommandConflictsDialog {...install.conflictsDialogProps} />
 
       {engineInstanceId && (
         <UninstallModuleDialog

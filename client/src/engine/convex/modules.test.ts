@@ -51,6 +51,7 @@ describe("modules.useLicensedInstallRequest", () => {
       licenseKey: "W3X-AAAA",
       approvedPermissions: ["obs.control"],
       approvedLocalEndpoints: ["obs"],
+      commandDecisions: [],
     });
     expect(calls).toEqual([
       {
@@ -61,6 +62,7 @@ describe("modules.useLicensedInstallRequest", () => {
           licenseKey: "W3X-AAAA",
           approvedPermissions: ["obs.control"],
           approvedLocalEndpoints: ["obs"],
+          commandDecisions: [],
         },
       },
     ]);

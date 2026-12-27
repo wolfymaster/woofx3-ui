@@ -24,6 +24,7 @@ const row: UsageRow = {
   key: "k",
   fix: "steps",
   resource: { resourceType: "action", resourceName: "song_request" },
+  resourceNames: ["song_request"],
   user: { sourceType: "workflow", sourceId: WORKFLOW_ID, sourceName: "!sr", context: "step[0]" },
 };
 
@@ -75,6 +76,7 @@ describe("UninstallUsageRow for a command's workflow", () => {
         </EngineScopeProvider>
       );
     });
+    expect(JSON.stringify(tree.toJSON())).toContain("!sr");
     const button = tree.root.findByType("button");
     await act(async () => {
       button.props.onClick();

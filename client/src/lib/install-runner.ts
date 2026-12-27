@@ -161,6 +161,7 @@ export function createInstallRunner(deps: InstallRunnerDeps): InstallRunner {
             licenseKey: command.licenseKey,
             approvedPermissions: command.approval.permissions,
             approvedLocalEndpoints: command.approval.localEndpoints,
+            commandDecisions: command.approval.commandDecisions,
           })
           .then((outcome) => answer(flow, { type: "install_answered", outcome }), failed);
         return;

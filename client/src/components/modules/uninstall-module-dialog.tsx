@@ -211,7 +211,8 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {usage.length === 1 ? "This still uses it." : `These ${usage.length} still use it.`}{" "}
-                {hasFixes ? "Remove them here, then uninstall." : "Clear them, then try again."}
+                {hasFixes ? "Remove" : "Clear"} {usage.length === 1 ? "it" : "them"}{" "}
+                {hasFixes ? "here, then uninstall." : "first, then try again."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <ul className="-mr-1 flex max-h-96 flex-col gap-2 overflow-y-auto pr-1">

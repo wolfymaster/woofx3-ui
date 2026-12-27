@@ -194,10 +194,12 @@ export function directModulesGateway(runtime: DirectRuntime): ModulesGateway {
     const request: MarketplaceInstallRequest = {
       approvedPermissions: install.approvedPermissions,
       approvedLocalEndpoints: install.approvedLocalEndpoints,
+      commandDecisions: install.commandDecisions,
     };
     if (install.licenseKey !== null) {
       request.licenseKey = install.licenseKey;
     }
+    const since = runtime.clock.now();
     const result = await runtime
       .call("installMarketplaceListing", (api) => api.installMarketplaceListing(install.listingId, request))
       .catch((err: unknown) => {
@@ -209,6 +211,7 @@ export function directModulesGateway(runtime: DirectRuntime): ModulesGateway {
       });
     switch (result.status) {
       case "installed":
+        runtime.connection.transients.forgetBefore(result.moduleKey, since);
         return { status: "installed", moduleKey: result.moduleKey };
       case "needs_approval":
         return {

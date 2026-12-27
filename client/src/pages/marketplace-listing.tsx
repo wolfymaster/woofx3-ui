@@ -16,6 +16,7 @@ import { ListingArt } from "@/components/marketplace/listing-art";
 import { ListingInstallButton } from "@/components/marketplace/listing-install-button";
 import { ListingModuleTabs, type ModuleDetailLoad } from "@/components/marketplace/listing-module-tabs";
 import { PreviewButton } from "@/components/marketplace/listing-preview";
+import { CommandConflictsDialog } from "@/components/modules/command-conflicts-dialog";
 import { ModuleIconImage } from "@/components/modules/module-image";
 import { ModuleOAuthResultBanner } from "@/components/modules/module-oauth-result";
 import { ApproveModulePermissionsDialog } from "@/components/modules/module-permissions";
@@ -467,6 +468,7 @@ function ListingBody({
       )}
 
       <ApproveModulePermissionsDialog {...install.approvalDialogProps} />
+      <CommandConflictsDialog {...install.conflictsDialogProps} />
 
       {engineInstanceId && (
         <UninstallModuleDialog

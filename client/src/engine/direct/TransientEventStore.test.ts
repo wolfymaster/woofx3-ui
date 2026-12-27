@@ -82,7 +82,7 @@ describe("transientOf", () => {
         type: "module.install",
         status: "error",
         message: "Module installation failed in woofx3.",
-        data: { moduleName: "obs", moduleVersion: "1.0.0" },
+        data: { moduleName: "obs", moduleVersion: "1.0.0", commandConflicts: [] },
       },
     },
     {
@@ -165,6 +165,21 @@ describe("TransientEventStore", () => {
       store.ingest(response("k", id));
     }
     expect(store.events("k")).toHaveLength(2);
+  });
+
+  test("forgets what a key's earlier try left, and nothing that arrived since", () => {
+    const clock = new FakeClock();
+    const store = new TransientEventStore(clock, new RecordingLogger(), { ttlMs: 1_000, perKey: 10 });
+    store.ingest(response("k", "a"));
+    store.ingest(response("other", "b"));
+    clock.advance(100);
+    const since = clock.now();
+    store.forgetBefore("k", since);
+    expect(store.latest("k")).toBeNull();
+    store.ingest(response("k", "c"));
+    store.forgetBefore("k", since);
+    expect(store.events("k")).toHaveLength(1);
+    expect(store.events("other")).toHaveLength(1);
   });
 
   test("reads the same snapshot until something changes, and tells subscribers", () => {

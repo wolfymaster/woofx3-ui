@@ -1,4 +1,5 @@
-import type { StepNode } from "@/lib/workflow-tree";
+import { expressionReferences } from "@/lib/expression-text";
+import type { ActionNode, StepNode } from "@/lib/workflow-tree";
 
 /**
  * Reading an uninstall refusal, and what the dialog can remove to clear it.
@@ -40,7 +41,7 @@ export type ConflictResource = {
 
 /**
  * What removing a row does. `workflow` deletes the whole workflow, since its
- * trigger is the module's; `steps` takes the steps running the module's action
+ * trigger is the module's; `steps` takes the steps running the module's actions
  * out of it; `widgets` takes the widgets wearing the module's theme off a
  * scene. `none` is a row the dialog can only point at.
  */
@@ -50,6 +51,8 @@ export interface UsageRow {
   key: string;
   fix: UsageFix;
   resource: ConflictResource;
+  /** Canonical ids of every resource the row stands for: a step uses both its action and the function that runs. */
+  resourceNames: string[];
   /** Absent for a resource no one else uses, such as a counter made with the module. */
   user?: UsedByEntry;
 }
@@ -72,8 +75,9 @@ function fixOf(resource: ConflictResource, user: UsedByEntry): UsageFix {
 
 /**
  * One row per thing to clear. A workflow on the module's trigger is one row,
- * since deleting it also clears every step of it; otherwise a source is one
- * row per resource it uses, however many of its steps or widgets use it.
+ * since deleting it also clears every step of it, and so is a workflow with
+ * steps to take out, whichever of the module's resources they use. Any other
+ * source is one row per resource, however many of its widgets use it.
  */
 export function usageRows(conflicts: readonly ConflictResource[]): UsageRow[] {
   const deletedWorkflows = new Set<string>();
@@ -89,7 +93,7 @@ export function usageRows(conflicts: readonly ConflictResource[]): UsageRow[] {
     const resourceKey = resource.resourceId ?? resource.resourceName ?? `resource-${resourceIndex}`;
     const users = resource.usedBy ?? [];
     if (users.length === 0) {
-      rows.set(resourceKey, { key: resourceKey, fix: "none", resource });
+      rows.set(resourceKey, { key: resourceKey, fix: "none", resource, resourceNames: [] });
       return;
     }
     users.forEach((user, userIndex) => {
@@ -98,26 +102,65 @@ export function usageRows(conflicts: readonly ConflictResource[]): UsageRow[] {
         return;
       }
       const source = `${user.sourceType ?? "source"}:${user.sourceId ?? userIndex}`;
-      const key = fix === "workflow" ? source : `${source}:${resourceKey}`;
-      if (!rows.has(key)) {
-        rows.set(key, { key, fix, resource, user });
+      const key = fix === "workflow" || fix === "steps" ? source : `${source}:${resourceKey}`;
+      const names = resource.resourceName ? [resource.resourceName] : [];
+      const row = rows.get(key);
+      if (row) {
+        row.resourceNames.push(...names);
+      } else {
+        rows.set(key, { key, fix, resource, resourceNames: names, user });
       }
     });
   });
   return Array.from(rows.values());
 }
 
-/** Ids of the action steps anywhere in a workflow that run the given action or call the given function. */
-export function stepIdsUsing(steps: readonly StepNode[], canonicalId: string): string[] {
-  const ids: string[] = [];
-  for (const step of steps) {
-    if (step.type === "action" && (step.ref === canonicalId || step.function === canonicalId)) {
-      ids.push(step.id);
-    } else if (step.type === "condition") {
-      ids.push(...stepIdsUsing(step.thenBranch, canonicalId), ...stepIdsUsing(step.elseBranch, canonicalId));
-    }
+const WHOLE_EXPRESSION = /^\$\{([^{}]*)\}$/;
+
+/** Whether a field is nothing but the result of the given steps, so it is blank without them. */
+function isOnlyResultOf(value: unknown, stepIds: ReadonlySet<string>): boolean {
+  const expression = typeof value === "string" ? WHOLE_EXPRESSION.exec(value.trim())?.[1] : undefined;
+  if (expression === undefined) {
+    return false;
   }
-  return ids;
+  const references = expressionReferences(expression);
+  return references.length > 0 && references.every((path) => stepIds.has(path.split(".")[0]));
+}
+
+function actionSteps(steps: readonly StepNode[]): ActionNode[] {
+  return steps.flatMap((step) =>
+    step.type === "action"
+      ? [step]
+      : step.type === "condition"
+        ? [...actionSteps(step.thenBranch), ...actionSteps(step.elseBranch)]
+        : []
+  );
+}
+
+/**
+ * Ids of the action steps, anywhere in a workflow, that go when the given
+ * resources do: those running one as their action or function, and those with a
+ * field that only repeats the result of a step already going, like the chat
+ * message sending what the module's step wrote. A field with any words of the
+ * streamer's own keeps its step.
+ */
+export function stepIdsToRemove(steps: readonly StepNode[], canonicalIds: readonly string[]): string[] {
+  const actions = actionSteps(steps);
+  const going = new Set(
+    actions
+      .filter((step) => [step.ref, step.function].some((name) => name !== undefined && canonicalIds.includes(name)))
+      .map((step) => step.id)
+  );
+  let before: number;
+  do {
+    before = going.size;
+    for (const step of actions) {
+      if (Object.values(step.parameters).some((value) => isOnlyResultOf(value, going))) {
+        going.add(step.id);
+      }
+    }
+  } while (going.size > before);
+  return actions.filter((step) => going.has(step.id)).map((step) => step.id);
 }
 
 function wearsTheme(value: unknown, themeId: string): boolean {
