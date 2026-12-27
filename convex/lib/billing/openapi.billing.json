@@ -3156,6 +3156,20 @@
         ],
         "type": "object"
       },
+      "BillingEmailBody": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 320,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "BillingEmbeddedCheckout": {
         "allOf": [
           {
@@ -3263,6 +3277,12 @@
           "id": {
             "type": "string"
           },
+          "pdfUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "periodStart": {
             "format": "date-time",
             "type": "string"
@@ -3283,7 +3303,8 @@
           "periodStart",
           "amountCents",
           "status",
-          "hostedUrl"
+          "hostedUrl",
+          "pdfUrl"
         ],
         "type": "object"
       },
@@ -3344,6 +3365,21 @@
         },
         "required": [
           "returnUrl"
+        ],
+        "type": "object"
+      },
+      "BillingPlanCancellation": {
+        "properties": {
+          "cancelAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cancelAt"
         ],
         "type": "object"
       },
@@ -3617,6 +3653,74 @@
           "plan",
           "interval",
           "at"
+        ],
+        "type": "object"
+      },
+      "BillingSettings": {
+        "properties": {
+          "cancelAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paymentMethod": {
+            "properties": {
+              "card": {
+                "properties": {
+                  "brand": {
+                    "type": "string"
+                  },
+                  "expMonth": {
+                    "type": "integer"
+                  },
+                  "expYear": {
+                    "type": "integer"
+                  },
+                  "last4": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "brand",
+                  "last4",
+                  "expMonth",
+                  "expYear"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "kind": {
+                "enum": [
+                  "card",
+                  "other"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "card"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "paymentMethod",
+          "cancelAt"
         ],
         "type": "object"
       },
@@ -8653,6 +8757,102 @@
         "summary": "Open a checkout for awake-hours packs"
       }
     },
+    "/v1/billing/accounts/{id}/cancel": {
+      "post": {
+        "description": "Drops a plan change booked for the same day. Canceling again changes nothing. 409 `not_subscribed` without a running subscription.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPlanCancellation"
+                }
+              }
+            },
+            "description": "When it ends"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel the organization's plan at the end of its paid period"
+      }
+    },
     "/v1/billing/accounts/{id}/checkouts": {
       "post": {
         "description": "Requests with one Idempotency-Key get one answer. The same terms within a half hour reuse the open provider session; other terms replace it, so an organization has one payable checkout. Refused while the organization pays, while a failing payment is mended in the portal (`subscription_exists`), and under an operator suspension.",
@@ -8796,6 +8996,115 @@
           }
         ],
         "summary": "Open a checkout for a plan"
+      }
+    },
+    "/v1/billing/accounts/{id}/email": {
+      "put": {
+        "description": "409 `no_customer` for an organization that never checked out.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingEmailBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Changed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change where the provider sends the organization's receipts"
       }
     },
     "/v1/billing/accounts/{id}/ensure": {
@@ -9124,6 +9433,139 @@
           }
         ],
         "summary": "Open a checkout for a module purchase"
+      }
+    },
+    "/v1/billing/accounts/{id}/payment-method-sessions": {
+      "post": {
+        "description": "Not idempotent: each call opens a new session. The webhook puts the new method on the plan and charges an unpaid invoice to it. `returnUrl` must be on an allowed origin (422 `invalid_return_url`); the owner comes back to it whether or not they finished. 409 `not_subscribed` without a running subscription.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingPaymentMethodSessionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BillingUrl"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BillingEmbeddedSession"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The form, by the request's `surface`"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: something the request names is not valid"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open the provider's form for a new payment method on the organization's plan"
       }
     },
     "/v1/billing/accounts/{id}/plan-change": {
@@ -9545,6 +9987,188 @@
           }
         ],
         "summary": "Open the provider's customer portal"
+      }
+    },
+    "/v1/billing/accounts/{id}/resume": {
+      "post": {
+        "description": "Changes nothing when none is booked. 409 `not_subscribed` once the plan has ended.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPlanCancellation"
+                }
+              }
+            },
+            "description": "No end is booked"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingConflictError"
+                }
+              }
+            },
+            "description": "Refused or in conflict with the current state"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take back a cancellation booked for the end of the paid period"
+      }
+    },
+    "/v1/billing/accounts/{id}/settings": {
+      "get": {
+        "description": "`email` is where the provider sends receipts; `paymentMethod` is what the next charge is taken from, with `card` null for one that is no card; `cancelAt` is when a booked cancellation ends the plan. Each is null when there is none.",
+        "parameters": [
+          {
+            "description": "The UI's id for the organization.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The UI's id for the organization.",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingSettings"
+                }
+              }
+            },
+            "description": "The settings"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingRefusalError"
+                }
+              }
+            },
+            "description": "Refused: what the request names does not exist"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency refused the request"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUnavailableError"
+                }
+              }
+            },
+            "description": "A dependency is unavailable; retry later"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How the organization pays for its plan, read from the provider"
       }
     },
     "/v1/billing/accounts/{id}/twitch-link": {
