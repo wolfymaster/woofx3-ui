@@ -67,7 +67,11 @@ const PROJECTIONS: { readonly [T in EngineEventType]?: Projection<T> } = {
     type: "module.install",
     status: "error",
     message: event.error || "Module installation failed in woofx3.",
-    data: { moduleName: event.moduleName, moduleVersion: event.version },
+    data: {
+      moduleName: event.moduleName,
+      moduleVersion: event.version,
+      commandConflicts: event.commandConflicts ?? [],
+    },
   }),
   [EngineEventType.MODULE_DELETED]: (event) => ({
     correlationKey: event.moduleKey,
@@ -176,6 +180,16 @@ export class TransientEventStore {
     }
     this.byKey.set(correlationKey, live);
     return live;
+  }
+
+  /** Drops the events under `correlationKey` that arrived before `since`: a retried install reuses its key. */
+  forgetBefore(correlationKey: string, since: number): void {
+    const events = this.events(correlationKey);
+    const kept = events.filter((event) => event.expiresAt - this.config.ttlMs >= since);
+    if (kept.length !== events.length) {
+      this.byKey.set(correlationKey, kept);
+      this.notify();
+    }
   }
 
   /** Drops every event: what was recorded belonged to an engine the gateway no longer talks to. */

@@ -19,6 +19,7 @@ import type {
   MarketplaceBundleInstallResult as EngineBundleInstallResult,
   MarketplaceInstallResult as EngineModuleInstallResult,
   MarketplaceInstallRequest,
+  ModuleCommandDecision,
 } from "@woofx3/api";
 import { parseMarketplaceCatalogError } from "@woofx3/api/marketplace-catalog";
 import { ConvexError } from "convex/values";
@@ -313,6 +314,8 @@ export async function installModuleThroughEngine(
     manifestId: string;
     approvedPermissions: readonly string[];
     approvedLocalEndpoints: readonly string[];
+    /** Set, if empty, when the streamer is there to be asked about a command name already taken. */
+    commandDecisions?: ModuleCommandDecision[];
     /**
      * The listing's license key, from `acquire`. With it the engine downloads
      * with the key and claims nothing; only an engine with the
@@ -328,6 +331,9 @@ export async function installModuleThroughEngine(
     approvedLocalEndpoints: [...request.approvedLocalEndpoints],
     buyerToken,
   };
+  if (request.commandDecisions !== undefined) {
+    engineRequest.commandDecisions = request.commandDecisions;
+  }
   if (request.licenseKey !== undefined) {
     engineRequest.licenseKey = request.licenseKey;
   }

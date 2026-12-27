@@ -513,6 +513,19 @@ describe("applyBatch, one event at a time", () => {
     });
   }
 
+  test("a failed install keeps the command names that were taken, for the dashboard to ask about", async () => {
+    const t = await backendWithInstance();
+    const conflict = { manifestId: "sr", name: "Song", command: "song", commandId: "c-1", ownerModuleId: "" };
+    await apply(t, {
+      ...installed,
+      type: EngineEventType.MODULE_INSTALL_FAILED,
+      error: "taken",
+      commandConflicts: [conflict],
+    });
+    const events = await t.run((ctx) => ctx.db.query("transientEvents").collect());
+    expect(events.map((event) => event.data.commandConflicts)).toEqual([[conflict]]);
+  });
+
   test("an unknown type is ignored but still logged", async () => {
     const t = await backendWithInstance();
     expect(await apply(t, { type: "something.new" })).toEqual({ kind: "ignored" });

@@ -4,6 +4,7 @@ import type {
   MarketplaceInstallResult as EngineModuleInstallResult,
   MarketplaceBundleInstallResult,
   MarketplaceInstallRequest,
+  ModuleCommandDecision,
 } from "@woofx3/api";
 import { formatMarketplaceCatalogError } from "@woofx3/api/marketplace-catalog";
 import { getFunctionName } from "convex/server";
@@ -232,6 +233,18 @@ describe("installModuleThroughEngine", () => {
       buyerToken: TOKEN,
       licenseKey: "W3X-AAAA-BBBB",
     });
+  });
+
+  test("hands on command decisions, even none, only when the streamer can be asked", async () => {
+    const requestFor = async (commandDecisions?: ModuleCommandDecision[]) => {
+      const t = moduleInstallDeps(async () => ({ status: "installed", moduleKey: KEY }));
+      await installModuleThroughEngine(t.deps, { ...APPROVAL, commandDecisions });
+      return (t.engine.calls[0].args as [string, MarketplaceInstallRequest])[1];
+    };
+    const append = { manifestId: "sr", commandId: "c-1", action: "append" as const };
+    expect((await requestFor([append])).commandDecisions).toEqual([append]);
+    expect((await requestFor([])).commandDecisions).toEqual([]);
+    expect(await requestFor()).not.toHaveProperty("commandDecisions");
   });
 
   test("a later edition installs under its manifest id and is recorded as the listing it came from", async () => {

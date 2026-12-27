@@ -1,5 +1,6 @@
 import type { LocalEndpointSummary } from "@shared/local-endpoints";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CommandConflictsDialogProps } from "@/components/modules/command-conflicts-dialog";
 import type { PermissionApprovalMode } from "@/components/modules/module-permissions";
 import { useEngineScope } from "@/engine/context";
 import { useTransientEvent } from "@/engine/hooks/use-correlated-request";
@@ -10,11 +11,13 @@ import {
 } from "@/engine/hooks/use-marketplace";
 import { useLicensedInstallRequest } from "@/engine/hooks/use-modules";
 import { useOrganizationAccess } from "@/engine/hooks/use-organization-access";
+import type { ModuleCommandConflict } from "@/engine/types";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   INSTALL_FLOW_IDLE,
   type InstallFlowState,
   type InstallFlowStep,
+  type InstallReport,
   installFlowBusy,
   type PendingPurchase,
 } from "@/lib/install-flow";
@@ -96,6 +99,7 @@ export interface ModuleInstall {
   /** Starts an install or update, asking for approval first when needed. */
   request: (request: InstallRequest) => void;
   approvalDialogProps: ApprovalDialogProps;
+  conflictsDialogProps: CommandConflictsDialogProps;
   /** Buying a module also starts with `request`: the streamer approves first, then pays. */
   licensed: LicensedInstallFlow;
 }
@@ -151,8 +155,6 @@ function needsPrompt(consent: Consent): boolean {
   return consent.toApprove.length > 0 || consent.endpointsToApprove.length > 0;
 }
 
-type InstallReport = { status: "succeeded" } | { status: "failed"; message: string };
-
 /**
  * Follows the engine's report for `moduleKey` while it is set. The engine
  * reports progress through transient events keyed by the module key, so the
@@ -173,6 +175,11 @@ function useInstallReport(moduleKey: string | null, onReport: (report: InstallRe
       return () => clearTimeout(timer);
     }
     if (installEvent?.status === "error") {
+      const data = installEvent.data as { commandConflicts?: ModuleCommandConflict[] } | undefined;
+      if (data?.commandConflicts && data.commandConflicts.length > 0) {
+        report.current({ status: "conflicts", conflicts: data.commandConflicts });
+        return;
+      }
       report.current({
         status: "failed",
         message: installEvent.message || "Module installation failed in woofx3.",
@@ -275,6 +282,7 @@ export function useModuleInstall(
           localEndpoints: consent.approvedLocalEndpoints,
           canPay,
           knownLocalEndpoints: consent.nextEndpoints,
+          commandDecisions: [],
         },
         prompt: needsPrompt(consent)
           ? { permissions: consent.toApprove, localEndpoints: consent.endpointsToApprove }
@@ -297,8 +305,9 @@ export function useModuleInstall(
   }, [runner, dispatch]);
 
   const consenting = state.step === "consenting" ? state : null;
+  const resolving = state.step === "resolving_conflicts" ? state : null;
   return {
-    isInstalling: installFlowBusy(state) && state.step !== "consenting",
+    isInstalling: installFlowBusy(state) && consenting === null && resolving === null,
     error: state.step === "failed" ? state.message : null,
     dismissError,
     progressMessage: pendingModuleKey !== null ? (installEvent?.message ?? null) : null,
@@ -313,6 +322,12 @@ export function useModuleInstall(
       localEndpoints: consenting?.prompt.localEndpoints ?? [],
       onApprove: () => dispatch({ type: "consent_given" }),
       onCancel: () => dispatch({ type: "consent_withdrawn" }),
+    },
+    conflictsDialogProps: {
+      moduleName: resolving?.approval.moduleName ?? "This module",
+      conflicts: resolving?.conflicts ?? [],
+      onDecide: (decisions) => dispatch({ type: "conflicts_decided", decisions }),
+      onCancel: () => dispatch({ type: "conflicts_withdrawn" }),
     },
     licensed: { step: state.step, confirmPurchase, recheckPurchase },
   };

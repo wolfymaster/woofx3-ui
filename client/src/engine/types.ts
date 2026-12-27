@@ -7,8 +7,9 @@ import type { MacroFields } from "@shared/macro-pad";
 import type { ListingType } from "@shared/marketplace-catalog";
 
 export type { ModuleFileListing } from "@shared/module-files";
+export type { ModuleCommandConflict } from "@woofx3/api/webhooks";
 
-import type { SceneEditorSession, WidgetThemes } from "@woofx3/api";
+import type { ModuleCommandDecision, SceneEditorSession, WidgetThemes } from "@woofx3/api";
 import type { ModerationActionRecord, ModerationConfig } from "@woofx3/api/moderation-config";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 
@@ -21,6 +22,7 @@ export type {
   EventLogQuery,
   EventLogSelection,
   EventLogSettings,
+  ModuleCommandDecision,
   ModuleFileContent,
   ObsStatus,
   SceneRepairResult,
@@ -1602,6 +1604,12 @@ export interface LicensedInstall {
   licenseKey: string | null;
   approvedPermissions: string[];
   approvedLocalEndpoints: string[];
+  /**
+   * Answers to the conflicts an earlier try reported; empty on a first try.
+   * Absent when the streamer cannot be asked, which leaves out a command whose
+   * name is taken.
+   */
+  commandDecisions?: ModuleCommandDecision[];
 }
 
 /**

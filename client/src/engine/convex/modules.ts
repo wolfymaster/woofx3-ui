@@ -174,12 +174,24 @@ function toLicensedInstallOutcome(
 function useLicensedInstallRequest() {
   const installWithLicense = useInstanceAction(api.marketplace.installWithLicense);
   return useCallback(
-    async ({ listingId, licenseKey, approvedPermissions, approvedLocalEndpoints }: LicensedInstall) => {
+    async ({
+      listingId,
+      licenseKey,
+      approvedPermissions,
+      approvedLocalEndpoints,
+      commandDecisions,
+    }: LicensedInstall) => {
       if (licenseKey === null) {
         throw new Error("An install through the account needs the listing's license key");
       }
       return toLicensedInstallOutcome(
-        await installWithLicense({ listingId, licenseKey, approvedPermissions, approvedLocalEndpoints })
+        await installWithLicense({
+          listingId,
+          licenseKey,
+          approvedPermissions,
+          approvedLocalEndpoints,
+          commandDecisions,
+        })
       );
     },
     [installWithLicense]

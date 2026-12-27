@@ -415,6 +415,21 @@ async function registeredEngineForUser(ctx: ActionCtx, instanceId: Id<"instances
   return { url: bundle.url, clientId: bundle.clientId, clientSecret: bundle.clientSecret };
 }
 
+/** `ModuleCommandDecision` of @woofx3/api. */
+const moduleCommandDecision = v.union(
+  v.object({
+    manifestId: v.string(),
+    commandId: v.string(),
+    action: v.union(v.literal("overwrite"), v.literal("append")),
+  }),
+  v.object({
+    manifestId: v.string(),
+    commandId: v.string(),
+    action: v.literal("rename"),
+    renameTo: v.string(),
+  })
+);
+
 /**
  * Installs a module or theme listing the account holds, on an engine with the
  * `marketplace.licenseKeys` capability, with the license key
@@ -430,10 +445,11 @@ export const installWithLicense = action({
     licenseKey: v.string(),
     approvedPermissions: v.array(v.string()),
     approvedLocalEndpoints: v.array(v.string()),
+    commandDecisions: v.optional(v.array(moduleCommandDecision)),
   },
   handler: async (
     ctx,
-    { instanceId, listingId, licenseKey, approvedPermissions, approvedLocalEndpoints }
+    { instanceId, listingId, licenseKey, approvedPermissions, approvedLocalEndpoints, commandDecisions }
   ): Promise<MarketplaceInstallResult> =>
     withClientErrors(async () => {
       const engine = await registeredEngineForUser(ctx, instanceId);
@@ -456,6 +472,7 @@ export const installWithLicense = action({
         manifestId: listingManifestId(listing),
         approvedPermissions,
         approvedLocalEndpoints,
+        commandDecisions,
         licenseKey,
       });
     }),

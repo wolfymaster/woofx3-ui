@@ -1212,6 +1212,33 @@ describe("modules", () => {
     expect(runtime.queryClient.getQueryState(directKeys.moduleResources.instances())?.isInvalidated).toBe(true);
   });
 
+  test("installing again sends the command decisions and drops what the last try reported", async () => {
+    const { runtime, state, clock } = await connected();
+    const install = renderDirect(() => directModulesGateway(runtime).useLicensedInstallRequest()).current();
+    const moduleKey = "listing:1.0.0:abc1234";
+    const conflict = { manifestId: "sr", name: "Song", command: "song", commandId: "c-1", ownerModuleId: "" };
+    runtime.connection.transients.ingest({
+      id: "e-1",
+      type: "module.install_failed",
+      data: {
+        type: "module.install_failed",
+        modulePrefix: "listing",
+        moduleName: "Listing",
+        version: "1.0.0",
+        moduleKey,
+        error: "taken",
+        commandConflicts: [conflict],
+      },
+    } as never);
+    expect(runtime.connection.transients.latest(moduleKey)?.data).toMatchObject({ commandConflicts: [conflict] });
+    clock.advance(1);
+    const commandDecisions = [{ manifestId: "sr", commandId: "c-1", action: "append" as const }];
+    const request = { approvedPermissions: [], approvedLocalEndpoints: [], commandDecisions };
+    await install({ listingId: "listing", licenseKey: null, ...request });
+    expect(state.callsOf("installMarketplaceListing")).toEqual([["listing", request]]);
+    expect(runtime.connection.transients.latest(moduleKey)).toBeNull();
+  });
+
   test("a licensed install sends the key when there is one, and answers needs_approval with what the build asks", async () => {
     const { runtime, state } = await connected();
     const install = renderDirect(() => directModulesGateway(runtime).useLicensedInstallRequest()).current();

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { MarketplacePurchaseIntent } from "@/engine/types";
+import type { MarketplacePurchaseIntent, ModuleCommandDecision } from "@/engine/types";
 import { CHECKOUT_POLL } from "@/lib/checkout-return";
 import {
   INSTALL_FLOW_IDLE,
@@ -20,6 +20,7 @@ const APPROVAL: InstallApproval = {
   localEndpoints: ["obs"],
   canPay: true,
   knownLocalEndpoints: [OBS],
+  commandDecisions: [],
 };
 const PROMPT = { permissions: ["obs.control"], localEndpoints: [OBS] };
 const INTENT: MarketplacePurchaseIntent = {
@@ -55,6 +56,12 @@ const stillPending: InstallFlowState = {
 };
 const installRequested: InstallFlowState = { step: "installing", approval: APPROVAL, moduleKey: null };
 const installAccepted: InstallFlowState = { step: "installing", approval: APPROVAL, moduleKey: KEY };
+
+const CONFLICT = { manifestId: "sr", name: "Song request", command: "song", commandId: "c-1", ownerModuleId: "" };
+const resolving: InstallFlowState = { step: "resolving_conflicts", approval: APPROVAL, conflicts: [CONFLICT] };
+const overwriteSong: ModuleCommandDecision = { manifestId: "sr", commandId: "c-1", action: "overwrite" };
+const renameSong: ModuleCommandDecision = { manifestId: "sr", commandId: "c-1", action: "rename", renameTo: "play" };
+const appendSkip: ModuleCommandDecision = { manifestId: "skip", commandId: "c-2", action: "append" };
 
 const acquireCommand: InstallCommand = { kind: "acquire", listingId: "obs-scenes" };
 
@@ -377,6 +384,35 @@ const cases: Case[] = [
     from: installRequested,
     event: { type: "install_reported", outcome: { status: "succeeded" } },
     to: installRequested,
+    command: null,
+  },
+  // command names already taken
+  {
+    name: "a conflict waits for the streamer",
+    from: installAccepted,
+    event: { type: "install_reported", outcome: { status: "conflicts", conflicts: [CONFLICT] } },
+    to: resolving,
+    command: null,
+  },
+  {
+    name: "decided conflicts start the install again with the decisions",
+    from: resolving,
+    event: { type: "conflicts_decided", decisions: [overwriteSong] },
+    to: { step: "acquiring", approval: { ...APPROVAL, commandDecisions: [overwriteSong] } },
+    command: acquireCommand,
+  },
+  {
+    name: "a second round replaces the answer it asked about and keeps the others",
+    from: { ...resolving, approval: { ...APPROVAL, commandDecisions: [overwriteSong, appendSkip] } },
+    event: { type: "conflicts_decided", decisions: [renameSong] },
+    to: { step: "acquiring", approval: { ...APPROVAL, commandDecisions: [appendSkip, renameSong] } },
+    command: acquireCommand,
+  },
+  {
+    name: "backing out of the conflicts ends the flow",
+    from: resolving,
+    event: { type: "conflicts_withdrawn" },
+    to: INSTALL_FLOW_IDLE,
     command: null,
   },
   // failures and dismissal

@@ -127,14 +127,19 @@ export function moduleInstalledTransient(module: ModuleRef & { moduleVersion: st
 
 export function moduleInstallFailedTransient(
   module: ModuleRef & { moduleVersion: string },
-  statusMessage: string | undefined
+  statusMessage: string | undefined,
+  commandConflicts: unknown[] | undefined
 ): WebhookTransient {
   return {
     correlationKey: module.correlationKey,
     type: "module.install",
     status: "error",
     message: statusMessage ?? MODULE_INSTALL_FAILED_FALLBACK,
-    data: { moduleName: module.moduleName, moduleVersion: module.moduleVersion },
+    data: {
+      moduleName: module.moduleName,
+      moduleVersion: module.moduleVersion,
+      commandConflicts: commandConflicts ?? [],
+    },
   };
 }
 

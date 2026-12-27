@@ -424,6 +424,7 @@ const applyModuleInstallFailedArgs = {
   moduleName: v.string(),
   moduleVersion: v.string(),
   statusMessage: v.optional(v.string()),
+  commandConflicts: v.optional(v.array(v.any())),
 };
 
 /**
@@ -440,9 +441,14 @@ export async function applyModuleInstallFailed(
     moduleName,
     moduleVersion,
     statusMessage,
+    commandConflicts,
   }: ObjectType<typeof applyModuleInstallFailedArgs>
 ) {
-  const transient = moduleInstallFailedTransient({ correlationKey, moduleName, moduleVersion }, statusMessage);
+  const transient = moduleInstallFailedTransient(
+    { correlationKey, moduleName, moduleVersion },
+    statusMessage,
+    commandConflicts
+  );
 
   const record = await ctx.db
     .query("moduleRepository")

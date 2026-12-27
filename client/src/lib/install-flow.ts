@@ -4,6 +4,8 @@ import type {
   InstallRefusalReason,
   LicensedInstallOutcome,
   MarketplacePurchaseIntent,
+  ModuleCommandConflict,
+  ModuleCommandDecision,
   PurchaseCheckoutState,
 } from "@/engine/types";
 import { CHECKOUT_POLL } from "@/lib/checkout-return";
@@ -38,6 +40,8 @@ export interface InstallApproval {
    * for one by id can be shown to the streamer by name.
    */
   knownLocalEndpoints: LocalEndpointSummary[];
+  /** What to do with each of the module's commands whose name was taken. */
+  commandDecisions: ModuleCommandDecision[];
 }
 
 /** What the approval dialog asks for: only what this install newly allows. */
@@ -80,6 +84,8 @@ export type InstallFlowState =
   | { step: "licensed"; listingId: string }
   /** `moduleKey` is null until the engine accepts the build. */
   | { step: "installing"; approval: InstallApproval; moduleKey: string | null }
+  /** The engine wrote nothing: the streamer decides for each conflict, and the install starts again. */
+  | { step: "resolving_conflicts"; approval: InstallApproval; conflicts: ModuleCommandConflict[] }
   | { step: "installed"; moduleKey: string }
   /**
    * `message` is written for the streamer. `purchase` is set for a payment
@@ -94,6 +100,12 @@ export interface PendingPurchase {
 }
 
 export type InstallFlowStep = InstallFlowState["step"];
+
+/** What the engine reported for a build it had accepted. */
+export type InstallReport =
+  | { status: "succeeded" }
+  | { status: "failed"; message: string }
+  | { status: "conflicts"; conflicts: ModuleCommandConflict[] };
 
 export type InstallFlowEvent =
   /** `prompt` is null when the install allows nothing new. */
@@ -112,7 +124,9 @@ export type InstallFlowEvent =
   | { type: "checkout_not_found" }
   | { type: "install_answered"; outcome: LicensedInstallOutcome }
   /** What the engine reported for the build it accepted. */
-  | { type: "install_reported"; outcome: { status: "succeeded" } | { status: "failed"; message: string } }
+  | { type: "install_reported"; outcome: InstallReport }
+  | { type: "conflicts_decided"; decisions: ModuleCommandDecision[] }
+  | { type: "conflicts_withdrawn" }
   /** A command failed outright. */
   | { type: "command_failed"; message: string }
   | { type: "dismissed" };
@@ -196,6 +210,7 @@ export function installFlowBusy(state: InstallFlowState): boolean {
     case "needs_payment":
     case "finalizing_payment":
     case "installing":
+    case "resolving_conflicts":
       return true;
   }
 }
@@ -367,8 +382,24 @@ export function transition(state: InstallFlowState, event: InstallFlowEvent): In
       if (outcome.status === "succeeded") {
         return stay({ step: "installed", moduleKey: state.moduleKey });
       }
+      if (outcome.status === "conflicts") {
+        return stay({ step: "resolving_conflicts", approval: state.approval, conflicts: outcome.conflicts });
+      }
       return failed("install_failed", outcome.message);
     }
+
+    case "conflicts_decided": {
+      if (state.step !== "resolving_conflicts") {
+        return stay(state);
+      }
+      // A second round asks only about what is still in conflict, so earlier answers are kept.
+      const answered = new Set(event.decisions.map((decision) => decision.manifestId));
+      const kept = state.approval.commandDecisions.filter((decision) => !answered.has(decision.manifestId));
+      return acquire({ ...state.approval, commandDecisions: [...kept, ...event.decisions] });
+    }
+
+    case "conflicts_withdrawn":
+      return state.step === "resolving_conflicts" ? stay(INSTALL_FLOW_IDLE) : stay(state);
 
     case "command_failed":
       // Asking about a payment that may still settle is retried within the bound rather than failed.
