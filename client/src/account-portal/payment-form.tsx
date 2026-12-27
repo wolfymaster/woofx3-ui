@@ -65,6 +65,8 @@ function PromotionCode({ checkout }: { checkout: StripeCheckoutValue }) {
       </div>
     );
   }
+  const canApply = !busy && code.trim() !== "";
+  const apply = () => change(() => checkout.applyPromotionCode(code.trim()));
   return (
     <div className="space-y-2">
       <Label htmlFor="promotion-code">Promotion code</Label>
@@ -73,13 +75,23 @@ function PromotionCode({ checkout }: { checkout: StripeCheckoutValue }) {
           id="promotion-code"
           value={code}
           onChange={(event) => setCode(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") {
+              return;
+            }
+            // The field sits inside the payment form, where Enter would pay before the code is applied.
+            event.preventDefault();
+            if (canApply) {
+              apply();
+            }
+          }}
           data-testid="input-promotion-code"
         />
         <Button
           type="button"
           variant="outline"
-          disabled={busy || code.trim() === ""}
-          onClick={() => change(() => checkout.applyPromotionCode(code.trim()))}
+          disabled={!canApply}
+          onClick={apply}
           data-testid="button-apply-promotion-code"
         >
           Apply

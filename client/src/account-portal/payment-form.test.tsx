@@ -138,6 +138,11 @@ async function render(purchase: Purchase, page = PAGE) {
     text: () => JSON.stringify(mounted?.toJSON()),
     change: (testId: string, value?: string) => act(async () => one(testId).props.onChange({ target: { value } })),
     click: (testId: string) => act(async () => one(testId).props.onClick()),
+    press: (testId: string, key: string) =>
+      act(async () => {
+        const preventDefault = () => steps.push(["preventDefault", key]);
+        one(testId).props.onKeyDown({ key, preventDefault });
+      }),
     submit: () => act(async () => one("form-checkout").props.onSubmit({ preventDefault: () => undefined })),
   };
 }
@@ -216,6 +221,21 @@ describe("PaymentForm", () => {
     await form.click("button-apply-promotion-code");
     expect(steps).toEqual([["applyPromotionCode", "OLD"]]);
     expect(form.text()).toContain("That code has ended.");
+  });
+
+  test("Enter in the code field applies the code instead of paying", async () => {
+    const form = await render(PLAN);
+    await form.press("input-promotion-code", "Enter");
+    expect(steps).toEqual([["preventDefault", "Enter"]]);
+    steps = [];
+    await form.change("input-promotion-code", "SAVE");
+    await form.press("input-promotion-code", "a");
+    expect(steps).toEqual([]);
+    await form.press("input-promotion-code", "Enter");
+    expect(steps).toEqual([
+      ["preventDefault", "Enter"],
+      ["applyPromotionCode", "SAVE"],
+    ]);
   });
 
   test("a sponsorship asks for no tax ID, and a new card for nothing but the card", async () => {
