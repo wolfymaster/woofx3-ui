@@ -2,6 +2,7 @@ import { ChevronRight, History, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { FinishSetupNote } from "@/components/dashboard/finish-setup-note";
 import { PageHeader } from "@/components/layout/page-header";
+import { FreeTrialsSetting } from "@/components/stream-recap/free-trials-setting";
 import { OpenSessionBadge } from "@/components/stream-recap/open-session-badge";
 import { Card } from "@/components/ui/card";
 import { useEngineScope } from "@/engine/context";
@@ -102,6 +103,7 @@ export default function StreamRecaps() {
   return (
     <div className="container mx-auto p-6">
       <PageHeader title="Stream recaps" description="How each of your streams went." />
+      <FreeTrialsSetting />
       {content}
     </div>
   );

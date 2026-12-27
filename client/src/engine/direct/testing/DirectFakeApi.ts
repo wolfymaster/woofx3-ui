@@ -4,6 +4,7 @@ import type {
   AlertListQuery,
   AlertQueueState,
   AlertSnapshot,
+  AnalyticsSettings,
   AvailableFunction,
   CommandSnapshot,
   CreateCommandInput,
@@ -105,6 +106,8 @@ type DirectFakeSurface = Pick<
   | "listStreamSessions"
   | "getStreamSession"
   | "getStreamSessionTotals"
+  | "getAnalyticsSettings"
+  | "setAnalyticsSettings"
   | "listAlerts"
   | "getAlertQueue"
   | "subscribeStreamEvents"
@@ -224,6 +227,7 @@ export class FakeEngineState {
   sessions: StreamSession[] = [];
   /** A session's totals by its id; a session with none answers null. */
   sessionTotals: Record<string, StreamSessionTotals> = {};
+  analyticsSettings: AnalyticsSettings = { countFreeTrials: false };
   alertCompositions: AlertComposition[] = [];
   /** Null answers as an engine whose scene manager gave no preview. */
   compositionPreview: { url: string; expiresInSeconds: number } | null = null;
@@ -426,6 +430,17 @@ export class DirectFakeApi extends FakeApi implements DirectFakeSurface {
   async getStreamSessionTotals(sessionId: string): Promise<StreamSessionTotals | null> {
     this.state.record("getStreamSessionTotals", sessionId);
     return this.state.sessionTotals[sessionId] ?? null;
+  }
+
+  async getAnalyticsSettings(): Promise<AnalyticsSettings> {
+    this.state.record("getAnalyticsSettings");
+    return this.state.analyticsSettings;
+  }
+
+  async setAnalyticsSettings(settings: AnalyticsSettings): Promise<AnalyticsSettings> {
+    this.state.record("setAnalyticsSettings", settings);
+    this.state.analyticsSettings = settings;
+    return settings;
   }
 
   async listAlerts(query?: AlertListQuery): Promise<AlertListPage> {

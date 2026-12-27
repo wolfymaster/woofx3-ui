@@ -21,6 +21,7 @@ import type {
   AlertReplayResult,
   AlertSkipResult,
   AlertTargetUsage,
+  AnalyticsSettings,
   Announcement,
   AuthorPage,
   BlockedTerm,
@@ -820,6 +821,10 @@ export interface StreamOpsGateway {
    * through the recap reads.
    */
   useOpenSessionRefreshRequest(): () => Promise<OpenSessionRefresh>;
+  /** What the streamer chose to count in the totals; null for an engine that has no such choice. */
+  useAnalyticsSettingsRequest(): () => Promise<AnalyticsSettings | null>;
+  /** Resolves with the settings as the engine stored them. */
+  useSetAnalyticsSettingsRequest(): (settings: AnalyticsSettings) => Promise<AnalyticsSettings>;
   /** Recent streams, newest first. Rejects with the reason when the engine cannot be asked. */
   useSupporterStreamsRequest(): () => Promise<SupporterStream[]>;
   /** Top supporters, anonymous ones left out. Rejects for a stream the engine no longer has. */
