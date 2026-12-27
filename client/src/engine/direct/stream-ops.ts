@@ -21,8 +21,10 @@ import {
 } from "@shared/supporters";
 import { readTwitchUserAnswer } from "@shared/twitch-users";
 import type { StreamSession } from "@woofx3/api";
+import { ENGINE_CAPABILITIES } from "@woofx3/api/capabilities";
 import type { StreamOpsGateway } from "@/engine/gateway";
 import type {
+  AnalyticsSettings,
   EngineTestEvent,
   OpenSessionRefresh,
   RecapTimelineEvents,
@@ -218,6 +220,17 @@ export function directStreamOpsGateway(runtime: DirectRuntime): StreamOpsGateway
     };
   };
 
+  const analyticsSettings = async (): Promise<AnalyticsSettings | null> => {
+    const { capabilities } = await runtime.call("getEngineCapabilities", (api) => api.getEngineCapabilities());
+    if (!capabilities.includes(ENGINE_CAPABILITIES.analyticsFreeTrials)) {
+      return null;
+    }
+    return runtime.call("getAnalyticsSettings", (api) => api.getAnalyticsSettings());
+  };
+
+  const setAnalyticsSettings = (settings: AnalyticsSettings) =>
+    runtime.call("setAnalyticsSettings", (api) => api.setAnalyticsSettings(settings));
+
   // `GET /helix/users` needs no scope, so any link will do.
   const twitchViewer = async (lookup: TwitchViewerLookup): Promise<TwitchChannel | null> => {
     const query = toTwitchUsersQuery(lookup);
@@ -250,6 +263,8 @@ export function directStreamOpsGateway(runtime: DirectRuntime): StreamOpsGateway
     useRecapEngineDetailRequest: () => useEngineRequest(recapEngineDetail),
     useRecapTimelineEventsRequest: () => useEngineRequest(recapTimelineEvents),
     useOpenSessionRefreshRequest: () => useEngineRequest(refreshOpenSession),
+    useAnalyticsSettingsRequest: () => useEngineRequest(analyticsSettings),
+    useSetAnalyticsSettingsRequest: () => useEngineRequest(setAnalyticsSettings),
     useSupporterStreamsRequest: () => useEngineRequest(supporterStreams),
     useSupporterLeaderboardRequest: () => useEngineRequest(supporterLeaderboard),
     useViewerSupportTotalsRequest: () => useEngineRequest(viewerSupportTotals),

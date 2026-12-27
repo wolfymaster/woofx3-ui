@@ -14,12 +14,15 @@ import {
   toRecapEngineDetail,
   toRecapTimelineEvents,
 } from "@shared/stream-recap";
+import type { AnalyticsSettings } from "@woofx3/api";
+import { ENGINE_CAPABILITIES } from "@woofx3/api/capabilities";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, action, internalAction } from "./_generated/server";
 import { createEngineRpcSession, type EngineApi } from "./lib/engineInstanceUrl";
 import { requireInstanceRoleInAction } from "./lib/instanceAccess";
+import { instanceEngine } from "./lib/instanceEngine";
 import { OUTBOUND_FETCH_TIMEOUT_MS } from "./lib/outboundTimeouts";
 import {
   type ClipWindow,
@@ -464,5 +467,27 @@ export const loadMarkers = action({
       videos.map(async (video) => (await fetchVideoMarkers(twitch, video)).map((marker) => ({ video, marker })))
     );
     return { status: "ok", markers: toRecapMarkers(perVideo.flat(), window) };
+  },
+});
+
+/** What the streamer chose to count in the totals; null for an engine that has no such choice. */
+export const getAnalyticsSettings = action({
+  args: { instanceId: v.id("instances") },
+  handler: async (ctx, { instanceId }): Promise<AnalyticsSettings | null> => {
+    const engine = await instanceEngine(ctx, instanceId, "member");
+    const { capabilities } = await engine.session().getEngineCapabilities();
+    if (!capabilities.includes(ENGINE_CAPABILITIES.analyticsFreeTrials)) {
+      return null;
+    }
+    return engine.session().getAnalyticsSettings();
+  },
+});
+
+/** The totals are the whole channel's, so changing what counts is an owner's or admin's change. */
+export const setAnalyticsSettings = action({
+  args: { instanceId: v.id("instances"), countFreeTrials: v.boolean() },
+  handler: async (ctx, { instanceId, countFreeTrials }): Promise<AnalyticsSettings> => {
+    const engine = await instanceEngine(ctx, instanceId, "admin");
+    return engine.session().setAnalyticsSettings({ countFreeTrials });
   },
 });

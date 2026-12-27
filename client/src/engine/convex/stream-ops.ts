@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useCallback } from "react";
 import type { StreamOpsGateway } from "@/engine/gateway";
 import type {
+  AnalyticsSettings,
   EngineTestEvent,
   ReadOptions,
   RecapClip,
@@ -132,6 +133,19 @@ function useOpenSessionRefreshRequest() {
   return useCallback(() => refreshOpenSession({}), [refreshOpenSession]);
 }
 
+function useAnalyticsSettingsRequest() {
+  const getAnalyticsSettings = useInstanceAction(api.streamRecap.getAnalyticsSettings);
+  return useCallback(() => getAnalyticsSettings({}).catch(withPlainError), [getAnalyticsSettings]);
+}
+
+function useSetAnalyticsSettingsRequest() {
+  const setAnalyticsSettings = useInstanceAction(api.streamRecap.setAnalyticsSettings);
+  return useCallback(
+    ({ countFreeTrials }: AnalyticsSettings) => setAnalyticsSettings({ countFreeTrials }).catch(withPlainError),
+    [setAnalyticsSettings]
+  );
+}
+
 function useSupporterStreamsRequest() {
   const listStreams = useInstanceAction(api.supporters.listStreams);
   return useCallback(() => listStreams({}), [listStreams]);
@@ -177,6 +191,8 @@ export const convexStreamOpsGateway: StreamOpsGateway = {
   useRecapEngineDetailRequest,
   useRecapTimelineEventsRequest,
   useOpenSessionRefreshRequest,
+  useAnalyticsSettingsRequest,
+  useSetAnalyticsSettingsRequest,
   useSupporterStreamsRequest,
   useSupporterLeaderboardRequest,
   useViewerSupportTotalsRequest,
