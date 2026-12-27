@@ -46,7 +46,7 @@ export function useTimerControls(
 
   async function run(actionId: TimerActionId, seconds?: number): Promise<boolean> {
     const value = nextTimerValue(actionId, current, settings, Date.now(), seconds);
-    setShown((previous) => ({ base: previous?.base ?? serverKey, value }));
+    setShown({ base: serverKey, value });
     const sent = await runAction(actionId, seconds === undefined ? {} : { seconds });
     if (!sent) {
       setShown(null);
