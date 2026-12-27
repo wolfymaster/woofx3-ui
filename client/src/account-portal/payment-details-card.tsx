@@ -16,8 +16,8 @@ import { useOrganization } from "./organization-context";
 import { PaymentMethodNotice, PLAN_CARD_RETURN_KEY } from "./payment-method-notice";
 import { useBillingSettings } from "./use-billing-settings";
 
-/** How long the provider's event usually takes to put a new card on the plan. */
-const NEW_CARD_DELAY_MS = 4_000;
+/** When to look again after a new card: the provider's event puts it on the plan, then an unpaid invoice is charged. */
+const NEW_CARD_CHECKS_MS = [4_000, 10_000];
 
 /** "Visa ending 4242, expires 04/2030". */
 export function paymentMethodText({ card }: BillingPaymentMethod): string {
@@ -101,8 +101,11 @@ function EmailRow({ email, onSaved }: { email: string | null; onSaved: () => voi
   );
 }
 
-/** The plan's saved payment method and where its receipts go, each with a way to change it. */
-export function PaymentDetailsCard() {
+/**
+ * The plan's saved payment method and where its receipts go, each with a way to change it. `onNewCard` is called when a
+ * new card should be in place, since an unpaid invoice is charged to it.
+ */
+export function PaymentDetailsCard({ onNewCard }: { onNewCard: () => void }) {
   const { organization } = useOrganization();
   const { accountId } = organization;
   const { current, reload } = useBillingSettings(accountId, true);
@@ -116,9 +119,13 @@ export function PaymentDetailsCard() {
     if (!returned) {
       return;
     }
-    const timer = setTimeout(reload, NEW_CARD_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [returned, reload]);
+    const check = () => {
+      reload();
+      onNewCard();
+    };
+    const timers = NEW_CARD_CHECKS_MS.map((delay) => setTimeout(check, delay));
+    return () => timers.forEach(clearTimeout);
+  }, [returned, reload, onNewCard]);
 
   if (current.state === "ready" && !hasPlan && current.settings.email === null) {
     return null;
