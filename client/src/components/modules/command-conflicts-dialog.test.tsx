@@ -3,17 +3,17 @@ import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { RadioGroup } from "@/components/ui/radio-group";
+import { ToggleGroup } from "@/components/ui/toggle-group";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
 import type { EngineScope, ModuleCommandDecision } from "@/engine/types";
 import { CommandConflictsForm } from "./command-conflicts-dialog";
 
-// Radix's radio reads the DOM, which the test renderer lacks; the form only needs its value and change handler.
-mock.module("@/components/ui/radio-group", () => ({
-  RadioGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  RadioGroupItem: () => null,
+// Radix's toggle group reads the DOM, which the test renderer lacks; the form only needs its value and change handler.
+mock.module("@/components/ui/toggle-group", () => ({
+  ToggleGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ToggleGroupItem: () => null,
 }));
 
 const conflict = { manifestId: "sr", name: "Song request", command: "song", commandId: "c-1", ownerModuleId: "" };
@@ -47,10 +47,16 @@ describe("CommandConflictsForm", () => {
     const sent: ModuleCommandDecision[][] = [];
     const form = render((decisions) => sent.push(decisions));
     expect(form.root.findByType(Button).props.disabled).toBe(true);
-    expect(text(form)).toContain("Everyone in chat");
+    expect(text(form)).toContain("Pick one to see what it does.");
     expect(form.root.findAllByProps({ role: "alert" })).toHaveLength(0);
 
-    act(() => form.root.findByType(RadioGroup).props.onValueChange("overwrite"));
+    const choose = (action: string) => act(() => form.root.findByType(ToggleGroup).props.onValueChange(action));
+    choose("append");
+    expect(text(form)).toContain("Everyone in chat");
+
+    choose("overwrite");
+    choose("");
+    expect(text(form)).not.toContain("Everyone in chat");
     const warning = form.root.findByProps({ role: "alert" }).props.children.flat().join("");
     expect(warning).toContain("If you uninstall Spotify later, !song");
 

@@ -11,8 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useChatCommands } from "@/engine/hooks/use-chat-commands";
 import type { ChatCommand, ModuleCommandConflict, ModuleCommandDecision } from "@/engine/types";
 import { type ConflictChoice, decisionsFrom, NO_CHOICE, renameProblem } from "@/lib/command-conflicts";
@@ -26,6 +25,17 @@ export interface CommandConflictsDialogProps {
 }
 
 const NO_COMMANDS: ChatCommand[] = [];
+
+const OPTIONS: { action: ModuleCommandDecision["action"]; label: string }[] = [
+  { action: "append", label: "Add to it" },
+  { action: "overwrite", label: "Replace it" },
+  { action: "rename", label: "New name" },
+];
+
+/** The list scrolls, so what a choice adds below the last command would open out of sight. */
+function reveal(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
+}
 
 /** Asks what to do with each command a module brings whose name is taken. Nothing is installed until it is answered. */
 export function CommandConflictsDialog({ moduleName, conflicts, onDecide, onCancel }: CommandConflictsDialogProps) {
@@ -72,7 +82,7 @@ export function CommandConflictsForm({
 
   return (
     <>
-      <ul className="-mr-1 flex max-h-96 flex-col gap-3 overflow-y-auto pr-1">
+      <ul className="-mx-1 flex max-h-[60vh] flex-col gap-5 overflow-y-auto px-1">
         {conflicts.map((conflict) => (
           <ConflictRow
             key={conflict.manifestId}
@@ -114,34 +124,57 @@ function ConflictRow({
   const problem = choice.action === "rename" ? renameProblem(choice.renameTo, conflict, commands) : null;
 
   return (
-    <li className="space-y-3 rounded-md border p-3">
+    <li className="space-y-2">
       <p className="text-sm">
         <span className="font-medium">{conflict.name}</span> wants {word}, which{" "}
         {conflict.ownerModuleId === "" ? "you already use." : "another module already uses."}
       </p>
-      <RadioGroup
+      <ToggleGroup
+        type="single"
         aria-label={`What to do with ${word}`}
         value={choice.action ?? ""}
-        onValueChange={(action) => onChoose({ ...choice, action: action as ConflictChoice["action"] })}
+        onValueChange={(action) => {
+          // Pressing the chosen option again reports "", which would leave the command unanswered.
+          if (action !== "") {
+            onChoose({ ...choice, action: action as ModuleCommandDecision["action"] });
+          }
+        }}
+        className="grid grid-cols-3 gap-0 divide-x divide-input rounded-md border border-input bg-card"
       >
-        <Option id={`${id}-append`} value="append" title={`Add to ${word}`}>
-          {word} does what it does now, then what {moduleName} adds. {audience} can run both.
-        </Option>
-        <Option id={`${id}-overwrite`} value="overwrite" title={`Replace ${word}`}>
-          {word} does only what {moduleName} brings.
-        </Option>
-        {choice.action === "overwrite" && (
-          <p role="alert" className="ml-6 flex items-start gap-2 text-sm text-destructive">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            What {word} does now is deleted and can&apos;t be brought back. If you uninstall {moduleName} later, {word}{" "}
-            is deleted too.
+        {OPTIONS.map(({ action, label }) => (
+          <ToggleGroupItem
+            key={action}
+            value={action}
+            className="h-11 rounded-none px-1 first:rounded-l-md last:rounded-r-md hover:text-foreground focus-visible:z-10 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          >
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <div key={choice.action} ref={choice.action === null ? undefined : reveal} className="space-y-2 text-sm">
+        {choice.action === null && <p className="text-muted-foreground">Pick one to see what it does.</p>}
+        {choice.action === "append" && (
+          <p className="text-muted-foreground">
+            {word} does what it does now, then what {moduleName} adds. {audience} can run both.
           </p>
         )}
-        <Option id={`${id}-rename`} value="rename" title="Use a different name">
-          {word} stays as it is, and {moduleName}&apos;s command gets a new name.
-        </Option>
+        {choice.action === "overwrite" && (
+          <>
+            <p className="text-muted-foreground">
+              {word} does only what {moduleName} brings.
+            </p>
+            <p role="alert" className="flex items-start gap-2 text-destructive">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              What {word} does now is deleted and can&apos;t be brought back. If you uninstall {moduleName} later,{" "}
+              {word} is deleted too.
+            </p>
+          </>
+        )}
         {choice.action === "rename" && (
-          <div className="ml-6 space-y-1">
+          <>
+            <p className="text-muted-foreground">
+              {word} stays as it is. The one from {moduleName} gets this name:
+            </p>
             <Input
               aria-label={`New name for ${conflict.name}`}
               aria-describedby={`${id}-problem`}
@@ -150,37 +183,13 @@ function ConflictRow({
               onChange={(event) => onChoose({ ...choice, renameTo: event.target.value })}
             />
             {choice.renameTo !== "" && problem !== null && (
-              <p id={`${id}-problem`} className="text-sm text-destructive">
+              <p id={`${id}-problem`} ref={reveal} className="text-destructive">
                 {problem}
               </p>
             )}
-          </div>
+          </>
         )}
-      </RadioGroup>
-    </li>
-  );
-}
-
-function Option({
-  id,
-  value,
-  title,
-  children,
-}: {
-  id: string;
-  value: ModuleCommandDecision["action"];
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-2">
-      <RadioGroupItem id={id} value={value} className="mt-0.5" aria-describedby={`${id}-about`} />
-      <div>
-        <Label htmlFor={id}>{title}</Label>
-        <p id={`${id}-about`} className="text-sm text-muted-foreground">
-          {children}
-        </p>
       </div>
-    </div>
+    </li>
   );
 }
