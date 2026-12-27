@@ -1,5 +1,11 @@
 # woofx3 desktop changelog
 
+## [0.49.1](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.49.0...woofx3-v0.49.1) (2026-12-27)
+
+### Bug Fixes
+
+* **timers:** show every timer change at once, not only the first ([26c3261](https://github.com/wolfymaster/woofx3-ui/commit/26c3261cfd4971bc3a7af7332022a8282e258977))
+
 ## [0.49.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.48.1...woofx3-v0.49.0) (2026-12-25)
 
 ### Features
