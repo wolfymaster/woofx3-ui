@@ -1,5 +1,5 @@
 import { parseHttpsUrl } from "@convex/lib/httpsUrl";
-import { ExternalLink } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatCents, formatDay } from "./format";
 
@@ -12,6 +12,10 @@ export interface PaymentRow {
   status: string;
   /** The provider's hosted document; null when there is none to open. */
   url: string | null;
+  /** What opening it does; "View" unless given. */
+  urlLabel?: string;
+  /** The same document as a download, when the subject has one. */
+  pdfUrl?: string | null;
 }
 
 interface PaymentsTableProps {
@@ -26,7 +30,7 @@ const COLUMN = {
   description: "sm:flex-1 sm:min-w-0",
   amount: "sm:w-24 sm:shrink-0",
   status: "sm:w-28 sm:shrink-0",
-  link: "sm:w-24 sm:shrink-0 sm:text-right",
+  link: "flex gap-3 sm:w-28 sm:shrink-0 sm:justify-end",
 } as const;
 
 /**
@@ -76,8 +80,19 @@ export function PaymentsTable({ rows, empty = "Nothing here yet.", linkColumn = 
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 underline underline-offset-2"
                   >
-                    View
+                    {row.urlLabel ?? "View"}
                     <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : null}
+                {row.pdfUrl && parseHttpsUrl(row.pdfUrl).ok ? (
+                  <a
+                    href={row.pdfUrl}
+                    rel="noreferrer"
+                    aria-label={`Download the ${formatDay(row.dateMs)} invoice as a PDF`}
+                    className="inline-flex items-center gap-1 underline underline-offset-2"
+                  >
+                    PDF
+                    <Download className="h-3 w-3" />
                   </a>
                 ) : null}
               </span>

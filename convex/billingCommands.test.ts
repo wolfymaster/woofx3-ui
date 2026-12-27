@@ -94,8 +94,8 @@ describe("startCheckout", () => {
   });
 
   test.each([
-    ["already_subscribed", "This account already has a subscription. Change it in Manage billing."],
-    ["subscription_exists", "Your payment method needs attention. Update it in the billing portal."],
+    ["already_subscribed", "This account already has a subscription. Change it on the Plans page."],
+    ["subscription_exists", "Your payment method needs attention. Update it, then try again."],
     ["suspended_by_operator", "Your account is suspended. Contact woofx3 support."],
     ["checkout_in_progress", "A payment for this account is being confirmed. Check back in a few minutes."],
     ["account_not_found", "We could not find this account's billing. Contact woofx3 support."],
@@ -243,7 +243,7 @@ describe("startAwakePackCheckout", () => {
     [
       "pack_subscription_inactive",
       409,
-      "Extra hours need a paying plan. Choose a plan, or fix your payment in Manage billing, then try again.",
+      "Extra hours need a paying plan. Choose a plan, or update your payment method, then try again.",
     ],
     ["subscription_not_found", 404, "Your billing is still being set up. Try again in a moment."],
   ])("%s reaches the browser with its code and wording", async (code, status, message) => {
@@ -365,7 +365,7 @@ describe("plan changes", () => {
     answers["/plan-change"] = { status: 409, body: { error: { code: "payment_declined", message: "plane words" } } };
     expect(await errorData(owner.action(api.billingCommands.changePlan, { accountId, ...target }))).toEqual({
       code: "payment_declined",
-      message: "Your card was declined. Update your payment method in Manage billing and try again.",
+      message: "Your card was declined. Update your payment method and try again.",
     });
     answers["/plan-change"] = {
       status: 409,
@@ -373,8 +373,7 @@ describe("plan changes", () => {
     };
     expect(await errorData(owner.action(api.billingCommands.changePlan, { accountId, ...target }))).toEqual({
       code: "payment_authentication_required",
-      message:
-        "Your bank needs to confirm this payment, which can't be done here. Pay with another card in Manage billing and try again.",
+      message: "Your bank needs to confirm this payment, which can't be done here. Use another card and try again.",
     });
     answers["/plan-change"] = { status: 409, body: { error: { code: "checkouts_paused", message: "plane words" } } };
     expect(await errorData(owner.action(api.billingCommands.changePlan, { accountId, ...target }))).toEqual({
@@ -393,6 +392,63 @@ describe("plan changes", () => {
     const { ownerId, accountId } = await seedOrg(t);
     answers["/plan-change"] = { status: 200, body: { scheduled: null } };
     expect(await as(t, ownerId).action(api.billingCommands.scheduledPlanChange, { accountId })).toBeNull();
+  });
+});
+
+describe("how an org pays", () => {
+  test("the owner reads the settings and changes each; an admin reaches none of it", async () => {
+    const t = newBackend();
+    const { ownerId, adminId, accountId } = await seedOrg(t);
+    process.env.SITE_URL = "https://app.test/ignored";
+    const end = "2027-01-01T00:00:00.000Z";
+    const card = { brand: "visa", last4: "4242", expMonth: 4, expYear: 2030 };
+    answers["/settings"] = {
+      status: 200,
+      body: { email: "a@x.test", paymentMethod: { kind: "card", card }, cancelAt: end },
+    };
+    answers["/cancel"] = { status: 200, body: { cancelAt: end } };
+    answers["/resume"] = { status: 200, body: { cancelAt: null } };
+    answers["/payment-method-sessions"] = { status: 200, body: { url: "https://pay.example/card" } };
+
+    const admin = as(t, adminId);
+    for (const refused of [
+      admin.action(api.billingCommands.settings, { accountId }),
+      admin.action(api.billingCommands.updateEmail, { accountId, email: "a@x.test" }),
+      admin.action(api.billingCommands.setPlanCancellation, { accountId, cancel: true }),
+      admin.action(api.billingCommands.paymentMethodSession, { accountId }),
+    ]) {
+      expect(await errorData(refused)).toMatchObject({ code: "not_authorized" });
+    }
+    expect(seen).toEqual([]);
+
+    const owner = as(t, ownerId);
+    expect(await owner.action(api.billingCommands.settings, { accountId })).toEqual({
+      email: "a@x.test",
+      paymentMethod: { kind: "card", card },
+      cancelAt: Date.parse(end),
+    });
+    expect(await owner.action(api.billingCommands.setPlanCancellation, { accountId, cancel: true })).toEqual({
+      cancelAt: Date.parse(end),
+    });
+    expect(await owner.action(api.billingCommands.setPlanCancellation, { accountId, cancel: false })).toEqual({
+      cancelAt: null,
+    });
+    expect(await owner.action(api.billingCommands.paymentMethodSession, { accountId })).toEqual({
+      url: "https://pay.example/card",
+    });
+    expect(seen.at(-1)?.body).toEqual({ returnUrl: "https://app.test/account/payments?planPaymentMethod=returned" });
+  });
+
+  test("an address the plane refuses says so in words", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seedOrg(t);
+    answers["/email"] = { status: 400, body: { error: { code: "invalid_request", message: "plane words" } } };
+    const saved = as(t, ownerId).action(api.billingCommands.updateEmail, { accountId, email: " a@b " });
+    expect(await errorData(saved)).toEqual({
+      code: "bad_request",
+      message: "That isn't a complete email address.",
+    });
+    expect(seen[0]).toMatchObject({ method: "PUT", body: { email: "a@b" } });
   });
 });
 

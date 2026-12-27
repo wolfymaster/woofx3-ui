@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
-import { billingConvexError, requireClient, requireUser, unwrap } from "./billingCommands";
+import { billingConvexError, requireClient, requireUser, siteUrl, unwrap } from "./billingCommands";
 import { spendActionLimit } from "./lib/actionRateLimits";
 import {
   type CheckoutState,
@@ -26,14 +26,7 @@ const RETURN_PATH = "/account/sponsorship";
 export const PAYMENT_METHOD_RETURN_QUERY = "?sponsorshipPaymentMethod=returned";
 
 export function returnUrl(query = ""): string {
-  const siteUrl = process.env.SITE_URL;
-  let origin: string;
-  try {
-    origin = new URL(siteUrl ?? "").origin;
-  } catch {
-    throw billingConvexError({ code: "not_configured", message: "SITE_URL is not a valid origin." });
-  }
-  return `${origin}${RETURN_PATH}${query}`;
+  return siteUrl(`${RETURN_PATH}${query}`);
 }
 
 export function assertAmount(amountCents: number): void {

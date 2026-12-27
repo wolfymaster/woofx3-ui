@@ -13,6 +13,7 @@ const purchases: Array<[label: string, purchase: Purchase]> = [
   ["a module", { kind: "module", instanceId, intentId: "int_1" }],
   ["a sponsorship", { kind: "sponsorship", amountCents: 10_000, interval: "once" }],
   ["a new card", { kind: "card", sponsorshipId: "s1" }],
+  ["a new card for a plan", { kind: "planCard", accountId }],
 ];
 
 describe("the payment page's address", () => {

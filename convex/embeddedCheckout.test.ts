@@ -160,6 +160,24 @@ describe("open", () => {
     expect(seen[0]?.path).toBe(`/v1/billing/users/${ownerId}/sponsorships/s1/payment-method-sessions`);
   });
 
+  test("a new card for a plan is the owner's to give, and returns to Payments", async () => {
+    const t = newBackend();
+    const { ownerId, adminId, accountId } = await seed(t);
+    answer = { status: 200, body: SESSION };
+    const args = { purchase: { kind: "planCard", accountId } as const, visitKey: VISIT };
+    expect(await errorData(as(t, adminId).action(api.embeddedCheckout.open, args))).toMatchObject({
+      code: "not_authorized",
+    });
+    expect(seen).toEqual([]);
+    expect(await as(t, ownerId).action(api.embeddedCheckout.open, args)).toEqual({
+      ...SESSION,
+      checkoutId: null,
+      returnUrl: "https://app.test/account/payments?planPaymentMethod=returned",
+      cancelUrl: "https://app.test/account/payments",
+    });
+    expect(seen[0]?.path).toBe(`/v1/billing/accounts/${accountId}/payment-method-sessions`);
+  });
+
   test("a visit key that is not a UUID, and an amount that is not whole cents, never reach the plane", async () => {
     const t = newBackend();
     const { ownerId, instanceId } = await seed(t);

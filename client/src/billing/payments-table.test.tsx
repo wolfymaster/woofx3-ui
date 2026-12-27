@@ -39,6 +39,16 @@ describe("PaymentsTable", () => {
 });
 
 describe("PaymentsTable links", () => {
+  test("an invoice offers its PDF beside its page, and says what opening the page does", () => {
+    const shown = render([
+      { ...row("a", "https://r.example/1"), urlLabel: "Pay", pdfUrl: "https://r.example/1/pdf" },
+      { ...row("b", null), pdfUrl: "javascript:alert(1)" },
+    ]);
+    expect(shown).toContain('"Pay"');
+    expect(shown).toContain("https://r.example/1/pdf");
+    expect(shown).not.toContain("javascript:");
+  });
+
   test("renders no link for a URL that is not https", () => {
     const shown = render([row("a", "https://r.example/1"), row("b", "javascript:alert(1)")], "Receipt");
     expect(shown).toContain("https://r.example/1");

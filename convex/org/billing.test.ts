@@ -274,6 +274,15 @@ const ALLOWED: Array<[string, Call]> = [
     (t, s) => as(t, s.ownerId).action(api.billingCommands.openPortal, { accountId: s.accountId }),
   ],
   [
+    "the owner canceling the plan (billingCommands.setPlanCancellation)",
+    (t, s) =>
+      as(t, s.ownerId).action(api.billingCommands.setPlanCancellation, { accountId: s.accountId, cancel: true }),
+  ],
+  [
+    "the owner giving the plan a new card (billingCommands.paymentMethodSession)",
+    (t, s) => as(t, s.ownerId).action(api.billingCommands.paymentMethodSession, { accountId: s.accountId }),
+  ],
+  [
     "an admin removing someone from the org (accountMembers.removeMember)",
     (t, s) =>
       as(t, s.adminId).mutation(api.accountMembers.removeMember, {

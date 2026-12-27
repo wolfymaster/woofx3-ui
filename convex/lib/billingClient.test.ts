@@ -151,6 +151,10 @@ describe("which key a call carries", () => {
     ],
     ["openPortal", () => client.openPortal("acc1"), "Bearer org-key"],
     ["listInvoices", () => client.listInvoices("acc1"), "Bearer org-key"],
+    ["billingSettings", () => client.billingSettings("acc1"), "Bearer org-key"],
+    ["updateBillingEmail", () => client.updateBillingEmail("acc1", "a@x.test"), "Bearer org-key"],
+    ["setPlanCancellation", () => client.setPlanCancellation("acc1", true), "Bearer org-key"],
+    ["planPaymentMethodSession", () => client.planPaymentMethodSession("acc1", "https://x.test"), "Bearer org-key"],
     ["lookupPromotionCode", () => client.lookupPromotionCode("SAVE"), "Bearer org-key"],
     ["checkoutState", () => client.checkoutState("c1", "acc1"), "Bearer org-key"],
     ["planPrices", () => client.planPrices(), undefined],
@@ -230,7 +234,16 @@ describe("requests", () => {
     });
     expect(await client.listInvoices("acc1")).toEqual({
       ok: true,
-      value: [{ id: "in_1", periodStart: Date.UTC(2026, 10, 1), amountCents: 3000, status: "paid", hostedUrl: null }],
+      value: [
+        {
+          id: "in_1",
+          periodStart: Date.UTC(2026, 10, 1),
+          amountCents: 3000,
+          status: "paid",
+          hostedUrl: null,
+          pdfUrl: null,
+        },
+      ],
     });
   });
 

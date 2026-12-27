@@ -15,6 +15,7 @@ const FIELDS: Record<Purchase["kind"], readonly string[]> = {
   module: ["instanceId", "intentId"],
   sponsorship: ["amountCents", "interval"],
   card: ["sponsorshipId"],
+  planCard: ["accountId"],
 };
 
 /**

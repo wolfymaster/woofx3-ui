@@ -6,11 +6,19 @@ import { IS_DESKTOP } from "@/lib/desktop";
 import { checkoutPath } from "./purchase";
 
 /**
+ * Whether this viewer manages how they pay on our own pages rather than in the provider's portal. The desktop app does
+ * too, and only its card form is the provider's.
+ */
+export function useOwnBillingSettings(): boolean {
+  return useFeatureFlag("custom-checkout") === true;
+}
+
+/**
  * Whether this visitor pays on our own page rather than the provider's. Never in the desktop app: its content policy
  * blocks the provider's script.
  */
 export function useOwnCheckoutEnabled(): boolean {
-  return useFeatureFlag("custom-checkout") === true && !IS_DESKTOP;
+  return useOwnBillingSettings() && !IS_DESKTOP;
 }
 
 /**

@@ -8,6 +8,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { Route, Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
+import { formatDay } from "@/billing/format";
 import { MASKED_EMAIL } from "@/components/team/member-emails";
 import { appLogger } from "@/lib/app-logger";
 import { LoggerProvider } from "@/lib/logger-context";
@@ -333,22 +334,23 @@ describe("Overview engines", () => {
   });
 });
 
+const paying = (
+  plan: "basic" | "starter" | "pro",
+  interval: "month" | "year"
+): NonNullable<MyOrganization["subscription"]> => ({
+  plan,
+  interval,
+  state: "active",
+  stateReason: null,
+  nextBillingAt: Date.parse("2026-12-15T00:00:00Z"),
+  graceEndsAt: null,
+  exemptUntil: null,
+  spinDownAt: null,
+  hasProviderSubscription: true,
+  discount: null,
+});
+
 describe("Plan changes", () => {
-  const paying = (
-    plan: "basic" | "starter" | "pro",
-    interval: "month" | "year"
-  ): NonNullable<MyOrganization["subscription"]> => ({
-    plan,
-    interval,
-    state: "active",
-    stateReason: null,
-    nextBillingAt: Date.parse("2026-12-15T00:00:00Z"),
-    graceEndsAt: null,
-    exemptUntil: null,
-    spinDownAt: null,
-    hasProviderSubscription: true,
-    discount: null,
-  });
   const UP_PREVIEW = {
     timing: "now",
     effectiveAt: Date.parse("2026-11-20T00:00:00Z"),
@@ -1140,6 +1142,76 @@ describe("Sponsorship page checkout return", () => {
     const renderer = await render(null, <SponsorshipPage />);
     expect(byTestId(renderer, "text-sponsorship-done").length).toBe(0);
     expect(askedActions).not.toContain("sponsorships:checkoutState");
+  });
+});
+
+describe("managing how the organization pays", () => {
+  const END = Date.parse("2026-12-15T12:00:00Z");
+  const CARD = { brand: "visa", last4: "4242", expMonth: 4, expYear: 2030 };
+  const settings = (cancelAt: number | null = null) => ({
+    email: "books@x.test",
+    paymentMethod: { kind: "card", card: CARD },
+    cancelAt,
+  });
+  const click = (renderer: ReactTestRenderer, id: string) =>
+    act(async () => {
+      await byTestId(renderer, id)[0].props.onClick();
+    });
+
+  beforeEach(() => {
+    subscription = paying("pro", "month");
+    flags = { "custom-checkout": true };
+    actionAnswers["billingCommands:settings"] = settings();
+    actionAnswers["billingCommands:scheduledPlanChange"] = null;
+  });
+
+  test("Plans offers to cancel in place of the provider's portal", async () => {
+    const renderer = await render("owner", <PlansPage />);
+    expect(byTestId(renderer, "button-cancel-plan").length).toBe(1);
+    expect(byTestId(renderer, "button-manage-billing").length).toBe(0);
+  });
+
+  test("with our own payment page off, the portal is still the way and nothing new is asked", async () => {
+    flags = {};
+    const plans = await render("owner", <PlansPage />);
+    expect(byTestId(plans, "button-manage-billing").length).toBe(1);
+    const payments = await render("owner", <PaymentsPage />);
+    expect(byTestId(payments, "card-payment-details").length).toBe(0);
+    expect(askedActions).not.toContain("billingCommands:settings");
+  });
+
+  test("a plan set to end says when, and can be kept", async () => {
+    actionAnswers["billingCommands:settings"] = settings(END);
+    const renderer = await render("owner", <PlansPage />);
+    expect(textOf(byTestId(renderer, "text-plan-ending")[0])).toContain(`Your plan ends on ${formatDay(END)}`);
+    expect(byTestId(renderer, "button-cancel-plan").length).toBe(0);
+    actionAnswers["billingCommands:settings"] = settings();
+    await click(renderer, "button-resume-plan");
+    expect(actionArgs["billingCommands:setPlanCancellation"]).toEqual({ accountId: ACCOUNT_ID, cancel: false });
+    expect(byTestId(renderer, "text-plan-ending").length).toBe(0);
+  });
+
+  test("Payments shows the card and the receipt email, and saves a new one", async () => {
+    const renderer = await render("owner", <PaymentsPage />);
+    expect(text(renderer, "text-payment-method")).toEqual(["Visa ending 4242, expires 04/2030"]);
+    expect(text(renderer, "text-billing-email")).toEqual(["books@x.test"]);
+    await click(renderer, "button-change-billing-email");
+    await act(async () => {
+      byTestId(renderer, "input-billing-email")[0].props.onChange({ target: { value: "new@x.test" } });
+    });
+    actionAnswers["billingCommands:settings"] = { ...settings(), email: "new@x.test" };
+    await act(async () => {
+      await byTestId(renderer, "form-billing-email")[0].props.onSubmit({ preventDefault: () => undefined });
+    });
+    expect(actionArgs["billingCommands:updateEmail"]).toEqual({ accountId: ACCOUNT_ID, email: "new@x.test" });
+    expect(text(renderer, "text-billing-email")).toEqual(["new@x.test"]);
+  });
+
+  test("an organization that never bought has no payment details to show", async () => {
+    subscription = { ...paying("basic", "month"), state: "trialing", hasProviderSubscription: false };
+    actionAnswers["billingCommands:settings"] = { email: null, paymentMethod: null, cancelAt: null };
+    const renderer = await render("owner", <PaymentsPage />);
+    expect(byTestId(renderer, "card-payment-details").length).toBe(0);
   });
 });
 
