@@ -94,7 +94,7 @@ function BillingStats({ organization, planPrices }: { organization: MyOrganizati
 }
 
 function RecentPayments({ organization }: { organization: MyOrganization }) {
-  const invoices = useInvoices(organization.accountId);
+  const { list: invoices } = useInvoices(organization.accountId);
   const rows = invoices.state === "ready" ? invoiceRows(invoices.invoices).slice(0, RECENT_PAYMENTS) : [];
   return (
     <Card data-testid="card-recent-payments">

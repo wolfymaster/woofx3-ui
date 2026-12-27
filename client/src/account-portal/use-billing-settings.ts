@@ -18,6 +18,9 @@ export function useBillingSettings(accountId: Id<"accounts">, enabled: boolean) 
   const read = useAction(api.billingCommands.settings);
   const [current, setCurrent] = useState<BillingSettingsState>({ state: "loading" });
   const [round, setRound] = useState(0);
+  // Another organization's settings must not stay on screen while this one's load.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: accountId is the reset trigger
+  useEffect(() => setCurrent({ state: "loading" }), [accountId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: round is the reload trigger
   useEffect(() => {
     if (!enabled) {

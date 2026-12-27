@@ -910,7 +910,8 @@ const INVOICE: Invoice = {
   periodStart: Date.parse("2026-10-01T12:00:00Z"),
   amountCents: 6_000,
   status: "paid",
-  hostedUrl: null,
+  hostedUrl: "https://pay.example/in1",
+  pdfUrl: null,
 };
 
 const MANAGE_BUTTONS = [
@@ -1205,6 +1206,27 @@ describe("managing how the organization pays", () => {
     });
     expect(actionArgs["billingCommands:updateEmail"]).toEqual({ accountId: ACCOUNT_ID, email: "new@x.test" });
     expect(text(renderer, "text-billing-email")).toEqual(["new@x.test"]);
+  });
+
+  test("after a new card, an unpaid invoice is looked up again", async () => {
+    const realSetTimeout = globalThis.setTimeout;
+    const checks: Array<() => void> = [];
+    globalThis.setTimeout = ((run: () => void, delay?: number) =>
+      (delay ?? 0) >= 4_000 ? checks.push(run) : realSetTimeout(run, delay)) as unknown as typeof setTimeout;
+    try {
+      search = "planPaymentMethod=returned";
+      actionAnswers["billingCommands:invoices"] = [{ ...INVOICE, status: "open" }];
+      const renderer = await render("owner", <PaymentsPage />);
+      expect(byTestId(renderer, "text-payment-method-updated").length).toBe(1);
+      expect(JSON.stringify(renderer.toJSON())).toContain('"Pay"');
+      actionAnswers["billingCommands:invoices"] = [INVOICE];
+      await act(async () => {
+        checks[0]?.();
+      });
+      expect(JSON.stringify(renderer.toJSON())).not.toContain('"Pay"');
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
   });
 
   test("an organization that never bought has no payment details to show", async () => {
