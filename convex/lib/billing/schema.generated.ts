@@ -4907,6 +4907,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/accounts/{id}/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization's newest one-time purchases
+         * @description Awake-hours packs and module purchases, which are on no invoice. An organization that bought nothing gets an empty list. `hours` is set for `awake_pack` and `listingName` for `marketplace` (null when the catalog gave none).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The UI's id for the organization. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillingPurchases"];
+                    };
+                };
+                /** @description Missing or invalid API key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Scope missing, or the key is bound to the other billing owner (error code forbidden_billing_owner) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/accounts/{id}/resume": {
         parameters: {
             query?: never;
@@ -7167,6 +7227,22 @@ export interface components {
             interval: "month" | "year";
             /** @enum {string} */
             plan: "basic" | "starter" | "pro";
+        };
+        BillingPurchase: {
+            amountCents: number;
+            hours: number | null;
+            id: string;
+            /** @enum {string} */
+            kind: "awake_pack" | "marketplace";
+            listingName: string | null;
+            /** Format: date-time */
+            paidAt: string;
+            receiptUrl: string | null;
+            /** @enum {string} */
+            status: "paid" | "partially_refunded" | "refunded";
+        };
+        BillingPurchases: {
+            purchases: components["schemas"]["BillingPurchase"][];
         };
         /** @enum {string} */
         BillingRefusalCode: "subscription_not_found" | "account_not_found" | "already_subscribed" | "subscription_exists" | "suspended_by_operator" | "payment_processing" | "exempt" | "checkout_in_progress" | "no_customer" | "unknown_discount" | "promotion_code_not_found" | "promotion_code_not_applicable" | "checkout_not_found" | "intent_not_found" | "intent_not_payable" | "intent_expiring" | "intent_already_paid" | "intent_invalid" | "listing_unavailable" | "invalid_sponsorship_amount" | "invalid_return_url" | "sponsorship_not_found" | "sponsorship_not_recurring" | "sponsorship_canceled" | "not_subscribed" | "plan_change_blocked" | "already_on_plan" | "payment_declined" | "payment_authentication_required" | "pack_tier_not_metered" | "pack_subscription_inactive" | "twitch_user_in_use" | "checkouts_paused";
