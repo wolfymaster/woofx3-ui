@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CHECKOUT_POLL,
   type CheckoutPoll,
   type CheckoutPollEvent,
   INITIAL_CHECKOUT_POLL,
@@ -62,7 +63,7 @@ describe("nextCheckoutPoll", () => {
     [
       "the last allowed ask times out",
       { phase: "polling", attempts: MAX - 1 },
-      answered("open"),
+      answered("awaiting_payment"),
       { phase: "timed_out" },
     ],
     [
@@ -81,6 +82,27 @@ describe("nextCheckoutPoll", () => {
     ["a timed out poll stays timed out", { phase: "timed_out" }, answered("complete"), { phase: "timed_out" }],
   ])("%s", (_name, poll, event, expected) => {
     expect(nextCheckoutPoll(poll, event, MAX)).toEqual(expected);
+  });
+});
+
+describe("a checkout left unpaid", () => {
+  const { unpaidAfter, maxAttempts } = CHECKOUT_POLL;
+  const settle = (state: "open" | "awaiting_payment") => {
+    let poll = INITIAL_CHECKOUT_POLL;
+    let asks = 0;
+    while (poll.phase === "polling") {
+      poll = nextCheckoutPoll(poll, { type: "answered", state, reflected: true }, maxAttempts);
+      asks += 1;
+    }
+    return { phase: poll.phase, asks };
+  };
+
+  test("still open after a few asks means nobody paid", () => {
+    expect(settle("open")).toEqual({ phase: "unpaid", asks: unpaidAfter });
+  });
+
+  test("a bank that takes its time is never called unpaid", () => {
+    expect(settle("awaiting_payment")).toEqual({ phase: "timed_out", asks: maxAttempts });
   });
 });
 

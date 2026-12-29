@@ -23,6 +23,7 @@ export const SPONSORSHIP_POLL_TEXT: Record<CheckoutPoll["phase"], string> = {
   polling: "Finalizing your payment...",
   complete: "Thank you for sponsoring woofx3! Your payment is confirmed.",
   expired: "That checkout expired before it was paid. Nothing was charged.",
+  unpaid: "Your payment didn't go through. Nothing was charged.",
   timed_out: "Your payment is still processing. Your sponsorship will show here once it is confirmed.",
 };
 

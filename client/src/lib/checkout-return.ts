@@ -1,7 +1,11 @@
 import type { CheckoutState } from "@convex/lib/billingClient";
 
-/** How long the page waits for a paid checkout to be confirmed before it stops asking. */
-export const CHECKOUT_POLL = { intervalMs: 2_000, maxAttempts: 30 } as const;
+/**
+ * How long the page waits for a paid checkout to be confirmed before it stops asking. A payment refused or abandoned
+ * on another site comes back to the same address as a paid one, and its checkout simply stays open; `unpaidAfter`
+ * asks leave the provider time to record a payment before that is taken as the answer.
+ */
+export const CHECKOUT_POLL = { intervalMs: 2_000, maxAttempts: 30, unpaidAfter: 5 } as const;
 
 /** What the billing page's address says about a checkout the customer just left. */
 export type CheckoutReturn =
@@ -34,6 +38,7 @@ export type CheckoutPoll =
   | { phase: "polling"; attempts: number }
   | { phase: "complete" }
   | { phase: "expired" }
+  | { phase: "unpaid" }
   | { phase: "timed_out" };
 
 /** `reflected` is whether the org's own billing projection already shows the paid subscription. */
@@ -56,6 +61,9 @@ export function nextCheckoutPoll(poll: CheckoutPoll, event: CheckoutPollEvent, m
     return { phase: "expired" };
   }
   const attempts = poll.attempts + 1;
+  if (event.type === "answered" && event.state === "open" && attempts >= CHECKOUT_POLL.unpaidAfter) {
+    return { phase: "unpaid" };
+  }
   return attempts >= maxAttempts ? { phase: "timed_out" } : { phase: "polling", attempts };
 }
 
@@ -63,6 +71,7 @@ export const CHECKOUT_POLL_TEXT: Record<CheckoutPoll["phase"], string> = {
   polling: "Finalizing your payment...",
   complete: "Payment received. Your plan is active.",
   expired: "That checkout expired before it was paid. Choose a plan to start again.",
+  unpaid: "Your payment didn't go through, so nothing was charged. Choose a plan to try again.",
   timed_out: "Your payment is still processing. Your plan will update here once it is confirmed.",
 };
 
@@ -70,6 +79,7 @@ export const HOURS_POLL_TEXT: Record<CheckoutPoll["phase"], string> = {
   polling: "Finalizing your payment...",
   complete: "Payment received. Your extra awake hours are ready to use.",
   expired: "That checkout expired before it was paid, so no hours were added.",
+  unpaid: "Your payment didn't go through, so nothing was charged and no hours were added.",
   timed_out: "Your payment is still processing. Your extra hours will be added once it is confirmed.",
 };
 

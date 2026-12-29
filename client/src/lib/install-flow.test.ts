@@ -277,6 +277,24 @@ const cases: Case[] = [
     command: null,
   },
   {
+    name: "a checkout still open just after the return is asked about again",
+    from: awaitingCheckout,
+    event: { type: "checkout_answered", state: "open" },
+    to: { ...awaitingCheckout, attempts: 1 },
+    command: { kind: "read_checkout", checkoutId: "c1", afterMs: CHECKOUT_POLL.intervalMs },
+  },
+  {
+    name: "a checkout that stays open was never paid",
+    from: { ...awaitingCheckout, attempts: CHECKOUT_POLL.unpaidAfter - 1 },
+    event: { type: "checkout_answered", state: "open" },
+    to: {
+      step: "failed",
+      reason: "payment_unpaid",
+      message: "Your payment didn't go through, so nothing was charged. Buy it again to install it.",
+    },
+    command: null,
+  },
+  {
     name: "a late checkout answer while waiting on the grant changes nothing",
     from: awaitingGrant,
     event: { type: "checkout_answered", state: "open" },
