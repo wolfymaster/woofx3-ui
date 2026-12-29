@@ -1,5 +1,27 @@
 # woofx3 desktop changelog
 
+## [0.51.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.50.0...woofx3-v0.51.0) (2026-12-29)
+
+### Features
+
+* **account:** offer extra awake hours at any time ([c453d45](https://github.com/wolfymaster/woofx3-ui/commit/c453d455e5965bceb90c4bfbf1c846b74280bd60))
+* **account:** show hour packs and modules in payment history ([8f086d8](https://github.com/wolfymaster/woofx3-ui/commit/8f086d80069a47e347ab1637a931ba049617a584))
+* **alerts:** put the new Alerts page behind a feature flag ([27103d2](https://github.com/wolfymaster/woofx3-ui/commit/27103d2c6d6aaa94384602789531afd2e9afddf4))
+* **billing:** manage email, card and cancellation in the account pages ([f66f481](https://github.com/wolfymaster/woofx3-ui/commit/f66f48156949603510498c87fffccc8a140b92ea))
+* **commands:** show and save command names in lowercase ([11b005c](https://github.com/wolfymaster/woofx3-ui/commit/11b005cfb0b412939056a24fd5f206f4e6ae9500))
+* **modules:** ask what to do when a module's command name is taken ([a27f47e](https://github.com/wolfymaster/woofx3-ui/commit/a27f47eb337f6325d705cdf545a4e2d89ce6a1bb))
+* **modules:** choose what a taken command does from one segmented bar ([bc34a43](https://github.com/wolfymaster/woofx3-ui/commit/bc34a4302b9d1fb5f418cd8fe24f9b3b9a027f8d))
+
+### Bug Fixes
+
+* **account:** apply the promotion code on Enter instead of paying ([a182a58](https://github.com/wolfymaster/woofx3-ui/commit/a182a583b6ba95c70ec8d880347ad08707209aac))
+* **account:** say that extra hours were bought, not a plan ([258f962](https://github.com/wolfymaster/woofx3-ui/commit/258f962ac7426b471e535a468fd7efa4fb4ebeea))
+* **billing:** refresh invoices after a new card ([94e1e47](https://github.com/wolfymaster/woofx3-ui/commit/94e1e470c8ba27cb2355ea045817fd410c91fe44))
+* **checkout:** say when a checkout has ended and offer a new one ([543a001](https://github.com/wolfymaster/woofx3-ui/commit/543a0019055d5005c271fba3ded4bef5bda6a410))
+* **checkout:** say when a payment on another site did not go through ([ea4d866](https://github.com/wolfymaster/woofx3-ui/commit/ea4d8662aef622072f1a6346622a5426fff54574))
+* **desktop:** bundle engine v0.101.0 ([3a5d76b](https://github.com/wolfymaster/woofx3-ui/commit/3a5d76bcf9ae4a57e7e0812180db59b484f35dde))
+* **modules:** clear everything a module added from the uninstall dialog ([db37c48](https://github.com/wolfymaster/woofx3-ui/commit/db37c487f7535b77f1e80307f279e6786f61e778))
+
 ## [0.50.0](https://github.com/wolfymaster/woofx3-ui/compare/woofx3-v0.49.1...woofx3-v0.50.0) (2026-12-27)
 
 ### Features
