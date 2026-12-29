@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useConvexUser } from "@/hooks/use-convex-auth";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, isCheckoutEnded } from "@/lib/action-error";
 import { marketingUrl } from "@/lib/marketing-url";
 
 const INTERVAL_TEXT = { day: "day", week: "week", month: "month", year: "year" } as const;
@@ -205,6 +205,7 @@ function OpenForm({
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [ended, setEnded] = useState(false);
   const charges = isCharged(purchase);
 
   async function pay(event: FormEvent) {
@@ -230,11 +231,24 @@ function OpenForm({
       }
       setProblem(result.error.message);
     } catch (error) {
+      if (isCheckoutEnded(error)) {
+        setEnded(true);
+        return;
+      }
       setProblem(actionErrorMessage(error));
     }
     setBusy(false);
   }
 
+  if (ended) {
+    return (
+      <StatusBanner tone="warning" action={<StartAgain />}>
+        <span data-testid="text-checkout-ended">
+          This checkout has ended. It expired, or you already paid in another tab.
+        </span>
+      </StatusBanner>
+    );
+  }
   return (
     <form
       onSubmit={pay}

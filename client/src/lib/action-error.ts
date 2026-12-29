@@ -43,3 +43,8 @@ const PLAN_LIMIT_CODES: ReadonlySet<string> = new Set(["managed_engine_limit", "
 export function isPlanLimitRefusal(error: unknown): boolean {
   return error instanceof ConvexError && typeof error.data?.code === "string" && PLAN_LIMIT_CODES.has(error.data.code);
 }
+
+/** Whether a checkout was refused because it is already paid or closed, so only a new one can be paid. */
+export function isCheckoutEnded(error: unknown): boolean {
+  return error instanceof ConvexError && error.data?.code === "checkout_in_progress";
+}
