@@ -358,7 +358,9 @@ the flow as `payment_returned`, and `finalizing_payment` follows it in two
 phases:
 
 1. **checkout**: `read_checkout` asks `billingCommands.marketplaceCheckoutState`
-   until billing says `complete`. `expired` fails with "nothing was charged";
+   until billing says `complete`. `expired` fails with "nothing was charged", and so does a
+   checkout still `open` after `CHECKOUT_POLL.unpaidAfter` asks (a payment refused
+   or given up on another site returns to the same address as a paid one);
    `needs_review` (paid, but the grant failed, which support settles) fails
    pointing to support.
 2. **entitlement**: billing grants the listing after the payment, so `acquire`

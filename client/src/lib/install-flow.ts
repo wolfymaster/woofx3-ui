@@ -60,6 +60,8 @@ export type InstallFailureReason =
   | "payment_pending"
   /** The checkout expired unpaid. */
   | "payment_expired"
+  /** Back from the payment page with the checkout still unpaid: the payment was refused or given up. */
+  | "payment_unpaid"
   /** Paid, but billing could not grant the listing; support settles it. */
   | "payment_needs_review"
   /** Billing has no such checkout for this engine's organization: it was opened on another engine. */
@@ -152,6 +154,7 @@ const PAYMENT_PENDING_MESSAGE =
   "Your payment is still being confirmed. Check again in a minute; you won't be charged twice.";
 const PAYMENT_EXPIRED_MESSAGE =
   "That checkout expired before it was paid, so nothing was charged. Buy it again to install it.";
+const PAYMENT_UNPAID_MESSAGE = "Your payment didn't go through, so nothing was charged. Buy it again to install it.";
 const PAYMENT_ELSEWHERE_MESSAGE =
   "This payment belongs to a different account or woofx3. Switch to the woofx3 you bought it on, then open the link again.";
 const PAYMENT_NEEDS_REVIEW_MESSAGE =
@@ -268,6 +271,9 @@ function checkoutAnswered(state: InstallFlowState, checkout: PurchaseCheckoutSta
     case "needs_review":
       return failed("payment_needs_review", PAYMENT_NEEDS_REVIEW_MESSAGE);
     case "open":
+      return state.attempts + 1 >= CHECKOUT_POLL.unpaidAfter
+        ? failed("payment_unpaid", PAYMENT_UNPAID_MESSAGE)
+        : askAgain(state);
     case "awaiting_payment":
       return askAgain(state);
   }
