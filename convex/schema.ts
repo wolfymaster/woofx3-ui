@@ -768,6 +768,9 @@ export default defineSchema({
     tags: v.array(v.string()),
     manifest: v.optional(v.any()),
     archiveKey: v.optional(v.string()),
+    // The module ships with the engine. Absent until the engine's module list is
+    // synced: no webhook says it.
+    builtIn: v.optional(v.boolean()),
     author: v.optional(v.string()),
     category: v.optional(v.string()),
     status: v.optional(
@@ -1054,6 +1057,14 @@ export default defineSchema({
     category: v.string(),
     color: v.string(),
     icon: v.string(),
+    // What the entry is, as its module's manifest wrote it: a topic id, or false
+    // for one never offered. Absent when the module declared none. Where the
+    // entry is shown is computed from this when it is shown, and never stored.
+    topic: v.optional(v.union(v.string(), v.literal(false))),
+    // The module also lists the entry in its topic's shared category.
+    inCategory: v.optional(v.boolean()),
+    // A short name for tight places; absent means `name`.
+    label: v.optional(v.string()),
     event: v.optional(v.string()),
     allowVariants: v.optional(v.boolean()),
     configFields: v.optional(v.array(v.any())),
@@ -1092,6 +1103,10 @@ export default defineSchema({
     category: v.string(),
     color: v.string(),
     icon: v.string(),
+    /** See triggerDefinitions.topic, .inCategory and .label. */
+    topic: v.optional(v.union(v.string(), v.literal(false))),
+    inCategory: v.optional(v.boolean()),
+    label: v.optional(v.string()),
     configFields: v.optional(v.array(v.any())),
     // DataShapeField[] naming what this action's function hands back (e.g. an
     // increment action's {next, previous}). Backs the workflow builder's

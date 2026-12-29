@@ -1,3 +1,4 @@
+import { isBuiltInModule } from "@shared/module-key";
 import { internal } from "../../../_generated/api";
 import type { SyncStep, SyncStepContext } from "../steps";
 
@@ -54,6 +55,7 @@ export const modulesStep: SyncStep = {
         version: module.version,
         moduleId: module.moduleId,
         moduleKey: module.moduleKey,
+        builtIn: isBuiltInModule(module),
         manifest,
         description: asString(manifest.description),
         author: asString(manifest.author),

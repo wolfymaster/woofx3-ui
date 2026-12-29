@@ -121,6 +121,10 @@ const triggerValidator = v.object({
   configSchema: v.optional(v.string()),
   emits: v.optional(v.string()),
   sentence: v.optional(v.string()),
+  topic: v.optional(v.union(v.string(), v.literal(false))),
+  inCategory: v.optional(v.boolean()),
+  icon: v.optional(v.string()),
+  label: v.optional(v.string()),
   allowVariants: v.optional(v.boolean()),
   createdByType: v.optional(v.string()),
   createdByRef: v.optional(v.string()),
@@ -146,6 +150,10 @@ const actionValidator = v.object({
   canonicalId: v.optional(v.string()),
   taxonomy: v.optional(v.array(v.string())),
   sentence: v.optional(v.string()),
+  topic: v.optional(v.union(v.string(), v.literal(false))),
+  inCategory: v.optional(v.boolean()),
+  icon: v.optional(v.string()),
+  label: v.optional(v.string()),
 });
 
 /**

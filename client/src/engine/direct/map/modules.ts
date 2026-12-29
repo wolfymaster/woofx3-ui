@@ -1,6 +1,6 @@
 import { actionDefinitionRow, triggerDefinitionRow } from "@shared/definition-rows";
 import { installedDetail, type ModuleDetailResult } from "@shared/module-detail";
-import { bareModuleKey } from "@shared/module-key";
+import { bareModuleKey, isBuiltInModule } from "@shared/module-key";
 import type { AvailableFunction, EngineModuleSummary, ModuleSetting, Woofx3EngineApi } from "@woofx3/api";
 import type { InstalledModule, ModuleDetail, ModuleId, ModuleProvenance, ModuleSettingValue } from "@/engine/types";
 import { toModuleId } from "../ids";
@@ -76,11 +76,8 @@ export function catalogModuleRecord(payload: unknown): { module: Record<string, 
   };
 }
 
-/** The engine's value of `createdByType` for a module that ships with it. */
-const BUILT_IN_CREATOR = "SYSTEM";
-
 function summaryProvenance(summary: EngineModuleSummary): ModuleProvenance | null {
-  if (summary.createdByType === BUILT_IN_CREATOR) {
+  if (isBuiltInModule(summary)) {
     return "builtIn";
   }
   if (summary.marketplaceListingId) {

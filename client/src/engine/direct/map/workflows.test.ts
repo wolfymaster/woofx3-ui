@@ -80,12 +80,12 @@ describe("toWorkflowCatalog", () => {
     createdByRef: "woofx3",
     ...overrides,
   });
-  const labels = new Map([["counter", "Counter"]]);
+  const modules = new Map([["counter", { name: "Counter", builtIn: false }]]);
 
   test("groups a module's definitions under its display name and the engine's own as built in", () => {
     const catalog = toWorkflowCatalog(
       { triggers: [trigger("increment")], actions: [action("alert")], functions: [] },
-      labels,
+      modules,
       "Built-in"
     );
     expect(catalog.triggers[0]).toMatchObject({
@@ -111,7 +111,7 @@ describe("toWorkflowCatalog", () => {
         actions: [],
         functions: [],
       },
-      labels,
+      modules,
       "Built-in"
     );
     expect(catalog.triggers).toEqual([]);

@@ -1,3 +1,4 @@
+import type { EngineOfferFields } from "@shared/definition-rows";
 import { internal } from "../../../_generated/api";
 import type { SyncStep, SyncStepContext } from "../steps";
 
@@ -19,9 +20,10 @@ export const actionsStep: SyncStep = {
     const raw = await api.getActions();
     const snapshots = (raw ?? []).map((a) => {
       // `returns` is the contract's name; an engine predating that rename still
-      // sends the same JSON as `outputSchema`. `sentence` is absent from engines
-      // older than action sentences, and from the type package they ship.
-      const row = a as typeof a & { type?: string; outputSchema?: string; sentence?: string };
+      // sends the same JSON as `outputSchema`. `sentence` and the offer fields
+      // are absent from engines older than them, and from the type package
+      // they ship.
+      const row = a as typeof a & { type?: string; outputSchema?: string; sentence?: string } & EngineOfferFields;
       return {
         id: row.id,
         name: row.name,
@@ -31,6 +33,10 @@ export const actionsStep: SyncStep = {
         projectionKey: row.projectionKey,
         taxonomy: row.taxonomy,
         sentence: row.sentence,
+        topic: row.topic,
+        inCategory: row.inCategory,
+        icon: row.icon,
+        label: row.label,
         handlerType: row.type,
         functionCall: row.call,
         createdByType: row.createdByType,
