@@ -7,6 +7,26 @@ The storefront. [Modules](./modules.md) covers the installed modules and uploads
 
 The storefront, listing and author pages render inside one route (`client/src/pages/marketplace-section.tsx`), which owns the catalog rail and its overview read, so moving between them keeps the rail in place. Rail selections are URLs, parsed by `parseMarketplaceFilter`.
 
+## Two stores
+
+A new store is being built behind the `marketplace.newStore` [feature flag](../patterns/feature-flags.md). Its pages are empty so far. Viewers without the flag get today's store, which the rest of this page describes.
+
+- **Reading the flag.** `MarketplaceMode.useNewStore()` is the only reader: the hosted mode asks the flag, and local mode, which has no account, answers no. While it loads, a page shows a spinner and the menu shows today's entries.
+- **Choosing a page.** `client/src/components/marketplace/store-routes.tsx` lists every address that differs, each wrapped in a `StoreSwitch`. Pages do not ask themselves.
+- **Choosing menu entries.** `addOnNavItems(newStore)` in `nav-config.ts` returns them, for the menu and quick actions alike.
+- **Keeping them apart.** The new store's pages are new files (`pages/new-marketplace.tsx`, `pages/platforms.tsx`). They may share today's logic, never today's page components.
+
+| Address | Without the flag | With the flag |
+|---|---|---|
+| `/marketplace`, `/marketplace/listing/:id`, `/marketplace/author/:slug`, `/marketplace/upload` | Today's page | New page; a `?type=` link opens its category |
+| `/marketplace/category/:category`, `/marketplace/search` | `/marketplace` | New page |
+| `/marketplace/library`, `/marketplace/library/:item` | Module Settings | New page |
+| `/modules`, `/marketplace/installed`, `/stream/modules`, `/stream/module-settings`, and an item below them | As described in [Modules](./modules.md) | Library, or that item in it |
+| `/stream/platforms` | `/admin/integrations` | New page, open to members too |
+| `/admin/integrations` | Today's page | `/stream/platforms` |
+
+Every redirect keeps the query string, so an account connect that starts in one store and returns to the other still finishes.
+
 ## Where the catalog lives
 
 In `woofx3-marketplace-api`, not here. This deployment is a **proxy**: it holds

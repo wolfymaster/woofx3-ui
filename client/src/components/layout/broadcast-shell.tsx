@@ -31,6 +31,7 @@ import { useWorkflowHealthResyncOnReconnect } from "@/hooks/use-workflow-health"
 import { IS_DESKTOP } from "@/lib/desktop";
 import { ENGINE_CONNECTION, engineConnection } from "@/lib/engine-connection";
 import { formatEngineVersion } from "@/lib/engine-version";
+import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { $relayLimitation } from "@/lib/relay-limitation";
 import { shortcutModifierLabel } from "@/lib/shortcut-modifier";
 import { $commandPaletteOpen } from "@/lib/stores";
@@ -265,7 +266,8 @@ interface BroadcastShellProps {
 export function BroadcastShell({ children }: BroadcastShellProps) {
   const commandPaletteOpen = useStore($commandPaletteOpen);
   const [location] = useLocation();
-  const activeSection = findActiveSection(location);
+  const newStore = useMarketplaceMode().useNewStore() ?? false;
+  const activeSection = findActiveSection(location, newStore);
   const { instance } = useInstance();
   const resourceKindItems = useResourceKindNavItems();
   const alertGroupsItems = useAlertGroupsNavItems();

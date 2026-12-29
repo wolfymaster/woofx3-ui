@@ -8,6 +8,7 @@ import {
   STREAM_ITEMS,
   sectionsFor,
   UTILITY_SECTIONS,
+  withAddOnItems,
   withResourceKindItems,
 } from "@/components/layout/nav-config";
 import { COMMAND_GROUP_NEW_ROUTE, COMMAND_GROUPS_PATH, COMMAND_NEW_ROUTE } from "@/lib/command-editor-route";
@@ -41,6 +42,7 @@ const PAGE_KEYWORDS: Record<string, readonly string[]> = {
   team: ["members", "users", "sharing", "people"],
   engine: ["instance", "connection", "version", "settings"],
   integrations: ["twitch", "connect", "oauth", "accounts"],
+  platforms: ["twitch", "connect", "oauth", "accounts", "integrations"],
   storage: ["r2", "files", "settings"],
   backup: ["export", "import", "restore"],
   appearance: ["theme", "colors", "dark mode", "palette"],
@@ -64,14 +66,16 @@ function pageCommand(item: NavItem, section?: string): PaletteCommand {
  * pages it only reaches by a link. Instance settings are left out for a non-admin.
  * `resourceKindItems` are the pages of the kinds installed modules declare, which the
  * menu lists under Data. The invite action is offered only when `canInviteTeammates`.
+ * `newStore` offers the new store's pages in place of the ones it replaces.
  */
 export function navigationCommands(
   hosting: InstanceHosting,
   isAdmin: boolean,
   resourceKindItems: NavItem[] = [],
-  canInviteTeammates = false
+  canInviteTeammates = false,
+  newStore = false
 ): PaletteCommand[] {
-  const sections = sectionsFor([...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS], isAdmin);
+  const sections = sectionsFor(withAddOnItems([...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS], newStore), isAdmin);
   const pages: PaletteCommand[] = [];
   for (const section of sections) {
     if (!section.children) {

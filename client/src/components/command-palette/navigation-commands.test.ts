@@ -52,4 +52,13 @@ describe("navigationCommands", () => {
     expect(ids(true)).toContain("create:invite");
     expect(ids(false)).not.toContain("create:invite");
   });
+
+  test("offers Platforms in place of Module Settings and Integrations with the new store", () => {
+    const ids = (newStore: boolean) => navigationCommands("external", true, [], false, newStore).map((c) => c.id);
+    expect(ids(false)).toEqual(expect.arrayContaining(["page:modules-settings", "page:integrations"]));
+    expect(ids(false)).not.toContain("page:platforms");
+    expect(ids(true)).toContain("page:platforms");
+    expect(ids(true)).not.toContain("page:modules-settings");
+    expect(ids(true)).not.toContain("page:integrations");
+  });
 });

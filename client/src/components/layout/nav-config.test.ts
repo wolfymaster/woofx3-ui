@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   ADMIN_ITEMS,
   ALERT_GROUPS_ITEM,
+  addOnNavItems,
+  findActiveSection,
   flattenNavItems,
   isNavItemActive,
   type NavItem,
@@ -206,5 +208,24 @@ describe("navItemsServed", () => {
 
   test("drops an entry with nothing served", () => {
     expect(navItemsServed(items, () => false)).toEqual([]);
+  });
+});
+
+describe("add-on entries", () => {
+  const streamIds = (newStore: boolean) =>
+    findActiveSection("/stream/alerts", newStore)?.children?.map((item) => item.id) ?? [];
+  const adminIds = (newStore: boolean) =>
+    findActiveSection("/admin/engine", newStore)?.children?.map((item) => item.id) ?? [];
+
+  test("today's menu is untouched without the new store", () => {
+    expect(addOnNavItems(false).map((item) => item.id)).toEqual(["marketplace", "modules-settings", "integrations"]);
+    expect(streamIds(false)).toEqual(STREAM_ITEMS.map((item) => item.id));
+    expect(adminIds(false)).toEqual(ADMIN_ITEMS.map((item) => item.id));
+  });
+
+  test("the new store puts Platforms where Module Settings was and drops Integrations", () => {
+    expect(addOnNavItems(true).map((item) => item.id)).toEqual(["marketplace", "platforms"]);
+    expect(streamIds(true)).toEqual(streamIds(false).map((id) => (id === "modules-settings" ? "platforms" : id)));
+    expect(adminIds(true)).toEqual(adminIds(false).filter((id) => id !== "integrations"));
   });
 });

@@ -28,6 +28,7 @@ import {
   SCOPE_PREFIXES,
 } from "@/lib/command-palette";
 import { TRY_AGAIN } from "@/lib/copy";
+import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { $paletteRecents } from "@/lib/stores";
 import { teamInviteAccess } from "@/lib/team-invite-access";
 import { cn } from "@/lib/utils";
@@ -106,12 +107,13 @@ function PaletteContent({ onClose }: { onClose: () => void }) {
 
   const hosting = instance?.hosting;
   const isAdmin = useIsInstanceAdmin() ?? false;
+  const newStore = useMarketplaceMode().useNewStore() ?? false;
   const resourceKindItems = useResourceKindNavItems();
   const teamData = useQuery(api.engineMembers.listForEngine, instance?._id ? { instanceId: instance._id } : "skip");
   const canInviteTeammates = teamInviteAccess(teamData) === "allowed";
   const navigation = useMemo(
-    () => navigationCommands(hosting, isAdmin, resourceKindItems, canInviteTeammates),
-    [hosting, isAdmin, resourceKindItems, canInviteTeammates]
+    () => navigationCommands(hosting, isAdmin, resourceKindItems, canInviteTeammates, newStore),
+    [hosting, isAdmin, resourceKindItems, canInviteTeammates, newStore]
   );
   const items = useItemCommands(instance);
   const actions = useActionCommands(instance, instances, setInstance);
