@@ -3,6 +3,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import type { PaymentPage } from "@convex/embeddedCheckout";
 import type { Purchase } from "@convex/lib/purchase";
 import { getFunctionName } from "convex/server";
+import { ConvexError } from "convex/values";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -257,6 +258,17 @@ describe("PaymentForm", () => {
     checkoutResult = session({ status: { type: "expired" } });
     const form = await render(PACK);
     expect(form.all("form-checkout")).toEqual([]);
+    expect(form.all("button-start-again").length).toBe(1);
+  });
+
+  test("a checkout paid or closed elsewhere is never confirmed, and offers a fresh start", async () => {
+    termsError = new ConvexError({ code: "checkout_in_progress", message: "A payment is being confirmed." });
+    const form = await render(PACK);
+    await form.change("checkbox-accept-terms");
+    await form.submit();
+    expect(steps.map((step) => (step as unknown[])[0])).toEqual(["embeddedCheckout:acceptTerms"]);
+    expect(form.all("form-checkout")).toEqual([]);
+    expect(form.all("text-checkout-ended").length).toBe(1);
     expect(form.all("button-start-again").length).toBe(1);
   });
 });
