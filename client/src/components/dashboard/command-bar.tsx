@@ -382,14 +382,21 @@ export function CommandBar({ besideTabs, onDismiss }: CommandBarProps) {
 
   return (
     <Card
-      className={cn("p-2 flex items-center gap-3", besideTabs ? "min-w-0 xl:flex-1" : "shrink-0 mx-4 mt-4 mb-0")}
+      className={cn(
+        "p-2 flex items-center gap-3",
+        besideTabs ? "min-w-0 xl:flex-1" : "shrink-0 mx-4 mt-4 mb-0",
+        // Live adds more than a phone's width holds, so the buttons take a second line there.
+        besideTabs && isLive && "max-sm:flex-wrap"
+      )}
       data-testid="dashboard-command-bar"
     >
       <StreamPreviewThumbnail isLive={isLive} login={login} title={liveState?.streamTitle} />
       <StatusPill isLive={isLive} />
       {besideTabs && liveState?.isLive && <LiveNumbers live={liveState} />}
 
-      <div className="flex-1 min-w-0 flex items-center gap-2 scroll-strip-x py-0.5">
+      <div
+        className={cn("flex-1 min-w-0 flex items-center gap-2 scroll-strip-x py-0.5", besideTabs && "max-sm:basis-20")}
+      >
         {cards.map((card) => (
           <CounterCard
             key={card.canonicalId}
