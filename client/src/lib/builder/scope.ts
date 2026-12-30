@@ -1,7 +1,6 @@
 import type { DataShapeField } from "@woofx3/api/ui-schema";
 import type { CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
 import { type ConditionField, inSentence, kindOfType, triggerFieldChoices } from "@/lib/condition-builder";
-import { expressionReferences } from "@/lib/expression-text";
 import { parseDataShapeFields } from "@/lib/parse-config-fields";
 import { isDelayWait } from "@/lib/wait-config";
 import { payloadFieldLabel, resolveWaitEvent } from "@/lib/wait-event";
@@ -9,6 +8,7 @@ import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node
 import type { StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
 import { collectPredecessorSteps, ENGINE_SOURCES } from "@/lib/workflow-variables";
 import type { BuilderCatalog } from "./catalog";
+import { referencesOf } from "./tree-reading";
 
 /** Something the trigger or an earlier step hands on, which a later step can use. */
 export interface Detail extends ConditionField {
@@ -43,9 +43,6 @@ export function detailsBefore(tree: WorkflowTree, stepId: string, catalog: Build
  * might hand on anything, so nothing is held against it.
  */
 export function usesLostDetail(value: unknown, tree: WorkflowTree, stepId: string, catalog: BuilderCatalog): boolean {
-  if (typeof value !== "string") {
-    return false;
-  }
   const earlier = new Set((collectPredecessorSteps(tree.steps, stepId) ?? []).map((step) => step.id));
   const declared = parseDataShapeFields(resolveCatalogTrigger(tree.trigger, catalog.rows.triggers)?.emits);
   const isLost = (reference: string) => {
@@ -59,7 +56,7 @@ export function usesLostDetail(value: unknown, tree: WorkflowTree, stepId: strin
     const wanted = path.join(".");
     return !declared.some((field) => `${wanted}.`.startsWith(`${field.path}.`) || field.path.startsWith(`${wanted}.`));
   };
-  return [...value.matchAll(/\$\{([^{}]+)\}/g)].some(([, expression]) => expressionReferences(expression).some(isLost));
+  return referencesOf(value).some(isLost);
 }
 
 function freeLabel({ label, group }: Detail, taken: ReadonlySet<string>): string {

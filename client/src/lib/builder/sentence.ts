@@ -14,6 +14,7 @@ import type { ConditionSource } from "@/lib/workflow-presets-json";
 import type { ActionNode, ConditionNode, StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
 import type { BuilderCatalog } from "./catalog";
 import { eventSettings, filterPart, savedFilters } from "./event-settings";
+import { foldedLookups } from "./lookups";
 import { type Detail, detailsBefore, eventDetails } from "./scope";
 import { isBlankCheck, itemOfAction } from "./tree-reading";
 
@@ -35,6 +36,8 @@ export interface Stop {
   label: string;
   /** What it does, in the middle of a sentence. */
   parts: SentencePart[];
+  /** What is looked up for this step alone. Its words already name what each one finds. */
+  lookups?: Stop[];
   /** What a condition leads to when it is true, and when it isn't. */
   yes?: Stop[];
   no?: Stop[];
@@ -46,9 +49,16 @@ export interface Story {
 }
 
 export function storyOf(tree: WorkflowTree, catalog: BuilderCatalog, names: ThingNames = {}): Story {
+  const folded = foldedLookups(tree, catalog);
   const stops = (steps: readonly StepNode[]): Stop[] =>
-    steps.map((step) => {
-      const stop = stepStop(step, tree, catalog, names);
+    steps.flatMap((step) => {
+      if (folded.has(step.id)) {
+        return [];
+      }
+      const lookups = steps
+        .filter((before) => folded.get(before.id) === step.id)
+        .map((before) => stepStop(before, tree, catalog, names));
+      const stop = { ...stepStop(step, tree, catalog, names), ...(lookups.length > 0 ? { lookups } : {}) };
       return step.type === "condition" ? { ...stop, yes: stops(step.thenBranch), no: stops(step.elseBranch) } : stop;
     });
   return { trigger: triggerStop(tree, catalog, names), steps: stops(tree.steps) };
@@ -65,7 +75,7 @@ const UNFINISHED = "…";
 
 /**
  * The whole story as one sentence: "When someone follows, say “Hi” in chat, then wait 5
- * seconds." Look-ups are left out: whatever uses one already names what it found.
+ * seconds." What is looked up for one step is left out: that step already names what it found.
  */
 export function tell({ trigger, steps }: Story): Piece[] {
   const does = tellSteps(steps);
@@ -82,9 +92,8 @@ export function sentenceOf(tree: WorkflowTree, catalog: BuilderCatalog, names?: 
 const BLANK: Piece = { text: UNFINISHED };
 
 function tellSteps(steps: readonly Stop[]): Piece[] {
-  const said = steps.filter((stop) => stop.kind !== "lookup");
-  return said.flatMap((stop, index) => {
-    const before = said[index - 1];
+  return steps.flatMap((stop, index) => {
+    const before = steps[index - 1];
     const after = stop.yes ? tellBranches(stop.yes, stop.no ?? []) : [];
     if (!before) {
       return [...ownPieces(stop), ...after];
