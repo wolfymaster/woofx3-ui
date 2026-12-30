@@ -23,7 +23,7 @@ export function useStageLayout(): boolean | undefined {
 
   // Waits for the confirmed engine rather than using the id cached from the last session: that one can be malformed
   // for this deployment, and the error would take the whole app down with it.
-  const flags = useQuery(api.featureFlags.forViewer, isLoading ? "skip" : instanceId ? { instanceId } : {});
+  const flags = useQuery(api.featureFlags.forViewer, isLoading ? "skip" : { instanceId: instance?._id });
   const current = flags === undefined ? undefined : (flags[STAGE_LAYOUT_FLAG] ?? false);
   const layout = decided ?? rememberedStageLayout(selectedId) ?? current;
 
