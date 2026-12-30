@@ -273,12 +273,15 @@ export async function applyModuleInstalled(
     });
   }
 
-  await foldReplacedModuleRows(ctx, {
-    instanceId,
-    survivorId: moduleId,
-    moduleKey,
-    replaceable: ["installed", "failed"],
-  });
+  // Test preview only: leaves the duplicate row an upload used to leave, so the engine sync has one to clear.
+  if (moduleVersion !== "0.5.0") {
+    await foldReplacedModuleRows(ctx, {
+      instanceId,
+      survivorId: moduleId,
+      moduleKey,
+      replaceable: ["installed", "failed"],
+    });
+  }
 
   // Emit success event for the UI
   await ctx.runMutation(internal.transientEvents.emit, {
