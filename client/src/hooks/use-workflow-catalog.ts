@@ -29,6 +29,8 @@ export type CatalogTriggerRow = {
   taxonomy?: string[];
   /** See TriggerPreset.transport. */
   transport?: string;
+  /** See TriggerPreset.builtIn. */
+  builtIn?: boolean;
   moduleId?: string;
   moduleName?: string;
   /** The owning module's display name; see CatalogActionRow.moduleLabel. */
@@ -82,6 +84,7 @@ export function toTriggerPreset(row: CatalogTriggerRow): TriggerPreset {
     summary: row.summary?.trim() || undefined,
     summaryDetails: row.summaryDetails?.length ? row.summaryDetails : undefined,
     transport: row.transport,
+    builtIn: row.builtIn,
     source: row.moduleLabel,
   };
 }
@@ -115,12 +118,21 @@ export function toActionPreset(row: CatalogActionRow): ActionPreset {
   };
 }
 
+/**
+ * Triggers with the engine's own last. A module's trigger can share its event with one of
+ * them, and whatever looks a trigger up by event takes the first: the module's is the more
+ * specific of the two.
+ */
+export function builtInLast(triggers: readonly CatalogTriggerRow[]): CatalogTriggerRow[] {
+  return [...triggers].sort((a, b) => Number(a.builtIn === true) - Number(b.builtIn === true));
+}
+
 /** Reads the catalog and memoises its normalisation. */
 export function useWorkflowCatalog() {
   const { instanceId, isInstanceLoading } = useEngineScope();
   const raw = useRawWorkflowCatalog();
 
-  const triggers = (raw?.triggers ?? []) as CatalogTriggerRow[];
+  const triggers = useMemo(() => builtInLast((raw?.triggers ?? []) as CatalogTriggerRow[]), [raw?.triggers]);
   const actions = (raw?.actions ?? []) as CatalogActionRow[];
 
   const triggerPresets = useMemo(() => triggers.map(toTriggerPreset), [triggers]);

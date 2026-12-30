@@ -16,7 +16,7 @@ import type { ModuleResourceInstance } from "@/engine/types";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import type { AlertMenuSection } from "@/lib/alert-groups";
 import { eventsChangingResource, resourceActions } from "@/lib/resource-actions";
-import type { TriggerPreset } from "@/lib/workflow-presets";
+import { type TriggerPreset, withoutRepeatedBuiltIns } from "@/lib/workflow-presets";
 
 /**
  * What changes this instance: every trigger, on any event, that runs one of the kind's
@@ -132,7 +132,7 @@ function AddTriggerButton({
   // any other to be the one meant (a counter's is Decrement, not Increment).
   const [actionId, setActionId] = useState<string>("");
 
-  const sections = useMemo(() => triggerMenuSections(triggerPresets), [triggerPresets]);
+  const sections = useMemo(() => triggerMenuSections(withoutRepeatedBuiltIns(triggerPresets)), [triggerPresets]);
   const chosen = triggerPresets.find((preset) => preset.id === triggerId);
 
   return (
