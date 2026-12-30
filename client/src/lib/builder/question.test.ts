@@ -34,6 +34,8 @@ const catalog = builderCatalog({
         field("amount", { type: "number", operator: "gte", operators: ["gte", "eq"] }),
       ],
     }),
+    row("choice", { event: "acme.choice", configFields: [field("tier", { type: "select" })] }),
+    row("spoken", { event: "acme.said.*", configFields: [field("word")] }),
     row("command", { event: "acme.*.used", configFields: [field("name", { source: { kind: "commands" } })] }),
   ] as unknown as WorkflowCatalogTrigger[],
   actions: [
@@ -93,11 +95,20 @@ describe("the next question", () => {
     expect(next(say)).toEqual({ ask: "setting", nodeId: "say", fieldId: "message" });
   });
 
-  test("asks which command, since its name is part of the event", () => {
-    const tree = from("command");
-    expect(next(tree)).toEqual({ ask: "setting", nodeId: "trigger", fieldId: "name" });
-    const named = { ...tree, trigger: { ...tree.trigger, event: "acme.hug.used" } };
-    expect(next(named).ask).toBe("step");
+  test("asks for a setting that offers no comparison", () => {
+    const tree = from("choice");
+    expect(next(tree)).toEqual({ ask: "setting", nodeId: "trigger", fieldId: "tier" });
+    expect(tree.trigger.conditions.map((check) => check.operator)).toEqual(["eq"]);
+  });
+
+  test.each([
+    ["command", "name", "acme.hug.used"],
+    ["spoken", "word", "acme.said.hug"],
+  ])("asks which %s, since its name is part of the event", (id, fieldId, event) => {
+    const tree = from(id);
+    expect(tree.trigger.conditions).toEqual([]);
+    expect(next(tree)).toEqual({ ask: "setting", nodeId: "trigger", fieldId });
+    expect(next({ ...tree, trigger: { ...tree.trigger, event } }).ask).toBe("step");
   });
 
   test("lets a condition or a wait come first, and then asks what to do", () => {

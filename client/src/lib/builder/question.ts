@@ -3,8 +3,7 @@ import type { ConfigField } from "@woofx3/api/ui-schema";
 import { toActionPreset } from "@/hooks/use-workflow-catalog";
 import { missingSettings } from "@/lib/action-settings";
 import { isValuelessOperator } from "@/lib/condition-builder";
-import { defaultComparison } from "@/lib/condition-comparison";
-import { isCommandsSource, parseConfigFields } from "@/lib/parse-config-fields";
+import { parseConfigFields } from "@/lib/parse-config-fields";
 import { waitEventIncomplete } from "@/lib/wait-event";
 import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import { conditionReference, presetToActionNode } from "@/lib/workflow-presets-json";
@@ -20,6 +19,7 @@ import {
 } from "@/lib/workflow-tree";
 import { collectStepIds, generateStepId } from "@/lib/workflow-variables";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
+import { eventSettings } from "./event-settings";
 
 /**
  * What the builder asks next, worked out from the tree alone.
@@ -62,15 +62,14 @@ export function nextQuestion(tree: WorkflowTree | null, catalog: BuilderCatalog)
 }
 
 function triggerQuestion(trigger: TriggerNode, catalog: BuilderCatalog): Question | undefined {
-  const fields = parseConfigFields(resolveCatalogTrigger(trigger, catalog.rows.triggers)?.configFields);
-  const field = fields.find((candidate) => {
-    if (isCommandsSource(candidate)) {
-      return candidate.required === true && waitEventIncomplete(trigger.event);
-    }
-    const check = trigger.conditions.find((condition) => condition.field === conditionReference(candidate));
-    return check !== undefined && isBlankCheck(check);
-  });
-  return field && { ask: "setting", nodeId: trigger.id, fieldId: field.id };
+  const { nameField, filters } = eventSettings(resolveCatalogTrigger(trigger, catalog.rows.triggers));
+  if (nameField?.required && waitEventIncomplete(trigger.event)) {
+    return { ask: "setting", nodeId: trigger.id, fieldId: nameField.id };
+  }
+  const blank = filters.find((field) =>
+    trigger.conditions.some((check) => check.field === conditionReference(field) && isBlankCheck(check))
+  );
+  return blank && { ask: "setting", nodeId: trigger.id, fieldId: blank.id };
 }
 
 function stepQuestion(step: StepNode, catalog: BuilderCatalog): Question | undefined {
@@ -133,8 +132,8 @@ export function startWith(tree: WorkflowTree | null, item: Extract<BuilderItem, 
     type: "trigger",
     id: "trigger",
     event: row.event,
-    conditions: parseConfigFields(row.configFields)
-      .filter((field) => field.required && !isCommandsSource(field))
+    conditions: eventSettings(row)
+      .filters.filter((field) => field.required)
       .map(blankCheck),
   };
   if (row.canonicalRef) {
@@ -144,7 +143,7 @@ export function startWith(tree: WorkflowTree | null, item: Extract<BuilderItem, 
 }
 
 function blankCheck(field: ConfigField): ConditionConfig {
-  return { field: conditionReference(field), operator: defaultComparison(field).operator };
+  return { field: conditionReference(field), operator: field.operator ?? field.operators?.[0] ?? "eq" };
 }
 
 /** The tree with `item` added as a step at `place`. */
