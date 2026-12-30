@@ -20,23 +20,35 @@ env:
 
 jobs:
   # Work that spans both repos lands on a release branch of the same name in each, so a PR into
-  # one is checked against the engine's. Everything else is checked against the engine's master.
+  # one is checked against the engine's, and so is a PR stacked on another that ends in one.
+  # Everything else is checked against the engine's master.
   engine-ref:
     name: Engine branch
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
     outputs:
       ref: ${{ steps.pick.outputs.ref }}
     steps:
       - id: pick
         env:
           BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          base=$BASE_REF
+          for _ in {1..10}; do
+            if [[ -z "$base" || "$base" == master || "$base" == release/* ]]; then
+              break
+            fi
+            base=$(gh pr list --head "$base" --state open --limit 1 --json baseRefName --jq '.[].baseRefName')
+          done
           ref=master
-          if [[ "$BASE_REF" == release/* ]]; then
-            found=$(git ls-remote --heads "https://github.com/${ENGINE_REPOSITORY}.git" "refs/heads/$BASE_REF")
+          if [[ "$base" == release/* ]]; then
+            found=$(git ls-remote --heads "https://github.com/${ENGINE_REPOSITORY}.git" "refs/heads/$base")
             if [ -n "$found" ]; then
-              ref=$BASE_REF
+              ref=$base
             fi
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
