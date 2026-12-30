@@ -196,6 +196,7 @@ export const previewPromotionCode = action({
   },
 });
 
+/** The provider's own portal. Only desktop apps up to 0.50 open it: they carry their own copy of the client. */
 export const openPortal = action({
   args: { accountId: v.id("accounts") },
   handler: async (ctx, { accountId }): Promise<{ url: string }> => {

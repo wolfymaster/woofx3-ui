@@ -1183,19 +1183,14 @@ describe("managing how the organization pays", () => {
     expect(text(renderer, "text-checkout-done")).toEqual([shown]);
   });
 
-  test("Plans offers to cancel in place of the provider's portal", async () => {
-    const renderer = await render("owner", <PlansPage />);
-    expect(byTestId(renderer, "button-cancel-plan").length).toBe(1);
-    expect(byTestId(renderer, "button-manage-billing").length).toBe(0);
-  });
-
-  test("with our own payment page off, the portal is still the way and nothing new is asked", async () => {
+  test("with our own payment page off, the plan and its card are still managed here", async () => {
     flags = {};
     const plans = await render("owner", <PlansPage />);
-    expect(byTestId(plans, "button-manage-billing").length).toBe(1);
+    expect(byTestId(plans, "button-cancel-plan").length).toBe(1);
     const payments = await render("owner", <PaymentsPage />);
-    expect(byTestId(payments, "card-payment-details").length).toBe(0);
-    expect(askedActions).not.toContain("billingCommands:settings");
+    expect(byTestId(payments, "card-payment-details").length).toBe(1);
+    await click(payments, "button-update-plan-card");
+    expect(askedActions).toContain("billingCommands:paymentMethodSession");
   });
 
   test("a plan set to end says when, and can be kept", async () => {

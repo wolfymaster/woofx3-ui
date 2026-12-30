@@ -40,13 +40,13 @@ export function billingView(organization: Pick<MyOrganization, "engines" | "subs
 
 /**
  * What the page does about a refused checkout: a live but failing
- * subscription is fixed in the customer portal; an operator's suspension
+ * subscription needs a new payment method; an operator's suspension
  * only support can lift, so nothing opens. Null for any other failure.
  */
-export type CheckoutRefusalAction = "open_portal" | "contact_support";
+export type CheckoutRefusalAction = "update_payment_method" | "contact_support";
 
 const REFUSAL_ACTIONS: Partial<Record<BillingRefusalCode, CheckoutRefusalAction>> = {
-  subscription_exists: "open_portal",
+  subscription_exists: "update_payment_method",
   suspended_by_operator: "contact_support",
 };
 

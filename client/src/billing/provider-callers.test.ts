@@ -7,8 +7,8 @@ import { join, relative } from "node:path";
 
 const CLIENT_SRC = join(import.meta.dir, "..");
 const OPENS_PROVIDER_PAGE =
-  /api\.(?:billingCommands\.(?:startCheckout|startAwakePackCheckout|startMarketplaceCheckout|paymentMethodSession|openPortal)|sponsorships\.(?:start|paymentMethodSession))\b/;
-const PICKS_OUR_PAGE = /\buseOwn(?:Checkout|CheckoutEnabled|BillingSettings)\(\)/;
+  /api\.(?:billingCommands\.(?:startCheckout|startAwakePackCheckout|startMarketplaceCheckout|paymentMethodSession)|sponsorships\.(?:start|paymentMethodSession))\b/;
+const PICKS_OUR_PAGE = /\buseOwn(?:Checkout|CheckoutEnabled)\(\)/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

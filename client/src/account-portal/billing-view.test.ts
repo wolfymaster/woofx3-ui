@@ -82,7 +82,11 @@ describe("billingView", () => {
 
 describe("checkoutRefusalAction", () => {
   const CASES: Array<[string, unknown, CheckoutRefusalAction | null]> = [
-    ["a live, failing subscription", new ConvexError({ code: "subscription_exists", message: "m" }), "open_portal"],
+    [
+      "a live, failing subscription",
+      new ConvexError({ code: "subscription_exists", message: "m" }),
+      "update_payment_method",
+    ],
     ["an operator's suspension", new ConvexError({ code: "suspended_by_operator", message: "m" }), "contact_support"],
     ["a subscription in good standing", new ConvexError({ code: "already_subscribed", message: "m" }), null],
     ["a provider failure", new ConvexError({ code: "provider_unavailable", message: "m" }), null],
