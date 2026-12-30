@@ -1,14 +1,14 @@
-import { useStore } from "@nanostores/react";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { useStageLayout } from "@/hooks/use-stage-layout";
 import { DashboardCatalogProvider } from "@/lib/dashboard-widgets/catalog";
 import { hostedDashboardCatalog } from "@/lib/dashboard-widgets/hosted-catalog";
-import { $stageLayout } from "@/lib/stage-layout";
 
 /** The hosted app's dashboard, with every widget. */
 export default function Dashboard() {
+  const stages = useStageLayout() === true;
   return (
     <DashboardCatalogProvider catalog={hostedDashboardCatalog}>
-      <DashboardView tabsOnTop={useStore($stageLayout) === true} />
+      <DashboardView tabsOnTop={stages} />
     </DashboardCatalogProvider>
   );
 }
