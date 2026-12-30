@@ -62,31 +62,39 @@ function moduleKeyOf(definition: { createdByType: string; createdByRef: string }
   return definition.createdByType === "MODULE" ? bareModuleKey(definition.createdByRef) : undefined;
 }
 
+/** What the catalog reads of an installed module. */
+export interface CatalogModule {
+  name: string;
+  builtIn: boolean;
+}
+
 /**
  * The builder's catalog, built from the same rows the Convex mirror stores.
- * A definition is grouped by its module's display name (`moduleLabels`, by
+ * A definition is grouped by its module's display name (`modules`, by
  * manifest id), or by its id when the engine no longer lists the module; the
  * engine's own definitions carry `builtinLabel`. Webhook triggers are fired
  * by their module's handler, so nothing in the builder binds to them.
  */
 export function toWorkflowCatalog(
   catalog: EngineWorkflowCatalog,
-  moduleLabels: ReadonlyMap<string, string>,
+  modules: ReadonlyMap<string, CatalogModule>,
   builtinLabel: string
 ): WorkflowCatalog {
   const owner = (definition: { createdByType: string; createdByRef: string }) => {
     const key = moduleKeyOf(definition);
+    const module = key === undefined ? undefined : modules.get(key);
     return {
       key,
       moduleId: key === undefined ? undefined : toModuleId(key),
       moduleName: key,
-      moduleLabel: key === undefined ? builtinLabel : (moduleLabels.get(key) ?? key),
+      moduleLabel: key === undefined ? builtinLabel : (module?.name ?? key),
+      builtIn: key === undefined || module?.builtIn === true,
     };
   };
 
   const triggers: WorkflowCatalogTrigger[] = [];
   for (const definition of catalog.triggers) {
-    const { key, moduleId, moduleName, moduleLabel } = owner(definition);
+    const { key, moduleId, moduleName, moduleLabel, builtIn } = owner(definition);
     const row = triggerDefinitionRow(definition, key);
     if (isWebhookTrigger(row)) {
       continue;
@@ -98,6 +106,10 @@ export function toWorkflowCatalog(
       category: row.category,
       color: row.color,
       icon: row.icon,
+      topic: row.topic,
+      inCategory: row.inCategory,
+      label: row.label,
+      builtIn,
       event: row.event,
       allowVariants: row.allowVariants,
       configFields: row.configFields,
@@ -116,7 +128,7 @@ export function toWorkflowCatalog(
   }
 
   const actions: WorkflowCatalogAction[] = catalog.actions.map((definition) => {
-    const { key, moduleId, moduleName, moduleLabel } = owner(definition);
+    const { key, moduleId, moduleName, moduleLabel, builtIn } = owner(definition);
     const row = actionDefinitionRow(definition, key);
     return {
       id: row.slug,
@@ -125,6 +137,10 @@ export function toWorkflowCatalog(
       category: row.category,
       color: row.color,
       icon: row.icon,
+      topic: row.topic,
+      inCategory: row.inCategory,
+      label: row.label,
+      builtIn,
       configFields: row.configFields,
       returns: row.returns,
       sentence: row.sentence,

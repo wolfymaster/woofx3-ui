@@ -1,5 +1,6 @@
 import { escapeDollarKeys, unescapeDollarKeys } from "@shared/dollar-keys";
 import { UNRECORDED_ORIGIN } from "@shared/manual-run-origin";
+import { isBuiltInModule } from "@shared/module-key";
 import { BUILTIN_MODULE_LABEL } from "@shared/module-labels";
 import { parseViewerFacts } from "@shared/viewer-facts";
 import { isStillLoadingError, parseWorkflowHealthList, shouldResync } from "@shared/workflow-health";
@@ -77,8 +78,10 @@ export function catalogRead(runtime: DirectRuntime): EngineRead<WorkflowCatalog>
         runtime.call("getWorkflowCatalog", (api) => api.getWorkflowCatalog()),
         runtime.call("listEngineModules", (api) => api.listEngineModules()),
       ]);
-      const labels = new Map(modules.map((module) => [module.moduleId, module.name]));
-      return toWorkflowCatalog(catalog, labels, BUILTIN_MODULE_LABEL);
+      const owners = new Map(
+        modules.map((module) => [module.moduleId, { name: module.name, builtIn: isBuiltInModule(module) }])
+      );
+      return toWorkflowCatalog(catalog, owners, BUILTIN_MODULE_LABEL);
     },
   };
 }

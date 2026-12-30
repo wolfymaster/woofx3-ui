@@ -1,3 +1,4 @@
+import type { EngineOfferFields } from "@shared/definition-rows";
 import type { TriggerDefinition } from "@woofx3/api/webhooks";
 import { internal } from "../../../_generated/api";
 import type { SyncStep, SyncStepContext } from "../steps";
@@ -35,7 +36,7 @@ export const triggersStep: SyncStep = {
  * UI has registered for webhooks, so the sync is the only writer its triggers
  * may ever get.
  */
-export function triggerSnapshot(t: TriggerDefinition) {
+export function triggerSnapshot(t: TriggerDefinition & EngineOfferFields) {
   return {
     id: t.id,
     name: t.name,
@@ -44,6 +45,10 @@ export function triggerSnapshot(t: TriggerDefinition) {
     configSchema: t.configSchema,
     emits: t.emits,
     sentence: t.sentence,
+    topic: t.topic,
+    inCategory: t.inCategory,
+    icon: t.icon,
+    label: t.label,
     allowVariants: t.allowVariants,
     projectionKey: t.projectionKey,
     taxonomy: t.taxonomy,
