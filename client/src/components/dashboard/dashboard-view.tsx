@@ -39,6 +39,7 @@ import {
   configureWidget,
   isPanelMounted,
   moveWidget,
+  openPanelIndex,
   removeWidget,
   resizeZone,
 } from "@/lib/dashboard-panels";
@@ -108,7 +109,7 @@ export function DashboardView({ tabsOnTop = false }: DashboardViewProps) {
   // every change, and depending on it would give every canvas new handlers too.
   const panelsRef = useRef(panels);
   panelsRef.current = panels;
-  const activeIndex = tabsOnTop ? Math.max(0, panels?.findIndex((panel) => panel.id === openPanelId) ?? 0) : slideIndex;
+  const activeIndex = tabsOnTop ? openPanelIndex(panels, openPanelId) : slideIndex;
   const railWidgets = resolveRailWidgets(savedRail);
   const railRef = useRef(railWidgets);
   railRef.current = railWidgets;

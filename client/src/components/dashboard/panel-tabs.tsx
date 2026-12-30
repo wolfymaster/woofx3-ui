@@ -122,7 +122,7 @@ export const PanelTabs = memo(function PanelTabs({
   return (
     <div className="flex min-w-0 items-center gap-1">
       <Tabs
-        className={cn(onTop && "min-w-0 scroll-strip-x")}
+        className={cn(onTop && "-ml-3 min-w-0 scroll-strip-x px-3")}
         value={String(activeIndex)}
         onValueChange={(value) => onSelect(Number(value))}
       >
