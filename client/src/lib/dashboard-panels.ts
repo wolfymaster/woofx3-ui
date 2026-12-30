@@ -1,4 +1,4 @@
-import type { DashboardPanelWidget } from "@shared/dashboard-layout";
+import type { DashboardPanel, DashboardPanelWidget } from "@shared/dashboard-layout";
 import { widgetSlotId } from "@/lib/dashboard-widgets/types";
 
 /**
@@ -10,6 +10,11 @@ export const MOUNTED_PANEL_RADIUS = 1;
 
 export function isPanelMounted(index: number, activeIndex: number): boolean {
   return Math.abs(index - activeIndex) <= MOUNTED_PANEL_RADIUS;
+}
+
+/** Where the panel left open sits in `panels`; the first when none was, or it has been deleted. */
+export function openPanelIndex(panels: DashboardPanel[] | undefined, openPanelId: string | null): number {
+  return Math.max(0, panels?.findIndex((panel) => panel.id === openPanelId) ?? 0);
 }
 
 // Zones hold a stack of widgets. Adding or removing one re-splits the zone
