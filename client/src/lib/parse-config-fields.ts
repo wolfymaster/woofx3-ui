@@ -101,8 +101,8 @@ const PLATFORM_LABELS: Record<PlatformId, string> = { twitch: "Twitch" };
 /**
  * The choices of a `select` whose source is `platforms`.
  *
- * shortcut: lists every platform there is, connected or not; read the session's
- * platform facts instead once there is more than one.
+ * Lists every platform there is, connected or not, so a condition can be set up
+ * before its platform is connected.
  */
 const PLATFORM_OPTIONS = PLATFORM_IDS.map((id) => ({ value: id, label: PLATFORM_LABELS[id] }));
 
