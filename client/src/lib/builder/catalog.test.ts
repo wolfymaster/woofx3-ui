@@ -1,0 +1,155 @@
+import { describe, expect, test } from "bun:test";
+import { type Category, type CategoryContract, type CategoryId, place, type TopicKind } from "@woofx3/placement";
+import type { WorkflowCatalogAction, WorkflowCatalogTrigger } from "@/engine/types";
+import { type Answers, answersAt, type BuilderCatalog, builderCatalog, type Layout, type Position } from "./catalog";
+
+type Offer = Partial<Pick<WorkflowCatalogTrigger, "topic" | "inCategory" | "label">>;
+
+function row(module: string | null, name: string, offer: Offer) {
+  return {
+    id: `${module}/${name}`,
+    name,
+    moduleName: module ?? "core",
+    moduleLabel: module ?? "Built in",
+    builtIn: module === null,
+    ...offer,
+  };
+}
+const trigger = (module: string | null, name: string, offer: Offer = {}) =>
+  row(module, name, offer) as WorkflowCatalogTrigger;
+const action = (module: string | null, name: string, offer: Offer = {}) =>
+  row(module, name, offer) as WorkflowCatalogAction;
+
+/** Everything found by pressing answers from the first question, and the most met on one. */
+function walk(catalog: BuilderCatalog, kind: TopicKind) {
+  const found = new Set<string>();
+  let longest = 0;
+  const queue: Position[] = [{ kind, category: null, module: null }];
+  for (let at = queue.shift(); at; at = queue.shift()) {
+    const answers = answersAt(catalog, at);
+    const position = at;
+    const count = answers.categories.length + answers.items.length;
+    expect(count + answers.modules.length).toBeGreaterThan(0);
+    longest = Math.max(longest, count);
+    for (const item of answers.items) {
+      found.add(item.row.id);
+    }
+    queue.push(...answers.categories.map((category) => ({ ...position, category: category.id })));
+    queue.push(...answers.modules.map((module) => ({ ...position, module: module.id })));
+  }
+  return { found, longest };
+}
+
+const first = (catalog: BuilderCatalog, kind: TopicKind) => answersAt(catalog, { kind, category: null, module: null });
+const names = (answers: Answers) => answers.items.map((item) => item.row.name);
+
+const BUILT_IN = [
+  trigger(null, "Follow", { topic: "follow.received" }),
+  trigger(null, "Go live", { topic: "stream" }),
+  trigger(null, "Workflow saved", { topic: false }),
+];
+
+describe("the builder's catalog", () => {
+  test("offers a module nobody has heard of, under its own name", () => {
+    const catalog = builderCatalog({ triggers: [...BUILT_IN, trigger("toaster", "Toast pops")], actions: [] });
+    const [apps] = first(catalog, "trigger").categories.filter((category) => category.byModule);
+    const at = { kind: "trigger" as const, category: apps.id, module: null };
+    expect(answersAt(catalog, at).modules).toEqual([{ id: "toaster", name: "toaster" }]);
+    expect(names(answersAt(catalog, { ...at, module: "toaster" }))).toEqual(["Toast pops"]);
+  });
+
+  test("leaves out what is never offered, and the categories nothing fills", () => {
+    const catalog = builderCatalog({ triggers: BUILT_IN, actions: [] });
+    expect([...walk(catalog, "trigger").found].sort()).toEqual(["null/Follow", "null/Go live"]);
+    expect(first(catalog, "trigger").categories.some((category) => category.byModule)).toBe(false);
+    expect(first(catalog, "action")).toEqual({ categories: [], modules: [], items: [] });
+  });
+
+  test("lists a module's entry in the shared category too only when the module asks", () => {
+    const catalog = builderCatalog({
+      triggers: [
+        ...BUILT_IN,
+        trigger("acme", "Quiet follow", { topic: "follow.received" }),
+        trigger("acme", "Loud follow", { topic: "follow.received", inCategory: true }),
+      ],
+      actions: [],
+    });
+    const [shared] = catalog.items.find((item) => item.row.name === "Follow")?.places ?? [];
+    expect(names(answersAt(catalog, { kind: "trigger", category: shared, module: null }))).toEqual([
+      "Follow",
+      "Loud follow",
+    ]);
+    expect(catalog.items.filter((item) => item.module.id === "acme").map((item) => item.places.length)).toEqual([1, 2]);
+  });
+
+  test("divides a module's entries into groups once it has too many to show at once", () => {
+    const topics = ["follow.received", "stream", "bits.cheered", "raid.received", "chat.message.posted"];
+    const many = topics.flatMap((topic) => [1, 2].map((n) => trigger("acme", `${topic} ${n}`, { topic })));
+    const catalog = builderCatalog({ triggers: many, actions: [] });
+    const [apps] = first(catalog, "trigger").categories;
+    const inside = answersAt(catalog, { kind: "trigger", category: apps.id, module: "acme" });
+    expect(inside.categories.length).toBeGreaterThan(1);
+    expect(walk(catalog, "trigger")).toMatchObject({ found: new Set(many.map((entry) => entry.id)) });
+    expect(walk(catalog, "trigger").longest).toBeLessThanOrEqual(8);
+  });
+
+  test("folds a crowded shared category into the apps, and keeps the built-in ones", () => {
+    const modules = Array.from({ length: 12 }, (_, n) => `app ${n}`);
+    const catalog = builderCatalog({
+      triggers: [
+        ...BUILT_IN,
+        ...modules.map((module) => trigger(module, "Follow", { topic: "follow.received", inCategory: true })),
+      ],
+      actions: [],
+    });
+    const [shared] = catalog.items[0].places;
+    const crowded = answersAt(catalog, { kind: "trigger", category: shared, module: null });
+    expect(crowded.items.map((item) => item.row.id)).toEqual(["null/Follow"]);
+    expect(crowded.modules.length).toBe(12);
+    const one = answersAt(catalog, { kind: "trigger", category: shared, module: "app 3" });
+    expect(one.items.map((item) => item.row.id)).toEqual(["app 3/Follow"]);
+  });
+
+  test("uses the short name where a module gives one", () => {
+    const actions = [action("acme", "Make some toast", { label: "Toast" }), action("acme", "Clean up")];
+    const catalog = builderCatalog({ triggers: [], actions });
+    expect(catalog.items.map((item) => item.label)).toEqual(["Toast", "Clean up"]);
+  });
+
+  test("works unchanged with a completely different layout", () => {
+    const category = (id: string, parent: string | null, kind: TopicKind, byModule = false): Category => ({
+      id: id as CategoryId,
+      parent: parent as CategoryId | null,
+      kind,
+      byModule,
+      label: id,
+      title: id,
+      question: id,
+      phrase: null,
+      icon: "circle",
+    });
+    const categories = [
+      category("everything", null, "trigger"),
+      category("everything.a", "everything", "trigger"),
+      category("everything.a.deep", "everything.a", "trigger"),
+      category("extras", null, "trigger", true),
+    ];
+    const topic = (id: string, at: string | null) => ({
+      id,
+      kind: "trigger" as const,
+      description: "",
+      category: at as CategoryId | null,
+      group: null,
+    });
+    const contract: CategoryContract = {
+      limits: { firstQuestion: 4, question: 8 },
+      categories,
+      topics: [topic("follow.received", "everything.a.deep"), topic("stream", "everything")],
+    };
+    const layout: Layout = { categories, place: (entries) => place(entries, contract), limit: 8 };
+    const triggers = [...BUILT_IN, trigger("acme", "Follow", { topic: "follow.received", inCategory: true })];
+    const swapped = builderCatalog({ triggers, actions: [] }, layout);
+    expect(walk(swapped, "trigger").found).toEqual(walk(builderCatalog({ triggers, actions: [] }), "trigger").found);
+    expect(first(swapped, "trigger").categories.map((at) => at.label)).toEqual(["everything", "extras"]);
+  });
+});
