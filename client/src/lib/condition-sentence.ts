@@ -1,6 +1,7 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import { formatAmount } from "@/lib/amount-unit";
 import { comparisonPhrase, formatComparison, isComparisonValue } from "@/lib/condition-comparison";
+import { sentencePrefix } from "@/lib/parse-config-fields";
 import { formatConfigValue, type TriggerConfigValues } from "@/lib/workflow-presets";
 import { ANY_CONDITION } from "@/lib/workflow-presets-json";
 
@@ -114,7 +115,8 @@ function fieldPart(field: SentenceField, value: unknown, optionLabels: OptionLab
       state: "missing",
     };
   }
-  return { kind: "field", fieldId: field.id, text: displayValue(field, value, optionLabels), state: "value" };
+  const text = `${sentencePrefix(field)}${displayValue(field, value, optionLabels)}`;
+  return { kind: "field", fieldId: field.id, text, state: "value" };
 }
 
 /** A configured value as the sentence shows it: an option's label rather than its stored id. */

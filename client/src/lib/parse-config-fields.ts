@@ -110,8 +110,14 @@ function listsPlatforms(source: unknown): boolean {
   return !!source && typeof source === "object" && (source as { kind?: unknown }).kind === "platforms";
 }
 
-/** `scope` is absent from the SDK's type until the engine release that adds it. */
-type ScopedConfigField = ConfigField & { scope?: "envelope" };
+/** `scope` and `prefix` are absent from the SDK's type until the engine release that adds them. */
+type ScopedConfigField = ConfigField & { scope?: "envelope"; prefix?: string };
+
+/** The words a trigger sentence puts before the field's value, such as "on" before a platform. */
+export function sentencePrefix(field: object): string {
+  const prefix = (field as Pick<ScopedConfigField, "prefix">).prefix;
+  return prefix ? `${prefix} ` : "";
+}
 
 /** Whether the field's `eventPath` reads what surrounds the event's data, such as its platform. */
 export function readsEnvelope(field: ConfigField): boolean {
@@ -163,6 +169,7 @@ export function parseConfigField(item: unknown): ConfigField | null {
     examplePayload: typeof o.examplePayload === "string" ? o.examplePayload : undefined,
     eventPath: typeof o.eventPath === "string" ? o.eventPath : undefined,
     scope: o.scope === "envelope" ? o.scope : undefined,
+    prefix: typeof o.prefix === "string" && o.prefix.trim() !== "" ? o.prefix : undefined,
     operator:
       typeof o.operator === "string" && OPERATORS.has(o.operator as ConditionOperator)
         ? (o.operator as ConditionOperator)
