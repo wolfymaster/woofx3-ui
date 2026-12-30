@@ -36,6 +36,8 @@ export interface Stop {
   label: string;
   /** What it does, in the middle of a sentence. */
   parts: SentencePart[];
+  /** On a trigger: the checks its own words have no place for, such as "their name contains cat". */
+  onlyIf?: string;
   /** What is looked up for this step alone. Its words already name what each one finds. */
   lookups?: Stop[];
   /** What a condition leads to when it is true, and when it isn't. */
@@ -129,9 +131,17 @@ function startSentence([first, ...rest]: Piece[]): Piece[] {
 
 function triggerStop({ trigger }: WorkflowTree, catalog: BuilderCatalog, names: ThingNames): Stop {
   const row = resolveCatalogTrigger(trigger, catalog.rows.triggers);
-  const parts = eventParts({ ...trigger, id: trigger.id, source: "trigger" }, row, names);
+  const saved: SavedEvent = { ...trigger, source: "trigger" };
+  const onlyIf = otherChecks(saved, row);
+  const parts = eventParts(saved, row, names);
   const [{ label } = { label: undefined }] = catalog.items.filter((item) => item.row === row);
-  return { nodeId: trigger.id, kind: "trigger", label: label ?? row?.name ?? trigger.event, parts };
+  return {
+    nodeId: trigger.id,
+    kind: "trigger",
+    label: label ?? row?.name ?? trigger.event,
+    parts,
+    ...(onlyIf ? { onlyIf } : {}),
+  };
 }
 
 function stepStop(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog, names: ThingNames): Stop {
@@ -301,10 +311,15 @@ function eventParts(saved: SavedEvent, row: CatalogTrigger | undefined, names: T
           .filter((field) => field === nameField || conditions.has(field.id))
           .flatMap((field) => [text(`, ${inSentence(field.label)} `), partOf(field)]),
       ];
-  const shown = new Set(conditions.values());
-  const checks = saved.conditions.filter((condition) => !shown.has(condition));
-  const only = conditionsSentence(checks, "and", eventDetails(row, saved.source));
+  const only = otherChecks(saved, row);
   return only ? [...midSentence(parts), text(`, only if ${only}`)] : midSentence(parts);
+}
+
+/** The conditions that are not one of the event's own settings, in words. */
+function otherChecks(saved: SavedEvent, row: CatalogTrigger | undefined): string {
+  const shown = new Set(savedFilters(eventSettings(row).filters, saved.conditions, saved.source).values());
+  const checks = saved.conditions.filter((condition) => !shown.has(condition));
+  return conditionsSentence(checks, "and", eventDetails(row, saved.source));
 }
 
 /** Says so when a step is turned off or only runs sometimes, which its own words cannot. */
