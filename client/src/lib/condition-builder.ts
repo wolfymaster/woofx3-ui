@@ -1,6 +1,6 @@
 import type { ConditionConfig, ConditionOperator } from "@woofx3/api";
 import type { CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
-import { parseConfigFields } from "@/lib/parse-config-fields";
+import { parseConfigFields, readsEnvelope } from "@/lib/parse-config-fields";
 import type { ViewerFactsState } from "@/lib/viewer-facts";
 import type { VariableOption } from "@/lib/workflow-variables";
 
@@ -213,7 +213,7 @@ export function triggerFieldChoices(row: CatalogTriggerRow | undefined): Map<str
     }
   }
   for (const setting of parseConfigFields(row.configFields)) {
-    if (setting.type !== "select" || !setting.eventPath || byPath.has(setting.eventPath)) {
+    if (setting.type !== "select" || !setting.eventPath || readsEnvelope(setting) || byPath.has(setting.eventPath)) {
       continue;
     }
     const choices = readChoices(setting.options, typeByPath.get(setting.eventPath));
