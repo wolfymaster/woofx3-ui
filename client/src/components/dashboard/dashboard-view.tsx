@@ -1,5 +1,5 @@
 import { useStore } from "@nanostores/react";
-import type { DashboardPanelWidget, DashboardRailWidget } from "@shared/dashboard-layout";
+import type { DashboardPanel, DashboardPanelWidget, DashboardRailWidget } from "@shared/dashboard-layout";
 import { Trash2 } from "lucide-react";
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import { CommandBar } from "@/components/dashboard/command-bar";
@@ -50,7 +50,8 @@ import {
   resolveRailWidgets,
 } from "@/lib/dashboard-rail";
 import { useDashboardCatalog } from "@/lib/dashboard-widgets/catalog";
-import { $commandBarHidden, $dashboardLayoutHint } from "@/lib/stores";
+import { $commandBarHidden, $dashboardLayoutHint, $openPanelId } from "@/lib/stores";
+import { cn } from "@/lib/utils";
 
 /** The rail, with this mode's pinned entry first. A component of its own so the catalog's hook runs with the rail. */
 function DashboardRail(railProps: Omit<ComponentProps<typeof WidgetRail>, "pinned">) {
@@ -61,11 +62,20 @@ function DashboardRail(railProps: Omit<ComponentProps<typeof WidgetRail>, "pinne
 /** Where a widget chosen in the picker goes. */
 type PickerTarget = { kind: "zone"; panelId: string; zoneId: string } | { kind: "rail" };
 
+interface DashboardViewProps {
+  /**
+   * Puts the panel tabs in one row with the command bar, above the panels, and
+   * changes panel by click only. Otherwise the tabs go in the status bar and a
+   * swipe or the wheel changes panel too.
+   */
+  tabsOnTop?: boolean;
+}
+
 /**
  * The dashboard: panels of widgets, the command bar and the rail. Its widgets
  * come from the catalog of the mode it runs in (`DashboardCatalogProvider`).
  */
-export function DashboardView() {
+export function DashboardView({ tabsOnTop = false }: DashboardViewProps) {
   const { Notice } = useDashboardCatalog();
   const { instanceId, isInstanceLoading } = useEngineScope();
   const commandBarHidden = useStore($commandBarHidden);
@@ -87,7 +97,8 @@ export function DashboardView() {
   const [draftWidgets, setDraftWidgets] = useState<Record<string, DashboardPanelWidget[]> | null>(null);
   const [draftRail, setDraftRail] = useState<DashboardRailWidget[] | null>(null);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const openPanelId = useStore($openPanelId);
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
@@ -97,6 +108,7 @@ export function DashboardView() {
   // every change, and depending on it would give every canvas new handlers too.
   const panelsRef = useRef(panels);
   panelsRef.current = panels;
+  const activeIndex = tabsOnTop ? Math.max(0, panels?.findIndex((panel) => panel.id === openPanelId) ?? 0) : slideIndex;
   const railWidgets = resolveRailWidgets(savedRail);
   const railRef = useRef(railWidgets);
   railRef.current = railWidgets;
@@ -105,7 +117,7 @@ export function DashboardView() {
     if (!carouselApi) {
       return;
     }
-    const onSelect = () => setActiveIndex(carouselApi.selectedScrollSnap());
+    const onSelect = () => setSlideIndex(carouselApi.selectedScrollSnap());
     carouselApi.on("select", onSelect);
     return () => {
       carouselApi.off("select", onSelect);
@@ -173,14 +185,15 @@ export function DashboardView() {
   }, [carouselApi]);
 
   useEffect(() => {
-    if (panels && activeIndex >= panels.length) {
-      setActiveIndex(Math.max(0, panels.length - 1));
+    if (panels && slideIndex >= panels.length) {
+      setSlideIndex(Math.max(0, panels.length - 1));
     }
-  }, [panels, activeIndex]);
+  }, [panels, slideIndex]);
 
   const handleSelectTab = useCallback(
     (index: number) => {
-      setActiveIndex(index);
+      $openPanelId.set(panelsRef.current?.[index]?.id ?? null);
+      setSlideIndex(index);
       carouselApi?.scrollTo(index);
     },
     [carouselApi]
@@ -339,7 +352,7 @@ export function DashboardView() {
 
   const handleAddPanel = async (layoutId: string) => {
     const panelCountBeforeAdd = panels.length;
-    await addPanel(layoutId);
+    $openPanelId.set(await addPanel(layoutId));
     setAddPanelOpen(false);
     requestAnimationFrame(() => carouselApi?.scrollTo(panelCountBeforeAdd));
   };
@@ -388,55 +401,84 @@ export function DashboardView() {
     }
   };
 
+  const tabs = (
+    <PanelTabs
+      onTop={tabsOnTop}
+      panels={panels}
+      activeIndex={activeIndex}
+      isEditing={isEditing}
+      isSaving={isSaving}
+      onSelect={handleSelectTab}
+      onEnterEdit={enterEditMode}
+      onSaveEdit={() => void handleSaveEdits()}
+      onCancelEdit={handleCancelEdits}
+      onRename={handleRenamePanel}
+      onAddPanel={openAddPanel}
+      onRemovePanel={setRemoveTarget}
+    />
+  );
+  const commandBar = !commandBarHidden && (
+    <CommandBar besideTabs={tabsOnTop} onDismiss={() => $commandBarHidden.set(true)} />
+  );
+  const canvas = (panel: DashboardPanel) => (
+    <DashboardCanvas
+      panelId={panel.id}
+      layoutId={panel.layoutId}
+      widgets={(isEditing && draftWidgets?.[panel.id]) || panel.widgets}
+      isEditing={isEditing}
+      onAddWidget={handleAddWidget}
+      onRemoveWidget={handleRemoveWidget}
+      onMoveWidget={handleMoveWidget}
+      onWidgetConfigChange={handleWidgetConfigChange}
+      onResizeWidgets={handleResizeWidgets}
+    />
+  );
+
   return (
     <div className="h-full flex">
       <div className="flex-1 min-w-0 flex flex-col">
-        <StatusBarCenterPortal>
-          <PanelTabs
-            panels={panels}
-            activeIndex={activeIndex}
-            isEditing={isEditing}
-            isSaving={isSaving}
-            onSelect={handleSelectTab}
-            onEnterEdit={enterEditMode}
-            onSaveEdit={() => void handleSaveEdits()}
-            onCancelEdit={handleCancelEdits}
-            onRename={handleRenamePanel}
-            onAddPanel={openAddPanel}
-            onRemovePanel={setRemoveTarget}
-          />
-        </StatusBarCenterPortal>
+        {tabsOnTop ? (
+          <div className="mx-4 mt-4 flex shrink-0 flex-col gap-2 xl:flex-row xl:items-center xl:gap-4">
+            {tabs}
+            {commandBar}
+          </div>
+        ) : (
+          <StatusBarCenterPortal>{tabs}</StatusBarCenterPortal>
+        )}
 
         <NotRunningNotice />
 
-        {!commandBarHidden && <CommandBar onDismiss={() => $commandBarHidden.set(true)} />}
+        {!tabsOnTop && commandBar}
         {instanceId && Notice && <Notice />}
 
-        {/* Swiping between panels is off while editing, so dragging a widget
-            does not also drag the carousel. */}
-        <Carousel className="flex-1 min-h-0" setApi={setCarouselApi} opts={{ watchDrag: !isEditing }}>
-          <CarouselContent className="ml-0">
-            {panels.map((panel, index) => (
-              // Every slide keeps its item so Embla's geometry is unchanged; only
-              // panels near the selected one render widgets (see isPanelMounted).
-              <CarouselItem key={panel.id} className="h-full pl-0">
-                {isPanelMounted(index, activeIndex) && (
-                  <DashboardCanvas
-                    panelId={panel.id}
-                    layoutId={panel.layoutId}
-                    widgets={(isEditing && draftWidgets?.[panel.id]) || panel.widgets}
-                    isEditing={isEditing}
-                    onAddWidget={handleAddWidget}
-                    onRemoveWidget={handleRemoveWidget}
-                    onMoveWidget={handleMoveWidget}
-                    onWidgetConfigChange={handleWidgetConfigChange}
-                    onResizeWidgets={handleResizeWidgets}
-                  />
-                )}
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-        </Carousel>
+        {tabsOnTop ? (
+          <div className="relative flex-1 min-h-0">
+            {panels.map(
+              (panel, index) =>
+                // Laid out at full size while out of sight, as a carousel slide is, so
+                // widgets that measure themselves are right the moment they show.
+                isPanelMounted(index, activeIndex) && (
+                  <div key={panel.id} className={cn("absolute inset-0", index !== activeIndex && "invisible")}>
+                    {canvas(panel)}
+                  </div>
+                )
+            )}
+          </div>
+        ) : (
+          // Swiping between panels is off while editing, so dragging a widget
+          // does not also drag the carousel.
+          <Carousel className="flex-1 min-h-0" setApi={setCarouselApi} opts={{ watchDrag: !isEditing }}>
+            <CarouselContent className="ml-0">
+              {panels.map((panel, index) => (
+                // Every slide keeps its item so Embla's geometry is unchanged; only
+                // panels near the selected one render widgets (see isPanelMounted).
+                <CarouselItem key={panel.id} className="h-full pl-0">
+                  {isPanelMounted(index, activeIndex) && canvas(panel)}
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+        )}
 
         <WidgetPickerDialog
           open={pickerTarget !== null}
@@ -479,6 +521,7 @@ export function DashboardView() {
       </div>
 
       <DashboardRail
+        aboveStages={tabsOnTop}
         widgets={(isEditing && draftRail) || railWidgets}
         isEditing={isEditing}
         onAddWidget={handleAddRailWidget}

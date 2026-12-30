@@ -11,6 +11,8 @@ import { findDashboardWidget, type RailPinnedItem, useDashboardCatalog } from "@
 import { cn } from "@/lib/utils";
 
 interface WidgetRailProps {
+  /** Whether the bottom bar is the taller one holding the stages, which the flyout then stops above. */
+  aboveStages: boolean;
   pinned: RailPinnedItem | null;
   /** The saved rail, or its edit-mode draft. */
   widgets: DashboardRailWidget[];
@@ -130,6 +132,7 @@ function PinnedRailButton({ item, isOpen, onToggle }: { item: RailPinnedItem; is
 }
 
 export function WidgetRail({
+  aboveStages,
   pinned,
   widgets,
   isEditing,
@@ -243,7 +246,10 @@ export function WidgetRail({
             data-testid="scrim-widget-rail"
           />
           <Card
-            className="fixed right-[64px] top-24 bottom-8 z-50 w-[340px] flex flex-col overflow-hidden shadow-2xl ring-1 ring-primary/15"
+            className={cn(
+              "fixed right-[64px] top-24 z-50 w-[340px] flex flex-col overflow-hidden shadow-2xl ring-1 ring-primary/15",
+              aboveStages ? "bottom-14 max-w-[calc(100vw-72px)]" : "bottom-8"
+            )}
             data-testid={`flyout-rail-${openPinned?.id ?? openWidget?.type}`}
           >
             <div className="shrink-0 flex items-center justify-between px-3 py-2 border-b border-border">

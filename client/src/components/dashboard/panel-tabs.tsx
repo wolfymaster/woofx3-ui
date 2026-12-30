@@ -16,6 +16,8 @@ import { $commandBarHidden } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 
 interface PanelTabsProps {
+  /** Normal sizes, for a row above the panels; otherwise small enough for the status bar. */
+  onTop: boolean;
   panels: DashboardPanel[];
   activeIndex: number;
   isEditing: boolean;
@@ -30,6 +32,7 @@ interface PanelTabsProps {
 }
 
 function StripButton({
+  large,
   label,
   onClick,
   disabled,
@@ -37,6 +40,7 @@ function StripButton({
   testId,
   children,
 }: {
+  large: boolean;
   label: string;
   onClick: () => void;
   disabled?: boolean;
@@ -50,7 +54,11 @@ function StripButton({
         <Button
           variant="ghost"
           size="icon"
-          className={cn("h-5 w-5 text-muted-foreground hover:text-foreground", className)}
+          className={cn(
+            "shrink-0 text-muted-foreground hover:text-foreground",
+            large ? "h-8 w-8" : "h-5 w-5",
+            className
+          )}
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
@@ -66,12 +74,13 @@ function StripButton({
 
 /**
  * The panel tab strip, its inline rename, and the dashboard's edit controls.
- * It lives in the status bar, which is always there, so entering edit mode
- * adds no row above the panels and the canvas keeps its height. Rename state
+ * It lives in a row that is always there, so entering edit mode adds none
+ * above the panels and the canvas keeps its height. Rename state
  * lives here so each keystroke re-renders the strip only, not the dashboard
  * and its widgets.
  */
 export const PanelTabs = memo(function PanelTabs({
+  onTop,
   panels,
   activeIndex,
   isEditing,
@@ -111,9 +120,13 @@ export const PanelTabs = memo(function PanelTabs({
   const activePanel = panels[activeIndex];
 
   return (
-    <div className="flex items-center gap-1">
-      <Tabs value={String(activeIndex)} onValueChange={(value) => onSelect(Number(value))}>
-        <TabsList className="h-6 p-0.5 bg-transparent">
+    <div className="flex min-w-0 items-center gap-1">
+      <Tabs
+        className={cn(onTop && "min-w-0 scroll-strip-x")}
+        value={String(activeIndex)}
+        onValueChange={(value) => onSelect(Number(value))}
+      >
+        <TabsList className={cn(!onTop && "h-6 p-0.5 bg-transparent")}>
           {panels.map((panel, index) =>
             renamingPanelId === panel.id ? (
               <input
@@ -130,7 +143,10 @@ export const PanelTabs = memo(function PanelTabs({
                     setRenamingPanelId(null);
                   }
                 }}
-                className="h-5 w-20 px-2 rounded-sm bg-background border border-primary text-[11px] outline-none"
+                className={cn(
+                  "rounded-sm bg-background border border-primary outline-none",
+                  onTop ? "h-8 w-32 px-3 text-sm" : "h-5 w-20 px-2 text-[11px]"
+                )}
                 data-testid={`input-rename-panel-${panel.id}`}
               />
             ) : (
@@ -139,11 +155,11 @@ export const PanelTabs = memo(function PanelTabs({
                   <TabsTrigger
                     value={String(index)}
                     className={cn(
-                      "h-5 px-2 text-[11px]",
+                      !onTop && "h-5 px-2 text-[11px]",
                       // ContextMenuTrigger's asChild also writes `data-state` (open/closed) onto
                       // this same element, clobbering the Tabs primitive's own active/inactive
                       // data-state — so drive the active style from React state instead.
-                      index === activeIndex && "bg-muted text-foreground shadow-sm"
+                      index === activeIndex && cn("text-foreground shadow-sm", onTop ? "bg-background" : "bg-muted")
                     )}
                     onDoubleClick={isEditing ? () => startRenaming(panel.id, panel.name) : undefined}
                     data-testid={`tab-panel-${panel.id}`}
@@ -202,12 +218,13 @@ export const PanelTabs = memo(function PanelTabs({
       </Tabs>
       {isEditing ? (
         <>
-          <StripButton label="Add panel" onClick={onAddPanel} testId="button-strip-add-panel">
+          <StripButton large={onTop} label="Add panel" onClick={onAddPanel} testId="button-strip-add-panel">
             <Plus className="h-3.5 w-3.5" />
           </StripButton>
           {activePanel && (
             <>
               <StripButton
+                large={onTop}
                 label={`Rename "${activePanel.name}"`}
                 onClick={() => startRenaming(activePanel.id, activePanel.name)}
                 testId="button-strip-rename-panel"
@@ -215,6 +232,7 @@ export const PanelTabs = memo(function PanelTabs({
                 <Pencil className="h-3 w-3" />
               </StripButton>
               <StripButton
+                large={onTop}
                 label={panels.length <= 1 ? "The last panel can't be deleted" : `Delete "${activePanel.name}"`}
                 onClick={() => onRemovePanel({ id: activePanel.id, name: activePanel.name })}
                 disabled={panels.length <= 1}
@@ -227,6 +245,7 @@ export const PanelTabs = memo(function PanelTabs({
           )}
           {commandBarHidden && (
             <StripButton
+              large={onTop}
               label="Show command bar"
               onClick={() => $commandBarHidden.set(false)}
               testId="button-strip-show-command-bar"
@@ -238,27 +257,27 @@ export const PanelTabs = memo(function PanelTabs({
           <Button
             variant="ghost"
             size="sm"
-            className="h-5 gap-1 px-2 text-[11px]"
+            className={cn("shrink-0 gap-1", onTop ? "h-8" : "h-5 px-2 text-[11px]")}
             onClick={onCancelEdit}
             disabled={isSaving}
             data-testid="button-cancel-edit"
           >
             <X className="h-3 w-3" />
-            Cancel
+            <span className={cn(onTop && "max-sm:sr-only")}>Cancel</span>
           </Button>
           <Button
             size="sm"
-            className="h-5 gap-1 px-2 text-[11px]"
+            className={cn("shrink-0 gap-1", onTop ? "h-8" : "h-5 px-2 text-[11px]")}
             onClick={onSaveEdit}
             disabled={isSaving}
             data-testid="button-save-edit"
           >
             {isSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-            Save
+            <span className={cn(onTop && "max-sm:sr-only")}>Save</span>
           </Button>
         </>
       ) : (
-        <StripButton label="Edit dashboard" onClick={onEnterEdit} testId="button-edit-dashboard">
+        <StripButton large={onTop} label="Edit dashboard" onClick={onEnterEdit} testId="button-edit-dashboard">
           <LayoutGrid className="h-3.5 w-3.5" />
         </StripButton>
       )}

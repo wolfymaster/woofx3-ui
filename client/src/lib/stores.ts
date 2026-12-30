@@ -44,6 +44,10 @@ const initialCommandBarHidden = getStoredValue(STORAGE_KEYS.commandBarHidden, fa
 export const $commandBarHidden = atom<boolean>(initialCommandBarHidden);
 $commandBarHidden.subscribe((value) => persistValue(STORAGE_KEYS.commandBarHidden, value));
 
+// The dashboard panel left open, so the dashboard reopens on it after a visit to
+// another page. In memory only: a reload opens the first panel.
+export const $openPanelId = atom<string | null>(null);
+
 // Layout of the dashboard's first panel as last seen, so the dashboard can draw
 // zone outlines on load before its panels arrive. A hint only: the loaded
 // panels always win.
