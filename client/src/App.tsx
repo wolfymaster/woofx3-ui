@@ -14,10 +14,12 @@ import { AdminOnly } from "@/components/layout/admin-only";
 import { AppFrame } from "@/components/layout/app-frame";
 import { USER_PAGE_PATH } from "@/components/layout/nav-config";
 import { OnboardingGuard } from "@/components/layout/onboarding-guard";
+import { SETUP_OVERVIEW_PATH } from "@/components/layout/stage-nav";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { hostedEngineGateway, InstanceEngineScope } from "@/engine/boot/hosted";
 import { EngineGatewayProvider } from "@/engine/context";
+import { useStageLayout } from "@/hooks/use-stage-layout";
 import { AdminAccessProvider } from "@/lib/admin-access";
 import { ALERT_LIBRARY_EDITOR_ROUTE } from "@/lib/alert-editor-route";
 import { ALERT_GROUPS_PATH, LEGACY_ALERT_GROUPS_PATH, legacyAlertGroupsRedirect } from "@/lib/alert-groups-route";
@@ -89,6 +91,7 @@ const Modules = lazy(() => import("@/pages/modules"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const Scenes = lazy(() => import("@/pages/scenes"));
 const Setup = lazy(() => import("@/pages/setup"));
+const SetupOverview = lazy(() => import("@/pages/setup-overview"));
 const StreamRecap = lazy(() => import("@/pages/stream-recap"));
 const StreamRecaps = lazy(() => import("@/pages/stream-recaps"));
 const Supporters = lazy(() => import("@/pages/supporters"));
@@ -189,6 +192,11 @@ function Redirect({ to }: { to: string }) {
   return null;
 }
 
+/** Setup's first page. Only the stage layout has a Setup, so without it the address leads to the dashboard. */
+function SetupOverviewSwitch() {
+  return useStageLayout() ? <SetupOverview /> : <Redirect to="/" />;
+}
+
 /** An old `/modules` or `/marketplace/installed` path, forwarded into the Modules group (see `legacyModulesRedirect`). */
 function LegacyModulesRedirect({ params }: { params: { rest?: string } }) {
   return <Redirect to={legacyModulesRedirect(params.rest, useSearch())} />;
@@ -261,6 +269,7 @@ function AppRoutes() {
                     <Route path="/stream">
                       <Redirect to="/stream/alerts" />
                     </Route>
+                    <Route path={SETUP_OVERVIEW_PATH} component={SetupOverviewSwitch} />
                     <Route path={ALERT_GROUPS_PATH} component={AlertGroups} />
                     <Route path={`${ALERT_GROUPS_PATH}/*`} component={AlertGroups} />
                     <Route path={LEGACY_ALERT_GROUPS_PATH} component={LegacyAlertGroupsRedirect} />

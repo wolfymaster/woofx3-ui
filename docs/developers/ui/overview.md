@@ -21,6 +21,8 @@ Protected routes render inside **`BroadcastShell`** (`client/src/components/layo
 
 `AppFrame` (`client/src/components/layout/app-frame.tsx`) picks the hosted app's frame: `BroadcastShell`, or `StageShell` for viewers with the `layout.stages` feature flag. `StageShell` arranges the same pages by stage of streaming, with a switcher for Setup, Live and Post-stream in the bottom bar and Team, Admin and Help in the account menu. Paths are the same in both, and both are put together from the same banners, header actions and connection status (`shell-*.tsx`). Its menu is `stage-nav.ts`, which rearranges the entries of `nav-config.ts`; a test holds that every page is in both menus once, so a new page needs a place in each.
 
+Setup groups related pages under one entry: Chat is Commands, Schedules and Moderation, for example. Such an entry lists its pages as `tabs`, and `StageShell` draws them as a row above the open page (`page-tabs.tsx`), so no page knows about it. `pageTabs` leaves the row out inside an editor and for a page on its own. What the engine adds (Alert Groups, the resource kinds of installed modules) becomes a tab too, and quick actions still names every page by itself. Setup opens on **Overview** (`/stream/overview`), which holds the [getting started checklist](/developers/ui/dashboard#getting-started-checklist); without the flag that address leads to the dashboard.
+
 The answer is taken once per page load and kept per engine in the browser (`use-stage-layout.ts`), so the frame neither flashes nor changes while someone is streaming: a flag change shows on the load after the one that learns of it. Local mode keeps the `nav-config.ts` menu in its own frame, `LocalShell`, and has no flag.
 
 ## Navigation structure

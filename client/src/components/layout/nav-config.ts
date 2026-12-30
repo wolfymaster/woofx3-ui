@@ -54,6 +54,11 @@ export interface NavItem {
    * always show beneath it, so the menu keeps one shape on every page.
    */
   children?: NavItem[];
+  /**
+   * Sibling pages this entry stands for, in the order of the row of tabs above them. The
+   * entry leads to the first and is marked on them all; lists of pages name each by itself.
+   */
+  tabs?: NavItem[];
   /** Sits at the foot of a section's sidebar, above the collapse control, instead of in the list. */
   docked?: boolean;
   /** Instance settings, shown only to the instance's owners and admins. */
@@ -82,9 +87,9 @@ export function navItemsFor(items: NavItem[], hosting: InstanceHosting): NavItem
     .map((item) => (item.children ? { ...item, children: navItemsFor(item.children, hosting) } : item));
 }
 
-/** Every entry in `items`, each followed by the entries nested under it. */
+/** Every page in `items`: each entry followed by the entries nested under it, or the tabs an entry stands for. */
 export function flattenNavItems(items: NavItem[]): NavItem[] {
-  return items.flatMap((item) => [item, ...flattenNavItems(item.children ?? [])]);
+  return items.flatMap((item) => item.tabs ?? [item, ...flattenNavItems(item.children ?? [])]);
 }
 
 /** A top-level entry of the menu; its `children` make up its sidebar. */
@@ -236,17 +241,31 @@ export function isSectionActive(section: NavSection, location: string): boolean 
 }
 
 export function isNavItemActive(item: NavItem, location: string): boolean {
+  if (item.tabs) {
+    return item.tabs.some((tab) => isNavItemActive(tab, location));
+  }
   if (item.exact) {
     return location === item.href;
   }
   return [item.href, ...(item.owns ?? [])].some((path) => location === path || location.startsWith(`${path}/`));
 }
 
-/** `items` with `extra` right after Alerts, unchanged when the menu has no Alerts entry. */
-export function withAlertGroupsItems(items: NavItem[], extra: NavItem[]): NavItem[] {
-  const alerts = items.findIndex((item) => item.id === "alerts");
-  if (extra.length === 0 || alerts === -1) {
+/** `items` with `edit` made to every row of tabs in it; `items` itself when it has none. */
+function withTabs(items: NavItem[], edit: (tabs: NavItem[]) => NavItem[]): NavItem[] {
+  if (!items.some((item) => item.tabs)) {
     return items;
+  }
+  return items.map((item) => (item.tabs ? { ...item, tabs: edit(item.tabs) } : item));
+}
+
+/** `items` with `extra` right after Alerts, wherever that is; unchanged when the menu has no Alerts entry. */
+export function withAlertGroupsItems(items: NavItem[], extra: NavItem[]): NavItem[] {
+  if (extra.length === 0) {
+    return items;
+  }
+  const alerts = items.findIndex((item) => item.id === "alerts");
+  if (alerts === -1) {
+    return withTabs(items, (tabs) => withAlertGroupsItems(tabs, extra));
   }
   return [...items.slice(0, alerts + 1), ...extra, ...items.slice(alerts + 1)];
 }
@@ -256,9 +275,12 @@ export function withAlertGroupsItems(items: NavItem[], extra: NavItem[]): NavIte
  * back unchanged when `extra` is empty or the menu has no such group (Help, Admin).
  */
 function withGroupItems(items: NavItem[], group: string, extra: NavItem[]): NavItem[] {
-  const last = items.map((item) => item.group).lastIndexOf(group);
-  if (extra.length === 0 || last === -1) {
+  if (extra.length === 0) {
     return items;
+  }
+  const last = items.map((item) => item.group).lastIndexOf(group);
+  if (last === -1) {
+    return withTabs(items, (tabs) => withGroupItems(tabs, group, extra));
   }
   const grouped = extra.map((item) => ({ ...item, group }));
   return [...items.slice(0, last + 1), ...grouped, ...items.slice(last + 1)];

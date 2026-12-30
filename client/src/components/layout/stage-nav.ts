@@ -1,12 +1,15 @@
-import { History, Radio, SlidersHorizontal } from "lucide-react";
+import { History, ListChecks, Radio, SlidersHorizontal } from "lucide-react";
+import { ALERT_LIBRARY_EDITOR_BASE } from "@/lib/alert-editor-route";
+import { ALERT_RUN_BASE } from "@/lib/alert-run-route";
+import { COMMAND_GROUPS_PATH, COMMAND_LIST_PATH } from "@/lib/command-editor-route";
 import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
 import {
   ADMIN_ITEMS,
+  isNavItemActive,
   isSectionActive,
   MAIN_NAV_SECTIONS,
   type NavItem,
   type NavSection,
-  STREAM_GROUPS,
   STREAM_ITEMS,
   UTILITY_SECTIONS,
 } from "./nav-config";
@@ -23,26 +26,64 @@ function entry<T extends NavItem>(items: readonly T[], id: string): T {
   return found;
 }
 
+const stream = (id: string) => entry(STREAM_ITEMS, id);
+
 const marketplace = entry(MAIN_NAV_SECTIONS, "marketplace");
 const integrations = entry(ADMIN_ITEMS, "integrations");
-const recaps = entry(STREAM_ITEMS, "recaps");
-const supporters = entry(STREAM_ITEMS, "supporters");
-const moduleSettings = entry(STREAM_ITEMS, "modules-settings");
+const recaps = stream("recaps");
 
 const POST_STREAM_ITEMS: NavItem[] = [
   { ...recaps, label: "Review", group: undefined },
-  { ...supporters, group: undefined },
+  { ...stream("supporters"), group: undefined },
 ];
 
-const SETUP_ITEMS: NavItem[] = STREAM_ITEMS.filter((item) => item !== recaps && item !== supporters).flatMap((item) =>
-  item === moduleSettings
-    ? [
-        { ...marketplace, group: STREAM_GROUPS.modules },
-        item,
-        { ...integrations, group: STREAM_GROUPS.modules, adminOnly: true },
-      ]
-    : [item]
-);
+export const SETUP_OVERVIEW_PATH = "/stream/overview";
+
+/** One entry for sibling pages, which share a row of tabs. */
+function tabbed(id: string, label: string, group: string, icon: NavItem["icon"], tabs: NavItem[]): NavItem {
+  return { id, label, group, icon, href: tabs[0].href, tabs };
+}
+
+const SETUP_GROUPS = { onScreen: "On screen", aroundIt: "Around it", addMore: "Add more" } as const;
+
+const SETUP_ITEMS: NavItem[] = [
+  { id: "setup-overview", label: "Overview", icon: ListChecks, href: SETUP_OVERVIEW_PATH },
+  { ...stream("scenes"), group: SETUP_GROUPS.onScreen },
+  tabbed("setup-alerts", "Alerts", SETUP_GROUPS.onScreen, stream("alerts").icon, [stream("alerts")]),
+  { ...stream("assets"), group: SETUP_GROUPS.onScreen },
+  tabbed("setup-chat", "Chat", SETUP_GROUPS.aroundIt, stream("commands").icon, [
+    stream("commands"),
+    stream("schedules"),
+    stream("moderation"),
+  ]),
+  tabbed("setup-data", "Counters & timers", SETUP_GROUPS.aroundIt, stream("counters").icon, [
+    stream("counters"),
+    stream("timers"),
+    stream("queues"),
+    stream("databases"),
+  ]),
+  tabbed("setup-page", "Your page", SETUP_GROUPS.aroundIt, stream("user-page").icon, [
+    stream("user-page"),
+    stream("forms"),
+  ]),
+  tabbed("setup-marketplace", "Marketplace", SETUP_GROUPS.addMore, marketplace.icon, [
+    marketplace,
+    stream("modules-settings"),
+  ]),
+  { ...integrations, group: SETUP_GROUPS.addMore, adminOnly: true },
+];
+
+/** Pages below a tabbed one that take the whole frame. Everything under Commands but its groups is an editor. */
+const EDITOR_ROOTS = [ALERT_LIBRARY_EDITOR_BASE, ALERT_RUN_BASE, COMMAND_LIST_PATH];
+
+/** The row of tabs above the open page: its entry's sibling pages. Empty inside an editor and for a page on its own. */
+export function pageTabs(items: NavItem[], location: string): NavItem[] {
+  if (location !== COMMAND_GROUPS_PATH && EDITOR_ROOTS.some((root) => location.startsWith(`${root}/`))) {
+    return [];
+  }
+  const tabs = items.find((item) => isNavItemActive(item, location))?.tabs ?? [];
+  return tabs.length > 1 ? tabs : [];
+}
 
 /** The stages, in the order they are gone through. Live is one page, so it has no sidebar. */
 export const STAGES: NavSection[] = [
@@ -74,7 +115,7 @@ const SETUP_ROOTS = ["/stream", MARKETPLACE_PATH];
 export function stageLayoutSection(location: string): NavSection | null {
   const isBelow = (path: string) => location === path || location.startsWith(`${path}/`);
   const listed = STAGE_LAYOUT_SECTIONS.find((section) =>
-    section.children?.some((item) => [item.href, ...(item.owns ?? [])].some(isBelow))
+    section.children?.some((item) => isNavItemActive(item, location))
   );
   if (listed) {
     return listed;
