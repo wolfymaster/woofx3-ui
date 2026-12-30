@@ -2,13 +2,11 @@ import type { ConditionConfig } from "@woofx3/api";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import { toActionPreset } from "@/hooks/use-workflow-catalog";
 import { missingSettings } from "@/lib/action-settings";
-import { isValuelessOperator } from "@/lib/condition-builder";
 import { parseConfigFields } from "@/lib/parse-config-fields";
 import { waitEventIncomplete } from "@/lib/wait-event";
 import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import { conditionReference, presetToActionNode } from "@/lib/workflow-presets-json";
 import {
-  type ActionNode,
   type BranchPath,
   type ConditionNode,
   insertStepInTree,
@@ -20,6 +18,7 @@ import {
 import { collectStepIds, generateStepId } from "@/lib/workflow-variables";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
 import { eventSettings } from "./event-settings";
+import { isBlankCheck, itemOfAction } from "./tree-reading";
 
 /**
  * What the builder asks next, worked out from the tree alone.
@@ -85,10 +84,6 @@ function stepQuestion(step: StepNode, catalog: BuilderCatalog): Question | undef
   return undefined;
 }
 
-function isBlankCheck(check: ConditionConfig): boolean {
-  return check.field === "" || (check.value === undefined && !isValuelessOperator(check.operator));
-}
-
 /**
  * The first list with nothing to do in it: one that is empty, or that ends in a step
  * that only prepares for the next one. A condition with something under "otherwise" may
@@ -96,7 +91,11 @@ function isBlankCheck(check: ConditionConfig): boolean {
  */
 function emptyPlace(steps: readonly StepNode[], path: BranchPath, catalog: BuilderCatalog): Place | undefined {
   const last = steps.at(-1);
-  if (last === undefined || last.type === "wait" || isLookup(last, catalog)) {
+  if (
+    last === undefined ||
+    last.type === "wait" ||
+    (last.type === "action" && itemOfAction(last, catalog)?.kind === "lookup")
+  ) {
     return { path, index: steps.length };
   }
   return firstOf(steps, (step) => {
@@ -112,14 +111,6 @@ function emptyPlace(steps: readonly StepNode[], path: BranchPath, catalog: Build
     }
     return emptyPlace(step.elseBranch, { parentId: step.id, branch: "elseBranch" }, catalog);
   });
-}
-
-function isLookup(step: StepNode, catalog: BuilderCatalog): boolean {
-  if (step.type !== "action") {
-    return false;
-  }
-  const row = resolveCatalogAction(step, catalog.rows.actions);
-  return catalog.items.some((item) => item.kind === "lookup" && item.row === row);
 }
 
 /** The tree with `item` as what starts it. The steps stay; settings of the old trigger go. */
@@ -152,8 +143,11 @@ export function addAction(
   place: Place,
   item: Extract<BuilderItem, { type: "action" }>
 ): WorkflowTree {
-  const node: ActionNode = presetToActionNode(toActionPreset(item.row), freeStepId(tree, item.label));
-  return insertAt(tree, place, node);
+  const node = presetToActionNode(toActionPreset(item.row), freeStepId(tree, item.label));
+  // Only what the module declares: a 0 made up for a required number would never be asked about.
+  const declared = parseConfigFields(item.row.configFields).filter((field) => field.defaultValue !== undefined);
+  const parameters = Object.fromEntries(declared.map((field) => [field.id, field.defaultValue]));
+  return insertAt(tree, place, { ...node, parameters });
 }
 
 /** The tree with an unanswered condition at `place`, so a condition can come first. */

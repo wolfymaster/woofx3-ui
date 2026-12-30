@@ -103,7 +103,7 @@ export function sentenceText(parts: readonly SentencePart[]): string {
   return parts.map((part) => part.text).join("");
 }
 
-function fieldPart(field: SentenceField, value: unknown, optionLabels: OptionLabels): SentencePart {
+export function fieldPart(field: SentenceField, value: unknown, optionLabels: OptionLabels): SentencePart {
   if (value === ANY_CONDITION) {
     return { kind: "field", fieldId: field.id, text: field.anyText ?? `any ${lowerLabel(field)}`, state: "any" };
   }

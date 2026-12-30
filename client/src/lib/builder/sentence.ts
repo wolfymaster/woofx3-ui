@@ -1,0 +1,343 @@
+import type { ConditionConfig } from "@woofx3/api";
+import type { TopicKind } from "@woofx3/placement";
+import { actionSentenceParts } from "@/lib/action-sentence";
+import { isWholeReference } from "@/lib/action-settings";
+import { formatAmount } from "@/lib/amount-unit";
+import { conditionPhrase, conditionsSentence, findConditionField, inSentence } from "@/lib/condition-builder";
+import { fillSentence, finishSentence, type OptionLabels, type SentencePart } from "@/lib/condition-sentence";
+import { parseConfigFields, parseDataShapeFields } from "@/lib/parse-config-fields";
+import { actionOptionLabels, type StepSummaryContext, stepSummary } from "@/lib/step-summary";
+import { DEFAULT_ON_TIMEOUT, durationAmount, isDelayWait, parseGoDuration, pickDurationUnit } from "@/lib/wait-config";
+import { eventWildcardValue, payloadFieldLabel, resolveWaitEvent, waitEventIncomplete } from "@/lib/wait-event";
+import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import type { ConditionSource } from "@/lib/workflow-presets-json";
+import type { ActionNode, ConditionNode, StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
+import type { BuilderCatalog } from "./catalog";
+import { eventSettings, filterPart, savedFilters } from "./event-settings";
+import { type Detail, detailsBefore, eventDetails } from "./scope";
+import { isBlankCheck, itemOfAction } from "./tree-reading";
+
+/** The names of the streamer's own things, which a saved automation holds only the ids of. */
+export interface ThingNames extends Pick<StepSummaryContext, "resourceLabels" | "scenes"> {
+  /** Labels of choices loaded from a service, such as a reward list, by trigger or step id. */
+  loaded?: ReadonlyMap<string, OptionLabels>;
+}
+
+/**
+ * One stop on the line. The sentence and the picture are both drawn from these, so they
+ * cannot disagree.
+ */
+export interface Stop {
+  nodeId: string;
+  /** `other` is a step the builder shows and keeps but cannot change. */
+  kind: TopicKind | "condition" | "wait" | "other";
+  /** Its short name, for the picture. */
+  label: string;
+  /** What it does, in the middle of a sentence. */
+  parts: SentencePart[];
+  /** What a condition leads to when it is true, and when it isn't. */
+  yes?: Stop[];
+  no?: Stop[];
+}
+
+export interface Story {
+  trigger: Stop;
+  steps: Stop[];
+}
+
+export function storyOf(tree: WorkflowTree, catalog: BuilderCatalog, names: ThingNames = {}): Story {
+  const stops = (steps: readonly StepNode[]): Stop[] =>
+    steps.map((step) => {
+      const stop = stepStop(step, tree, catalog, names);
+      return step.type === "condition" ? { ...stop, yes: stops(step.thenBranch), no: stops(step.elseBranch) } : stop;
+    });
+  return { trigger: triggerStop(tree, catalog, names), steps: stops(tree.steps) };
+}
+
+/** A run of words in the sentence, with the stop and the setting it stands for. */
+export interface Piece {
+  text: string;
+  nodeId?: string;
+  part?: Extract<SentencePart, { kind: "field" }>;
+}
+
+const UNFINISHED = "…";
+
+/**
+ * The whole story as one sentence: "When someone follows, say “Hi” in chat, then wait 5
+ * seconds." Look-ups are left out: whatever uses one already names what it found.
+ */
+export function tell({ trigger, steps }: Story): Piece[] {
+  const does = tellSteps(steps);
+  const pieces = [{ text: "When " }, ...ownPieces(trigger), { text: ", " }, ...(does.length > 0 ? does : [BLANK])];
+  return pieces.at(-1)?.text.endsWith(UNFINISHED) ? pieces : [...pieces, { text: "." }];
+}
+
+export function sentenceOf(tree: WorkflowTree, catalog: BuilderCatalog, names?: ThingNames): string {
+  return tell(storyOf(tree, catalog, names))
+    .map((piece) => piece.text)
+    .join("");
+}
+
+const BLANK: Piece = { text: UNFINISHED };
+
+function tellSteps(steps: readonly Stop[]): Piece[] {
+  const said = steps.filter((stop) => stop.kind !== "lookup");
+  return said.flatMap((stop, index) => {
+    const before = said[index - 1];
+    const after = stop.yes ? tellBranches(stop.yes, stop.no ?? []) : [];
+    if (!before) {
+      return [...ownPieces(stop), ...after];
+    }
+    if (before.yes && !stop.yes) {
+      return [{ text: ". Either way, " }, ...ownPieces(stop), ...after];
+    }
+    return before.yes || stop.yes
+      ? [{ text: ". " }, ...startSentence(ownPieces(stop)), ...after]
+      : [{ text: ", then " }, ...ownPieces(stop), ...after];
+  });
+}
+
+function tellBranches(whenTrue: readonly Stop[], whenNot: readonly Stop[]): Piece[] {
+  const yes = tellSteps(whenTrue);
+  const no = tellSteps(whenNot);
+  return [
+    { text: ", " },
+    ...(yes.length > 0 ? yes : [no.length > 0 ? { text: "do nothing" } : BLANK]),
+    ...(no.length > 0 ? [{ text: ". Otherwise, " }, ...no] : []),
+  ];
+}
+
+function ownPieces({ nodeId, parts }: Stop): Piece[] {
+  return parts.map((part) => (part.kind === "field" ? { text: part.text, nodeId, part } : { text: part.text, nodeId }));
+}
+
+function startSentence([first, ...rest]: Piece[]): Piece[] {
+  return [{ ...first, text: first.text.charAt(0).toUpperCase() + first.text.slice(1) }, ...rest];
+}
+
+// One function per kind of node.
+
+function triggerStop({ trigger }: WorkflowTree, catalog: BuilderCatalog, names: ThingNames): Stop {
+  const row = resolveCatalogTrigger(trigger, catalog.rows.triggers);
+  const parts = eventParts({ ...trigger, id: trigger.id, source: "trigger" }, row, names);
+  const [{ label } = { label: undefined }] = catalog.items.filter((item) => item.row === row);
+  return { nodeId: trigger.id, kind: "trigger", label: label ?? row?.name ?? trigger.event, parts };
+}
+
+function stepStop(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog, names: ThingNames): Stop {
+  const stop = { nodeId: step.id };
+  switch (step.type) {
+    case "action": {
+      const item = itemOfAction(step, catalog);
+      const parts = withFlags(step, actionParts(step, tree, catalog, names), tree, catalog);
+      return { ...stop, kind: item?.kind ?? "action", label: item?.label ?? step.action, parts };
+    }
+    case "condition":
+      return { ...stop, kind: "condition", label: "Only if", parts: conditionParts(step, tree, catalog) };
+    case "wait":
+      return {
+        ...stop,
+        kind: "wait",
+        label: "Wait",
+        parts: withFlags(step, waitParts(step, catalog, names), tree, catalog),
+      };
+    default:
+      return {
+        ...stop,
+        kind: "other",
+        label: stepSummary(step).title,
+        parts: [text(inSentence(stepSummary(step).title))],
+      };
+  }
+}
+
+function actionParts(step: ActionNode, tree: WorkflowTree, catalog: BuilderCatalog, names: ThingNames): SentencePart[] {
+  const row = resolveCatalogAction(step, catalog.rows.actions);
+  if (!row) {
+    return [text(step.action)];
+  }
+  const details = detailsBefore(tree, step.id, catalog);
+  const fields = parseConfigFields(row.configFields);
+  const settings = Object.fromEntries(
+    Object.entries(step.parameters).map(([id, value]) => [id, isWholeReference(value) ? value : named(value, details)])
+  );
+  const labels = new Map([
+    ...actionOptionLabels(fields, step.parameters, names),
+    ...(names.loaded?.get(step.id) ?? new Map()),
+  ]);
+  const parts = actionSentenceParts(row, fields, settings, labels).map((part) => {
+    if (part.kind === "text" || part.state !== "variable") {
+      return part;
+    }
+    const detail = findConditionField(details, String(step.parameters[part.fieldId]));
+    return { ...part, text: detail?.label ?? part.text };
+  });
+  return midSentence(parts);
+}
+
+/** Text with each detail it uses shown by name: "Hi {their name}". */
+function named(value: unknown, details: readonly Detail[]): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  return value.replace(/\$\{[^{}]+\}/g, (ref) => {
+    const detail = findConditionField(details, ref);
+    return detail ? `{${detail.label}}` : ref;
+  });
+}
+
+function conditionParts(step: ConditionNode, tree: WorkflowTree, catalog: BuilderCatalog): SentencePart[] {
+  const details = detailsBefore(tree, step.id, catalog);
+  const phrases: SentencePart[] = [
+    ...(step.condition ? [text(conditionPhrase(step.condition, details))] : []),
+    ...step.conditions.map(
+      (check, index): SentencePart => ({
+        kind: "field",
+        fieldId: String(index),
+        text: check.field === "" ? UNFINISHED : conditionPhrase(check, details),
+        state: isBlankCheck(check) ? "missing" : "value",
+      })
+    ),
+  ];
+  const joined = phrases.flatMap((phrase, index) =>
+    index === 0 ? [phrase] : [text(step.conditionLogic === "or" ? " or " : " and "), phrase]
+  );
+  const words = [text("if "), ...(joined.length > 0 ? joined : [text(UNFINISHED)])];
+  // A condition that is turned off counts as false.
+  return step.disabled ? [...words, text(" (turned off, so never)")] : words;
+}
+
+function waitParts({ id, wait }: WaitNode, catalog: BuilderCatalog, names: ThingNames): SentencePart[] {
+  if (isDelayWait(wait)) {
+    return [text("wait "), setting("durationMs", durationText(wait.durationMs))];
+  }
+  if (wait.event.trim() === "") {
+    return [text("wait until "), { ...setting("event", UNFINISHED), state: "missing" }];
+  }
+  const row = resolveWaitEvent(wait.event, catalog.rows.triggers)?.choice.row;
+  const event = { id, event: wait.event, conditions: wait.conditions ?? [], source: "event" as const };
+  const parts = [text("wait until "), ...eventParts(event, row, names)];
+  const { aggregation } = wait;
+  switch (aggregation?.strategy) {
+    case "count":
+      parts.push(text(" "), setting("threshold", formatAmount(aggregation.threshold, "times")));
+      break;
+    case "sum":
+      parts.push(text(", adding up to "), setting("threshold", formatAmount(aggregation.threshold)));
+      break;
+    case "threshold":
+      parts.push(
+        text(`, with ${amountName(aggregation.field, row)} at least `),
+        setting("threshold", formatAmount(aggregation.threshold))
+      );
+      break;
+  }
+  if (aggregation?.timeWindow) {
+    parts.push(text(" within "), setting("timeWindow", goDurationText(String(aggregation.timeWindow))));
+  }
+  if (wait.timeout) {
+    const gives = (wait.onTimeout ?? DEFAULT_ON_TIMEOUT) === "fail" ? "stop" : "carry on";
+    parts.push(text(", or "), setting("onTimeout", gives), text(" after "));
+    parts.push(setting("timeout", goDurationText(String(wait.timeout))));
+  }
+  return parts;
+}
+
+function amountName(field: string | undefined, row: CatalogTrigger | undefined): string {
+  const path = field?.replace(/^data\./, "") ?? "amount";
+  const declared = parseDataShapeFields(row?.emits).find((candidate) => candidate.path === path)?.label;
+  return declared ?? inSentence(payloadFieldLabel(path));
+}
+
+type CatalogTrigger = NonNullable<ReturnType<typeof resolveCatalogTrigger>>;
+
+interface SavedEvent {
+  id: string;
+  event: string;
+  conditions: ConditionConfig[];
+  source: ConditionSource;
+}
+
+/** What happened, with what it is narrowed down to: "someone raids with 5 viewers or more". */
+function eventParts(saved: SavedEvent, row: CatalogTrigger | undefined, names: ThingNames): SentencePart[] {
+  const { nameField, filters } = eventSettings(row);
+  const conditions = savedFilters(filters, saved.conditions, saved.source);
+  const labels = new Map<string, ReadonlyMap<string, string>>([
+    ...actionOptionLabels(filters, {}, names),
+    ...(names.loaded?.get(saved.id) ?? new Map()),
+  ]);
+  const partOf = (field: (typeof filters)[number]): SentencePart => {
+    if (field !== nameField) {
+      return filterPart(field, conditions.get(field.id), labels);
+    }
+    const name = waitEventIncomplete(saved.event) ? undefined : eventWildcardValue(row?.event ?? "", saved.event);
+    return { ...setting(field.id, name ?? UNFINISHED), state: name ? "value" : "missing" };
+  };
+  const fields = nameField ? [nameField, ...filters] : filters;
+  const template = row?.sentence?.trim();
+  const parts = template
+    ? fillSentence(template, fields, partOf)
+    : [
+        text(row?.name ?? `${saved.event} happens`),
+        ...fields
+          .filter((field) => field === nameField || conditions.has(field.id))
+          .flatMap((field) => [text(`, ${inSentence(field.label)} `), partOf(field)]),
+      ];
+  const shown = new Set(conditions.values());
+  const checks = saved.conditions.filter((condition) => !shown.has(condition));
+  const only = conditionsSentence(checks, "and", eventDetails(row, saved.source));
+  return only ? [...midSentence(parts), text(`, only if ${only}`)] : midSentence(parts);
+}
+
+/** Says so when a step is turned off or only runs sometimes, which its own words cannot. */
+function withFlags(
+  step: ActionNode | WaitNode,
+  parts: SentencePart[],
+  tree: WorkflowTree,
+  catalog: BuilderCatalog
+): SentencePart[] {
+  const guards = [...(step.condition ? [step.condition] : []), ...(step.conditions ?? [])];
+  const only = conditionsSentence(guards, step.conditionLogic, detailsBefore(tree, step.id, catalog));
+  const flags = [...(step.disabled ? ["turned off"] : []), ...(only ? [`only if ${only}`] : [])];
+  return flags.length === 0 ? parts : [...parts, text(` (${flags.join(", ")})`)];
+}
+
+function text(words: string): SentencePart {
+  return { kind: "text", text: words };
+}
+
+function setting(fieldId: string, words: string): Extract<SentencePart, { kind: "field" }> {
+  return { kind: "field", fieldId, text: words, state: "value" };
+}
+
+function durationText(durationMs: number): string {
+  const unit = pickDurationUnit(durationMs, ["seconds", "minutes", "hours"]);
+  return formatAmount(durationAmount(durationMs, unit), unit);
+}
+
+function goDurationText(duration: string): string {
+  const durationMs = parseGoDuration(duration);
+  return durationMs === null ? duration : durationText(durationMs);
+}
+
+/** Parts that follow other words: a lower-case start, and no gap where a setting says nothing. */
+function midSentence(parts: readonly SentencePart[]): SentencePart[] {
+  const joined: SentencePart[] = [];
+  for (const part of finishSentence(parts)) {
+    const before = joined.at(-1);
+    const gap = part.kind === "text" && (before === undefined || before.text.endsWith(" "));
+    joined.push(gap ? { ...part, text: part.text.trimStart() } : part);
+  }
+  const last = joined.at(-1);
+  if (last?.kind === "text") {
+    joined[joined.length - 1] = { ...last, text: last.text.trimEnd() };
+  }
+  const [first, ...rest] = joined.filter((part) => part.text !== "");
+  if (!first) {
+    return [];
+  }
+  // A chosen value is a name, so it keeps its capital: "Hype changes".
+  const isName = first.kind === "field" && first.state === "value";
+  return [isName ? first : { ...first, text: inSentence(first.text) }, ...rest];
+}

@@ -123,7 +123,7 @@ function isReference(value: unknown): boolean {
   return typeof value === "string" && value.includes("${");
 }
 
-function kindOfType(type: string | undefined): ConditionFieldKind {
+export function kindOfType(type: string | undefined): ConditionFieldKind {
   switch (type) {
     case "number":
     case "range":
@@ -454,7 +454,7 @@ export function fixNumbersAsText(condition: ConditionConfig, field: ConditionFie
 }
 
 /** A label as it reads inside a sentence: "Goal name" becomes "goal name", "Viewer ID" stays. */
-function inSentence(label: string): string {
+export function inSentence(label: string): string {
   if (label.length > 1 && label.charAt(1) === label.charAt(1).toUpperCase() && /[A-Z]/.test(label.charAt(1))) {
     return label;
   }

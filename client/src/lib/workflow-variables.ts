@@ -106,7 +106,7 @@ export interface VariableOption {
  * its comment), so a variable offered here is always actually resolvable at runtime.
  * Returns null if targetId isn't found anywhere under `steps`.
  */
-function collectPredecessorSteps(steps: StepNode[], targetId: string): StepNode[] | null {
+export function collectPredecessorSteps(steps: StepNode[], targetId: string): StepNode[] | null {
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     if (step.id === targetId) {
