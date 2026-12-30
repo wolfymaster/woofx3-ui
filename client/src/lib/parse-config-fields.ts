@@ -142,6 +142,17 @@ const OPERATORS = new Set<ConditionOperator>([
   "between",
 ]);
 
+/** The condition a field is shown under. One that is malformed is dropped, which shows the field. */
+function parseVisibleWhen(raw: unknown): ConfigField["visibleWhen"] {
+  if (!raw || typeof raw !== "object") {
+    return undefined;
+  }
+  const { field, oneOf } = raw as { field?: unknown; oneOf?: unknown };
+  return typeof field === "string" && Array.isArray(oneOf) && oneOf.every((value) => typeof value === "string")
+    ? { field, oneOf }
+    : undefined;
+}
+
 export function parseConfigField(item: unknown): ConfigField | null {
   if (!item || typeof item !== "object") {
     return null;
@@ -182,6 +193,7 @@ export function parseConfigField(item: unknown): ConfigField | null {
     action: type === "button" ? parseConfigFieldAction(o.action) : undefined,
     anyText: parseAnyText(o.anyText),
     missingText: parseMissingText(o.missingText),
+    visibleWhen: parseVisibleWhen(o.visibleWhen),
   };
   if (Array.isArray(o.options)) {
     field.options = o.options
