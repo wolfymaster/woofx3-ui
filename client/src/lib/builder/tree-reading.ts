@@ -2,6 +2,7 @@ import type { ConditionConfig } from "@woofx3/api";
 import { type ConfigField, isFieldVisible } from "@woofx3/api/ui-schema";
 import { isValuelessOperator } from "@/lib/condition-builder";
 import { parseConfigFields } from "@/lib/parse-config-fields";
+import type { EventWaitConfig } from "@/lib/wait-config";
 import { resolveCatalogAction } from "@/lib/workflow-node-label";
 import type { ActionNode } from "@/lib/workflow-tree";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
@@ -22,4 +23,12 @@ export function actionFields(step: ActionNode, catalog: BuilderCatalog): ConfigF
   return parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields).filter(
     (field) => field.type !== "button" && isFieldVisible(field, step.parameters)
   );
+}
+
+/** A wait for an event with these conditions. One without any holds no list, as the forms save it. */
+export function withConditions(
+  { conditions: _, ...wait }: EventWaitConfig,
+  conditions: ConditionConfig[]
+): EventWaitConfig {
+  return conditions.length > 0 ? { ...wait, conditions } : wait;
 }

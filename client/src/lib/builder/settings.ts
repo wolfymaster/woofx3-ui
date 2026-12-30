@@ -3,7 +3,14 @@ import type { ConfigField } from "@woofx3/api/ui-schema";
 import { type SettingProblem, settingProblem, withSetting } from "@/lib/action-settings";
 import { comparisonChoices } from "@/lib/condition-comparison";
 import { parseConfigFields } from "@/lib/parse-config-fields";
-import { eventWildcardValue, waitEventChoice, waitEventIncomplete, waitEventName } from "@/lib/wait-event";
+import { isDelayWait } from "@/lib/wait-config";
+import {
+  eventWildcardValue,
+  resolveWaitEvent,
+  waitEventChoice,
+  waitEventIncomplete,
+  waitEventName,
+} from "@/lib/wait-event";
 import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import { type ConditionSource, conditionReference } from "@/lib/workflow-presets-json";
 import {
@@ -16,7 +23,7 @@ import {
 } from "@/lib/workflow-tree";
 import type { BuilderCatalog } from "./catalog";
 import { eventSettings, savedFilters } from "./event-settings";
-import { actionFields } from "./tree-reading";
+import { actionFields, withConditions } from "./tree-reading";
 
 /** One setting of the trigger or a step, with what it holds now. */
 export interface Setting {
@@ -41,6 +48,10 @@ export function settingsOf(tree: WorkflowTree, nodeId: string, catalog: BuilderC
     return eventSettingsOf(resolveCatalogTrigger(tree.trigger, catalog.rows.triggers), event, conditions, "trigger");
   }
   const step = stepOf(tree, nodeId);
+  if (step.type === "wait" && !isDelayWait(step.wait)) {
+    const { event, conditions = [] } = step.wait;
+    return eventSettingsOf(waitedRow(event, catalog), event, conditions, "event");
+  }
   if (step.type !== "action") {
     return [];
   }
@@ -63,11 +74,22 @@ export function answerSetting(
     return { ...tree, trigger };
   }
   const step = stepOf(tree, nodeId);
+  if (step.type === "wait" && !isDelayWait(step.wait)) {
+    const { conditions = [], ...wait } = step.wait;
+    const row = waitedRow(wait.event, catalog);
+    const next = answerEvent(row, { event: wait.event, conditions }, fieldId, answer, "event");
+    const node = { ...step, wait: withConditions({ ...wait, event: next.event }, next.conditions) };
+    return { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => node) };
+  }
   if (step.type !== "action" || "any" in answer) {
     throw new Error(`${nodeId}: "${fieldId}" cannot be answered with ${JSON.stringify(answer)}`);
   }
   const next = answerAction(step, fieldId, answer.value, catalog);
   return { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) };
+}
+
+function waitedRow(event: string, catalog: BuilderCatalog): EventRow {
+  return resolveWaitEvent(event, catalog.rows.triggers)?.choice.row;
 }
 
 /** The tree with one of a condition's checks changed. */
@@ -93,7 +115,7 @@ function answerAction(step: ActionNode, fieldId: string, value: unknown, catalog
 
 type EventRow = ReturnType<typeof resolveCatalogTrigger>;
 
-export function eventSettingsOf(
+function eventSettingsOf(
   row: EventRow,
   event: string,
   conditions: readonly ConditionConfig[],
@@ -159,7 +181,7 @@ function filterProblem(field: ConfigField, { operator, value }: ConditionConfig)
 }
 
 /** The event's name and conditions with one setting answered. The other conditions stay as they are. */
-export function answerEvent(
+function answerEvent(
   row: EventRow,
   saved: { event: string; conditions: readonly ConditionConfig[] },
   fieldId: string,
@@ -205,7 +227,7 @@ function requireField(fields: readonly ConfigField[], id: string): ConfigField {
   return field;
 }
 
-function stepOf(tree: WorkflowTree, id: string): StepNode {
+export function stepOf(tree: WorkflowTree, id: string): StepNode {
   const step = findStepInTree(tree.steps, id);
   if (!step) {
     throw new Error(`there is no step "${id}"`);

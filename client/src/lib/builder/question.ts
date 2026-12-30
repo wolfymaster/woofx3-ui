@@ -3,9 +3,10 @@ import type { ConfigField } from "@woofx3/api/ui-schema";
 import { toActionPreset } from "@/hooks/use-workflow-catalog";
 import { missingSettings } from "@/lib/action-settings";
 import { parseConfigFields } from "@/lib/parse-config-fields";
-import { waitEventIncomplete } from "@/lib/wait-event";
+import { isDelayWait } from "@/lib/wait-config";
+import { resolveWaitEvent, waitEventIncomplete } from "@/lib/wait-event";
 import { resolveCatalogTrigger } from "@/lib/workflow-node-label";
-import { conditionReference, presetToActionNode } from "@/lib/workflow-presets-json";
+import { type ConditionSource, presetToActionNode } from "@/lib/workflow-presets-json";
 import {
   type BranchPath,
   type ConditionNode,
@@ -13,11 +14,12 @@ import {
   type StepNode,
   type TriggerNode,
   updateStepInTree,
+  type WaitNode,
   type WorkflowTree,
 } from "@/lib/workflow-tree";
 import { collectStepIds, ENGINE_SOURCES, generateStepId } from "@/lib/workflow-variables";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
-import { eventSettings } from "./event-settings";
+import { eventSettings, savedFilters, unansweredFilters } from "./event-settings";
 import { usesLostDetail } from "./scope";
 import { actionFields, isBlankCheck, itemOfAction } from "./tree-reading";
 
@@ -43,6 +45,8 @@ export type Question =
   | { ask: "setting"; nodeId: string; fieldId: string }
   /** What one of a condition's checks compares. */
   | { ask: "check"; nodeId: string; index: number }
+  /** A set time, or something to happen? */
+  | { ask: "waitFor"; nodeId: string }
   /** What should happen here? */
   | { ask: "step"; place: Place }
   /** Nothing is needed. Want to add anything? */
@@ -67,10 +71,36 @@ function triggerQuestion(trigger: TriggerNode, catalog: BuilderCatalog): Questio
   if (nameField?.required && waitEventIncomplete(trigger.event)) {
     return { ask: "setting", nodeId: trigger.id, fieldId: nameField.id };
   }
-  const blank = filters.find((field) =>
-    trigger.conditions.some((check) => check.field === conditionReference(field) && isBlankCheck(check))
-  );
-  return blank && { ask: "setting", nodeId: trigger.id, fieldId: blank.id };
+  return blankFilter(trigger.id, filters, trigger.conditions, "trigger");
+}
+
+function blankFilter(
+  nodeId: string,
+  filters: readonly ConfigField[],
+  conditions: readonly ConditionConfig[],
+  source: ConditionSource
+): Question | undefined {
+  const saved = savedFilters(filters, conditions, source);
+  const blank = filters.find((field) => {
+    const condition = saved.get(field.id);
+    return condition !== undefined && isBlankCheck(condition);
+  });
+  return blank && { ask: "setting", nodeId, fieldId: blank.id };
+}
+
+function waitQuestion({ id, wait }: WaitNode, catalog: BuilderCatalog): Question | undefined {
+  if (isDelayWait(wait)) {
+    return undefined;
+  }
+  if (wait.event.trim() === "") {
+    return { ask: "waitFor", nodeId: id };
+  }
+  const { nameField, filters } = eventSettings(resolveWaitEvent(wait.event, catalog.rows.triggers)?.choice.row);
+  // A wait listens for one named event, so unlike a trigger it can never leave the name open.
+  if (nameField && waitEventIncomplete(wait.event)) {
+    return { ask: "setting", nodeId: id, fieldId: nameField.id };
+  }
+  return blankFilter(id, filters, wait.conditions ?? [], "event");
 }
 
 function stepQuestion(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog): Question | undefined {
@@ -87,7 +117,7 @@ function stepQuestion(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalo
     );
     return index < 0 ? undefined : { ask: "check", nodeId: step.id, index };
   }
-  return undefined;
+  return step.type === "wait" ? waitQuestion(step, catalog) : undefined;
 }
 
 /**
@@ -129,18 +159,12 @@ export function startWith(tree: WorkflowTree | null, item: Extract<BuilderItem, 
     type: "trigger",
     id: "trigger",
     event: row.event,
-    conditions: eventSettings(row)
-      .filters.filter((field) => field.required)
-      .map(blankCheck),
+    conditions: unansweredFilters(row, "trigger"),
   };
   if (row.canonicalRef) {
     trigger.ref = row.canonicalRef;
   }
   return { ...tree, trigger, steps: tree?.steps ?? [] };
-}
-
-function blankCheck(field: ConfigField): ConditionConfig {
-  return { field: conditionReference(field), operator: field.operator ?? field.operators?.[0] ?? "eq" };
 }
 
 /** The tree with `item` added as a step at `place`. */
@@ -159,6 +183,11 @@ export function addAction(
 /** The tree with an unanswered condition at `place`, so a condition can come first. */
 export function addCondition(tree: WorkflowTree, place: Place): WorkflowTree {
   return insertAt(tree, place, blankCondition(tree));
+}
+
+/** The tree with a wait at `place`, for nothing yet, so a wait can come first. */
+export function addWait(tree: WorkflowTree, place: Place): WorkflowTree {
+  return insertAt(tree, place, { type: "wait", id: freeStepId(tree, "Wait"), wait: { type: "event", event: "" } });
 }
 
 /** "Only do this sometimes": everything that happens now happens only when the new condition is true. */
@@ -225,7 +254,7 @@ function blankCondition(tree: WorkflowTree): ConditionNode {
   };
 }
 
-function freeStepId(tree: WorkflowTree, label: string): string {
+export function freeStepId(tree: WorkflowTree, label: string): string {
   // A step named after one of the engine's own sources would hide it from the steps after it.
   return generateStepId(label, new Set([...collectStepIds(tree.steps), ...ENGINE_SOURCES]));
 }

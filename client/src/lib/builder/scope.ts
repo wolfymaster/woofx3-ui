@@ -15,6 +15,8 @@ export interface Detail extends ConditionField {
   /** Its module gave it a short plain name. One without belongs under "More details". */
   named: boolean;
   example?: unknown;
+  /** On a yes or no whose label already reads as true: how it reads when it is false. */
+  whenFalse?: string;
 }
 
 /**
@@ -112,7 +114,9 @@ function waitDetails({ id, wait }: WaitNode, catalog: BuilderCatalog): Detail[] 
     ...eventDetails(row, id),
     ...(wait.aggregation ? [own("count", "how many times it happened", "number")] : []),
     ...(wait.aggregation?.strategy === "sum" ? [own("sum", "the total", "number")] : []),
-    ...(wait.onTimeout === "continue" ? [own("satisfied", "it happened in time", "boolean")] : []),
+    ...(wait.onTimeout === "continue"
+      ? [{ ...own("satisfied", "it happened in time", "boolean"), whenFalse: "it didn't happen in time" }]
+      : []),
   ];
 }
 

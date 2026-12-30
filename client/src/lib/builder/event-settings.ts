@@ -40,6 +40,19 @@ export function savedFilters(
   return saved;
 }
 
+/**
+ * The conditions a newly picked event starts with: one without a value for each setting
+ * that needs an answer, which is how a draft tells "not answered yet" from "any".
+ */
+export function unansweredFilters(row: CatalogTriggerRow, source: ConditionSource): ConditionConfig[] {
+  return eventSettings(row)
+    .filters.filter((field) => field.required)
+    .map((field) => ({
+      field: conditionReference(field, source),
+      operator: field.operator ?? field.operators?.[0] ?? "eq",
+    }));
+}
+
 /** How a comparison reads before a value, for the ones a setting does not word itself. */
 const COMPARED: Partial<Record<ConditionOperator, string>> = {
   ne: "other than",
