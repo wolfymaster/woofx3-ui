@@ -4,6 +4,7 @@ import { parseConfigFields, parseDataShapeFields } from "@/lib/parse-config-fiel
 import type { WaitConfig } from "@/lib/wait-config";
 import { payloadFieldLabel, resolveWaitEvent } from "@/lib/wait-event";
 import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import { conditionReference } from "@/lib/workflow-presets-json";
 import type { StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
 
 const STEP_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -308,7 +309,7 @@ function triggerDataVariables(
   return configFields
     .filter((field) => field.eventPath)
     .map((field) => ({
-      value: `\${trigger.data.${field.eventPath}}`,
+      value: conditionReference(field),
       label: field.label,
       group: "Trigger",
       type: field.type,

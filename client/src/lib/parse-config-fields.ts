@@ -1,4 +1,5 @@
 import type { ConditionOperator } from "@woofx3/api";
+import { PLATFORM_IDS, type PlatformId } from "@woofx3/api/platform-gateway.gen";
 import {
   CONFIG_FIELD_TYPES,
   type ConfigField,
@@ -95,6 +96,28 @@ function parseMissingText(raw: unknown): string | undefined {
   return typeof raw === "string" && raw.trim() !== "" ? raw : undefined;
 }
 
+const PLATFORM_LABELS: Record<PlatformId, string> = { twitch: "Twitch" };
+
+/**
+ * The choices of a `select` whose source is `platforms`.
+ *
+ * shortcut: lists every platform there is, connected or not; read the session's
+ * platform facts instead once there is more than one.
+ */
+const PLATFORM_OPTIONS = PLATFORM_IDS.map((id) => ({ value: id, label: PLATFORM_LABELS[id] }));
+
+function listsPlatforms(source: unknown): boolean {
+  return !!source && typeof source === "object" && (source as { kind?: unknown }).kind === "platforms";
+}
+
+/** `scope` is absent from the SDK's type until the engine release that adds it. */
+type ScopedConfigField = ConfigField & { scope?: "envelope" };
+
+/** Whether the field's `eventPath` reads what surrounds the event's data, such as its platform. */
+export function readsEnvelope(field: ConfigField): boolean {
+  return (field as ScopedConfigField).scope === "envelope";
+}
+
 const OPERATORS = new Set<ConditionOperator>([
   "eq",
   "ne",
@@ -125,7 +148,7 @@ export function parseConfigField(item: unknown): ConfigField | null {
   if (!id || !label || !type) {
     return null;
   }
-  const field: ConfigField = {
+  const field: ScopedConfigField = {
     id,
     label,
     type,
@@ -139,6 +162,7 @@ export function parseConfigField(item: unknown): ConfigField | null {
     hint: typeof o.hint === "string" ? o.hint : undefined,
     examplePayload: typeof o.examplePayload === "string" ? o.examplePayload : undefined,
     eventPath: typeof o.eventPath === "string" ? o.eventPath : undefined,
+    scope: o.scope === "envelope" ? o.scope : undefined,
     operator:
       typeof o.operator === "string" && OPERATORS.has(o.operator as ConditionOperator)
         ? (o.operator as ConditionOperator)
@@ -162,6 +186,9 @@ export function parseConfigField(item: unknown): ConfigField | null {
           typeof (opt as { label?: unknown }).label === "string"
       )
       .map((opt) => ({ value: opt.value, label: opt.label }));
+  }
+  if (listsPlatforms(o.source)) {
+    field.options = PLATFORM_OPTIONS;
   }
   const source = parseConfigFieldSource(o.source);
   if (source) {

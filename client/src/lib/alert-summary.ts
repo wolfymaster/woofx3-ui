@@ -1,5 +1,6 @@
 import type { ConfigField, DataShapeField } from "@woofx3/api/ui-schema";
 import { alertEventData, alertEventType, alertTarget } from "@/lib/alert-envelope";
+import { readsEnvelope } from "@/lib/parse-config-fields";
 import type { TriggerPreset } from "@/lib/workflow-presets";
 
 /** What an alert row says: who did what, and the few facts worth a glance. */
@@ -131,7 +132,7 @@ function placeholderValue(
     return text;
   }
   const label = configFields
-    .find((field) => field.type === "select" && (field.eventPath ?? field.id) === path)
+    .find((field) => field.type === "select" && !readsEnvelope(field) && (field.eventPath ?? field.id) === path)
     ?.options?.find((option) => option.value === raw)?.label;
   return label ?? text;
 }
