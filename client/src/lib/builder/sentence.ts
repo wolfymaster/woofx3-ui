@@ -190,12 +190,12 @@ function named(value: unknown, details: readonly Detail[]): unknown {
 function conditionParts(step: ConditionNode, tree: WorkflowTree, catalog: BuilderCatalog): SentencePart[] {
   const details = detailsBefore(tree, step.id, catalog);
   const phrases: SentencePart[] = [
-    ...(step.condition ? [text(conditionPhrase(step.condition, details))] : []),
+    ...(step.condition ? [text(checkPhrase(step.condition, details))] : []),
     ...step.conditions.map(
       (check, index): SentencePart => ({
         kind: "field",
         fieldId: String(index),
-        text: check.field === "" ? UNFINISHED : conditionPhrase(check, details),
+        text: check.field === "" ? UNFINISHED : checkPhrase(check, details),
         state: isBlankCheck(check) ? "missing" : "value",
       })
     ),
@@ -206,6 +206,14 @@ function conditionParts(step: ConditionNode, tree: WorkflowTree, catalog: Builde
   const words = [text("if "), ...(joined.length > 0 ? joined : [text(UNFINISHED)])];
   // A condition that is turned off counts as false.
   return step.disabled ? [...words, text(" (turned off, so never)")] : words;
+}
+
+function checkPhrase(check: ConditionConfig, details: readonly Detail[]): string {
+  const detail = details.find((candidate) => candidate.ref === check.field);
+  if (detail?.whenFalse && check.operator === "eq" && typeof check.value === "boolean") {
+    return check.value ? detail.label : detail.whenFalse;
+  }
+  return conditionPhrase(check, details);
 }
 
 function waitParts({ id, wait }: WaitNode, catalog: BuilderCatalog, names: ThingNames): SentencePart[] {
