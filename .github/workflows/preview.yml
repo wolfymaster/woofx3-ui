@@ -358,6 +358,7 @@ jobs:
 
       # A preview starts with no feature flags; it takes staging's so it behaves as staging is set up.
       - name: Copy staging's feature flags
+        if: false
         working-directory: woofx3-ui
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
