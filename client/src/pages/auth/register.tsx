@@ -32,7 +32,22 @@ const SIGN_UP_SITE_KEY = IS_DESKTOP
   ? null
   : signUpSiteKey(import.meta.env.VITE_TURNSTILE_SITE_KEY, import.meta.env.DEV);
 
+function HostingSwitch({ selfHosted }: { selfHosted: boolean }) {
+  if (!selfHosted) {
+    return <RegisterSelfHostedLink href={withNext("/auth/register", SELF_HOSTED_ONBOARDING_PATH)} />;
+  }
+  return (
+    <p className="text-center text-sm text-muted-foreground">
+      <Link href="/auth/register" className="underline underline-offset-4" data-testid="link-hosted-instead">
+        Let woofx3 run it for me instead
+      </Link>
+    </p>
+  );
+}
+
 export default function Register() {
+  // An invitee or a sponsor is not here to run a woofx3, so they are not asked who runs it.
+  const offersHosting = !IS_DESKTOP && !offersEmailSignUp(window.location.search);
   const selfHosted = afterRegisterPath(window.location.search) === SELF_HOSTED_ONBOARDING_PATH;
   useEffect(() => {
     rememberReferral(window.location.search);
@@ -173,15 +188,7 @@ export default function Register() {
             </>
           )}
 
-          {IS_DESKTOP || offersEmailSignUp(window.location.search) ? null : selfHosted ? (
-            <p className="text-center text-sm text-muted-foreground">
-              <Link href="/auth/register" className="underline underline-offset-4" data-testid="link-hosted-instead">
-                Let woofx3 run it for me instead
-              </Link>
-            </p>
-          ) : (
-            <RegisterSelfHostedLink href={withNext("/auth/register", SELF_HOSTED_ONBOARDING_PATH)} />
-          )}
+          {offersHosting ? <HostingSwitch selfHosted={selfHosted} /> : null}
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">
