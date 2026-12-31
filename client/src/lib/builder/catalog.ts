@@ -64,7 +64,8 @@ export interface Answers {
 
 export function builderCatalog(rows: WorkflowCatalog, layout: Layout = LAYOUT): BuilderCatalog {
   const entries = [
-    ...rows.triggers.map((row) => catalogEntry({ type: "trigger", row })),
+    // One without an event only receives a service's calls for its module, so nothing can start with it.
+    ...rows.triggers.filter(({ event }) => event).map((row) => catalogEntry({ type: "trigger", row })),
     ...rows.actions.map((row) => catalogEntry({ type: "action", row })),
   ];
   const items = layout.place(entries).map(({ entry, kind, places }) => ({
@@ -78,7 +79,7 @@ export function builderCatalog(rows: WorkflowCatalog, layout: Layout = LAYOUT): 
   return { rows, items, layout };
 }
 
-function catalogEntry(source: CatalogRow): Entry & { source: CatalogRow } {
+function catalogEntry(source: CatalogRow): Entry & { source: CatalogRow; event: string | undefined } {
   const { type, row } = source;
   return {
     kind: type,
@@ -86,6 +87,7 @@ function catalogEntry(source: CatalogRow): Entry & { source: CatalogRow } {
     moduleId: row.moduleName ?? row.moduleLabel,
     builtIn: row.builtIn,
     topic: row.topic ?? null,
+    event: source.type === "trigger" ? source.row.event : undefined,
     inCategory: row.inCategory ?? false,
   };
 }
@@ -118,6 +120,20 @@ export function answersAt(catalog: BuilderCatalog, { kind, category, module }: P
     modules: modulesOf(items.filter((item) => !item.builtIn)),
     items: items.filter((item) => item.builtIn),
   };
+}
+
+/** Everything of one kind found by going on from a category, within the app when one is chosen. */
+export function itemsWithin(
+  { items, layout: { categories } }: BuilderCatalog,
+  { kind, module }: Position,
+  category: CategoryId
+): BuilderItem[] {
+  return items.filter(
+    (item) =>
+      item.kind === kind &&
+      (module === null || item.module.id === module) &&
+      item.places.some((at) => isWithin(categories, at, category))
+  );
 }
 
 export function isWithin(categories: readonly Category[], id: CategoryId, ancestor: CategoryId): boolean {

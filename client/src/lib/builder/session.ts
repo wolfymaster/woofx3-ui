@@ -2,7 +2,14 @@ import type { ConditionConfig } from "@woofx3/api";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { Category, CategoryId } from "@woofx3/placement";
 import { findStepInTree, type WorkflowTree } from "@/lib/workflow-tree";
-import { type Answers, answersAt, type BuilderCatalog, type BuilderItem, type BuilderModule } from "./catalog";
+import {
+  type Answers,
+  answersAt,
+  type BuilderCatalog,
+  type BuilderItem,
+  type BuilderModule,
+  itemsWithin,
+} from "./catalog";
 import { removeStep } from "./lookups";
 import { addActionAt, nextQuestion, startWith } from "./question";
 import { type Detail, detailsBefore } from "./scope";
@@ -50,8 +57,9 @@ export type Cursor =
   | { at: "subject"; nodeId: string; index: number };
 
 /** The question on screen. */
-export type Asked = { title: string } & (
-  | { ask: "pick"; target: Target; answers: Answers; phrase?: string }
+export type Asked = { title: string } & /** `app` is the one whose part of the categories this is. */
+(
+  | { ask: "pick"; target: Target; answers: Answers; app: BuilderModule | null; phrase?: string }
   /** One setting of the trigger, of an action, or of what a wait waits for. */
   | { ask: "setting"; nodeId: string; setting: Setting }
   /** What a check looks at. */
@@ -186,6 +194,7 @@ function pickQuestion(
     target,
     title: isChoosingInApp ? APP_QUESTION[target.pick] : (here?.question ?? ROOT_QUESTION[target.pick]),
     answers: answersAt(offeredTo(target, catalog), position),
+    app: module,
     ...(here?.phrase ? { phrase: here.phrase } : {}),
   };
 }
@@ -271,15 +280,25 @@ function withAction(
   return { ...added, tree: removeStep(added.tree, replaces, catalog) };
 }
 
-/** Everything of the kind being picked that matches every word, wherever it is listed. */
-export function searchItems(catalog: BuilderCatalog, target: Target, text: string): BuilderItem[] {
+/** What a category being offered leads to. */
+export function itemsBehind({ target, app }: Picking, { id }: Category, catalog: BuilderCatalog): BuilderItem[] {
+  const position = { kind: PICKED_KIND[target.pick], category: null, module: app?.id ?? null };
+  return itemsWithin(offeredTo(target, catalog), position, id);
+}
+
+/** Everything that can be picked here and matches every word, wherever it is listed, within the app once one is chosen. */
+export function searchItems(catalog: BuilderCatalog, { target, app }: Picking, text: string): BuilderItem[] {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return [];
   }
   return offeredTo(target, catalog).items.filter((item) => {
     const said = `${item.label} ${item.row.name} ${item.row.description} ${item.module.name}`.toLowerCase();
-    return item.kind === PICKED_KIND[target.pick] && words.every((word) => said.includes(word));
+    return (
+      item.kind === PICKED_KIND[target.pick] &&
+      (app === null || item.module.id === app.id) &&
+      words.every((word) => said.includes(word))
+    );
   });
 }
 

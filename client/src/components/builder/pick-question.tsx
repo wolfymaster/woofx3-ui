@@ -1,8 +1,9 @@
 import type { Category } from "@woofx3/placement";
 import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BuilderCatalog, BuilderItem, BuilderModule } from "@/lib/builder/catalog";
-import { type Asked, searchItems } from "@/lib/builder/session";
+import { itemsBehind, type Picking, searchItems } from "@/lib/builder/session";
 import { cn } from "@/lib/utils";
 import { BuilderIcon } from "./builder-icon";
 
@@ -15,7 +16,7 @@ const BY_THREES: ReadonlySet<number> = new Set([3, 5, 6]);
 const APP_ICON = "puzzle";
 
 interface PickQuestionProps {
-  asked: Extract<Asked, { ask: "pick" }>;
+  asked: Picking;
   catalog: BuilderCatalog;
   /** Everything is searched instead of stepping through the categories. */
   isSearching: boolean;
@@ -31,14 +32,20 @@ export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule
   if (isSearching) {
     return <SearchItems asked={asked} catalog={catalog} onItem={onItem} />;
   }
+  const inApp = asked.app !== null;
+  const groups: ShownAnswer[] = categories.map((category) => ({
+    id: `category ${category.id}`,
+    label: category.label,
+    icon: category.icon,
+    // An app's groups are the core's, so what this app has in one is worth a look before going in.
+    ...(inApp ? { note: namesOf(itemsBehind(asked, category, catalog)) } : {}),
+    onChoose: () => onCategory(category),
+  }));
+  // Nothing says how this many belong together, so at least they can be looked up.
+  const ordered = items.length > LARGE_LIMIT ? [...items].sort((a, b) => a.row.name.localeCompare(b.row.name)) : items;
+  const single = ordered.map((item) => itemAnswer(item, onItem));
   const answers: ShownAnswer[] = [
-    ...items.map((item) => itemAnswer(item, onItem)),
-    ...categories.map((category) => ({
-      id: `category ${category.id}`,
-      label: category.label,
-      icon: category.icon,
-      onChoose: () => onCategory(category),
-    })),
+    ...(inApp ? [...groups, ...single] : [...single, ...groups]),
     ...modules.map((module) => ({
       id: `app ${module.id}`,
       label: module.name,
@@ -46,7 +53,18 @@ export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule
       onChoose: () => onModule(module),
     })),
   ];
-  return <AnswerTiles answers={answers} empty="Nothing here yet. Add an app from the Marketplace to get more." />;
+  return (
+    <AnswerTiles answers={answers} empty="Nothing here yet. Add an app from the Marketplace to get more." isShortened />
+  );
+}
+
+/** How many of a group's entries are named on it. */
+const NAMED_LIMIT = 2;
+
+function namesOf(items: readonly BuilderItem[]): string {
+  const named = items.slice(0, NAMED_LIMIT).map((item) => item.row.name);
+  const more = items.length - named.length;
+  return more > 0 ? `${named.join(", ")} and ${more} more` : named.join(", ");
 }
 
 function itemAnswer(item: BuilderItem, onItem: (item: BuilderItem) => void, note = item.row.description): ShownAnswer {
@@ -55,24 +73,36 @@ function itemAnswer(item: BuilderItem, onItem: (item: BuilderItem) => void, note
 
 function SearchItems({ asked, catalog, onItem }: Pick<PickQuestionProps, "asked" | "catalog" | "onItem">) {
   const [text, setText] = useState("");
-  const found = searchItems(catalog, asked.target, text);
+  const { app } = asked;
+  const found = searchItems(catalog, asked, text);
+  // Directly in the list of apps, the app says it all.
+  const titles = new Map(
+    catalog.layout.categories
+      .filter((category) => !category.byModule || category.parent !== null)
+      .map((category) => [category.id, category.title])
+  );
+  const whereIs = ({ module, places, builtIn }: BuilderItem) => {
+    const title = titles.get(places[0]);
+    return title && (app || builtIn) ? title : [module.name, title].filter(Boolean).join(", ");
+  };
   return (
     <div className="flex flex-col gap-3">
       <Input
         type="search"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder="Try a name, or an app"
-        aria-label="Search everything"
+        placeholder={app ? `Search ${app.name}` : "Try a name, or an app"}
+        aria-label={app ? `Search ${app.name}` : "Search everything"}
         className="h-12 max-w-xl text-base"
         autoFocus
         data-testid="builder-search-text"
       />
       {text.trim() !== "" && (
         <AnswerTiles
-          answers={found.map((item) => itemAnswer(item, onItem, item.module.name))}
+          answers={found.map((item) => itemAnswer(item, onItem, whereIs(item)))}
           empty={`Nothing matches “${text.trim()}”.`}
           canFind={false}
+          isShortened
         />
       )}
     </div>
@@ -92,11 +122,14 @@ interface AnswerTilesProps {
   answers: readonly ShownAnswer[];
   empty: string;
   canFind?: boolean;
+  /** Too many are cut to the first few until the rest is asked for. */
+  isShortened?: boolean;
 }
 
 /** The answers to choose from: large while there are few, small with a find box once there are many. */
-export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps) {
+export function AnswerTiles({ answers, empty, canFind = true, isShortened = false }: AnswerTilesProps) {
   const [text, setText] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
   if (answers.length === 0) {
     return <p className="text-muted-foreground">{empty}</p>;
   }
@@ -130,7 +163,8 @@ export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps
     );
   }
   const wanted = text.trim().toLowerCase();
-  const shown = answers.filter((answer) => `${answer.label} ${answer.note ?? ""}`.toLowerCase().includes(wanted));
+  const matching = answers.filter((answer) => `${answer.label} ${answer.note ?? ""}`.toLowerCase().includes(wanted));
+  const shown = isShortened && !isOpen ? matching.slice(0, LARGE_LIMIT) : matching;
   return (
     <div className="flex flex-col gap-3">
       {canFind && (
@@ -154,6 +188,11 @@ export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps
             </Tile>
           ))}
         </ul>
+      )}
+      {shown.length < matching.length && (
+        <Button variant="outline" className="self-start" onClick={() => setIsOpen(true)} data-testid="answers-show-all">
+          Show all {matching.length}
+        </Button>
       )}
     </div>
   );

@@ -147,7 +147,8 @@ describe("goBack", () => {
 });
 
 describe("searchItems", () => {
-  const found = (text: string) => searchItems(catalog, { pick: "action", place: { path: null, index: 0 } }, text);
+  const asked = picking(pick(startSession(null), "arrives"));
+  const found = (text: string) => searchItems(catalog, asked, text);
 
   test("finds by name, description or app, only among what is being picked", () => {
     expect(found("wave").map((item) => item.label)).toEqual(["wave"]);
@@ -155,6 +156,12 @@ describe("searchItems", () => {
     expect(found("acme")).toHaveLength(2);
     expect(found("arrives")).toEqual([]);
     expect(found("  ")).toEqual([]);
+  });
+
+  test("stays inside an app once one is chosen", () => {
+    const [app] = catalog.items.map((item) => item.module);
+    expect(searchItems(catalog, { ...asked, app }, "wave")).toHaveLength(1);
+    expect(searchItems(catalog, { ...asked, app: { id: "other", name: "Other" } }, "wave")).toEqual([]);
   });
 });
 

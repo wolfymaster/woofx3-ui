@@ -3,7 +3,7 @@ import { type Category, type CategoryContract, type CategoryId, place, type Topi
 import type { WorkflowCatalogAction, WorkflowCatalogTrigger } from "@/engine/types";
 import { type Answers, answersAt, type BuilderCatalog, builderCatalog, type Layout, type Position } from "./catalog";
 
-type Offer = Partial<Pick<WorkflowCatalogTrigger, "topic" | "inCategory" | "label">>;
+type Offer = Partial<Pick<WorkflowCatalogTrigger, "topic" | "inCategory" | "label" | "event">>;
 
 function row(module: string | null, name: string, offer: Offer) {
   return {
@@ -12,6 +12,7 @@ function row(module: string | null, name: string, offer: Offer) {
     moduleName: module ?? "core",
     moduleLabel: module ?? "Built in",
     builtIn: module === null,
+    event: `${module}.${name}`,
     ...offer,
   };
 }
@@ -56,6 +57,11 @@ describe("the builder's catalog", () => {
     const at = { kind: "trigger" as const, category: apps.id, module: null };
     expect(answersAt(catalog, at).modules).toEqual([{ id: "toaster", name: "toaster" }]);
     expect(names(answersAt(catalog, { ...at, module: "toaster" }))).toEqual(["Toast pops"]);
+  });
+
+  test("leaves out a trigger without an event, which nothing can start with", () => {
+    const triggers = [trigger("shop", "Shop link", { event: undefined }), trigger("shop", "Sale")];
+    expect(builderCatalog({ triggers, actions: [] }).items.map((item) => item.row.name)).toEqual(["Sale"]);
   });
 
   test("leaves out what is never offered, and the categories nothing fills", () => {

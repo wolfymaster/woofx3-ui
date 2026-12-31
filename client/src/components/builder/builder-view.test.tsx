@@ -5,7 +5,7 @@ import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
 import type { EngineScope } from "@/engine/types";
-import { builderCatalog } from "@/lib/builder/catalog";
+import { type BuilderCatalog, builderCatalog } from "@/lib/builder/catalog";
 import { addCondition, addWait } from "@/lib/builder/question";
 import { type Session, startSession } from "@/lib/builder/session";
 import { actionRow, triggerRow } from "@/lib/builder/test-rows";
@@ -98,13 +98,17 @@ const engine = {
 } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
 const gateway = engine as unknown as EngineGateway;
 
-function show(onLeave: () => void = () => undefined, tree: WorkflowTree | null = null): ReactTestRenderer {
+function show(
+  onLeave: () => void = () => undefined,
+  tree: WorkflowTree | null = null,
+  offered: BuilderCatalog = catalog
+): ReactTestRenderer {
   function Page() {
     const [session, setSession] = useState<Session>(startSession(tree));
     return (
       <BuilderView
         session={session}
-        catalog={catalog}
+        catalog={offered}
         names={{}}
         onChange={setSession}
         onLook={() => undefined}
@@ -154,6 +158,7 @@ describe("BuilderView", () => {
     expect(sentence(renderer)).toBe("When someone arrives with any friends, …");
     expect(title(renderer)).toBe("What should happen?");
     openApp(renderer);
+    press(byTestId(renderer, "answers-show-all"));
     press(byTestId(renderer, "answer-trick-3"));
     expect(sentence(renderer)).toBe("When someone arrives with any friends, do trick 3.");
   });
@@ -163,9 +168,23 @@ describe("BuilderView", () => {
     openApp(renderer);
     press(byTestId(renderer, "answer-arrives"));
     openApp(renderer);
+    expect(answers(renderer)).toHaveLength(8);
+    press(byTestId(renderer, "answers-show-all"));
     expect(answers(renderer)).toHaveLength(15);
     act(() => byTestId(renderer, "builder-find").props.onChange({ target: { value: "trick-11" } }));
     expect(answers(renderer).map(words)).toEqual(["trick-11"]);
+  });
+
+  test("divides an app with many entries into groups that say what is in them", () => {
+    const topics = ["follow.received", "stream", "bits.cheered"];
+    const triggers = topics.flatMap((topic) => [1, 2, 3].map((n) => triggerRow(`${topic} ${n}`, { topic })));
+    const renderer = show(undefined, null, builderCatalog({ triggers, actions: [] }));
+    openApp(renderer);
+    const groups = answers(renderer).map(words);
+    expect(groups).toHaveLength(3);
+    expect(groups.some((group) => group.endsWith("bits.cheered 1, bits.cheered 2 and 1 more"))).toBe(true);
+    press(answers(renderer)[0]);
+    expect(answers(renderer)).toHaveLength(3);
   });
 
   test("searches everything at once, and back returns to the choices", () => {
