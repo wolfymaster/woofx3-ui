@@ -258,7 +258,15 @@ export default function CommandEditor() {
   }
 
   const { command: commandWord } = splitCommandInput(form.command);
-  const whenCard = <CommandWhenCard value={form} groups={groups} onChange={edit} defaultExpanded={isNew} />;
+  const whenCard = (
+    <CommandWhenCard
+      value={form}
+      groups={groups}
+      onChange={edit}
+      defaultExpanded={isNew}
+      waitingFor={existing?.waitingFor}
+    />
+  );
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
