@@ -24,7 +24,7 @@ const catalog = builderCatalog({
       configFields: [{ id: "message", label: "Message", type: "text", required: true }],
     }),
     actionRow("points", {
-      topic: "profile.read",
+      category: "profile.read",
       returns: [{ path: "points", type: "number", label: "their points" }],
     }),
   ],

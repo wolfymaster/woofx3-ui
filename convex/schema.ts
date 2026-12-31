@@ -1054,14 +1054,13 @@ export default defineSchema({
     slug: v.string(), // stable id, e.g. twitch.channel.follow (namespaced by module)
     name: v.string(),
     description: v.string(),
-    category: v.string(),
     color: v.string(),
     icon: v.string(),
-    // What the entry is, as its module's manifest wrote it: a topic id, or false
+    // What the entry is, as its module's manifest wrote it: a category id, or false
     // for one never offered. Absent when the module declared none. Where the
     // entry is shown is computed from this when it is shown, and never stored.
-    topic: v.optional(v.union(v.string(), v.literal(false))),
-    // The module also lists the entry in its topic's shared category.
+    category: v.optional(v.union(v.string(), v.literal(false))),
+    // The module also lists the entry outside itself, by what it is about.
     inCategory: v.optional(v.boolean()),
     // A short name for tight places; absent means `name`.
     label: v.optional(v.string()),
@@ -1084,7 +1083,7 @@ export default defineSchema({
     tierLabel: v.optional(v.string()),
     projectionKey: v.optional(v.string()),
     // The engine's open, multi-valued classification (e.g. ["platform.twitch"]),
-    // which replaces its legacy single-value category. Groups catalog entries by
+    // apart from its category. Groups catalog entries by
     // source without the UI hardcoding what the sources are.
     taxonomy: v.optional(v.array(v.string())),
     // The manifest trigger `type`. "webhook" triggers are fired by inbound
@@ -1100,11 +1099,10 @@ export default defineSchema({
     slug: v.string(),
     name: v.string(),
     description: v.string(),
-    category: v.string(),
     color: v.string(),
     icon: v.string(),
-    /** See triggerDefinitions.topic, .inCategory and .label. */
-    topic: v.optional(v.union(v.string(), v.literal(false))),
+    /** See triggerDefinitions.category, .inCategory and .label. */
+    category: v.optional(v.union(v.string(), v.literal(false))),
     inCategory: v.optional(v.boolean()),
     label: v.optional(v.string()),
     configFields: v.optional(v.array(v.any())),

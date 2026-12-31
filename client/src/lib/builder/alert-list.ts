@@ -65,7 +65,7 @@ export function alertSections<A extends SavedAlert>(
     section.rows.push(alertRow(alert, catalog, item, namesOf(alert)));
     sections.set(id, section);
   }
-  const reading = catalog.categories.filter(({ kind }) => kind === "trigger").map(({ group }) => group);
+  const reading = catalog.shelves.filter(({ kind }) => kind === "trigger").map(({ group }) => group);
   const rank = ({ id }: AlertSection<A>) => (id === "" ? reading.length : reading.indexOf(id));
   return [...sections.values()]
     .map((section) => ({ ...section, rows: section.rows.sort(compareRows) }))

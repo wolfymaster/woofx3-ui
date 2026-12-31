@@ -177,7 +177,7 @@ function Group({ title, icon, children }: { title: string; icon?: string; childr
 /** With nothing made yet, the page is the first question. */
 function NoAlerts({ catalog }: { catalog: BuilderCatalog }) {
   const [, navigate] = useLocation();
-  const topics = catalog.categories.filter(({ kind, parent }) => kind === "trigger" && parent === null);
+  const topics = catalog.shelves.filter(({ kind, parent }) => kind === "trigger" && parent === null);
   return (
     <>
       <PageHeader title="Alerts" description="You don't have any alerts yet. What should set off your first one?" />

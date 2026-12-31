@@ -177,7 +177,7 @@ describe("BuilderView", () => {
 
   test("divides an app with many entries into groups that say what is in them", () => {
     const topics = ["follow.received", "stream", "bits.cheered"];
-    const triggers = topics.flatMap((topic) => [1, 2, 3].map((n) => triggerRow(`${topic} ${n}`, { topic })));
+    const triggers = topics.flatMap((topic) => [1, 2, 3].map((n) => triggerRow(`${topic} ${n}`, { category: topic })));
     const renderer = show(undefined, null, builderCatalog({ triggers, actions: [] }));
     openApp(renderer);
     const groups = answers(renderer).map(words);
@@ -188,7 +188,7 @@ describe("BuilderView", () => {
   });
 
   test("shows what fits on one screen under what each is about", () => {
-    const triggers = ["stream", "follow.received"].map((topic) => triggerRow(topic, { topic }));
+    const triggers = ["stream", "follow.received"].map((topic) => triggerRow(topic, { category: topic }));
     const renderer = show(undefined, null, builderCatalog({ triggers, actions: [] }));
     openApp(renderer);
     const groups = renderer.root.findAll(

@@ -20,11 +20,11 @@ const row = (module: string | null, id: string, more: object = {}) => ({
 
 const catalog = builderCatalog({
   triggers: [
-    row("Zed", "Ping", { topic: "raid.received" }),
-    row(null, "Go live", { topic: "stream" }),
-    row(null, "Someone raids", { topic: "raid.received" }),
+    row("Zed", "Ping", { category: "raid.received" }),
+    row(null, "Go live", { category: "stream" }),
+    row(null, "Someone raids", { category: "raid.received" }),
     row(null, "Someone cheers", {
-      topic: "cheer.received",
+      category: "cheer.received",
       sentence: "Someone cheers {amount}",
       configFields: [
         {
@@ -40,11 +40,11 @@ const catalog = builderCatalog({
       emits: [{ path: "name", type: "string", label: "their name" }],
     }),
     row("Acme", "Bell rings"),
-    row(null, "Saved", { topic: false }),
+    row(null, "Saved", { category: false }),
   ] as unknown as WorkflowCatalogTrigger[],
   actions: [
     row(null, "say", { sentence: "Say {text}", configFields: [{ id: "text", label: "Text", type: "text" }] }),
-    row(null, "find", { topic: "profile.read" }),
+    row(null, "find", { category: "profile.read" }),
   ] as unknown as WorkflowCatalogAction[],
 });
 

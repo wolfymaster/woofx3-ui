@@ -20,7 +20,7 @@ export default function AlertBuilderPage() {
   const { instanceId } = useEngineScope();
   const catalog = useBuilderCatalog();
   const topicId = new URLSearchParams(useSearch()).get(ALERT_TOPIC_PARAM);
-  const topic = catalog?.categories.find(({ id, kind }) => id === topicId && kind === "trigger");
+  const startOn = catalog?.shelves.find(({ id, kind }) => id === topicId && kind === "trigger");
   const saved = useWorkflow(workflowId);
   const storage = useMemo(sessionStorageOrNull, []);
   // An alert made here gets its own address while it stays open, so that must not open it again. A ref, because
@@ -52,7 +52,7 @@ export default function AlertBuilderPage() {
     },
   };
   if (isNew) {
-    return <AlertBuilder key="new" {...shared} opened={null} topic={topic?.id} />;
+    return <AlertBuilder key="new" {...shared} opened={null} startOn={startOn?.id} />;
   }
   if (!saved || !opened?.editable) {
     return (

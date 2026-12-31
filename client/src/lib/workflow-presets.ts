@@ -40,7 +40,6 @@ export interface TriggerPreset {
   name: string;
   description: string;
   icon: LucideIcon;
-  category: string;
   color: string;
   event?: string;
   /**
@@ -96,7 +95,6 @@ export interface ActionPreset {
   name: string;
   description: string;
   icon: LucideIcon;
-  category: string;
   color: string;
   /** The module providing this action, by its display name; the action picker groups by it. */
   source: string;

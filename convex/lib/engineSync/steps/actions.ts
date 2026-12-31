@@ -33,7 +33,7 @@ export const actionsStep: SyncStep = {
         projectionKey: row.projectionKey,
         taxonomy: row.taxonomy,
         sentence: row.sentence,
-        topic: row.topic,
+        category: row.category,
         inCategory: row.inCategory,
         icon: row.icon,
         label: row.label,

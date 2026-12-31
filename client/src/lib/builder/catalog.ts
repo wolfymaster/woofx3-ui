@@ -1,12 +1,12 @@
 import { resourceKindMatches } from "@shared/resource-kinds";
 import {
-  type Category,
   type CategoryContract,
-  type CategoryId,
   type Entry,
+  type EntryKind,
   place,
   QUESTION_LIMIT,
-  type TopicKind,
+  type Shelf,
+  type ShelfId,
 } from "@woofx3/placement";
 import type {
   DeclaredResourceKind,
@@ -20,8 +20,8 @@ import { parseConfigFields } from "@/lib/parse-config-fields";
  * What the builder can offer, arranged as the answers to its questions.
  *
  * Where an entry is listed comes from `place`, and nothing here names a module, a trigger,
- * an action or a category: a module nobody has heard of is offered the moment it is
- * installed, and a new layout of the categories needs no change.
+ * an action or a shelf: a module nobody has heard of is offered the moment it is
+ * installed, and a new layout of the shelves needs no change.
  */
 
 export interface BuilderModule {
@@ -31,15 +31,15 @@ export interface BuilderModule {
 
 /** A trigger, action or look-up a person can pick. */
 export type BuilderItem = CatalogRow & {
-  kind: TopicKind;
+  kind: EntryKind;
   module: BuilderModule;
   builtIn: boolean;
   /** Its name where space is tight. */
   label: string;
-  /** What it is about: one of {@link BuilderCatalog.categories}, the same wherever it is listed. */
-  group: Category;
-  /** Every category it is listed in. */
-  places: readonly CategoryId[];
+  /** What it is about: one of {@link BuilderCatalog.shelves}, the same wherever it is listed. */
+  group: Shelf;
+  /** Every shelf it is listed on. */
+  places: readonly ShelfId[];
 };
 
 /** The catalog row an entry stands for. */
@@ -50,30 +50,30 @@ export interface BuilderCatalog {
   rows: WorkflowCatalog;
   items: readonly BuilderItem[];
   /** In reading order: every first answer, each followed by the groups in it. */
-  categories: readonly Category[];
+  shelves: readonly Shelf[];
   /** The most answers one question shows. */
   limit: number;
 }
 
-/** Where a person is while choosing: inside a category, and inside one app's part of it. */
+/** Where a person is while choosing: on a shelf, and inside one app's part of it. */
 export interface Position {
-  kind: TopicKind;
+  kind: EntryKind;
   /** Null at the first question. */
-  category: CategoryId | null;
+  shelf: ShelfId | null;
   /** Null until an app is chosen. */
   module: string | null;
 }
 
 /** The answers to choose from at one position. Each leads somewhere: none of them is empty. */
 export interface Answers {
-  categories: Category[];
+  shelves: Shelf[];
   modules: BuilderModule[];
   sections: AnswerSection[];
 }
 
 export interface AnswerSection {
   /** What its items are about. Null when all the answers are about one thing. */
-  group: Category | null;
+  group: Shelf | null;
   items: BuilderItem[];
 }
 
@@ -91,12 +91,12 @@ export function builderCatalog(
     ...rows.triggers.filter(({ event }) => event).map((row) => catalogEntry({ type: "trigger", row }, kinds)),
     ...rows.actions.map((row) => catalogEntry({ type: "action", row }, kinds)),
   ];
-  const { categories, placed } = place(
+  const { shelves, placed } = place(
     entries,
     kinds.map((kind) => ({ id: kindId(kind), label: kind.name, icon: kind.icon ?? KIND_ICON })),
     contract
   );
-  const byId = new Map(categories.map((category) => [category.id, category]));
+  const byId = new Map(shelves.map((shelf) => [shelf.id, shelf]));
   const items = placed.map(({ entry, kind, places }) => {
     const group = byId.get(places[0]);
     if (!group) {
@@ -112,7 +112,7 @@ export function builderCatalog(
       places,
     };
   });
-  return { rows, items, categories, limit: contract?.limits.question ?? QUESTION_LIMIT };
+  return { rows, items, shelves, limit: contract?.limits.question ?? QUESTION_LIMIT };
 }
 
 function kindId({ moduleName, kind }: DeclaredResourceKind): string {
@@ -126,7 +126,7 @@ function catalogEntry(source: CatalogRow, kinds: readonly DeclaredResourceKind[]
     source,
     moduleId: row.moduleName ?? row.moduleLabel,
     builtIn: row.builtIn,
-    topic: row.topic ?? null,
+    category: row.category ?? null,
     event: source.type === "trigger" ? source.row.event : undefined,
     resourceKind: pickedKind(row, kinds),
     inCategory: row.inCategory ?? false,
@@ -150,27 +150,27 @@ function pickedKind(
  * - A group outside the apps with too many answers keeps the built-in ones and folds the rest
  *   into the apps they come from, so it stays short however many modules are installed.
  */
-export function answersAt(catalog: BuilderCatalog, { kind, category, module }: Position): Answers {
-  const { categories, limit } = catalog;
-  const answers = (some: Partial<Answers>): Answers => ({ categories: [], modules: [], sections: [], ...some });
-  if (category === null) {
+export function answersAt(catalog: BuilderCatalog, { kind, shelf, module }: Position): Answers {
+  const { shelves, limit } = catalog;
+  const answers = (some: Partial<Answers>): Answers => ({ shelves: [], modules: [], sections: [], ...some });
+  if (shelf === null) {
     return answers({
-      categories: categories.filter(
+      shelves: shelves.filter(
         ({ id, kind: ofKind, parent }) =>
           parent === null && ofKind === kind && itemsWithin(catalog, { kind, module }, id).length > 0
       ),
     });
   }
-  const inside = itemsWithin(catalog, { kind, module }, category);
-  if (module === null && categories.some(({ id, byModule }) => id === category && byModule)) {
+  const inside = itemsWithin(catalog, { kind, module }, shelf);
+  if (module === null && shelves.some(({ id, byModule }) => id === shelf && byModule)) {
     return answers({ modules: modulesOf(inside) });
   }
-  const sections = categories
-    .filter(({ parent }) => parent === category)
+  const sections = shelves
+    .filter(({ parent }) => parent === shelf)
     .map((group) => ({ group, items: inside.filter(({ places }) => places.includes(group.id)) }))
     .filter(({ items }) => items.length > 0);
   if (sections.length > 1) {
-    return inside.length > limit ? answers({ categories: sections.map(({ group }) => group) }) : answers({ sections });
+    return inside.length > limit ? answers({ shelves: sections.map(({ group }) => group) }) : answers({ sections });
   }
   if (module !== null || inside.length <= limit) {
     return answers({ sections: [{ group: null, items: inside }] });
@@ -182,27 +182,27 @@ export function answersAt(catalog: BuilderCatalog, { kind, category, module }: P
   });
 }
 
-/** Everything of one kind found by going on from a category, within the app when one is chosen. */
+/** Everything of one kind found by going on from a shelf, within the app when one is chosen. */
 export function itemsWithin(
-  { items, categories }: BuilderCatalog,
-  { kind, module }: Omit<Position, "category">,
-  category: CategoryId
+  { items, shelves }: BuilderCatalog,
+  { kind, module }: Omit<Position, "shelf">,
+  shelf: ShelfId
 ): BuilderItem[] {
   return items.filter(
     (item) =>
       item.kind === kind &&
       (module === null || item.module.id === module) &&
-      item.places.some((at) => isWithin(categories, at, category))
+      item.places.some((at) => isWithin(shelves, at, shelf))
   );
 }
 
-function isWithin(categories: readonly Category[], id: CategoryId, ancestor: CategoryId): boolean {
-  for (let at: CategoryId | null = id; at !== null; ) {
+function isWithin(shelves: readonly Shelf[], id: ShelfId, ancestor: ShelfId): boolean {
+  for (let at: ShelfId | null = id; at !== null; ) {
     if (at === ancestor) {
       return true;
     }
-    const current: CategoryId = at;
-    at = categories.find((category) => category.id === current)?.parent ?? null;
+    const current: ShelfId = at;
+    at = shelves.find((shelf) => shelf.id === current)?.parent ?? null;
   }
   return false;
 }

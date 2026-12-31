@@ -60,9 +60,9 @@ const modules = [engineModule("core", "SYSTEM"), engineModule("extra", "CLIENT")
 const NEW_ENGINE: Engine = {
   modules,
   triggers: [
-    owned("core", "trigger", "followed", { topic: "follow.received", icon: "UserPlus", label: "Follow" }),
-    owned("core", "trigger", "hidden", { topic: false }),
-    owned("extra", "trigger", "shared", { topic: "from.a.newer.contract", inCategory: true }),
+    owned("core", "trigger", "followed", { category: "follow.received", icon: "UserPlus", label: "Follow" }),
+    owned("core", "trigger", "hidden", { category: false }),
+    owned("extra", "trigger", "shared", { category: "from.a.newer.contract", inCategory: true }),
   ],
   actions: [owned("extra", "action", "own", {}), native],
 };
@@ -75,7 +75,7 @@ const OLD_ENGINE: Engine = {
   actions: NEW_ENGINE.actions,
 };
 
-const none = { topic: undefined, inCategory: undefined, label: undefined };
+const none = { category: undefined, inCategory: undefined, label: undefined };
 const TRIGGER_ICON = "Zap";
 const ACTION_ICON = "ArrowRight";
 
@@ -84,9 +84,9 @@ const ACTIONS = {
   native: { ...none, icon: ACTION_ICON, builtIn: true },
 };
 const FROM_NEW = {
-  followed: { topic: "follow.received", inCategory: undefined, label: "Follow", icon: "UserPlus", builtIn: true },
-  hidden: { ...none, topic: false, icon: TRIGGER_ICON, builtIn: true },
-  shared: { ...none, topic: "from.a.newer.contract", inCategory: true, icon: TRIGGER_ICON, builtIn: false },
+  followed: { category: "follow.received", inCategory: undefined, label: "Follow", icon: "UserPlus", builtIn: true },
+  hidden: { ...none, category: false, icon: TRIGGER_ICON, builtIn: true },
+  shared: { ...none, category: "from.a.newer.contract", inCategory: true, icon: TRIGGER_ICON, builtIn: false },
   ...ACTIONS,
 };
 const FROM_OLD = {
@@ -127,7 +127,7 @@ async function sync(t: Backend, instanceId: Id<"instances">, engine: Engine) {
 
 interface OfferedRow {
   id: string;
-  topic?: string | false;
+  category?: string | false;
   inCategory?: boolean;
   label?: string;
   icon: string;
@@ -138,7 +138,10 @@ interface OfferedRow {
 function offers(catalog: { triggers: OfferedRow[]; actions: OfferedRow[] } | null) {
   const rows = [...(catalog?.triggers ?? []), ...(catalog?.actions ?? [])];
   return Object.fromEntries(
-    rows.map(({ id, topic, inCategory, label, icon, builtIn }) => [id, { topic, inCategory, label, icon, builtIn }])
+    rows.map(({ id, category, inCategory, label, icon, builtIn }) => [
+      id,
+      { category, inCategory, label, icon, builtIn },
+    ])
   );
 }
 

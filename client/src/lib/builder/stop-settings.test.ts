@@ -26,7 +26,7 @@ const catalog = builderCatalog({
     }),
     actionRow("show", { sentence: "show it", configFields: [{ id: "layout", label: "Alert", type: "layout" }] }),
     actionRow("points", {
-      topic: "profile.read",
+      category: "profile.read",
       returns: [
         { path: "points", type: "number", label: "their points" },
         { path: "raw", type: "string" },

@@ -877,13 +877,13 @@ export interface WorkflowGroupText {
 export type WorkflowRecord = Pick<Workflow, "engineWorkflowId" | "definition" | "isEnabled" | "nodes">;
 
 /**
- * What a definition says about how it is offered. Its category is never part
+ * What a definition says about how it is offered. Where that is is never part
  * of the catalog: the builder computes it from these when it shows the entry.
  */
 interface CatalogPlacement {
-  /** A topic id, `false` for an entry never offered, or undefined when its module declared none. */
-  topic: string | false | undefined;
-  /** The module also lists the entry in its topic's shared category. */
+  /** What it is: a category id, `false` for an entry never offered, or undefined when its module declared none. */
+  category: string | false | undefined;
+  /** The module also lists the entry outside itself, by what it is about. */
   inCategory: boolean | undefined;
   /** A short name for tight places; undefined means `name`. */
   label: string | undefined;
@@ -896,7 +896,6 @@ export interface WorkflowCatalogTrigger extends CatalogPlacement {
   id: string;
   name: string;
   description: string;
-  category: string;
   color: string;
   icon: string;
   event: string | undefined;
@@ -920,7 +919,6 @@ export interface WorkflowCatalogAction extends CatalogPlacement {
   id: string;
   name: string;
   description: string;
-  category: string;
   color: string;
   icon: string;
   configFields: unknown[] | undefined;

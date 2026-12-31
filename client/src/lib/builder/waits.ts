@@ -47,7 +47,7 @@ export const WAIT_SETTINGS = {
 
 type TriggerItem = Extract<BuilderItem, { type: "trigger" }>;
 
-/** The catalog with only what a wait can wait for, to walk the same categories as a trigger. */
+/** The catalog with only what a wait can wait for, to walk the same shelves as a trigger. */
 export function waitCatalog(catalog: BuilderCatalog): BuilderCatalog {
   return {
     ...catalog,

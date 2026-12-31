@@ -1,4 +1,4 @@
-import type { Category } from "@woofx3/placement";
+import type { Shelf } from "@woofx3/placement";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,16 +18,16 @@ const APP_ICON = "puzzle";
 interface PickQuestionProps {
   asked: Picking;
   catalog: BuilderCatalog;
-  /** Everything is searched instead of stepping through the categories. */
+  /** Everything is searched instead of stepping through the shelves. */
   isSearching: boolean;
-  onCategory: (category: Category) => void;
+  onShelf: (shelf: Shelf) => void;
   onModule: (module: BuilderModule) => void;
   onItem: (item: BuilderItem) => void;
 }
 
-/** One question whose answers are categories, apps and the things in them. */
-export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule, onItem }: PickQuestionProps) {
-  const { categories, modules, sections } = asked.answers;
+/** One question whose answers are shelves, apps and the things in them. */
+export function PickQuestion({ asked, catalog, isSearching, onShelf, onModule, onItem }: PickQuestionProps) {
+  const { shelves, modules, sections } = asked.answers;
 
   if (isSearching) {
     return <SearchItems asked={asked} catalog={catalog} onItem={onItem} />;
@@ -46,12 +46,12 @@ export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule
   }
   const answers: ShownAnswer[] = [
     ...sections.flatMap(({ items }) => items).map((item) => itemAnswer(item, onItem)),
-    ...categories.map((category) => ({
-      id: `category ${category.id}`,
-      label: category.label,
-      icon: category.icon,
-      note: namesOf(whatIsIn(itemsBehind(asked, category, catalog), category)),
-      onChoose: () => onCategory(category),
+    ...shelves.map((shelf) => ({
+      id: `shelf ${shelf.id}`,
+      label: shelf.label,
+      icon: shelf.icon,
+      note: namesOf(whatIsIn(itemsBehind(asked, shelf, catalog), shelf)),
+      onChoose: () => onShelf(shelf),
     })),
     ...modules.map((module) => ({
       id: `app ${module.id}`,
@@ -65,13 +65,13 @@ export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule
   );
 }
 
-/** What to name on a category: the apps or the groups in it, or its entries when it has only one group. */
-function whatIsIn(items: readonly BuilderItem[], { byModule, parent }: Category): string[] {
+/** What to name on a shelf: the apps or the groups in it, or its entries when it has only one group. */
+function whatIsIn(items: readonly BuilderItem[], { byModule, parent }: Shelf): string[] {
   const about = [...new Set(items.map(({ module, group }) => (byModule ? module.name : group.label)))];
   return parent === null && (byModule || about.length > 1) ? about : items.map(({ row }) => row.name);
 }
 
-/** How many of what is in a category are named on it. */
+/** How many of what is in a shelf are named on it. */
 const NAMED_LIMIT = 2;
 
 function namesOf(names: readonly string[]): string {

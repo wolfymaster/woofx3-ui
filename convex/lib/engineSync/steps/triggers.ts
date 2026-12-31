@@ -45,7 +45,7 @@ export function triggerSnapshot(t: TriggerDefinition & EngineOfferFields) {
     configSchema: t.configSchema,
     emits: t.emits,
     sentence: t.sentence,
-    topic: t.topic,
+    category: t.category,
     inCategory: t.inCategory,
     icon: t.icon,
     label: t.label,

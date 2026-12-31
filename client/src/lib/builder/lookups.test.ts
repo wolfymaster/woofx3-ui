@@ -30,13 +30,13 @@ const catalog = builderCatalog({
   actions: [
     row("say", { sentence: "Say {message}", configFields: [field("message")] }),
     row("points", {
-      topic: "profile.read",
+      category: "profile.read",
       sentence: "Look up the points of {who}",
       configFields: [field("who")],
       returns: [{ path: "points", type: "number", label: "their points" }],
     }),
     row("rank", {
-      topic: "profile.read",
+      category: "profile.read",
       sentence: "Look up the rank for {points}",
       configFields: [field("points")],
       returns: [{ path: "rank", type: "string", label: "their rank" }],
