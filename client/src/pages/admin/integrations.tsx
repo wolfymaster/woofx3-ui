@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { ApiKeysSection } from "@/components/api-keys/api-keys-section";
+import { lazy, type ReactNode, Suspense } from "react";
+import { ApiKeysPlaceholder } from "@/components/api-keys/api-keys-placeholder";
 import { PageHeader } from "@/components/layout/page-header";
 import { TwitchIntegrationCard } from "@/components/settings/twitch-integration-card";
 import { TwitchScopeStatus } from "@/components/settings/twitch-scope-status";
@@ -20,7 +20,12 @@ const COMING_SOON_PLATFORMS = [
   { name: "Discord", tileClass: "bg-blue-500" },
 ] as const;
 
-export default function AdminIntegrations() {
+interface AdminIntegrationsProps {
+  /** The Advanced section. The hosted app passes the flagged one; this page is also served without Convex. */
+  advanced?: ReactNode;
+}
+
+export default function AdminIntegrations({ advanced = <ApiKeysPlaceholder /> }: AdminIntegrationsProps) {
   const { isConnected, twitchLink, isLoading: twitchLoading, health } = useTwitchIntegration();
 
   return (
@@ -68,7 +73,7 @@ export default function AdminIntegrations() {
           <ThisComputerConnections />
         </Suspense>
       )}
-      <ApiKeysSection />
+      {advanced}
     </div>
   );
 }

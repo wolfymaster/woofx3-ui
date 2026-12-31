@@ -30,11 +30,20 @@ function stubEngine(answer: unknown): string[] {
   return bodies;
 }
 
-async function registered() {
+async function registered({ flag = "on" }: { flag?: "on" | "off" } = {}) {
   const seeded = await fixture();
-  await seeded.t.run((ctx) =>
-    ctx.db.patch(seeded.instanceId, { clientId: "engine-client", clientSecret: "engine-secret" })
-  );
+  await seeded.t.run(async (ctx) => {
+    await ctx.db.patch(seeded.instanceId, { clientId: "engine-client", clientSecret: "engine-secret" });
+    await ctx.db.insert("featureFlags", {
+      key: "admin.apiKeys",
+      description: "API keys",
+      owner: "test",
+      removeBy: "2027-06-30",
+      state: flag,
+      updatedBy: "test",
+      updatedAt: 1,
+    });
+  });
   return seeded;
 }
 
@@ -58,6 +67,22 @@ describe("apiKeys", () => {
     });
     expect(stored).toContain("engine-client");
     expect(stored).not.toContain("SENTINEL");
+  });
+
+  test("an admin without the flag is refused on every action, without calling the engine", async () => {
+    const { owner, instanceId } = await registered({ flag: "off" });
+    const sent = stubEngine({});
+    const attempts = [
+      () => owner.action(api.apiKeys.list, { instanceId }),
+      () => owner.action(api.apiKeys.create, { instanceId, name: "Deck", scopes: ["stream:read"] }),
+      () => owner.action(api.apiKeys.revoke, { instanceId, clientId: "k-1" }),
+      () => owner.action(api.apiKeys.lookupSignIn, { instanceId, userCode: "BCDF2345" }),
+      () => owner.action(api.apiKeys.decideSignIn, { instanceId, pairingId: "p-1", decision: "approve" }),
+    ];
+    for (const attempt of attempts) {
+      await expect(attempt()).rejects.toThrow("isn't available yet (admin.apiKeys)");
+    }
+    expect(sent).toEqual([]);
   });
 
   test("refuses a scope the engine contract does not have, without calling the engine", async () => {
