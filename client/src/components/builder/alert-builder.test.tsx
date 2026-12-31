@@ -63,7 +63,7 @@ const doing = (...actions: string[]): WorkflowTree => ({
   trigger: { type: "trigger", id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
   steps: actions.map((action) => ({ type: "action", id: action, action, ref: action, parameters: {} })),
 });
-const NODE = { focus: () => undefined, closest: () => null, parentElement: null };
+const NODE = { focus: () => undefined, closest: () => null, querySelector: () => null, parentElement: null };
 
 function memory(): DraftStorage & { held: Map<string, string> } {
   const held = new Map<string, string>();

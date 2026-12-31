@@ -62,6 +62,7 @@ export function WorkflowRunSwitch() {
   if (isNew === undefined) {
     return <LoadingFlag />;
   }
+  // stylegate:ignore ANY-VRB-004 reason="both pages exist only while the feature flag rolls out"
   if (!isNew) {
     return <WorkflowRun />;
   }
@@ -80,6 +81,7 @@ export function WorkflowsSwitch() {
   if (isNew === undefined) {
     return <LoadingFlag />;
   }
+  // stylegate:ignore ANY-VRB-004 reason="both pages exist only while the feature flag rolls out"
   if (!isNew) {
     return <Workflows />;
   }

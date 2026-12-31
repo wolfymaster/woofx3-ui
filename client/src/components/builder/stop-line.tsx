@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { TONE_STYLE } from "@/components/alert-run/tone-style";
 import type { Stop, Story } from "@/lib/builder/sentence";
 import { cn } from "@/lib/utils";
@@ -37,9 +37,15 @@ const PressableContext = createContext<Pressable>({ current: null, onStop: () =>
  * left out while nothing needs it, since a condition never needs an otherwise.
  */
 export function StopLine({ story, current, onStop, toneOf }: { story: Story } & Pressable) {
+  const line = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the stop that is current is read from the page
+  useEffect(() => {
+    // The line scrolls inside itself, so on a phone the stop being asked about can be past its edge.
+    line.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [current]);
   return (
     <PressableContext.Provider value={{ current, onStop, toneOf }}>
-      <div className="overflow-x-auto pb-2 pt-3" data-testid="builder-line">
+      <div ref={line} className="overflow-x-auto pb-2 pt-3" data-testid="builder-line">
         <div className="flex w-max">
           <StopList stops={[story.trigger, ...story.steps]} isInside={false} startsLine />
         </div>
