@@ -41,6 +41,10 @@ const catalog = builderCatalog({
   actions: [
     row("say", { handlerType: "say", configFields: [field("message"), field("color", { required: false })] }),
     row("wave", { handlerType: "wave" }),
+    row("give", {
+      handlerType: "give",
+      configFields: [field("amount", { type: "number" }), field("times", { type: "number", defaultValue: 1 })],
+    }),
     row("points", { handlerType: "points", topic: "profile.read" }),
   ] as unknown as WorkflowCatalogAction[],
 });
@@ -93,6 +97,12 @@ describe("the next question", () => {
 
     const say = add(from("plain"), "say");
     expect(next(say)).toEqual({ ask: "setting", nodeId: "say", fieldId: "message" });
+  });
+
+  test("takes only the defaults a module declares, and asks for the rest", () => {
+    const give = add(from("plain"), "give");
+    expect(give.steps).toMatchObject([{ parameters: { times: 1 } }]);
+    expect(next(give)).toEqual({ ask: "setting", nodeId: "give", fieldId: "amount" });
   });
 
   test("asks for a setting that offers no comparison", () => {
