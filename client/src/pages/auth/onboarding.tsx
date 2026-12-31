@@ -194,14 +194,6 @@ export default function Onboarding() {
       });
   }, [route, instances, reconnecting, previewEngine, ensureFirstRun, navigate, logger]);
 
-  // On the web the plan comes first; an organization that already has one (a trial or a payment) goes on to the engine.
-  const hasPlan = organizations?.some((org) => org.subscription !== null) ?? false;
-  useEffect(() => {
-    if (!IS_DESKTOP && route === "choose" && hasPlan && confirmingCheckoutId === null) {
-      setChoseManaged(true);
-    }
-  }, [route, hasPlan, confirmingCheckoutId]);
-
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (reconnecting) {
@@ -232,7 +224,7 @@ export default function Onboarding() {
         <WebPlanStep
           confirmingCheckoutId={confirmingCheckoutId}
           organizations={organizations}
-          onStartTrial={() => setChoseManaged(true)}
+          onHosted={() => setChoseManaged(true)}
           onPaid={() => setChoseManaged(true)}
           onGiveUp={() => navigate("/auth/onboarding", { replace: true })}
           hasPreviewEngine={previewEngine !== null && previewEngine !== undefined}
