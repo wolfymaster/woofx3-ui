@@ -34,7 +34,11 @@ export const actionsStep: SyncStep = {
         taxonomy: row.taxonomy,
         sentence: row.sentence,
         category: row.category,
-        inCategory: row.inCategory,
+        resourceKind: row.resourceKind,
+        internal: row.internal,
+        lookup: row.lookup,
+        alsoOutsideApp: row.alsoOutsideApp,
+
         icon: row.icon,
         label: row.label,
         handlerType: row.type,

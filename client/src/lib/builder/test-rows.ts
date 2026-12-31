@@ -15,7 +15,10 @@ const BLANK = {
   moduleId: undefined,
   moduleName: "acme",
   moduleLabel: "Acme",
-  inCategory: undefined,
+  resourceKind: undefined,
+  internal: undefined,
+  lookup: undefined,
+  alsoOutsideApp: undefined,
   label: undefined,
   builtIn: false,
 };
@@ -65,7 +68,7 @@ export const OTHER_CONTRACT: CategoryContract = {
     }))
   ),
   categories: [
-    { id: "follow.received", kind: "trigger", description: "", group: "x" },
-    { id: "stream", kind: "trigger", description: "", group: "y" },
+    { id: "follow.received", kinds: ["trigger"], description: "", group: "x" },
+    { id: "stream", kinds: ["trigger"], description: "", group: "y" },
   ],
 };

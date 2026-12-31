@@ -31,12 +31,14 @@ const catalog = builderCatalog({
     row("say", { sentence: "Say {message}", configFields: [field("message")] }),
     row("points", {
       category: "profile.read",
+      lookup: true,
       sentence: "Look up the points of {who}",
       configFields: [field("who")],
       returns: [{ path: "points", type: "number", label: "their points" }],
     }),
     row("rank", {
       category: "profile.read",
+      lookup: true,
       sentence: "Look up the rank for {points}",
       configFields: [field("points")],
       returns: [{ path: "rank", type: "string", label: "their rank" }],

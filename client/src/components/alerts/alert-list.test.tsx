@@ -43,7 +43,7 @@ const REWARD = {
 const catalog = builderCatalog({
   triggers: [
     triggerRow("raided", { name: "Someone raids", category: "raid.received", builtIn: true }),
-    triggerRow("tick", { category: false, builtIn: true }),
+    triggerRow("tick", { internal: true, builtIn: true }),
     triggerRow("live", { name: "You go live", category: "stream", builtIn: true }),
     triggerRow("spent", {
       canonicalRef: "acme:trigger:spent",

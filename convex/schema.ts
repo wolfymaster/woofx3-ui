@@ -1056,12 +1056,16 @@ export default defineSchema({
     description: v.string(),
     color: v.string(),
     icon: v.string(),
-    // What the entry is, as its module's manifest wrote it: a category id, or false
-    // for one never offered. Absent when the module declared none. Where the
-    // entry is shown is computed from this when it is shown, and never stored.
-    category: v.optional(v.union(v.string(), v.literal(false))),
+    // What the entry is, as its module's manifest wrote it: a category id, the
+    // kind of thing it works on, or internal for one never offered. At most one is
+    // set. Where the entry is shown is computed from them then, and never stored.
+    category: v.optional(v.string()),
+    resourceKind: v.optional(v.string()),
+    internal: v.optional(v.boolean()),
+    // The action reads something for later steps.
+    lookup: v.optional(v.boolean()),
     // The module also lists the entry outside itself, by what it is about.
-    inCategory: v.optional(v.boolean()),
+    alsoOutsideApp: v.optional(v.boolean()),
     // A short name for tight places; absent means `name`.
     label: v.optional(v.string()),
     event: v.optional(v.string()),
@@ -1101,9 +1105,12 @@ export default defineSchema({
     description: v.string(),
     color: v.string(),
     icon: v.string(),
-    /** See triggerDefinitions.category, .inCategory and .label. */
-    category: v.optional(v.union(v.string(), v.literal(false))),
-    inCategory: v.optional(v.boolean()),
+    /** See the same fields of triggerDefinitions. */
+    category: v.optional(v.string()),
+    resourceKind: v.optional(v.string()),
+    internal: v.optional(v.boolean()),
+    lookup: v.optional(v.boolean()),
+    alsoOutsideApp: v.optional(v.boolean()),
     label: v.optional(v.string()),
     configFields: v.optional(v.array(v.any())),
     // DataShapeField[] naming what this action's function hands back (e.g. an

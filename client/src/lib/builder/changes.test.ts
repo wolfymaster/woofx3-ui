@@ -25,6 +25,7 @@ const catalog = builderCatalog({
     }),
     actionRow("points", {
       category: "profile.read",
+      lookup: true,
       returns: [{ path: "points", type: "number", label: "their points" }],
     }),
   ],

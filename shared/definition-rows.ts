@@ -11,10 +11,16 @@ const DEFAULT_ACTION_ICON = "ArrowRight";
  * predates these sends none of them, which reads as a module declaring none.
  */
 export interface EngineOfferFields {
-  /** What it is: a category id, or `false` for an entry never offered to the user. */
-  category?: string | false;
+  /** What it is about: a category id. */
+  category?: string;
+  /** The kind of thing it works on, as `module:kind`. */
+  resourceKind?: string;
+  /** Works, but is never offered to the user. */
+  internal?: boolean;
+  /** The action reads something for later steps. */
+  lookup?: boolean;
   /** Also list the entry outside its module, by what it is about. */
-  inCategory?: boolean;
+  alsoOutsideApp?: boolean;
   icon?: string;
   label?: string;
 }
@@ -58,7 +64,11 @@ export function triggerDefinitionRow<ModuleRef>(t: EngineTriggerFields, moduleId
     color: DEFAULT_UI_COLOR,
     icon: t.icon?.trim() || DEFAULT_TRIGGER_ICON,
     category: t.category,
-    inCategory: t.inCategory,
+    resourceKind: t.resourceKind,
+    internal: t.internal,
+    lookup: t.lookup,
+    alsoOutsideApp: t.alsoOutsideApp,
+
     label: t.label?.trim() || undefined,
     configFields: configFields.length > 0 ? configFields : undefined,
     emits: emits ? emits.fields : undefined,
@@ -108,7 +118,11 @@ export function actionDefinitionRow<ModuleRef>(a: EngineActionFields, moduleId: 
     color: DEFAULT_UI_COLOR,
     icon: a.icon?.trim() || DEFAULT_ACTION_ICON,
     category: a.category,
-    inCategory: a.inCategory,
+    resourceKind: a.resourceKind,
+    internal: a.internal,
+    lookup: a.lookup,
+    alsoOutsideApp: a.alsoOutsideApp,
+
     label: a.label?.trim() || undefined,
     configFields: configFields.length > 0 ? configFields : undefined,
     returns: returns ? returns.fields : undefined,

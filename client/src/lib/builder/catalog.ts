@@ -128,18 +128,21 @@ function catalogEntry(source: CatalogRow, kinds: readonly DeclaredResourceKind[]
     builtIn: row.builtIn,
     category: row.category ?? null,
     event: source.type === "trigger" ? source.row.event : undefined,
-    resourceKind: pickedKind(row, kinds),
-    inCategory: row.inCategory ?? false,
+    internal: row.internal ?? false,
+    lookup: row.lookup ?? false,
+    resourceKind: worksOn(row, kinds),
+    alsoOutsideApp: row.alsoOutsideApp ?? false,
   };
 }
 
-/** The kind of thing an entry's settings pick one of, unless several modules have one of that name. */
-function pickedKind(
-  { configFields }: WorkflowCatalogTrigger | WorkflowCatalogAction,
+/** The kind of thing an entry names, else the one its settings pick, unless several modules have one of that name. */
+function worksOn(
+  { resourceKind, configFields }: WorkflowCatalogTrigger | WorkflowCatalogAction,
   kinds: readonly DeclaredResourceKind[]
 ): string | undefined {
-  const field = parseConfigFields(configFields).find(({ type }) => type === "resource_ref");
-  const matches = kinds.map(kindId).filter((id) => resourceKindMatches(field?.resourceKind, id));
+  const named =
+    resourceKind ?? parseConfigFields(configFields).find(({ type }) => type === "resource_ref")?.resourceKind;
+  const matches = kinds.map(kindId).filter((id) => resourceKindMatches(named, id));
   return matches.length === 1 ? matches[0] : undefined;
 }
 

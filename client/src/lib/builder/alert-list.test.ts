@@ -40,11 +40,11 @@ const catalog = builderCatalog({
       emits: [{ path: "name", type: "string", label: "their name" }],
     }),
     row("Acme", "Bell rings"),
-    row(null, "Saved", { category: false }),
+    row(null, "Saved", { internal: true }),
   ] as unknown as WorkflowCatalogTrigger[],
   actions: [
     row(null, "say", { sentence: "Say {text}", configFields: [{ id: "text", label: "Text", type: "text" }] }),
-    row(null, "find", { category: "profile.read" }),
+    row(null, "find", { category: "profile.read", lookup: true }),
   ] as unknown as WorkflowCatalogAction[],
 });
 

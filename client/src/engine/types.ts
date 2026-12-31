@@ -881,10 +881,16 @@ export type WorkflowRecord = Pick<Workflow, "engineWorkflowId" | "definition" | 
  * of the catalog: the builder computes it from these when it shows the entry.
  */
 interface CatalogPlacement {
-  /** What it is: a category id, `false` for an entry never offered, or undefined when its module declared none. */
-  category: string | false | undefined;
+  /** What it is about: a category id, or undefined when its module declared none. */
+  category: string | undefined;
+  /** The kind of thing it works on, as `module:kind`; undefined when its module declared none. */
+  resourceKind: string | undefined;
+  /** Works, but is never offered. */
+  internal: boolean | undefined;
+  /** The action reads something for later steps. */
+  lookup: boolean | undefined;
   /** The module also lists the entry outside itself, by what it is about. */
-  inCategory: boolean | undefined;
+  alsoOutsideApp: boolean | undefined;
   /** A short name for tight places; undefined means `name`. */
   label: string | undefined;
   /** The entry is the engine's own, or its module ships with the engine. */

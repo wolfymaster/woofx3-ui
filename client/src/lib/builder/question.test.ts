@@ -46,7 +46,7 @@ const catalog = builderCatalog({
       handlerType: "give",
       configFields: [field("amount", { type: "number" }), field("times", { type: "number", defaultValue: 1 })],
     }),
-    row("points", { handlerType: "points", category: "profile.read" }),
+    row("points", { handlerType: "points", category: "profile.read", lookup: true }),
   ] as unknown as WorkflowCatalogAction[],
 });
 

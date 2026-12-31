@@ -61,10 +61,10 @@ const NEW_ENGINE: Engine = {
   modules,
   triggers: [
     owned("core", "trigger", "followed", { category: "follow.received", icon: "UserPlus", label: "Follow" }),
-    owned("core", "trigger", "hidden", { category: false }),
-    owned("extra", "trigger", "shared", { category: "from.a.newer.contract", inCategory: true }),
+    owned("core", "trigger", "hidden", { internal: true }),
+    owned("extra", "trigger", "shared", { category: "from.a.newer.contract", alsoOutsideApp: true }),
   ],
-  actions: [owned("extra", "action", "own", {}), native],
+  actions: [owned("extra", "action", "own", { resourceKind: "core:counter", lookup: true }), native],
 };
 
 const OLD_ENGINE: Engine = {
@@ -72,10 +72,17 @@ const OLD_ENGINE: Engine = {
   triggers: ["followed", "hidden"]
     .map((id) => owned("core", "trigger", id))
     .concat(owned("extra", "trigger", "shared")),
-  actions: NEW_ENGINE.actions,
+  actions: [owned("extra", "action", "own"), native],
 };
 
-const none = { category: undefined, inCategory: undefined, label: undefined };
+const none = {
+  category: undefined,
+  resourceKind: undefined,
+  internal: undefined,
+  lookup: undefined,
+  alsoOutsideApp: undefined,
+  label: undefined,
+};
 const TRIGGER_ICON = "Zap";
 const ACTION_ICON = "ArrowRight";
 
@@ -84,10 +91,11 @@ const ACTIONS = {
   native: { ...none, icon: ACTION_ICON, builtIn: true },
 };
 const FROM_NEW = {
-  followed: { category: "follow.received", inCategory: undefined, label: "Follow", icon: "UserPlus", builtIn: true },
-  hidden: { ...none, category: false, icon: TRIGGER_ICON, builtIn: true },
-  shared: { ...none, category: "from.a.newer.contract", inCategory: true, icon: TRIGGER_ICON, builtIn: false },
+  followed: { ...none, category: "follow.received", label: "Follow", icon: "UserPlus", builtIn: true },
+  hidden: { ...none, internal: true, icon: TRIGGER_ICON, builtIn: true },
+  shared: { ...none, category: "from.a.newer.contract", alsoOutsideApp: true, icon: TRIGGER_ICON, builtIn: false },
   ...ACTIONS,
+  own: { ...ACTIONS.own, resourceKind: "core:counter", lookup: true },
 };
 const FROM_OLD = {
   followed: { ...none, icon: TRIGGER_ICON, builtIn: true },
@@ -127,8 +135,11 @@ async function sync(t: Backend, instanceId: Id<"instances">, engine: Engine) {
 
 interface OfferedRow {
   id: string;
-  category?: string | false;
-  inCategory?: boolean;
+  category?: string;
+  resourceKind?: string;
+  internal?: boolean;
+  lookup?: boolean;
+  alsoOutsideApp?: boolean;
   label?: string;
   icon: string;
   builtIn: boolean;
@@ -138,9 +149,9 @@ interface OfferedRow {
 function offers(catalog: { triggers: OfferedRow[]; actions: OfferedRow[] } | null) {
   const rows = [...(catalog?.triggers ?? []), ...(catalog?.actions ?? [])];
   return Object.fromEntries(
-    rows.map(({ id, category, inCategory, label, icon, builtIn }) => [
+    rows.map(({ id, category, resourceKind, internal, lookup, alsoOutsideApp, label, icon, builtIn }) => [
       id,
-      { category, inCategory, label, icon, builtIn },
+      { category, resourceKind, internal, lookup, alsoOutsideApp, label, icon, builtIn },
     ])
   );
 }
@@ -192,7 +203,7 @@ describe("how the catalog's entries are offered", () => {
           moduleName: moduleId.toUpperCase(),
           moduleVersion: "1.0.0",
           triggers: NEW_ENGINE.triggers.filter((row) => row.createdByRef === moduleId) as never,
-          actions: [],
+          actions: NEW_ENGINE.actions.filter((row) => row.createdByRef === moduleId) as never,
         })
       );
     }

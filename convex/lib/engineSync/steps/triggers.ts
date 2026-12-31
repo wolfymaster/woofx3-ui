@@ -46,7 +46,11 @@ export function triggerSnapshot(t: TriggerDefinition & EngineOfferFields) {
     emits: t.emits,
     sentence: t.sentence,
     category: t.category,
-    inCategory: t.inCategory,
+    resourceKind: t.resourceKind,
+    internal: t.internal,
+    lookup: t.lookup,
+    alsoOutsideApp: t.alsoOutsideApp,
+
     icon: t.icon,
     label: t.label,
     allowVariants: t.allowVariants,

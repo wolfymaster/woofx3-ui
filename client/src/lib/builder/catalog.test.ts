@@ -4,7 +4,12 @@ import type { DeclaredResourceKind, WorkflowCatalogAction, WorkflowCatalogTrigge
 import { type Answers, answersAt, type BuilderCatalog, builderCatalog, type Position } from "./catalog";
 import { OTHER_CONTRACT } from "./test-rows";
 
-type Offer = Partial<Pick<WorkflowCatalogTrigger, "category" | "inCategory" | "label" | "event" | "configFields">>;
+type Offer = Partial<
+  Pick<
+    WorkflowCatalogTrigger,
+    "category" | "resourceKind" | "internal" | "alsoOutsideApp" | "label" | "event" | "configFields"
+  >
+>;
 
 function row(module: string | null, name: string, offer: Offer) {
   return {
@@ -49,7 +54,7 @@ const names = (answers: Answers) => itemsIn(answers).map((item) => item.row.name
 const BUILT_IN = [
   trigger(null, "Follow", { category: "follow.received" }),
   trigger(null, "Go live", { category: "stream" }),
-  trigger(null, "Workflow saved", { category: false }),
+  trigger(null, "Workflow saved", { internal: true }),
 ];
 
 describe("the builder's catalog", () => {
@@ -78,7 +83,7 @@ describe("the builder's catalog", () => {
       triggers: [
         ...BUILT_IN,
         trigger("acme", "Quiet follow", { category: "follow.received" }),
-        trigger("acme", "Loud follow", { category: "follow.received", inCategory: true }),
+        trigger("acme", "Loud follow", { category: "follow.received", alsoOutsideApp: true }),
       ],
       actions: [],
     });
@@ -106,7 +111,7 @@ describe("the builder's catalog", () => {
     const catalog = builderCatalog({
       triggers: [
         ...BUILT_IN,
-        ...modules.map((module) => trigger(module, "Follow", { category: "follow.received", inCategory: true })),
+        ...modules.map((module) => trigger(module, "Follow", { category: "follow.received", alsoOutsideApp: true })),
       ],
       actions: [],
     });
@@ -135,7 +140,7 @@ describe("the builder's catalog", () => {
     expect(headings).toEqual([["Follows and visits", "Subs and memberships"], [undefined]]);
   });
 
-  test("puts an entry with the kind of thing its settings pick, whoever brings the kind", () => {
+  test("puts an entry with the kind of thing it names or its settings pick, whoever brings the kind", () => {
     const kind = (moduleName: string, name: string) => ({ moduleName, kind: name, name }) as DeclaredResourceKind;
     const kinds = [kind("core", "counter"), kind("fair", "wheel"), kind("zoo", "counter")];
     const picks = (resourceKind: string) => ({
@@ -147,16 +152,17 @@ describe("the builder's catalog", () => {
           trigger(null, "Counted", picks("core:counter")),
           trigger("fair", "Spun", picks("wheel")),
           trigger("fair", "Could be either", picks("counter")),
+          trigger("fair", "Names it", { ...picks("counter"), resourceKind: "fair:wheel" }),
         ],
         actions: [],
       },
       kinds
     );
-    expect(catalog.items.map((item) => item.group.label)).toEqual(["counter", "wheel", "Everything else"]);
+    expect(catalog.items.map((item) => item.group.label)).toEqual(["counter", "wheel", "Everything else", "wheel"]);
   });
 
   test("works unchanged with a completely different layout", () => {
-    const triggers = [...BUILT_IN, trigger("acme", "Follow", { category: "follow.received", inCategory: true })];
+    const triggers = [...BUILT_IN, trigger("acme", "Follow", { category: "follow.received", alsoOutsideApp: true })];
     const swapped = builderCatalog({ triggers, actions: [] }, [], OTHER_CONTRACT);
     expect(walk(swapped, "trigger").found).toEqual(walk(builderCatalog({ triggers, actions: [] }), "trigger").found);
     expect(first(swapped, "trigger").shelves.map((at) => at.label)).toEqual([

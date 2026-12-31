@@ -63,6 +63,7 @@ const catalog = builderCatalog({
     row("Points", {
       handlerType: "points",
       category: "profile.read",
+      lookup: true,
       returns: [{ path: "points", type: "number", label: "their points" }],
     }),
   ] as unknown as WorkflowCatalogAction[],
