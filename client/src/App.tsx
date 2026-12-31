@@ -3,8 +3,16 @@ import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
-import { Route, Switch, useLocation } from "wouter";
-import { AlertsSwitch } from "@/components/alerts/alerts-switch";
+import { Route, Switch, useLocation, useSearch } from "wouter";
+import {
+  AlertBuilderSwitch,
+  AlertHistorySwitch,
+  AlertLookSwitch,
+  AlertRunSwitch,
+  AlertsSwitch,
+  WorkflowRunSwitch,
+  WorkflowsSwitch,
+} from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
 import { SplashScreen } from "@/components/common/splash-screen";
@@ -22,7 +30,12 @@ import { hostedEngineGateway, InstanceEngineScope } from "@/engine/boot/hosted";
 import { EngineGatewayProvider } from "@/engine/context";
 import { useStageLayout } from "@/hooks/use-stage-layout";
 import { AdminAccessProvider } from "@/lib/admin-access";
-import { ALERT_LIBRARY_EDITOR_ROUTE } from "@/lib/alert-editor-route";
+import {
+  ALERT_BUILDER_ROUTE,
+  ALERT_HISTORY_ROUTE,
+  ALERT_LIBRARY_EDITOR_ROUTE,
+  ALERT_LOOK_ROUTE,
+} from "@/lib/alert-editor-route";
 import { ALERT_GROUPS_PATH, LEGACY_ALERT_GROUPS_PATH, legacyAlertGroupsRedirect } from "@/lib/alert-groups-route";
 import { ALERT_RUN_ROUTE } from "@/lib/alert-run-route";
 import { MODERATION_PATH } from "@/lib/chat-moderation-form";
@@ -51,7 +64,6 @@ const AdminBackup = lazy(() => import("@/pages/admin/backup"));
 const AdminEngine = lazy(() => import("@/pages/admin/engine"));
 const AdminStorage = lazy(() => import("@/pages/admin/storage"));
 const LibraryAlertEditor = lazy(() => import("@/pages/library-alert-editor"));
-const AlertRun = lazy(() => import("@/pages/alert-run"));
 const AlertGroups = lazy(() => import("@/pages/alert-groups"));
 const Assets = lazy(() => import("@/pages/assets"));
 const AcceptInvite = lazy(() => import("@/pages/auth/accept-invite"));
@@ -84,8 +96,6 @@ const Team = lazy(() => import("@/pages/team"));
 const TeamInvite = lazy(() => import("@/pages/team-invite"));
 const ProfileSettings = lazy(() => import("@/pages/settings/profile"));
 const UserPage = lazy(() => import("@/pages/user-page"));
-const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
-const Workflows = lazy(() => import("@/pages/workflows"));
 
 // In the desktop app, signing in makes the computer the instance's companion.
 // IS_DESKTOP is a build constant, so the web build carries none of it.
@@ -256,8 +266,11 @@ function AppRoutes() {
                     <Route path={`${LEGACY_ALERT_GROUPS_PATH}/*`} component={LegacyAlertGroupsRedirect} />
                     <Route path="/stream/alerts" component={AlertsSwitch} />
                     <Route path="/stream/alerts/*" component={AlertsSwitch} />
+                    <Route path={ALERT_HISTORY_ROUTE} component={AlertHistorySwitch} />
+                    <Route path={ALERT_BUILDER_ROUTE} component={AlertBuilderSwitch} />
+                    <Route path={ALERT_LOOK_ROUTE} component={AlertLookSwitch} />
                     <Route path={ALERT_LIBRARY_EDITOR_ROUTE} component={LibraryAlertEditor} />
-                    <Route path={ALERT_RUN_ROUTE} component={AlertRun} />
+                    <Route path={ALERT_RUN_ROUTE} component={AlertRunSwitch} />
                     {/* Order matters: the fixed segments must be matched before :engineCommandId. */}
                     <Route path={COMMAND_GROUP_NEW_ROUTE} component={CommandGroupEditor} />
                     <Route path={COMMAND_GROUP_EDITOR_ROUTE} component={CommandGroupEditor} />
@@ -286,11 +299,11 @@ function AppRoutes() {
                     <Route path="/stream/supporters" component={Supporters} />
                     <Route path={USER_PAGE_PATH} component={UserPage} />
                     <Route path="/stream/assets" component={Assets} />
-                    <Route path="/stream/workflows" component={Workflows} />
-                    <Route path="/stream/workflows/new" component={Workflows} />
-                    <Route path="/stream/workflows/:id" component={Workflows} />
-                    <Route path="/stream/workflows/:id/edit" component={Workflows} />
-                    <Route path={WORKFLOW_RUN_ROUTE} component={WorkflowRun} />
+                    <Route path="/stream/workflows" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/new" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/:id" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/:id/edit" component={WorkflowsSwitch} />
+                    <Route path={WORKFLOW_RUN_ROUTE} component={WorkflowRunSwitch} />
 
                     {/* Marketplace, installed modules and connected services */}
                     {storeRoutes}

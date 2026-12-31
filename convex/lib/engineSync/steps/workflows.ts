@@ -14,7 +14,7 @@ import type { SyncStep, SyncStepContext } from "../steps";
  *
  * Engine `Workflow` shape (see `@woofx3/api`):
  *   { id, name, description, isEnabled, definition, stats, ... }
- * Only `id`, `isEnabled`, and `definition` are mirrored here — the rest
+ * Only `id`, `isEnabled`, `definition`, `groupIds` and `projectionKey` are mirrored here — the rest
  * lives in the canonical `WorkflowDefinition` JSON. Rows with a null
  * definition are skipped: the workflows table only mirrors canonical
  * definitions, and a null indicates a row in-flight or otherwise not
@@ -34,6 +34,7 @@ export const workflowsStep: SyncStep = {
         isEnabled: w.isEnabled,
         groupIds: w.groupIds,
         waitingFor: w.waitingFor,
+        projectionKey: w.projectionKey,
       }));
     const engineIds = all.map((w) => w.id);
 

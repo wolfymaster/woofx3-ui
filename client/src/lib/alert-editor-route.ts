@@ -9,3 +9,45 @@ export const ALERT_LIBRARY_EDITOR_ROUTE = `${ALERT_LIBRARY_EDITOR_BASE}/:composi
 export function libraryAlertEditorPath(engineCompositionId: string): string {
   return `${ALERT_LIBRARY_EDITOR_BASE}/${encodeURIComponent(engineCompositionId)}`;
 }
+
+/**
+ * The page that builds an alert: what starts it and what happens. Beside the Alerts route
+ * for the same reason. Without a saved alert's id it starts a new one.
+ */
+export const ALERT_BUILDER_BASE = "/stream/alert-builder";
+export const ALERT_BUILDER_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId?`;
+
+/** The builder on a saved alert, or on a new one. */
+export function alertBuilderPath(engineWorkflowId: string | null): string {
+  return engineWorkflowId === null
+    ? ALERT_BUILDER_BASE
+    : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
+}
+
+/** Names the topic a new alert starts in, in the builder's address. */
+export const ALERT_TOPIC_PARAM = "topic";
+
+/** The builder on a new alert that starts with one topic, such as raids. */
+export function newAlertPath(topicId: string): string {
+  return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: topicId })}`;
+}
+
+/** The times an alert has played, and one of them on its own. */
+export const ALERT_HISTORY_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId/history/:engineRunId?`;
+
+export function alertHistoryPath(engineWorkflowId: string, engineRunId?: string): string {
+  const run = engineRunId === undefined ? "" : `/${encodeURIComponent(engineRunId)}`;
+  return `${alertBuilderPath(engineWorkflowId)}/history${run}`;
+}
+
+/**
+ * The alert editor on what one step of an alert shows. It changes the builder's unsaved copy,
+ * so it is only reached from there.
+ */
+export const ALERT_LOOK_BASE = "/stream/alert-look";
+export const ALERT_LOOK_ROUTE = `${ALERT_LOOK_BASE}/:stepId/:fieldId/:workflowId?`;
+
+export function alertLookPath(engineWorkflowId: string | null, stepId: string, fieldId: string): string {
+  const alert = engineWorkflowId === null ? [] : [engineWorkflowId];
+  return [ALERT_LOOK_BASE, ...[stepId, fieldId, ...alert].map(encodeURIComponent)].join("/");
+}

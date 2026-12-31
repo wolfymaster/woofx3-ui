@@ -320,6 +320,7 @@ export async function applyEngineEvent(
         revision: event.workflow.revision,
         groupIds: event.workflow.groupIds,
         waitingFor: event.workflow.waitingFor,
+        projectionKey: event.workflow.projectionKey,
       });
       if (event.correlationKey) {
         await resolveWorkflowCorrelation(ctx, {

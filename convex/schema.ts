@@ -775,6 +775,9 @@ export default defineSchema({
     tags: v.array(v.string()),
     manifest: v.optional(v.any()),
     archiveKey: v.optional(v.string()),
+    // The module ships with the engine. Absent until the engine's module list is
+    // synced: no webhook says it.
+    builtIn: v.optional(v.boolean()),
     author: v.optional(v.string()),
     category: v.optional(v.string()),
     status: v.optional(
@@ -1058,9 +1061,20 @@ export default defineSchema({
     slug: v.string(), // stable id, e.g. twitch.channel.follow (namespaced by module)
     name: v.string(),
     description: v.string(),
-    category: v.string(),
     color: v.string(),
     icon: v.string(),
+    // What the entry is, as its module's manifest wrote it: a category id, the
+    // kind of thing it works on, or internal for one never offered. At most one is
+    // set. Where the entry is shown is computed from them then, and never stored.
+    category: v.optional(v.string()),
+    resourceKind: v.optional(v.string()),
+    internal: v.optional(v.boolean()),
+    // The action reads something for later steps.
+    lookup: v.optional(v.boolean()),
+    // The module also lists the entry outside itself, by what it is about.
+    alsoOutsideApp: v.optional(v.boolean()),
+    // A short name for tight places; absent means `name`.
+    label: v.optional(v.string()),
     event: v.optional(v.string()),
     allowVariants: v.optional(v.boolean()),
     configFields: v.optional(v.array(v.any())),
@@ -1080,7 +1094,7 @@ export default defineSchema({
     tierLabel: v.optional(v.string()),
     projectionKey: v.optional(v.string()),
     // The engine's open, multi-valued classification (e.g. ["platform.twitch"]),
-    // which replaces its legacy single-value category. Groups catalog entries by
+    // apart from its category. Groups catalog entries by
     // source without the UI hardcoding what the sources are.
     taxonomy: v.optional(v.array(v.string())),
     // The manifest trigger `type`. "webhook" triggers are fired by inbound
@@ -1096,9 +1110,15 @@ export default defineSchema({
     slug: v.string(),
     name: v.string(),
     description: v.string(),
-    category: v.string(),
     color: v.string(),
     icon: v.string(),
+    /** See the same fields of triggerDefinitions. */
+    category: v.optional(v.string()),
+    resourceKind: v.optional(v.string()),
+    internal: v.optional(v.boolean()),
+    lookup: v.optional(v.boolean()),
+    alsoOutsideApp: v.optional(v.boolean()),
+    label: v.optional(v.string()),
     configFields: v.optional(v.array(v.any())),
     // DataShapeField[] naming what this action's function hands back (e.g. an
     // increment action's {next, previous}). Backs the workflow builder's

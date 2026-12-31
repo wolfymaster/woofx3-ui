@@ -66,3 +66,10 @@ describe("navigationCommands", () => {
     expect(ids(true)).not.toContain("page:integrations");
   });
 });
+
+test("making a new one follows the Alerts page the viewer has", () => {
+  const made = (hasNewAlerts: boolean) =>
+    navigationCommands("external", true, [], false, hasNewAlerts).find(({ id }) => id === "create:workflow");
+  expect(made(false)).toMatchObject({ title: "New workflow", action: { href: "/stream/workflows/new" } });
+  expect(made(true)).toMatchObject({ title: "New alert", action: { href: "/stream/alert-builder" } });
+});

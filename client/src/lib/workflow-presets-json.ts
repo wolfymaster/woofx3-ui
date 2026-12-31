@@ -1,7 +1,7 @@
 import type { ActionStep, ConditionConfig } from "@woofx3/api";
 import { type ConfigField, isComparisonOperator } from "@woofx3/api/ui-schema";
 import { comparisonChoices, defaultComparison, isComparisonValue } from "@/lib/condition-comparison";
-import { isCommandsSource } from "@/lib/parse-config-fields";
+import { isCommandsSource, readsEnvelope } from "@/lib/parse-config-fields";
 import type { ActionNode } from "@/lib/workflow-tree";
 import {
   type ActionPreset,
@@ -34,6 +34,12 @@ export function incompleteConditionFields(fields: ConfigField[], values: Trigger
  */
 export type ConditionSource = "trigger" | "event";
 
+/** The value a field's condition checks, as the condition names it. */
+export function conditionReference(field: ConfigField, source: ConditionSource = "trigger"): string {
+  const path = field.eventPath ?? field.id;
+  return readsEnvelope(field) ? `\${${source}.${path}}` : `\${${source}.data.${path}}`;
+}
+
 export function fieldValuesToConditions(
   fields: ConfigField[],
   values: TriggerConfigValues,
@@ -50,45 +56,34 @@ export function fieldValuesToConditions(
     }
     if (field.type === "range" && typeof raw === "object" && "type" in raw) {
       const cv = raw as ConfigValue;
-      const path = field.eventPath ?? field.id;
       if (cv.type === "range" && cv.min !== undefined && cv.max !== undefined) {
         out.push({
-          field: `\${${source}.data.${path}}`,
+          field: conditionReference(field, source),
           operator: "between",
           value: [cv.min, cv.max],
         });
       } else if (cv.type === "single" && cv.value !== undefined) {
         out.push({
-          field: `\${${source}.data.${path}}`,
+          field: conditionReference(field, source),
           operator: field.operator ?? "eq",
           value: cv.value,
         });
       }
       continue;
     }
-    const path = field.eventPath ?? field.id;
     if (isComparisonValue(raw)) {
       if (raw.value !== "") {
-        out.push({ field: `\${${source}.data.${path}}`, operator: raw.operator, value: raw.value });
+        out.push({ field: conditionReference(field, source), operator: raw.operator, value: raw.value });
       }
       continue;
     }
     out.push({
-      field: `\${${source}.data.${path}}`,
+      field: conditionReference(field, source),
       operator: field.operator ?? "eq",
       value: raw as unknown,
     });
   }
   return out;
-}
-
-function conditionEventPath(condition: ConditionConfig, source: ConditionSource): string | undefined {
-  const prefix = `\${${source}.data.`;
-  if (!condition.field.startsWith(prefix) || !condition.field.endsWith("}")) {
-    return undefined;
-  }
-  const path = condition.field.slice(prefix.length, -1);
-  return path === "" || path.includes("}") ? undefined : path;
 }
 
 /**
@@ -104,8 +99,8 @@ export function decodeConditionValue(
   if (isCommandsSource(field)) {
     return undefined;
   }
-  const path = field.eventPath ?? field.id;
-  const condition = conditions.find((c) => conditionEventPath(c, source) === path);
+  const reference = conditionReference(field, source);
+  const condition = conditions.find((c) => c.field === reference);
   if (!condition) {
     return ANY_CONDITION;
   }

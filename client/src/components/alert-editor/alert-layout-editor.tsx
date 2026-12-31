@@ -56,6 +56,8 @@ interface AlertEditorFrameProps {
   status?: ReactNode;
   /** A banner under the header, across the page. */
   notice?: ReactNode;
+  /** The palette's Library tab, which a phone has no room for. */
+  library?: ReactNode;
   /** The phone header's one button. */
   phoneAction: ReactNode;
   /** Shown under the desktop header's controls on a phone, beside the canvas readout. */
@@ -76,6 +78,7 @@ export function AlertEditorFrame({
   actions,
   status,
   notice,
+  library,
   phoneAction,
   phoneStatus,
 }: AlertEditorFrameProps) {
@@ -107,7 +110,7 @@ export function AlertEditorFrame({
             <div className="flex shrink-0 items-center gap-2">{actions}</div>
           </header>
           {notice}
-          <AlertEditorShell view={view} />
+          <AlertEditorShell view={view} library={library} />
         </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

@@ -11,7 +11,12 @@ import {
   type TriggerConfigValues,
   type TriggerPreset,
 } from "@/lib/workflow-presets";
-import { conditionsToFieldValues, fieldValuesToConditions, presetToActionNode } from "@/lib/workflow-presets-json";
+import {
+  conditionReference,
+  conditionsToFieldValues,
+  fieldValuesToConditions,
+  presetToActionNode,
+} from "@/lib/workflow-presets-json";
 import { definitionToTree, type StepNode, treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 
 /**
@@ -103,6 +108,14 @@ export function moduleStepsName(trigger: EventTrigger): string {
   return name.slice(name.indexOf("/") + 1) || name;
 }
 
+/**
+ * Workflows without the mark of the app that added them. The screens without the
+ * builder edit those like the person's own, and have no other place to change them.
+ */
+export function withoutApps(workflows: readonly Workflow[]): Workflow[] {
+  return workflows.map(({ projectionKey: _app, ...workflow }) => workflow);
+}
+
 /** A trigger's workflows by the part each plays on its card. */
 export interface TriggerParts {
   /** The streamer's switched-on workflow whose steps the card edits. */
@@ -154,11 +167,11 @@ const OPERATOR_WORDS: Partial<Record<ConditionConfig["operator"], string>> = {
 
 /** The conditions no sentence field shows, read as words, so no check on a trigger is invisible. */
 export function unownedConditionPhrases(conditions: readonly ConditionConfig[], fields: ConfigField[]): string[] {
-  const owned = new Set(fields.map((field) => `\${trigger.data.${field.eventPath ?? field.id}}`));
+  const owned = new Set(fields.map((field) => conditionReference(field)));
   return conditions
     .filter((condition) => !owned.has(condition.field))
     .map((condition) => {
-      const subject = condition.field.replace(/^\$\{trigger\.data\.(.*)\}$/, "$1");
+      const subject = condition.field.replace(/^\$\{trigger\.(?:data\.)?(.*)\}$/, "$1");
       const operator = OPERATOR_WORDS[condition.operator] ?? condition.operator.replaceAll("_", " ");
       return condition.value === undefined
         ? `${subject} ${operator}`
@@ -207,7 +220,7 @@ export function withFieldConditions(
   fields: ConfigField[],
   values: TriggerConfigValues
 ): ConditionConfig[] {
-  const owned = new Set(fields.map((field) => `\${trigger.data.${field.eventPath ?? field.id}}`));
+  const owned = new Set(fields.map((field) => conditionReference(field)));
   return [...conditions.filter((condition) => !owned.has(condition.field)), ...fieldValuesToConditions(fields, values)];
 }
 

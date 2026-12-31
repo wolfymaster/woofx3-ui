@@ -115,13 +115,19 @@ async function disableActionForInstance(ctx: MutationCtx, instanceId: Id<"instan
  */
 const triggerValidator = v.object({
   id: v.string(),
-  category: v.optional(v.string()),
   name: v.optional(v.string()),
   description: v.optional(v.string()),
   event: v.optional(v.string()),
   configSchema: v.optional(v.string()),
   emits: v.optional(v.string()),
   sentence: v.optional(v.string()),
+  category: v.optional(v.string()),
+  resourceKind: v.optional(v.string()),
+  internal: v.optional(v.boolean()),
+  lookup: v.optional(v.boolean()),
+  alsoOutsideApp: v.optional(v.boolean()),
+  icon: v.optional(v.string()),
+  label: v.optional(v.string()),
   allowVariants: v.optional(v.boolean()),
   createdByType: v.optional(v.string()),
   createdByRef: v.optional(v.string()),
@@ -147,6 +153,13 @@ const actionValidator = v.object({
   canonicalId: v.optional(v.string()),
   taxonomy: v.optional(v.array(v.string())),
   sentence: v.optional(v.string()),
+  category: v.optional(v.string()),
+  resourceKind: v.optional(v.string()),
+  internal: v.optional(v.boolean()),
+  lookup: v.optional(v.boolean()),
+  alsoOutsideApp: v.optional(v.boolean()),
+  icon: v.optional(v.string()),
+  label: v.optional(v.string()),
 });
 
 /**

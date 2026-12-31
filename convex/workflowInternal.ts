@@ -100,6 +100,8 @@ const upsertFromWebhookArgs = {
   // them; the stored list is then left as it is.
   groupIds: v.optional(v.array(v.string())),
   waitingFor: waitingForField,
+  // Set when it came with a module. What does not say leaves the stored one.
+  projectionKey: v.optional(v.string()),
 };
 
 /**
@@ -116,6 +118,7 @@ export async function upsertWorkflowFromWebhook(
     revision,
     groupIds,
     waitingFor,
+    projectionKey,
   }: ObjectType<typeof upsertFromWebhookArgs>
 ) {
   const storedDefinition = escapeDollarKeys(definition);
@@ -136,6 +139,7 @@ export async function upsertWorkflowFromWebhook(
       revision,
       waitingFor,
       ...(groupIds === undefined ? {} : { groupIds }),
+      ...(projectionKey === undefined ? {} : { projectionKey: projectionKey || undefined }),
       updatedAt: now,
     });
     return existing._id;
@@ -148,6 +152,7 @@ export async function upsertWorkflowFromWebhook(
     revision,
     groupIds,
     waitingFor,
+    projectionKey: projectionKey || undefined,
     createdAt: now,
     updatedAt: now,
   });

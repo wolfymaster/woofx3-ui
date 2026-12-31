@@ -9,3 +9,11 @@
 export function bareModuleKey(moduleKey: string | undefined): string | undefined {
   return moduleKey?.split(":")[0] || undefined;
 }
+
+/** The engine's `createdByType` for a module that ships with it. */
+const BUILT_IN_CREATOR = "SYSTEM";
+
+/** Whether an installed module ships with the engine, from who the engine says installed it. */
+export function isBuiltInModule(module: { createdByType: string }): boolean {
+  return module.createdByType === BUILT_IN_CREATOR;
+}

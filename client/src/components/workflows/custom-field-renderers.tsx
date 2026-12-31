@@ -100,6 +100,57 @@ export const MediaFieldRenderer: CustomFieldRenderer = (props) => <MediaField {.
 // generic ConfigurationForm because it needs instance/Convex context.
 // ---------------------------------------------------------------------------
 
+/** What is needed to make a new instance of a kind. */
+export interface ResourceMaker {
+  owner: string;
+  kind: string;
+  definition: ReturnType<typeof useResourceKind>;
+}
+
+/** Undefined when no module is known to own the kind. */
+export function useResourceMaker(
+  resourceKind: string | undefined,
+  moduleName: string | undefined
+): ResourceMaker | undefined {
+  // The kind's declaration: the module an instance made from here belongs to,
+  // and its create form, so it is configured the same way as one made on the
+  // kind's own page.
+  const definition = useResourceKind(resourceKind || null);
+  if (!resourceKind) {
+    return undefined;
+  }
+  // Until the kind's declaration is known, a qualified kind still names its
+  // module, and a bare one is taken to be the field's own module's.
+  const owner = definition?.moduleName ?? parseKindRef(resourceKind)?.module ?? moduleName;
+  return owner ? { owner, kind: bareKind(resourceKind), definition } : undefined;
+}
+
+export function MakeResourceDialog({
+  maker: { owner, kind, definition },
+  name,
+  onClose,
+  onMade,
+}: {
+  maker: ResourceMaker;
+  /** What the new thing is called in the dialog's title. */
+  name: string;
+  onClose: () => void;
+  onMade: (made: { canonicalId: string }) => void;
+}) {
+  const create = useCreateResourceInstanceRequest();
+  return (
+    <CreateResourceDialog
+      key={definition ? "with-schema" : "without-schema"}
+      moduleId={owner}
+      kind={{ kind, name, schema: definition?.schema }}
+      onClose={onClose}
+      onCreate={async (resourceInstanceId, displayName, settings) => {
+        onMade(await create({ moduleName: owner, kind, resourceInstanceId, displayName, settings }));
+      }}
+    />
+  );
+}
+
 function ResourceRefField({ field, value, onChange }: Parameters<CustomFieldRenderer>[0]) {
   const { instanceId } = useEngineScope();
   const resourceKind = typeof field.resourceKind === "string" ? field.resourceKind : undefined;
@@ -107,15 +158,7 @@ function ResourceRefField({ field, value, onChange }: Parameters<CustomFieldRend
   const [createOpen, setCreateOpen] = useState(false);
 
   const instances = useResourceInstancesOfKind(resourceKind || null);
-  const createAction = useCreateResourceInstanceRequest();
-  // The kind's declaration: the module an instance made from here belongs to,
-  // and its create form, so it is configured the same way as one made on the
-  // kind's own page.
-  const kindDefinition = useResourceKind(resourceKind || null);
-  // Until the kind's declaration is known, a qualified kind still names its
-  // module, and a bare one is taken to be the field's own module's.
-  const owner =
-    kindDefinition?.moduleName ?? (resourceKind ? parseKindRef(resourceKind)?.module : undefined) ?? moduleName;
+  const maker = useResourceMaker(resourceKind, moduleName);
 
   const options = instances ?? [];
   const loading = !!instanceId && !!resourceKind && instances === undefined;
@@ -160,7 +203,7 @@ function ResourceRefField({ field, value, onChange }: Parameters<CustomFieldRend
           variant="outline"
           size="sm"
           className="gap-1.5 shrink-0"
-          disabled={!instanceId || !resourceKind || !owner}
+          disabled={!instanceId || !maker}
           onClick={() => setCreateOpen(true)}
           data-testid={`button-new-${field.id}`}
         >
@@ -170,22 +213,12 @@ function ResourceRefField({ field, value, onChange }: Parameters<CustomFieldRend
       </div>
       {field.hint && <p className="text-xs text-muted-foreground">{field.hint as string}</p>}
 
-      {createOpen && instanceId && resourceKind && owner && (
-        <CreateResourceDialog
-          key={kindDefinition ? "with-schema" : "without-schema"}
-          moduleId={owner}
-          kind={{ kind: bareKind(resourceKind), name: field.label, schema: kindDefinition?.schema }}
+      {createOpen && instanceId && maker && (
+        <MakeResourceDialog
+          maker={maker}
+          name={field.label}
           onClose={() => setCreateOpen(false)}
-          onCreate={async (resourceInstanceId, displayName, settings) => {
-            const created = await createAction({
-              moduleName: owner,
-              kind: bareKind(resourceKind),
-              resourceInstanceId,
-              displayName,
-              settings,
-            });
-            onChange(created.canonicalId);
-          }}
+          onMade={(made) => onChange(made.canonicalId)}
         />
       )}
     </div>

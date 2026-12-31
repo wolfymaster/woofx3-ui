@@ -9,8 +9,10 @@ import {
   sectionsFor,
   withResourceKindItems,
 } from "@/components/layout/nav-config";
+import { alertBuilderPath } from "@/lib/alert-editor-route";
 import { COMMAND_GROUP_NEW_ROUTE, COMMAND_GROUPS_PATH, COMMAND_NEW_ROUTE } from "@/lib/command-editor-route";
 import { MARKETPLACE_UPLOAD_PATH } from "@/lib/marketplace-route";
+import { NEW_WORKFLOW_PATH } from "@/lib/workflow-run-route";
 import type { PaletteCommand } from "./types";
 
 export const GO_TO_GROUP = "Go to";
@@ -65,13 +67,15 @@ function pageCommand(item: NavItem, section?: string): PaletteCommand {
  * pages it only reaches by a link. Instance settings are left out for a non-admin.
  * `resourceKindItems` are the pages of the kinds installed modules declare, which the
  * menu lists under Data. The invite action is offered only when `canInviteTeammates`.
+ * `hasNewAlerts` is for a viewer whose Alerts page replaces Workflows.
  */
 export function navigationCommands(
   menuSections: NavSection[],
   hosting: InstanceHosting,
   isAdmin: boolean,
   resourceKindItems: NavItem[] = [],
-  canInviteTeammates = false
+  canInviteTeammates = false,
+  hasNewAlerts = false
 ): PaletteCommand[] {
   const sections = sectionsFor(menuSections, isAdmin);
   const pages: PaletteCommand[] = [];
@@ -103,12 +107,12 @@ export function navigationCommands(
   const allCreate: PaletteCommand[] = [
     {
       id: "create:workflow",
-      title: "New workflow",
+      title: hasNewAlerts ? "New alert" : "New workflow",
       kind: "action",
       group: CREATE_GROUP,
       keywords: ["create", "add", "automation"],
       icon: Plus,
-      action: { type: "navigate", href: "/stream/workflows/new" },
+      action: { type: "navigate", href: hasNewAlerts ? alertBuilderPath(null) : NEW_WORKFLOW_PATH },
     },
     {
       id: "create:command",

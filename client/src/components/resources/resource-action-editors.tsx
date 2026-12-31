@@ -16,7 +16,7 @@ import type { ModuleResourceInstance } from "@/engine/types";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import type { AlertMenuSection } from "@/lib/alert-groups";
 import { eventsChangingResource, resourceActions } from "@/lib/resource-actions";
-import type { TriggerPreset } from "@/lib/workflow-presets";
+import { type TriggerPreset, withoutRepeatedBuiltIns } from "@/lib/workflow-presets";
 
 /**
  * What changes this instance: every trigger, on any event, that runs one of the kind's
@@ -132,7 +132,7 @@ function AddTriggerButton({
   // any other to be the one meant (a counter's is Decrement, not Increment).
   const [actionId, setActionId] = useState<string>("");
 
-  const sections = useMemo(() => triggerMenuSections(triggerPresets), [triggerPresets]);
+  const sections = useMemo(() => triggerMenuSections(withoutRepeatedBuiltIns(triggerPresets)), [triggerPresets]);
   const chosen = triggerPresets.find((preset) => preset.id === triggerId);
 
   return (
@@ -199,30 +199,10 @@ function AddTriggerButton({
 }
 
 /**
- * Every trigger that can start a workflow, grouped for the picker.
- *
- * By category rather than by the Alerts menu's taxonomy, because that menu only places
- * the `alert.*` triggers and this list is the whole catalog — a chat command changes a
- * counter as readily as a cheer does.
+ * Every trigger that can start a workflow, in one list by name: the Alerts menu places only
+ * the `alert.*` triggers, and a chat command changes a counter as readily as a cheer does.
  */
 function triggerMenuSections(triggerPresets: TriggerPreset[]): AlertMenuSection[] {
-  const byCategory = new Map<string, TriggerPreset[]>();
-  for (const preset of triggerPresets) {
-    if (!preset.event) {
-      continue;
-    }
-    const group = byCategory.get(preset.category);
-    if (group) {
-      group.push(preset);
-    } else {
-      byCategory.set(preset.category, [preset]);
-    }
-  }
-  return Array.from(byCategory.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([category, presets]) => ({
-      id: category,
-      label: category,
-      presets: [...presets].sort((a, b) => a.name.localeCompare(b.name)),
-    }));
+  const presets = triggerPresets.filter(({ event }) => event).sort((a, b) => a.name.localeCompare(b.name));
+  return presets.length > 0 ? [{ id: "all", label: "General", presets }] : [];
 }

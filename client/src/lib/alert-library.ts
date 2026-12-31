@@ -94,8 +94,28 @@ export function inlineCopyOfLibraryAlert(
   row: LibraryAlertDocument,
   available: readonly VariableOption[]
 ): { doc: CompositionDocument; unfilled: string[] } {
-  const published = compositionOfLibraryAlert(row);
-  const declared = new Map(declaredInputsOf(row).map((input) => [input.id, input]));
+  return filledCopy(compositionOfLibraryAlert(row), declaredInputsOf(row), available);
+}
+
+/**
+ * One step's own alert copied into another step: what it shows from its own event is taken
+ * from the other step's variables of the same name, as if it had been through the library.
+ */
+export function inlineCopyOfStepAlert(
+  doc: CompositionDocument,
+  own: readonly VariableOption[],
+  available: readonly VariableOption[]
+): { doc: CompositionDocument; unfilled: string[] } {
+  const { inputs = [], ...published } = libraryAlertOfStep(doc, own);
+  return filledCopy(published, inputs, available);
+}
+
+function filledCopy(
+  published: CompositionDocument,
+  inputFields: readonly InputField[],
+  available: readonly VariableOption[]
+): { doc: CompositionDocument; unfilled: string[] } {
+  const declared = new Map(inputFields.map((input) => [input.id, input]));
   const referenced = inputReferences({ ...published, inputs: [] }).map((usage) => usage.input);
   const ids = Array.from(new Set([...declared.keys(), ...referenced]));
 

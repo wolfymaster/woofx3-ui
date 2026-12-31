@@ -40,7 +40,6 @@ export interface TriggerPreset {
   name: string;
   description: string;
   icon: LucideIcon;
-  category: string;
   color: string;
   event?: string;
   /**
@@ -69,8 +68,19 @@ export interface TriggerPreset {
    * from engines that predate the field (read it as `"eventbus"`).
    */
   transport?: string;
+  /** The engine's own trigger, or one of a module that ships with it. */
+  builtIn?: boolean;
   /** The module providing this trigger, by its display name; the Events widget groups by it. */
   source?: string;
+}
+
+/**
+ * The triggers to choose from, one per event where an installed module and the engine both
+ * offer it: the module's. Only for offering; a saved trigger is still named from the full list.
+ */
+export function withoutRepeatedBuiltIns(triggers: readonly TriggerPreset[]): TriggerPreset[] {
+  const installed = new Set(triggers.filter((trigger) => !trigger.builtIn).map((trigger) => trigger.event));
+  return triggers.filter((trigger) => !trigger.builtIn || !installed.has(trigger.event));
 }
 
 export interface ActionPreset {
@@ -85,7 +95,6 @@ export interface ActionPreset {
   name: string;
   description: string;
   icon: LucideIcon;
-  category: string;
   color: string;
   /** The module providing this action, by its display name; the action picker groups by it. */
   source: string;

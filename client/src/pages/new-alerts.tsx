@@ -1,18 +1,46 @@
-import { Bell } from "lucide-react";
-import { EmptyState } from "@/components/common/empty-state";
+import { Loader2 } from "lucide-react";
+import { useMemo } from "react";
+import { useLocation } from "wouter";
+import { AlertList } from "@/components/alerts/alert-list";
+import { ALERTS_ACTIVITY_PATH, AlertsTabs } from "@/components/alerts/alerts-tabs";
+import { AlertsDashboard } from "@/components/alerts/dashboard/alerts-dashboard";
 import { PageHeader } from "@/components/layout/page-header";
+import { useWorkflows } from "@/engine/hooks/use-workflows";
+import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
+import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { useNotRunningWorkflows, useWorkflowHealthResyncOnMount } from "@/hooks/use-workflow-health";
+import { buildAlertTree, flattenAlertTree } from "@/lib/alert-groups";
 
 export default function NewAlerts() {
+  const [location] = useLocation();
   return (
     <div className="flex-1 overflow-auto">
-      <div className="mx-auto w-full max-w-[1200px] px-4 pb-8 pt-6 sm:px-6">
-        <PageHeader title="Alerts" description="You're trying out the new Alerts page." />
-        <EmptyState
-          icon={Bell}
-          title="Your alerts will show up here"
-          description="The alerts you already set up keep running as usual."
-        />
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 pt-6 sm:px-6">
+        {location === ALERTS_ACTIVITY_PATH ? <Activity /> : <MyAlerts />}
       </div>
     </div>
+  );
+}
+
+function MyAlerts() {
+  useWorkflowHealthResyncOnMount();
+  const rows = useWorkflows();
+  const { byId: refused } = useNotRunningWorkflows();
+  const catalog = useBuilderCatalog();
+  if (rows === undefined || catalog === null) {
+    return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading your alerts" />;
+  }
+  return <AlertList rows={rows} catalog={catalog} refused={refused} />;
+}
+
+function Activity() {
+  const { triggerPresets } = useWorkflowCatalog();
+  const sections = useMemo(() => flattenAlertTree(buildAlertTree(triggerPresets)), [triggerPresets]);
+  return (
+    <>
+      <PageHeader title="Alerts" />
+      <AlertsTabs current={ALERTS_ACTIVITY_PATH} />
+      <AlertsDashboard sections={sections} />
+    </>
   );
 }

@@ -136,3 +136,22 @@ describe("getSyncStateForUser", () => {
     expect(state?.currentRun?._id).toBe(runId);
   });
 });
+
+test("a refresh marks the workflows that came with a module, also ones it already had", async () => {
+  const t = newBackend();
+  const { instanceId } = await seedInstance(t);
+  const refresh = (projectionKey?: string) =>
+    t.mutation(internal.engineSyncInternal.reconcileWorkflows, {
+      instanceId,
+      snapshotStartedAt: Date.now() + 1,
+      engineIds: ["wf-1"],
+      upserts: [{ engineWorkflowId: "wf-1", definition: {}, isEnabled: true, projectionKey }],
+    });
+  const stored = () => t.run((ctx) => ctx.db.query("workflows").first());
+  await refresh();
+  expect((await stored())?.projectionKey).toBeUndefined();
+  await refresh("acme:workflow:credits");
+  expect((await stored())?.projectionKey).toBe("acme:workflow:credits");
+  await refresh();
+  expect((await stored())?.projectionKey).toBe("acme:workflow:credits");
+});
