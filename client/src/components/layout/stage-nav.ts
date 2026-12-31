@@ -5,6 +5,7 @@ import { COMMAND_GROUPS_PATH, COMMAND_LIST_PATH } from "@/lib/command-editor-rou
 import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
 import {
   ADMIN_ITEMS,
+  addOnNavItems,
   isNavItemActive,
   isSectionActive,
   MAIN_NAV_SECTIONS,
@@ -103,6 +104,23 @@ export const ACCOUNT_SECTIONS: NavSection[] = [
 export const STAGE_LAYOUT_SECTIONS: NavSection[] = [...STAGES, ...ACCOUNT_SECTIONS];
 
 const [SETUP] = STAGES;
+
+const NEW_STORE_SECTIONS = STAGE_LAYOUT_SECTIONS.map((section) =>
+  section === SETUP
+    ? {
+        ...SETUP,
+        children: [
+          ...SETUP_ITEMS.filter((item) => item.group !== SETUP_GROUPS.addMore),
+          ...addOnNavItems(true).map((item) => ({ ...item, group: SETUP_GROUPS.addMore })),
+        ],
+      }
+    : section
+);
+
+/** Every section of the stage layout, for a viewer with or without the new store. */
+export function stageLayoutSections(newStore: boolean): NavSection[] {
+  return newStore ? NEW_STORE_SECTIONS : STAGE_LAYOUT_SECTIONS;
+}
 
 /** Setup also holds the pages below these that no menu lists, such as a workflow or a module upload. */
 const SETUP_ROOTS = ["/stream", MARKETPLACE_PATH];

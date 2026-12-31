@@ -10,6 +10,7 @@ import { useIsInstanceAdmin } from "@/hooks/use-instance-role";
 import { useResourceKindNavItems } from "@/hooks/use-resource-kind-nav-items";
 import { useShellSession } from "@/hooks/use-shell-session";
 import { IS_DESKTOP } from "@/lib/desktop";
+import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
 import { $commandPaletteOpen } from "@/lib/stores";
 import { navItemsFor, sectionsFor, withDynamicItems } from "./nav-config";
@@ -19,14 +20,14 @@ import { SectionSidebar } from "./section-sidebar";
 import { ShellBanners } from "./shell-banners";
 import { ShellHeaderActions } from "./shell-header-actions";
 import { LiveLabel, ShellConnections } from "./shell-status";
-import { ACCOUNT_SECTIONS, pageTabs, STAGE_LAYOUT_SECTIONS, STAGES, stageLayoutSection } from "./stage-nav";
+import { ACCOUNT_SECTIONS, pageTabs, STAGES, stageLayoutSection, stageLayoutSections } from "./stage-nav";
 import { StageSwitcher, useRememberStagePage } from "./stage-switcher";
 
 // IS_DESKTOP is a build constant, so the web build carries none of it.
 const DesktopUpdateBanner = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateBanner")) : null;
 const DesktopUpdateIndicator = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateIndicator")) : null;
 
-/** The store lists its categories in a rail of its own, so the sidebar beside it shrinks to icons. */
+/** Today's store lists its categories in a rail of its own, so the sidebar beside it shrinks to icons. */
 function StoreSidebarCollapse() {
   useCollapsedSidebar();
   return null;
@@ -42,12 +43,14 @@ export function StageShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { instance } = useInstance();
   const isAdmin = useIsInstanceAdmin() ?? false;
+  const newStore = useMarketplaceMode().useNewStore() ?? false;
+  const sections = stageLayoutSections(newStore);
   const resourceKinds = useResourceKindNavItems();
   const alertGroups = useAlertGroupsNavItems();
   useShellSession();
 
   const sectionId = stageLayoutSection(location)?.id;
-  const section = sectionsFor(STAGE_LAYOUT_SECTIONS, isAdmin).find((candidate) => candidate.id === sectionId);
+  const section = sectionsFor(sections, isAdmin).find((candidate) => candidate.id === sectionId);
   const stage = STAGES.find((candidate) => candidate.id === sectionId);
   const items =
     section?.children &&
@@ -81,7 +84,9 @@ export function StageShell({ children }: { children: ReactNode }) {
       <ShellBanners />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {(location === MARKETPLACE_PATH || location.startsWith(`${MARKETPLACE_PATH}/`)) && <StoreSidebarCollapse />}
+        {!newStore && (location === MARKETPLACE_PATH || location.startsWith(`${MARKETPLACE_PATH}/`)) && (
+          <StoreSidebarCollapse />
+        )}
         {section && items && <SectionSidebar title={section.label} items={items} location={location} />}
         <div className="flex min-w-0 flex-1 flex-col">
           {tabs.length > 0 && <PageTabs tabs={tabs} location={location} />}
@@ -98,7 +103,7 @@ export function StageShell({ children }: { children: ReactNode }) {
       </div>
 
       <CommandPalette
-        menu={STAGE_LAYOUT_SECTIONS}
+        menu={sections}
         open={commandPaletteOpen}
         onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)}
       />

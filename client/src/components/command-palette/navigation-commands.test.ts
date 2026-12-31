@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { Boxes } from "lucide-react";
-import { type InstanceHosting, MAIN_NAV_SECTIONS, UTILITY_SECTIONS } from "@/components/layout/nav-config";
+import { type InstanceHosting, menuSections } from "@/components/layout/nav-config";
 import { navigationCommands } from "./navigation-commands";
 
-const MENU = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+const MENU = menuSections(false);
 
 function hrefs(hosting: InstanceHosting, isAdmin = true): string[] {
   return navigationCommands(MENU, hosting, isAdmin).flatMap((command) =>
@@ -55,5 +55,14 @@ describe("navigationCommands", () => {
     const ids = (canInvite: boolean) => navigationCommands(MENU, "external", true, [], canInvite).map((c) => c.id);
     expect(ids(true)).toContain("create:invite");
     expect(ids(false)).not.toContain("create:invite");
+  });
+
+  test("offers Platforms in place of Module Settings and Integrations with the new store", () => {
+    const ids = (newStore: boolean) => navigationCommands(menuSections(newStore), "external", true).map((c) => c.id);
+    expect(ids(false)).toEqual(expect.arrayContaining(["page:modules-settings", "page:integrations"]));
+    expect(ids(false)).not.toContain("page:platforms");
+    expect(ids(true)).toContain("page:platforms");
+    expect(ids(true)).not.toContain("page:modules-settings");
+    expect(ids(true)).not.toContain("page:integrations");
   });
 });
