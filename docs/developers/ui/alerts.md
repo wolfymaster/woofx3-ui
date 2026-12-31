@@ -14,6 +14,8 @@ A row opens the builder (`/stream/alert-builder/:workflowId?`), where a new aler
 
 Alerts that won't play by themselves come first (`lib/builder/broken-alerts.ts`): the engine could not set them up, or nothing installed sends their event. The page's other half, `/stream/alerts/activity`, is the same dashboard `pages/alerts.tsx` opens on.
 
+For these viewers the Workflows addresses lead to the same alert in the builder (`WorkflowsSwitch`), so existing links keep working. Only a workflow's past runs still open on the Workflows page.
+
 ## Triggers and workflows
 
 Every trigger the streamer writes is a workflow. Its trigger block names the event, holds the trigger's conditions (`trigger.conditions`) and its place in the list (`trigger.order`); its steps are the workflow's steps. There is nothing on the Alerts side to keep in step with the engine: the list is every workflow on the event (`lib/alert-triggers.ts`, `eventTriggers`), however it was made, so a trigger written in the workflow builder shows here and one written here opens in the builder.

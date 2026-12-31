@@ -1,3 +1,5 @@
+export const NEW_WORKFLOW_PATH = "/stream/workflows/new";
+
 /**
  * One recorded run of a workflow, reached from that workflow's Runs panel. It
  * sits under the workflow so the back link returns to the workflow rather than

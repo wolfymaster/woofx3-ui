@@ -4,7 +4,7 @@ import { useConvexAuth } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
 import { Route, Switch, useLocation, useSearch } from "wouter";
-import { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch } from "@/components/alerts/alerts-switch";
+import { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch, WorkflowsSwitch } from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -96,7 +96,6 @@ const TeamInvite = lazy(() => import("@/pages/team-invite"));
 const ProfileSettings = lazy(() => import("@/pages/settings/profile"));
 const UserPage = lazy(() => import("@/pages/user-page"));
 const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
-const Workflows = lazy(() => import("@/pages/workflows"));
 
 // In the desktop app, signing in makes the computer the instance's companion.
 // IS_DESKTOP is a build constant, so the web build carries none of it.
@@ -309,10 +308,10 @@ function AppRoutes() {
                     <Route path="/stream/supporters" component={Supporters} />
                     <Route path={USER_PAGE_PATH} component={UserPage} />
                     <Route path="/stream/assets" component={Assets} />
-                    <Route path="/stream/workflows" component={Workflows} />
-                    <Route path="/stream/workflows/new" component={Workflows} />
-                    <Route path="/stream/workflows/:id" component={Workflows} />
-                    <Route path="/stream/workflows/:id/edit" component={Workflows} />
+                    <Route path="/stream/workflows" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/new" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/:id" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/:id/edit" component={WorkflowsSwitch} />
                     <Route path={WORKFLOW_RUN_ROUTE} component={WorkflowRun} />
 
                     {/* Modules group of the Stream tab */}
