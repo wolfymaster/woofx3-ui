@@ -1,7 +1,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { AUTH_CARD_CLASS, AuthLayout } from "@/components/auth/auth-layout";
 import { TwitchGlyph } from "@/components/twitch/twitch-glyph";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useNavigateAfterSignIn } from "@/hooks/use-navigate-after-sign-in";
-import { afterRegisterPath, nextPathFromLocation, offersEmailSignUp, withNext } from "@/lib/auth-next-path";
+import { afterRegisterPath, offersEmailSignUp, safeNextPath, withNext } from "@/lib/auth-next-path";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 import { rememberReferral } from "@/lib/referral-capture";
@@ -46,9 +46,12 @@ function HostingSwitch({ selfHosted }: { selfHosted: boolean }) {
 }
 
 export default function Register() {
+  // Subscribed, not read from the window: the self-hosted link changes only the query of this same page.
+  const search = useSearch();
   // An invitee or a sponsor is not here to run a woofx3, so they are not asked who runs it.
-  const offersHosting = !IS_DESKTOP && !offersEmailSignUp(window.location.search);
-  const selfHosted = afterRegisterPath(window.location.search) === SELF_HOSTED_ONBOARDING_PATH;
+  const offersHosting = !IS_DESKTOP && !offersEmailSignUp(search);
+  const selfHosted = afterRegisterPath(search) === SELF_HOSTED_ONBOARDING_PATH;
+  const loginPath = withNext("/auth/login", safeNextPath(new URLSearchParams(search).get("next"), "") || null);
   useEffect(() => {
     rememberReferral(window.location.search);
   }, []);
@@ -66,7 +69,7 @@ export default function Register() {
     setError(null);
     setIsLoading(true);
     try {
-      startTwitchSignIn(afterRegisterPath(window.location.search));
+      startTwitchSignIn(afterRegisterPath(search));
     } catch {
       setError({ kind: "exists-or-unknown", message: TWITCH_SIGN_IN_STORAGE_ERROR });
       setIsLoading(false);
@@ -87,7 +90,7 @@ export default function Register() {
         setIsLoading(false);
         return;
       }
-      navigateAfterSignIn(afterRegisterPath(window.location.search));
+      navigateAfterSignIn(afterRegisterPath(search));
     } catch (err) {
       setError(registerError(err));
       setTurnstileToken(null);
@@ -110,7 +113,7 @@ export default function Register() {
         <CardContent className="space-y-4">
           {DesktopTwitchSignIn ? (
             <Suspense fallback={null}>
-              <DesktopTwitchSignIn nextPath={afterRegisterPath(window.location.search)} />
+              <DesktopTwitchSignIn nextPath={afterRegisterPath(search)} />
             </Suspense>
           ) : (
             <Button className="w-full" onClick={handleTwitchRegister} disabled={isLoading}>
@@ -119,7 +122,7 @@ export default function Register() {
             </Button>
           )}
 
-          {!offersEmailSignUp(window.location.search) ? null : SIGN_UP_SITE_KEY === null ? (
+          {!offersEmailSignUp(search) ? null : SIGN_UP_SITE_KEY === null ? (
             <p className="text-sm text-muted-foreground text-center">
               To sign up with email, create your account on the woofx3 website, then sign in here.
             </p>
@@ -174,7 +177,7 @@ export default function Register() {
                   <p className="text-sm text-destructive">
                     {error.message}{" "}
                     {error.kind === "exists-or-unknown" && (
-                      <Link href={withNext("/auth/login", nextPathFromLocation("") || null)} className="underline">
+                      <Link href={loginPath} className="underline">
                         Sign in
                       </Link>
                     )}
@@ -193,10 +196,7 @@ export default function Register() {
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link
-              href={withNext("/auth/login", nextPathFromLocation("") || null)}
-              className="text-primary hover:underline"
-            >
+            <Link href={loginPath} className="text-primary hover:underline">
               Sign in
             </Link>
           </p>
