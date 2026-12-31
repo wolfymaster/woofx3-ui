@@ -17,6 +17,7 @@ function engine(hosting: OrgEngine["hosting"]): OrgEngine {
     hosting,
     status: null,
     canOpen: true,
+    opens: true,
     lastEngineActivityAt: null,
     linkedChannel: null,
     linkNeedsReconnect: false,

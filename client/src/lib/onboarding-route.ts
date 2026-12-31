@@ -76,6 +76,15 @@ export function noEnginePath(facts: { ownsOrganization: boolean; hasAccountPorta
 }
 
 /**
+ * Where the owner of a self-hosted engine that lost its connection connects it again: the engine's account page, or
+ * in the desktop app, which has no account portal, the form that asks for the server's address. The account page must
+ * match `enginePath` in client/src/account-portal/portal-pages.ts.
+ */
+export function reconnectPath(facts: { instanceId: string; hasAccountPortal: boolean }): string {
+  return facts.hasAccountPortal ? `${ACCOUNT_PATH}/engines/${facts.instanceId}` : "/auth/onboarding?external=1";
+}
+
+/**
  * Where /setup goes when there is no engine to set up. `ownsOrganization` is null until the server has answered,
  * and then nothing moves yet.
  */

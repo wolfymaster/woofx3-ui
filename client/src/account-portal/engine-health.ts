@@ -10,7 +10,7 @@ export interface EngineHealth {
 }
 
 interface HealthInputs {
-  engine: Pick<OrgEngine, "hosting" | "status">;
+  engine: Pick<OrgEngine, "hosting" | "status" | "opens">;
   /** A linked streaming account whose sign-in the platform refused, so automation on it is not running. */
   linkNeedsReconnect: boolean;
   lastEngineActivityAt: number | null;
@@ -51,8 +51,11 @@ export function engineHealth({ engine, linkNeedsReconnect, lastEngineActivityAt 
     return {
       label: "Not connected yet",
       tone: "warning",
-      reasons: ["Hasn't connected yet. Open the dashboard once to start it."],
+      reasons: ["Hasn't connected yet. Connect it to use it."],
     };
+  }
+  if (engine.hosting === "external" && !engine.opens) {
+    return { label: "Not connected", tone: "warning", reasons: ["Lost its connection. Connect it again to use it."] };
   }
   if (linkNeedsReconnect) {
     return { label: "Needs attention", tone: "warning", reasons: ["Your Twitch account needs reconnecting."] };

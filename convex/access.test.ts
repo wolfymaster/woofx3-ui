@@ -26,11 +26,13 @@ async function addEngine(
     createdAt = 1,
     registered = true,
     provisioning,
+    lastEngineActivityAt,
   }: {
     hosting?: Hosting;
     createdAt?: number;
     registered?: boolean;
     provisioning?: Doc<"engineProvisioning">["status"];
+    lastEngineActivityAt?: number;
   } = {}
 ): Promise<Id<"instances">> {
   return t.run(async (ctx) => {
@@ -40,6 +42,7 @@ async function addEngine(
       url: "https://e.example",
       hosting,
       createdAt,
+      lastEngineActivityAt,
       ...(registered ? { clientId: `client-${createdAt}` } : {}),
     });
     for (const userId of members) {
@@ -158,6 +161,67 @@ describe("access.entry", () => {
       kind: "engine",
       instanceId: registered,
       starting: false,
+    });
+  });
+
+  describe("a self-hosted engine that lost its connection", () => {
+    const lost = { hosting: "external", registered: false, lastEngineActivityAt: 5 } as const;
+
+    test("is the owner's to reconnect, not a failed hosted engine's setup", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const own = await addEngine(t, accountId, [ownerId], lost);
+      const failed = await addEngine(t, accountId, [ownerId], {
+        createdAt: 2,
+        registered: false,
+        provisioning: "failed",
+      });
+      for (const selectedInstanceId of [own, failed, null]) {
+        expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId })).toEqual({
+          kind: "reconnect",
+          instanceId: own,
+        });
+      }
+    });
+
+    test("the selected one is reconnected when there are several", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const older = await addEngine(t, accountId, [ownerId], lost);
+      const newer = await addEngine(t, accountId, [ownerId], { ...lost, createdAt: 2 });
+      const owner = as(t, ownerId);
+      expect(await owner.query(api.access.entry, { selectedInstanceId: older })).toMatchObject({ instanceId: older });
+      expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({ instanceId: newer });
+    });
+
+    test("does not hold back an engine that opens", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      await addEngine(t, accountId, [ownerId], lost);
+      const hosted = await addEngine(t, accountId, [ownerId], { provisioning: "registered" });
+      expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+        kind: "engine",
+        instanceId: hosted,
+      });
+    });
+
+    test("an invited moderator is not asked to reconnect it", async () => {
+      const t = newBackend();
+      const { ownerId, modId, accountId } = await seed(t);
+      const own = await addEngine(t, accountId, [ownerId, modId], lost);
+      expect(await as(t, modId).query(api.access.entry, { selectedInstanceId: own })).toEqual({
+        kind: "createEngine",
+        accountId: null,
+      });
+    });
+
+    test("one that never reported is still first setup's", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      await addEngine(t, accountId, [ownerId], { hosting: "external", registered: false });
+      expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+        kind: "createEngine",
+      });
     });
   });
 

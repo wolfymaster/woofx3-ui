@@ -3,8 +3,10 @@ import type { OrgRole } from "@convex/lib/organization";
 import { ORG_ACTIONS, orgCan } from "@convex/org/policy";
 import type { OrgCapabilities } from "@convex/organizations";
 import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
+import { reconnectPath } from "@/lib/onboarding-route";
 import {
   ACCOUNT_PORTAL_PATH,
+  enginePath,
   isActivePage,
   isPersonalOnlyPage,
   PLANS_PATH,
@@ -82,5 +84,12 @@ describe("isPersonalOnlyPage", () => {
     ["/account/payments", false],
   ])("%s is personal-only: %p", (location, expected) => {
     expect(isPersonalOnlyPage(location)).toBe(expected);
+  });
+});
+
+describe("reconnectPath", () => {
+  test("is the engine's account page, or the server form where there is no account portal", () => {
+    expect(reconnectPath({ instanceId: "i1", hasAccountPortal: true })).toBe(enginePath("i1"));
+    expect(reconnectPath({ instanceId: "i1", hasAccountPortal: false })).toBe("/auth/onboarding?external=1");
   });
 });

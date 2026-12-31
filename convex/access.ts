@@ -15,14 +15,15 @@ const MAX_MEMBERSHIPS = 100;
 
 /**
  * Where the dashboard sends a signed-in user. The dashboard needs an engine:
- * a user with no registered engine is sent to create one, and a hosted engine
- * whose org is suspended is locked to a page that says so. A managed engine
+ * a user with no registered engine is sent to create one, or to reconnect the
+ * self-hosted one they own and have used before, and a hosted engine whose org is suspended is locked to a page that says so. A managed engine
  * that is still being built is enterable too, with `starting` telling the
  * dashboard to show the shell and a waiting state instead of engine panels.
  */
 export type DashboardEntry =
   | { kind: "engine"; instanceId: Id<"instances">; starting: boolean }
   | { kind: "createEngine"; accountId: Id<"accounts"> | null }
+  | { kind: "reconnect"; instanceId: Id<"instances"> }
   | {
       kind: "suspended";
       instanceId: Id<"instances">;
@@ -71,6 +72,52 @@ function chooseEngine(
   return registered ?? [...engines].sort(byNewest)[0] ?? null;
 }
 
+/**
+ * How the dashboard opens an engine: as `registered`, as `starting` while
+ * woofx3 is building it, or not at all (null). A failed, torn-down or
+ * unregistered self-hosted engine is finished on its account page or in setup.
+ */
+export async function engineOpening(
+  ctx: QueryCtx,
+  engine: Doc<"instances">,
+  now: number
+): Promise<"registered" | "starting" | null> {
+  if (engine.clientId) {
+    return "registered";
+  }
+  if (engine.hosting !== "managed") {
+    return null;
+  }
+  const provisioning = await ctx.db
+    .query("engineProvisioning")
+    .withIndex("by_instance", (q) => q.eq("instanceId", engine._id))
+    .first();
+  if (provisioning === null || !BUILDING_STATUSES.has(provisioning.status)) {
+    return null;
+  }
+  return engineBuildStalled({ provisioning, managedEngine: true, completedAt: null, now }) ? null : "starting";
+}
+
+/**
+ * The self-hosted engine an owner has used before and has to connect again:
+ * the selected one, else the newest. One that never reported is still first
+ * setup's to finish.
+ */
+async function engineToReconnect(
+  ctx: QueryCtx,
+  accountId: Id<"accounts">,
+  selectedId: Id<"instances"> | null
+): Promise<Doc<"instances"> | null> {
+  const engines = await ctx.db
+    .query("instances")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .collect();
+  const used = engines.filter(
+    (engine) => engine.hosting !== "managed" && !engine.clientId && engine.lastEngineActivityAt !== undefined
+  );
+  return used.find((engine) => engine._id === selectedId) ?? used.sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+}
+
 async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: number): Promise<EnterableEngine[]> {
   const memberships = await ctx.db
     .query("instanceMembers")
@@ -82,26 +129,10 @@ async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: numbe
     if (engine === null) {
       continue;
     }
-    if (engine.clientId) {
-      enterable.push({ engine, starting: false });
-      continue;
+    const opening = await engineOpening(ctx, engine, now);
+    if (opening !== null) {
+      enterable.push({ engine, starting: opening === "starting" });
     }
-    // Only a managed engine woofx3 is actively building is worth opening
-    // early; a failed, torn-down or self-hosted one is onboarding's to finish.
-    if (engine.hosting !== "managed") {
-      continue;
-    }
-    const provisioning = await ctx.db
-      .query("engineProvisioning")
-      .withIndex("by_instance", (q) => q.eq("instanceId", engine._id))
-      .first();
-    if (provisioning === null || !BUILDING_STATUSES.has(provisioning.status)) {
-      continue;
-    }
-    if (engineBuildStalled({ provisioning, managedEngine: true, completedAt: null, now })) {
-      continue;
-    }
-    enterable.push({ engine, starting: true });
   }
   return enterable;
 }
@@ -161,6 +192,10 @@ export const entry = query({
     );
     if (engine === null) {
       const owned = await ownedAccountOf(ctx, userId);
+      const disconnected = owned === null ? null : await engineToReconnect(ctx, owned._id, selectedInstanceId);
+      if (disconnected !== null) {
+        return { kind: "reconnect", instanceId: disconnected._id };
+      }
       return { kind: "createEngine", accountId: owned?._id ?? null };
     }
     return (
