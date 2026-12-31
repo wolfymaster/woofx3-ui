@@ -54,7 +54,7 @@ Every preview and staging can have one password account ready to sign in, so nob
 
 - The seed refuses any deployment whose `SITE_URL` is not below `woofx3.com`, whatever else is set, so it cannot run in production.
 - An account that exists keeps its password. After changing the secret, new previews have the new password; on staging, reset it from the sign-in page or delete the user first.
-- When another user holds the address, verified, the seed leaves it alone and answers `email_in_use`: a new password account would sign in as that user. A Twitch user whose address is not verified is no obstacle, and stays a separate user.
+- It is always its own user. Someone who already has the address, through Twitch sign-in say, stays separate and keeps their engines.
 - Both secrets unset skips the seed. These sites are on the public internet, so anyone who guesses the password is in.
 
 ## Setup without Twitch
