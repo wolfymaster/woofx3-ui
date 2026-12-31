@@ -22,7 +22,7 @@ import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useThingNames } from "@/hooks/use-thing-names";
 import { useToast } from "@/hooks/use-toast";
 import { useUnloadWarning } from "@/hooks/use-unload-warning";
-import { alertBuilderPath } from "@/lib/alert-editor-route";
+import { alertBuilderPath, alertLookPath } from "@/lib/alert-editor-route";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft, readDraft, resumeSession } from "@/lib/builder/draft-store";
 import {
@@ -36,6 +36,7 @@ import {
 import { sentenceOf } from "@/lib/builder/sentence";
 import { openStop, type Session, startSession } from "@/lib/builder/session";
 import type { FlowSavePhase } from "@/lib/flow-save";
+import { useLogger } from "@/lib/logger-context";
 import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
 import { BuilderView } from "./builder-view";
 import { LoadedNames, useLoadedNames } from "./loaded-names";
@@ -72,6 +73,7 @@ export function AlertBuilder({
 }: AlertBuilderProps) {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const logger = useLogger();
   const create = useCreateWorkflowRequest();
   const update = useUpdateWorkflowRequest();
   const setEnabled = useSetWorkflowEnabledRequest();
@@ -83,7 +85,7 @@ export function AlertBuilder({
   const [stored, setStored] = useState(opened);
   const key = draftKey(instanceId, stored?.engineWorkflowId ?? null);
   const [draft] = useState(() => storage && readDraft(storage, key));
-  const [isResumed, setIsResumed] = useState(draft !== null);
+  const [isResumed, setIsResumed] = useState(draft !== null && !draft.isAway);
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
   const [session, setSession] = useState(() => (draft ? resumeSession(draft) : startSession(opened?.tree ?? null)));
@@ -99,12 +101,17 @@ export function AlertBuilder({
     if (!storage) {
       return;
     }
-    if (changed) {
-      keepDraft(storage, key, session, revision);
+    if (changed && session.tree !== null) {
+      try {
+        keepDraft(storage, key, { tree: session.tree, cursor: session.cursor, revision });
+      } catch (error) {
+        // The changes are still on screen, and closing the tab asks first.
+        logger.warn("Couldn't keep unsaved changes to an alert", { error });
+      }
     } else {
       storage.removeItem(key);
     }
-  }, [storage, key, changed, session, revision]);
+  }, [storage, key, changed, session, revision, logger]);
 
   const change = (next: Session) => {
     setSession(next);
@@ -160,6 +167,27 @@ export function AlertBuilder({
     return engineWorkflowId;
   };
 
+  /** Goes to the alert editor, which hands its result back through the unsaved copy. */
+  const openLook = (nodeId: string, fieldId: string) => {
+    if (tree === null) {
+      return;
+    }
+    try {
+      if (!storage) {
+        throw new Error("this site may not store data");
+      }
+      keepDraft(storage, key, { tree, cursor: session.cursor, revision, isAway: true });
+    } catch (error) {
+      logger.warn("Couldn't keep an alert for the alert editor", { error });
+      setProblem({
+        text: "Your browser won't keep this alert while you're in the alert editor. Allow this site to store data, then try again.",
+        nodeId: null,
+      });
+      return;
+    }
+    navigate(alertLookPath(stored?.engineWorkflowId ?? null, nodeId, fieldId));
+  };
+
   const turnOn = async () => {
     const engineWorkflowId = changed || stored === null ? await save() : stored.engineWorkflowId;
     if (engineWorkflowId === undefined) {
@@ -186,6 +214,7 @@ export function AlertBuilder({
         names={names}
         isWorthAsking={(field: ConfigField) => hasAlertBoxes && field.source?.kind === "alertWidgets"}
         onChange={change}
+        onLook={openLook}
         onLeave={() =>
           leaveTo(() => {
             storage?.removeItem(key);

@@ -10,8 +10,9 @@ import type { EngineScope, WorkflowSaveOutcome } from "@/engine/types";
 import { builderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft } from "@/lib/builder/draft-store";
 import type { StoredAlert } from "@/lib/builder/save";
-import { startSession } from "@/lib/builder/session";
 import { actionRow, triggerRow } from "@/lib/builder/test-rows";
+import { createAppLogger } from "@/lib/logger";
+import { LoggerProvider } from "@/lib/logger-context";
 import { treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,7 +48,14 @@ const { AlertBuilder } = await import("./alert-builder");
 
 const catalog = builderCatalog({
   triggers: [triggerRow("arrives", { sentence: "someone arrives" })],
-  actions: [actionRow("wave", { sentence: "wave" }), actionRow("bow", { sentence: "bow" })],
+  actions: [
+    actionRow("wave", { sentence: "wave" }),
+    actionRow("bow", { sentence: "bow" }),
+    actionRow("show", {
+      sentence: "show {look}",
+      configFields: [{ id: "look", label: "Look", type: "layout", required: true }],
+    }),
+  ],
 });
 const doing = (...actions: string[]): WorkflowTree => ({
   trigger: { type: "trigger", id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
@@ -78,7 +86,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
   const storage = memory();
   const key = draftKey("one", opened?.engineWorkflowId ?? null);
   if (unsaved) {
-    keepDraft(storage, key, startSession(unsaved), opened?.revision);
+    keepDraft(storage, key, { tree: unsaved, cursor: { at: "next" }, revision: opened?.revision });
   }
   const engine = {
     workflows: {
@@ -97,28 +105,40 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
         return Promise.resolve({ isEnabled });
       },
     },
-    moduleResources: { useInstances: () => [] },
+    requests: {
+      useCorrelated: () => ({
+        correlationKey: null,
+        start: () => undefined,
+        clear: () => undefined,
+        event: null,
+        failure: null,
+      }),
+    },
+    moduleResources: { useInstances: () => [], useKindInstances: () => [], useKind: () => null },
     scenes: { useScenes: () => [], useAlertWidgetNames: () => [] },
+    commands: { useCommands: () => [] },
   } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
   const location = memoryLocation({ path: "/stream/alert-builder", record: true });
   let renderer: ReactTestRenderer | undefined;
   act(() => {
     renderer = create(
-      <Router hook={location.hook}>
-        <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
-          <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
-            <AlertBuilder
-              instanceId="one"
-              catalog={catalog}
-              opened={opened}
-              isOn={isOn}
-              savedRevision={opened?.revision}
-              storage={storage}
-              onCreated={(id) => calls.push(["created", id])}
-            />
-          </EngineScopeProvider>
-        </EngineGatewayProvider>
-      </Router>,
+      <LoggerProvider logger={createAppLogger([])}>
+        <Router hook={location.hook}>
+          <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
+            <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
+              <AlertBuilder
+                instanceId="one"
+                catalog={catalog}
+                opened={opened}
+                isOn={isOn}
+                savedRevision={opened?.revision}
+                storage={storage}
+                onCreated={(id) => calls.push(["created", id])}
+              />
+            </EngineScopeProvider>
+          </EngineGatewayProvider>
+        </Router>
+      </LoggerProvider>,
       { createNodeMock: () => NODE }
     );
   });
@@ -241,5 +261,16 @@ describe("an alert someone else saved meanwhile", () => {
     await press(page, "conflict-theirs");
     expect(said(page)).toBe("When someone arrives, bow.");
     expect(held.size).toBe(0);
+  });
+});
+
+describe("the alert editor", () => {
+  test("is opened on a kept copy, and coming back is no surprise", async () => {
+    const { page, held, key, visited } = show({ opened: saved(), unsaved: doing("show") });
+    expect(all(page, "builder-start-over")).toHaveLength(1);
+    await press(page, "answer-look");
+    expect(visited.at(-1)).toBe("/stream/alert-look/show/look/w1");
+    const kept = JSON.parse(held.get(key) ?? "null");
+    expect(kept).toMatchObject({ isAway: true, revision: 3, tree: { steps: [{ id: "show" }] } });
   });
 });

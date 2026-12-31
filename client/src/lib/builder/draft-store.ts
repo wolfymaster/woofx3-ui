@@ -11,6 +11,8 @@ export interface Draft {
   cursor: Cursor;
   /** The revision of the saved alert it was made from. */
   revision?: number;
+  /** Left on purpose, to come straight back, so returning to it is no surprise. */
+  isAway?: true;
 }
 
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -41,19 +43,9 @@ function isDraft(value: unknown): value is Draft {
   return Array.isArray(tree?.steps) && typeof tree?.trigger?.id === "string" && typeof cursor?.at === "string";
 }
 
-/** False when the browser has no room for it. */
-export function keepDraft(storage: DraftStorage, key: string, { tree, cursor }: Session, revision?: number): boolean {
-  if (tree === null) {
-    storage.removeItem(key);
-    return true;
-  }
-  const draft: Draft = { tree, cursor, revision };
-  try {
-    storage.setItem(key, JSON.stringify(draft));
-    return true;
-  } catch {
-    return false;
-  }
+/** Throws when the browser has no room for it. */
+export function keepDraft(storage: DraftStorage, key: string, draft: Draft): void {
+  storage.setItem(key, JSON.stringify(draft));
 }
 
 export function resumeSession({ tree, cursor }: Draft): Session {
