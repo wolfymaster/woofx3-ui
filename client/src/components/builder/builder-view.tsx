@@ -25,6 +25,8 @@ interface BuilderViewProps {
   /** Settings to ask about at once although they have a default. */
   isWorthAsking?: (field: ConfigField) => boolean;
   onChange: (next: Session) => void;
+  /** Opens the alert editor on one setting of a step. */
+  onLook: (nodeId: string, fieldId: string) => void;
   onLeave: () => void;
   /** Saving and turning on, at the end of the top bar. */
   controls?: ReactNode;
@@ -44,6 +46,7 @@ export function BuilderView({
   names,
   isWorthAsking = NEVER,
   onChange,
+  onLook,
   onLeave,
   controls,
   notice,
@@ -118,6 +121,7 @@ export function BuilderView({
               isSearching={isSearching}
               isWorthAsking={isWorthAsking}
               onChange={onChange}
+              onLook={onLook}
             />
           </Question>
           <div className="flex min-h-14 items-center justify-between pt-3">

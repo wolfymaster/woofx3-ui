@@ -1,6 +1,7 @@
 import type { ConditionOperator } from "@woofx3/api";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import { useRef, useState } from "react";
+import { AlertLayoutPreview } from "@/components/alerts/alert-layout-preview";
 import { ConfigurationForm, type FieldDescriptor } from "@/components/common/configuration-form";
 import { configFieldRenderers } from "@/components/common/field-renderers";
 import { Button } from "@/components/ui/button";
@@ -35,10 +36,12 @@ interface SettingQuestionProps {
   onAnswer: (tree: WorkflowTree) => void;
   /** The tree changed but the question is not answered yet. */
   onStay: (tree: WorkflowTree) => void;
+  /** Opens the alert editor on this setting. */
+  onLook: () => void;
 }
 
 /** One setting of a stop: picked where its answers are listed, typed where they are not. */
-export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay }: SettingQuestionProps) {
+export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay, onLook }: SettingQuestionProps) {
   const { nodeId, setting } = asked;
   const { field, value } = setting;
   const listed = useListedAnswers(field);
@@ -54,6 +57,9 @@ export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay }: Sett
     const found = lookUp(tree, nodeId, findable);
     onAnswer(answerSetting(found.tree, nodeId, field.id, { value: found.ref }, catalog));
   };
+  if (field.type === "layout") {
+    return <LookQuestion value={value} onLook={onLook} onKeep={() => answer({ value })} />;
+  }
   const chips = use === "replace" && (
     <DetailChips
       lead="Or use"
@@ -104,6 +110,33 @@ export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay }: Sett
           {without.label}
         </Button>
       )}
+    </div>
+  );
+}
+
+/** What an alert looks like is made in the alert editor. Here it is only shown. */
+function LookQuestion({ value, onLook, onKeep }: { value: unknown; onLook: () => void; onKeep: () => void }) {
+  if (isEmptySetting(value)) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="max-w-2xl text-muted-foreground">You make it in the alert editor, then come back here.</p>
+        <Button size="lg" onClick={onLook} data-testid="answer-look">
+          Open the alert editor
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-end gap-4">
+      <AlertLayoutPreview layout={value} className="w-72" />
+      <div className="flex flex-wrap gap-2">
+        <Button size="lg" onClick={onKeep} data-testid="answer-keep-look">
+          Use this
+        </Button>
+        <Button size="lg" variant="outline" onClick={onLook} data-testid="answer-look">
+          Change it in the alert editor
+        </Button>
+      </div>
     </div>
   );
 }
@@ -332,12 +365,7 @@ function TypedQuestion({
           values={{ ...values, [field.id]: draft }}
           onChange={(next) => setDraft(next[field.id])}
           customRenderers={configFieldRenderers}
-          // A canvas of widgets takes details in the settings of each widget. The rest are answered with one below.
-          availableVariables={
-            field.type === "layout"
-              ? details.map(({ ref, label, group, kind }) => ({ value: ref, label, group, type: kind }))
-              : []
-          }
+          availableVariables={[]}
         />
       </div>
     </AnswerForm>

@@ -23,3 +23,15 @@ export function alertBuilderPath(engineWorkflowId: string | null): string {
     ? ALERT_BUILDER_BASE
     : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
 }
+
+/**
+ * The alert editor on what one step of an alert shows. It changes the builder's unsaved copy,
+ * so it is only reached from there.
+ */
+export const ALERT_LOOK_BASE = "/stream/alert-look";
+export const ALERT_LOOK_ROUTE = `${ALERT_LOOK_BASE}/:stepId/:fieldId/:workflowId?`;
+
+export function alertLookPath(engineWorkflowId: string | null, stepId: string, fieldId: string): string {
+  const alert = engineWorkflowId === null ? [] : [engineWorkflowId];
+  return [ALERT_LOOK_BASE, ...[stepId, fieldId, ...alert].map(encodeURIComponent)].join("/");
+}

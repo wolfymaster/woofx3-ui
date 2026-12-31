@@ -15,6 +15,7 @@ const real = {
   alerts: { ...(await import("@/pages/alerts")) },
   newAlerts: { ...(await import("@/pages/new-alerts")) },
   builder: { ...(await import("@/pages/alert-builder")) },
+  look: { ...(await import("@/pages/alert-look")) },
   wouter: { ...(await import("wouter")) },
 };
 
@@ -26,6 +27,7 @@ mock.module("@/hooks/use-instance", () => ({
 mock.module("@/pages/alerts", () => ({ default: () => "current page" }));
 mock.module("@/pages/new-alerts", () => ({ default: () => "new page" }));
 mock.module("@/pages/alert-builder", () => ({ default: () => "builder" }));
+mock.module("@/pages/alert-look", () => ({ default: () => "alert editor" }));
 mock.module("wouter", () => ({ ...real.wouter, Redirect: ({ to }: { to: string }) => `sent to ${to}` }));
 
 afterAll(() => {
@@ -34,10 +36,11 @@ afterAll(() => {
   mock.module("@/pages/alerts", () => real.alerts);
   mock.module("@/pages/new-alerts", () => real.newAlerts);
   mock.module("@/pages/alert-builder", () => real.builder);
+  mock.module("@/pages/alert-look", () => real.look);
   mock.module("wouter", () => real.wouter);
 });
 
-const { AlertBuilderSwitch, AlertsSwitch } = await import("@/components/alerts/alerts-switch");
+const { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch } = await import("@/components/alerts/alerts-switch");
 
 function ui(Page: ComponentType) {
   return (
@@ -95,4 +98,9 @@ describe("AlertBuilderSwitch", () => {
     expect(text(await show({}, undefined, AlertBuilderSwitch))).toBe('"sent to /stream/alerts"');
     expect(text(await show(undefined, undefined, AlertBuilderSwitch))).toContain("animate-spin");
   });
+});
+
+test("the alert editor the builder opens needs the flag too", async () => {
+  expect(text(await show({ "alerts.newBuilder": true }, undefined, AlertLookSwitch))).toBe('"alert editor"');
+  expect(text(await show({}, undefined, AlertLookSwitch))).toBe('"sent to /stream/alerts"');
 });

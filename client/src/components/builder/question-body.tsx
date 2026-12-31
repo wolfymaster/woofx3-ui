@@ -33,6 +33,7 @@ interface QuestionBodyProps {
   isSearching: boolean;
   isWorthAsking: (field: ConfigField) => boolean;
   onChange: (next: Session) => void;
+  onLook: (nodeId: string, fieldId: string) => void;
 }
 
 /** The answers to the question on screen. */
@@ -45,6 +46,7 @@ export function QuestionBody({
   isSearching,
   isWorthAsking,
   onChange,
+  onLook,
 }: QuestionBodyProps) {
   const { tree } = session;
   if (asked.ask === "pick") {
@@ -82,6 +84,7 @@ export function QuestionBody({
           catalog={catalog}
           onAnswer={answer}
           onStay={(next) => onChange(stayAt(session, next, nodeId, id))}
+          onLook={() => onLook(nodeId, id)}
         />
       );
     }
