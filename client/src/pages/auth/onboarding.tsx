@@ -5,6 +5,7 @@ import { Loader2, MonitorPlay, Server } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { AUTH_CARD_CLASS, AuthLayout } from "@/components/auth/auth-layout";
+import { RegistrationTokenField } from "@/components/registration-token-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import {
   onboardingRoute,
 } from "@/lib/onboarding-route";
 import { takeReferral } from "@/lib/referral-capture";
+import { connectFailureMessage, registrationTokenArgs } from "@/lib/registration-token";
 import { $currentInstanceId } from "@/lib/stores";
 import { WebPlanStep } from "./onboarding-plans";
 
@@ -59,6 +61,7 @@ export default function Onboarding() {
   );
 
   const [instanceUrl, setInstanceUrl] = useState("localhost:8080");
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [pairingFailed, setPairingFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,10 +87,10 @@ export default function Onboarding() {
     try {
       const accountId = await ensureMyAccount({});
       const instanceId = await createInstance({ accountId, name: PLACEHOLDER_NAME, url: url.trim() });
-      const result = await registerInstance({ instanceId });
+      const result = await registerInstance({ instanceId, ...registrationTokenArgs(registrationToken) });
       if (!result.ok) {
         logger.warn("Server refused registration", { error: result.error });
-        setError("We couldn't connect to that server. Check the address and try again.");
+        setError(connectFailureMessage(registrationToken));
         return false;
       }
       $currentInstanceId.set(instanceId);
@@ -95,7 +98,7 @@ export default function Onboarding() {
       return true;
     } catch (err) {
       logger.error("Could not connect the engine", { error: err });
-      setError("We couldn't connect to that server. Check the address and try again.");
+      setError(connectFailureMessage(registrationToken));
       return false;
     } finally {
       setConnecting(false);
@@ -255,6 +258,7 @@ export default function Onboarding() {
                 />
                 <p className="text-xs text-muted-foreground mt-1">Where your server runs, like localhost:8080.</p>
               </div>
+              <RegistrationTokenField value={registrationToken} onChange={setRegistrationToken} />
 
               {error && <p className="text-sm text-destructive">{error}</p>}
 
