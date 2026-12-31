@@ -1,11 +1,10 @@
-import { Key } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { ApiKeysSection } from "@/components/api-keys/api-keys-section";
 import { PageHeader } from "@/components/layout/page-header";
 import { TwitchIntegrationCard } from "@/components/settings/twitch-integration-card";
 import { TwitchScopeStatus } from "@/components/settings/twitch-scope-status";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTwitchIntegration } from "@/hooks/use-twitch-integration";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
@@ -69,26 +68,7 @@ export default function AdminIntegrations() {
           <ThisComputerConnections />
         </Suspense>
       )}
-      <details className="mt-6" data-testid="section-advanced">
-        <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Advanced</summary>
-        <Card className="mt-3">
-          <CardHeader>
-            <CardTitle className="text-lg">API keys</CardTitle>
-            <CardDescription>Keys for tools outside woofx3.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">You haven't created any API keys yet.</p>
-              </div>
-              <Button variant="outline" data-testid="button-create-api-key">
-                <Key className="h-4 w-4 mr-2" />
-                Create API Key
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </details>
+      <ApiKeysSection />
     </div>
   );
 }
