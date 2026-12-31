@@ -1,29 +1,19 @@
 import { type PlacementDocument, stackOrder } from "@woofx3/scene/model";
-import { BookmarkPlus, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation } from "wouter";
 import {
   AlertEditorShell,
   DiscardAlertChangesDialog,
   useAlertEditorView,
 } from "@/components/alert-editor/alert-layout-editor";
-import {
-  AddLibraryAlertDialog,
-  type LibraryAlert,
-  LibraryAlertList,
-} from "@/components/alert-editor/alert-library-panel";
-import { SaveToLibraryDialog } from "@/components/alert-editor/save-to-library-dialog";
+import { useAlertLibraryTools } from "@/components/alert-editor/alert-library-tools";
 import type { FieldDescriptor } from "@/components/common/configuration-form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { useAlertLibrary } from "@/engine/hooks/use-alert-library";
 import { useAlertLayoutEditor } from "@/hooks/use-alert-layout-editor";
 import { useDiscardGuard } from "@/hooks/use-discard-guard";
-import { useToast } from "@/hooks/use-toast";
-import { libraryAlertEditorPath } from "@/lib/alert-editor-route";
 import { readAlertComposition } from "@/lib/alert-layout";
-import { inlineCopyOfLibraryAlert, unfilledInputsText, withLayersOf } from "@/lib/alert-library";
 import type { VariableOption } from "@/lib/workflow-variables";
 
 interface AlertLayoutFieldProps {
@@ -101,35 +91,11 @@ export function AlertLayoutDialogBody({
 }) {
   const session = useAlertLayoutEditor(value);
   const view = useAlertEditorView(session, availableVariables);
-  const libraryAlerts = useAlertLibrary();
-  const [, navigate] = useLocation();
-  const { toast } = useToast();
-  const [addingFromLibrary, setAddingFromLibrary] = useState<LibraryAlert | null>(null);
-  const [savingToLibrary, setSavingToLibrary] = useState(false);
   const isDirty = session?.isDirty === true;
   // A departure waits for confirmation to discard the edits: back to the step, or to a library alert.
   const { leaveTo, isAsking, discard, keepEditing } = useDiscardGuard(isDirty);
   const leave = () => leaveTo(onCancel);
-  const addFromLibrary = (alert: LibraryAlert) => {
-    setAddingFromLibrary(null);
-    const current = session?.state.doc ?? null;
-    if (session === null || current === null) {
-      return;
-    }
-    const { doc: copy, unfilled } = inlineCopyOfLibraryAlert(alert, availableVariables);
-    session.replace(withLayersOf(current, copy));
-    session.editor.dispatch("selection.clear");
-    if (unfilled.length > 0) {
-      toast({ title: "Some fields were left blank", description: unfilledInputsText(unfilled) });
-    }
-  };
-  const library = (
-    <LibraryAlertList
-      alerts={libraryAlerts.alerts}
-      onPick={setAddingFromLibrary}
-      onEdit={(alert) => leaveTo(() => navigate(libraryAlertEditorPath(alert.engineCompositionId)))}
-    />
-  );
+  const library = useAlertLibraryTools(session, availableVariables, leaveTo);
 
   return (
     <DialogContent
@@ -160,17 +126,7 @@ export function AlertLayoutDialogBody({
           <Button variant="ghost" onClick={leave}>
             Cancel
           </Button>
-          {library && (
-            <Button
-              variant="outline"
-              onClick={() => setSavingToLibrary(true)}
-              disabled={session === null}
-              data-testid="button-save-to-library"
-            >
-              <BookmarkPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-              Save to library
-            </Button>
-          )}
+          {library.saveButton}
           <Button
             onClick={() => onDone(session?.changedLayout() ?? null)}
             disabled={session === null}
@@ -181,7 +137,7 @@ export function AlertLayoutDialogBody({
         </div>
       </DialogHeader>
       {view ? (
-        <AlertEditorShell view={view} library={library} className="flex-1" />
+        <AlertEditorShell view={view} library={library.tab} className="flex-1" />
       ) : (
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -192,23 +148,7 @@ export function AlertLayoutDialogBody({
         onOpenChange={(open) => (open ? undefined : keepEditing())}
         onDiscard={discard}
       />
-      {library && (
-        <>
-          <AddLibraryAlertDialog
-            alert={addingFromLibrary}
-            onClose={() => setAddingFromLibrary(null)}
-            onConfirm={addFromLibrary}
-          />
-          <SaveToLibraryDialog
-            open={savingToLibrary}
-            onOpenChange={setSavingToLibrary}
-            doc={session?.state.doc ?? null}
-            availableVariables={availableVariables}
-            takenNames={libraryAlerts.alerts?.map((alert) => alert.name)}
-            onSaved={() => setSavingToLibrary(false)}
-          />
-        </>
-      )}
+      {library.dialogs}
     </DialogContent>
   );
 }
