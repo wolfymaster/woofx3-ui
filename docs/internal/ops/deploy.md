@@ -82,6 +82,10 @@ Railway pulls the image from GHCR. The `woofx3-ui` package must be public, or th
 
 The Convex backend's errors reach Sentry through Convex's own exception reporting integration, set up per deployment in the Convex dashboard; no code or variable here is involved. Preview images take `VITE_SENTRY_DSN` from the `preview` environment and upload no source maps.
 
+### Content policy
+
+`deploy/Caddyfile` sends a `Content-Security-Policy-Report-Only` header with the dashboard, so that a script from anywhere but our own origin, the payment provider, the sign-up challenge or Cloudflare's own web analytics (which Cloudflare adds to proxied pages unless that is switched off in its dashboard) is noticed. It blocks nothing. The app logs each violation as a warning, "Content policy violation" (`client/src/lib/content-policy.ts`), which reaches Sentry's logs with the directive and the blocked address. To enforce it, wait until those logs show only sources that should be blocked, then rename the header to `Content-Security-Policy`. A new third-party script needs its host added there, and a changed inline script in `client/index.html` needs its new hash. The desktop app has its own policy (`companion/src-tauri/tauri.conf.json`), and the public user page under `/u/` has none.
+
 ### Funnel analytics
 
 The web app records the funnel steps the marketing site cannot see, only after the person answers **Allow** on the consent banner (changeable under Your settings). A browser sending Do Not Track or Global Privacy Control is never asked or tracked. There are no pageviews, autocapture, session recording or `identify`, and query strings are stripped from the URLs PostHog adds. The browser sends straight to PostHog's host: unlike the marketing site's server, the app's static file server has no proxy, so blockers that drop PostHog drop these events.

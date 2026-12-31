@@ -46,8 +46,17 @@
 
 	# Wouter routes on the client, so any other path that is not a file gets
 	# index.html. no-cache makes browsers revalidate it and pick up a new deploy.
+	#
+	# The policy covers the whole app, not just the checkout page: a browser
+	# keeps the policy of the page it loaded first while the app changes routes.
+	# Report-only blocks nothing; client/src/lib/content-policy.ts logs what it
+	# would block. The hash is index.html's inline theme script, checked by
+	# client/src/lib/content-policy.test.ts. The hosts are the payment provider's,
+	# the sign-up challenge's, and the analytics script Cloudflare adds to pages
+	# it proxies.
 	handle {
 		header Cache-Control "no-cache"
+		header Content-Security-Policy-Report-Only "script-src 'self' 'sha256-P3ZpYd1aorwoJO5me35a14HjsjLk+tHBadSsGxjB7X4=' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com; object-src 'none'; base-uri 'none'"
 		try_files {path} /index.html
 		file_server
 	}

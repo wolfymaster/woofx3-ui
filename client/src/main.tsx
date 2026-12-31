@@ -4,6 +4,7 @@ import { ConsentBanner } from "@/components/analytics/consent-banner";
 import { Analytics } from "@/lib/analytics";
 import { AnalyticsContext } from "@/lib/analytics-context";
 import { appLogger } from "@/lib/app-logger";
+import { logPolicyViolations } from "@/lib/content-policy";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { consoleSink, createAppLogger } from "@/lib/logger";
 import { LoggerProvider } from "@/lib/logger-context";
@@ -38,6 +39,8 @@ const logger = IS_DESKTOP
       consoleSink,
       ...initSentry(import.meta.env.VITE_SENTRY_DSN, import.meta.env.VITE_SENTRY_ENVIRONMENT, import.meta.env.DEV),
     ]);
+
+logPolicyViolations(document, logger);
 
 // Unset leaves analytics off: no banner, no requests. The desktop app never has it.
 const analytics = IS_DESKTOP

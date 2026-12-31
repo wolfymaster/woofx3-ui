@@ -15,6 +15,7 @@ import {
 } from "./lib/definitionCatalog";
 import { resolveProvenance } from "./lib/marketplaceInstallIdentity";
 import { recordedProvenance } from "./lib/marketplaceInstallRecords";
+import { foldReplacedModuleRows } from "./lib/moduleRowMerge";
 import {
   moduleDeleteFailedTransient,
   moduleInstalledTransient,
@@ -201,8 +202,10 @@ const applyModuleInstalledArgs = {
  * it regardless of which path was taken.
  *
  * An upgrade arrives here as a new versioned moduleKey for a module that is
- * already installed, and is applied to the existing row rather than inserted
- * beside it — see `findSupersededModule`.
+ * already installed. Without a pending record it is applied to the existing
+ * row — see `findSupersededModule`. With one, the pending record becomes the
+ * module's row and the replaced version's is folded into it — see
+ * `foldReplacedModuleRows`.
  */
 export async function applyModuleInstalled(
   ctx: MutationCtx,
@@ -269,6 +272,13 @@ export async function applyModuleInstalled(
       ...provenance,
     });
   }
+
+  await foldReplacedModuleRows(ctx, {
+    instanceId,
+    survivorId: moduleId,
+    moduleKey,
+    replaceable: ["installed", "failed"],
+  });
 
   // Emit success event for the UI
   await ctx.runMutation(internal.transientEvents.emit, {
