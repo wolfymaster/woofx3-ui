@@ -99,6 +99,10 @@ function unsaid({ field, value, operator }: Setting, stop: Stop, names: ThingNam
   if (value === undefined) {
     return "not set";
   }
+  // Something drawn in an editor of its own, which has no words.
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return "set";
+  }
   const labels = new Map([...actionOptionLabels([field], {}, names), ...(names.loaded?.get(stop.nodeId) ?? new Map())]);
   return fieldPart(field, value, labels).text;
 }
