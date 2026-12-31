@@ -129,6 +129,8 @@ interface ModuleDetailPanelProps {
   credits?: ListingCredit[];
   /** An installed marketplace module, whose license key the rail offers. */
   license?: ModuleLicenseLookup;
+  /** Shown on the Settings tab in place of the form, for an item whose settings are changed on another page. */
+  settingsElsewhere?: React.ReactNode;
 }
 
 type TopTab = "details" | "definitions" | "files" | "settings" | "resources";
@@ -172,6 +174,7 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
     latestLocalEndpoints,
     credits = [],
     license,
+    settingsElsewhere,
   } = props;
 
   const [pickedTab, setTopTab] = useState<TopTab | null>(null);
@@ -266,11 +269,13 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
             ) : topTab === "files" ? (
               <ModuleFilesTab files={moduleFiles} />
             ) : topTab === "settings" ? (
-              <ModuleSettingsSections
-                moduleId={module.identifier ?? ""}
-                manifestSettings={manifestSettings ?? []}
-                className="flex-1 min-h-0 overflow-hidden"
-              />
+              (settingsElsewhere ?? (
+                <ModuleSettingsSections
+                  moduleId={module.identifier ?? ""}
+                  manifestSettings={manifestSettings ?? []}
+                  className="flex-1 min-h-0 overflow-hidden"
+                />
+              ))
             ) : (
               <ManageResourcesTab
                 moduleDbId={moduleDbId}
