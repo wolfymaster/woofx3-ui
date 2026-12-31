@@ -446,7 +446,8 @@ function viewerFactsNote(state: ViewerFactsState): string | null {
   }
 }
 
-function ValueControl({
+/** The control for what a condition compares with, which follows its comparison. */
+export function ValueControl({
   index,
   condition,
   field,
