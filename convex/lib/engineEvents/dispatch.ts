@@ -319,6 +319,7 @@ export async function applyEngineEvent(
         isEnabled: event.workflow.isEnabled,
         revision: event.workflow.revision,
         groupIds: event.workflow.groupIds,
+        projectionKey: event.workflow.projectionKey,
       });
       if (event.correlationKey) {
         await resolveWorkflowCorrelation(ctx, {

@@ -45,6 +45,12 @@ describe("toWorkflow", () => {
     expect((workflow?.definition as { trigger: Record<string, unknown> }).trigger).toHaveProperty("__$ref");
   });
 
+  test("one that came with a module keeps its key", () => {
+    expect(toWorkflow({ ...engineWorkflow, projectionKey: "acme:workflow:credits" })?.projectionKey).toBe(
+      "acme:workflow:credits"
+    );
+  });
+
   test("a workflow with no definition yet is left out", () => {
     expect(toWorkflow({ ...engineWorkflow, definition: null })).toBeNull();
   });

@@ -240,6 +240,7 @@ export const reconcileWorkflows = internalMutation({
         definition: v.any(),
         isEnabled: v.boolean(),
         groupIds: v.optional(v.array(v.string())),
+        projectionKey: v.optional(v.string()),
       })
     ),
   },
@@ -259,6 +260,7 @@ export const reconcileWorkflows = internalMutation({
           definition: u.definition,
           isEnabled: u.isEnabled,
           ...(u.groupIds === undefined ? {} : { groupIds: u.groupIds }),
+          ...(u.projectionKey === undefined ? {} : { projectionKey: u.projectionKey }),
           updatedAt: now,
         });
       } else {
@@ -268,6 +270,7 @@ export const reconcileWorkflows = internalMutation({
           definition: u.definition,
           isEnabled: u.isEnabled,
           groupIds: u.groupIds,
+          projectionKey: u.projectionKey,
           createdAt: now,
           updatedAt: now,
         });
