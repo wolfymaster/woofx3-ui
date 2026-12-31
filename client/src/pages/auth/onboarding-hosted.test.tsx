@@ -10,7 +10,7 @@ type Organization = { can: { manageBilling: boolean }; subscription: { state: st
 const ownSelfHosted = { _id: "own", name: "Box", url: "https://box.example", hosting: undefined, ownedByMe: true };
 // stylegate:ignore ANY-LAY-005 reason="the mocked queries read what each test sets"
 let organizations: Organization[] | undefined = [];
-let calls: string[] = [];
+const calls: string[] = [];
 
 type Reference = Parameters<typeof getFunctionName>[0];
 const answer = (reference: Reference): unknown => {
@@ -31,7 +31,14 @@ const callables = new Map<string, () => Promise<unknown>>();
 /** One function per call name: an effect that depends on it must not run again on every render. */
 const callable = (reference: Reference) => {
   const name = getFunctionName(reference);
-  const made = callables.get(name) ?? (async () => calls.push(name) && { state: "unavailable", names: {} });
+  const known = callables.get(name);
+  if (known) {
+    return known;
+  }
+  const made = async () => {
+    calls.push(name);
+    return { state: "unavailable", names: {} };
+  };
   callables.set(name, made);
   return made;
 };
@@ -55,7 +62,7 @@ const { LoggerProvider } = await import("@/lib/logger-context");
 const { createAppLogger } = await import("@/lib/logger");
 
 beforeEach(() => {
-  calls = [];
+  calls.length = 0;
 });
 
 async function open(): Promise<ReactTestRenderer> {
