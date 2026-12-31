@@ -8,8 +8,8 @@ import { BuilderIcon } from "./builder-icon";
 
 /** Past this many answers they are set small, with a box to find one. */
 const LARGE_LIMIT = 8;
-/** Up to this many share one row. */
-const ROW_LIMIT = 4;
+/** How many share a row on a wide screen: four, unless three fill their rows better. */
+const BY_THREES: ReadonlySet<number> = new Set([3, 5, 6]);
 
 /** An app's own icon is not in the catalog, so every app shows the same one. */
 const APP_ICON = "puzzle";
@@ -106,7 +106,7 @@ export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps
       <ul
         className={cn(
           "grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2",
-          answers.length <= ROW_LIMIT || answers.length > 6 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+          BY_THREES.has(answers.length) ? "lg:grid-cols-3" : "lg:grid-cols-4"
         )}
       >
         {answers.map((answer) => (

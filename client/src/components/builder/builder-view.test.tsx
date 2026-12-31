@@ -1,32 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { useState } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import type { WorkflowCatalogAction, WorkflowCatalogTrigger } from "@/engine/types";
 import { builderCatalog } from "@/lib/builder/catalog";
 import { type Session, startSession } from "@/lib/builder/session";
+import { actionRow, triggerRow } from "@/lib/builder/test-rows";
 import { BuilderView } from "./builder-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const row = (id: string, more: object = {}) => ({
-  id,
-  name: id,
-  description: "",
-  canonicalRef: id,
-  icon: "Bell",
-  moduleName: "acme",
-  moduleLabel: "Acme",
-  builtIn: false,
-  ...more,
-});
-
 const catalog = builderCatalog({
-  triggers: [
-    row("arrives", { event: "acme.arrives", sentence: "someone arrives" }),
-  ] as unknown as WorkflowCatalogTrigger[],
-  actions: Array.from({ length: 12 }, (_, n) =>
-    row(`trick-${n}`, { handlerType: `trick-${n}`, sentence: `do trick ${n}` })
-  ) as unknown as WorkflowCatalogAction[],
+  triggers: [triggerRow("arrives", { sentence: "someone arrives" })],
+  actions: Array.from({ length: 12 }, (_, n) => actionRow(`trick-${n}`, { sentence: `do trick ${n}` })),
 });
 
 function show(onLeave: () => void = () => undefined): ReactTestRenderer {

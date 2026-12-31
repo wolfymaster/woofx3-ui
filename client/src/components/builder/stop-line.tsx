@@ -85,12 +85,11 @@ function Fork({
   joins: boolean;
   endsLine: boolean;
 }) {
-  const showNo = joins;
   return (
     <div className="flex">
       <div className="flex flex-col">
-        <Path name="Yes" stops={yes} joins={joins} drop={showNo ? "down" : "none"} />
-        {showNo && <Path name="No" stops={no} joins={joins} drop="up" />}
+        <Path name="Yes" stops={yes} joins={joins} drop={joins ? "down" : "none"} />
+        {joins && <Path name="No" stops={no} joins={joins} drop="up" />}
       </div>
       {joins && endsLine && (
         <span className="relative w-8">

@@ -104,11 +104,14 @@ export function withOpening(story: Story | null, tree: WorkflowTree | null, open
   }
   const side = path.branch === "thenBranch" ? "yes" : "no";
   const within = (stops: readonly Stop[]): Stop[] =>
-    stops.map((stop) =>
-      stop.nodeId === path.parentId
+    stops.map((stop) => {
+      if (!stop.yes || !stop.no) {
+        return stop;
+      }
+      return stop.nodeId === path.parentId
         ? { ...stop, [side]: insert(stop[side] ?? []) }
-        : { ...stop, ...(stop.yes ? { yes: within(stop.yes) } : {}), ...(stop.no ? { no: within(stop.no) } : {}) }
-    );
+        : { ...stop, yes: within(stop.yes), no: within(stop.no) };
+    });
   return { ...story, steps: within(story.steps) };
 }
 

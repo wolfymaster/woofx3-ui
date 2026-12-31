@@ -21,7 +21,7 @@ test("the builder names no category, event or module entry", async () => {
     [...new Glob("*.{ts,tsx}").scanSync(folder)].map((file) => join(folder, file))
   );
   expect(files.some((file) => file.startsWith(SCREENS))).toBe(true);
-  for (const file of files.filter((file) => !/\.test\.tsx?$/.test(file))) {
+  for (const file of files.filter((file) => !/(\.test\.tsx?|\/test-rows\.ts)$/.test(file))) {
     const source = await Bun.file(file).text();
     const code = source.replace(/^.*\bfrom ".*";$/gm, "");
     const words = [...code.matchAll(/"([^"\n]*)"/g)].map((match) => match[1]);

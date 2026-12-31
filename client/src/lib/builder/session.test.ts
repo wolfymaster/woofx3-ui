@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { CATEGORIES, type Category } from "@woofx3/placement";
-import type { WorkflowCatalogAction, WorkflowCatalogTrigger } from "@/engine/types";
 import { builderCatalog, type Layout } from "./catalog";
 import { storyOf, tell, withOpening } from "./sentence";
 import {
@@ -15,32 +14,18 @@ import {
   searchItems,
   startSession,
 } from "./session";
-
-const row = (id: string, more: object = {}) => ({
-  id,
-  name: id,
-  description: "",
-  canonicalRef: id,
-  icon: "Circle",
-  moduleName: "acme",
-  moduleLabel: "Acme",
-  builtIn: false,
-  ...more,
-});
+import { actionRow, triggerRow } from "./test-rows";
 
 const catalog = builderCatalog({
-  triggers: [
-    row("arrives", { event: "acme.arrives", sentence: "someone arrives" }),
-  ] as unknown as WorkflowCatalogTrigger[],
+  triggers: [triggerRow("arrives", { sentence: "someone arrives" })],
   actions: [
-    row("wave", { handlerType: "wave", sentence: "wave" }),
-    row("say", {
-      handlerType: "say",
+    actionRow("wave", { sentence: "wave" }),
+    actionRow("say", {
       sentence: "say {message}",
       description: "Talks to viewers",
       configFields: [{ id: "message", label: "Message", type: "text", required: true }],
     }),
-  ] as unknown as WorkflowCatalogAction[],
+  ],
 });
 
 type Picking = Extract<Asked, { ask: "pick" }>;
