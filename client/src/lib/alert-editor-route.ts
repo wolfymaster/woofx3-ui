@@ -9,3 +9,10 @@ export const ALERT_LIBRARY_EDITOR_ROUTE = `${ALERT_LIBRARY_EDITOR_BASE}/:composi
 export function libraryAlertEditorPath(engineCompositionId: string): string {
   return `${ALERT_LIBRARY_EDITOR_BASE}/${encodeURIComponent(engineCompositionId)}`;
 }
+
+/**
+ * The page that builds an alert: what starts it and what happens. Beside the Alerts route
+ * for the same reason. Without a saved alert's id it starts a new one.
+ */
+export const ALERT_BUILDER_BASE = "/stream/alert-builder";
+export const ALERT_BUILDER_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId?`;

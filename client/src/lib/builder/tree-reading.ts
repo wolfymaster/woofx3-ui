@@ -45,6 +45,10 @@ export function stepLists(steps: StepNode[], path: BranchPath = null): { path: B
   return [{ path, steps }, ...inside];
 }
 
+export function samePath(a: BranchPath, b: BranchPath): boolean {
+  return a?.parentId === b?.parentId && a?.branch === b?.branch;
+}
+
 export function placeOf(tree: WorkflowTree, stepId: string): Place {
   for (const { path, steps } of stepLists(tree.steps)) {
     const index = steps.findIndex((step) => step.id === stepId);

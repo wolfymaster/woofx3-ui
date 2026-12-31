@@ -16,7 +16,7 @@ import type { BuilderCatalog } from "./catalog";
 import { eventSettings, filterPart, savedFilters } from "./event-settings";
 import { foldedLookups } from "./lookups";
 import { type Detail, detailsBefore, eventDetails } from "./scope";
-import { isBlankCheck, itemOfAction } from "./tree-reading";
+import { isBlankCheck, itemOfAction, type Place, samePath, stepLists } from "./tree-reading";
 
 /** The names of the streamer's own things, which a saved automation holds only the ids of. */
 export interface ThingNames extends Pick<StepSummaryContext, "resourceLabels" | "scenes"> {
@@ -34,6 +34,10 @@ export interface Stop {
   kind: TopicKind | "condition" | "wait" | "other";
   /** Its short name, for the picture. */
   label: string;
+  /** A Lucide icon name. A wait, a condition and a step the builder cannot change have none of their own. */
+  icon?: string;
+  /** Nothing is here yet: the stop shows where the answer being chosen will go. */
+  open?: true;
   /** What it does, in the middle of a sentence. */
   parts: SentencePart[];
   /** On a trigger: the checks its own words have no place for, such as "their name contains cat". */
@@ -66,6 +70,51 @@ export function storyOf(tree: WorkflowTree, catalog: BuilderCatalog, names: Thin
   return { trigger: triggerStop(tree, catalog, names), steps: stops(tree.steps) };
 }
 
+/** Where the next answer goes, and how it reads so far: "someone subscribes". */
+export interface Opening {
+  kind: "trigger" | "action";
+  /** Null for what starts it. */
+  place: Place | null;
+  phrase?: string;
+}
+
+/** The story with a gap where the answer being chosen will go. Without a tree, that is all there is. */
+export function withOpening(story: Story | null, tree: WorkflowTree | null, opening: Opening): Story {
+  const gap: Stop = {
+    nodeId: "",
+    kind: opening.kind,
+    label: "",
+    open: true,
+    parts: [text(`${opening.phrase ?? ""}${UNFINISHED}`)],
+  };
+  const { place } = opening;
+  if (story === null || tree === null || place === null) {
+    return { trigger: gap, steps: story?.steps ?? [] };
+  }
+  const list = stepLists(tree.steps).find(({ path }) => samePath(path, place.path))?.steps ?? [];
+  const after = new Set(list.slice(place.index).map((step) => step.id));
+  const insert = (stops: readonly Stop[]): Stop[] => {
+    // A step folded into another one has no stop of its own, so the gap goes before the next one that does.
+    const at = stops.findIndex((stop) => after.has(stop.nodeId));
+    return at < 0 ? [...stops, gap] : [...stops.slice(0, at), gap, ...stops.slice(at)];
+  };
+  const { path } = place;
+  if (path === null) {
+    return { ...story, steps: insert(story.steps) };
+  }
+  const side = path.branch === "thenBranch" ? "yes" : "no";
+  const within = (stops: readonly Stop[]): Stop[] =>
+    stops.map((stop) => {
+      if (!stop.yes || !stop.no) {
+        return stop;
+      }
+      return stop.nodeId === path.parentId
+        ? { ...stop, [side]: insert(stop[side] ?? []) }
+        : { ...stop, yes: within(stop.yes), no: within(stop.no) };
+    });
+  return { ...story, steps: within(story.steps) };
+}
+
 /** A run of words in the sentence, with the stop and the setting it stands for. */
 export interface Piece {
   text: string;
@@ -80,6 +129,9 @@ const UNFINISHED = "…";
  * seconds." What is looked up for one step is left out: that step already names what it found.
  */
 export function tell({ trigger, steps }: Story): Piece[] {
+  if (trigger.open && steps.length === 0) {
+    return [{ text: "When " }, ...ownPieces(trigger)];
+  }
   const does = tellSteps(steps);
   const pieces = [{ text: "When " }, ...ownPieces(trigger), { text: ", " }, ...(does.length > 0 ? does : [BLANK])];
   return pieces.at(-1)?.text.endsWith(UNFINISHED) ? pieces : [...pieces, { text: "." }];
@@ -139,6 +191,7 @@ function triggerStop({ trigger }: WorkflowTree, catalog: BuilderCatalog, names: 
     nodeId: trigger.id,
     kind: "trigger",
     label: label ?? row?.name ?? trigger.event,
+    ...(row?.icon ? { icon: row.icon } : {}),
     parts,
     ...(onlyIf ? { onlyIf } : {}),
   };
@@ -150,7 +203,14 @@ function stepStop(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog, n
     case "action": {
       const item = itemOfAction(step, catalog);
       const parts = withFlags(step, actionParts(step, tree, catalog, names), tree, catalog);
-      return { ...stop, kind: item?.kind ?? "action", label: item?.label ?? step.action, parts };
+      const icon = item?.row.icon;
+      return {
+        ...stop,
+        kind: item?.kind ?? "action",
+        label: item?.label ?? step.action,
+        ...(icon ? { icon } : {}),
+        parts,
+      };
     }
     case "condition":
       return { ...stop, kind: "condition", label: "Only if", parts: conditionParts(step, tree, catalog) };
