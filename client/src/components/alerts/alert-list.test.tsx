@@ -77,11 +77,16 @@ const rewarded = (id: string) =>
   });
 const timed = saved("timed", "", { trigger: { type: "schedule", schedule: "0 * * * *" } });
 
-function show(rows: Workflow[], path = "/stream/alerts") {
+function show(rows: Workflow[], path = "/stream/alerts", refused: string[] = []) {
   const asked: unknown[] = [];
+  const deleted: string[] = [];
   const switched: unknown[][] = [];
   const engine = {
     workflows: {
+      useRemoveRequest: () => (id: string) => {
+        deleted.push(id);
+        return Promise.resolve();
+      },
       useSetEnabledRequest: () => (id: string, isEnabled: boolean) => {
         switched.push([id, isEnabled]);
         return Promise.resolve({ isEnabled });
@@ -108,7 +113,7 @@ function show(rows: Workflow[], path = "/stream/alerts") {
         <Router hook={location.hook} searchHook={() => searchPath}>
           <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
             <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
-              <AlertList rows={rows} catalog={catalog} />
+              <AlertList rows={rows} catalog={catalog} refused={new Map(refused.map((id) => [id, true]))} />
             </EngineScopeProvider>
           </EngineGatewayProvider>
         </Router>
@@ -119,7 +124,7 @@ function show(rows: Workflow[], path = "/stream/alerts") {
   if (!renderer) {
     throw new Error("nothing rendered");
   }
-  return { page: renderer, asked, switched, visited: location.history };
+  return { page: renderer, asked, switched, deleted, visited: location.history };
 }
 
 const words = (node: ReactTestInstance): string =>
@@ -192,4 +197,17 @@ test("with no alerts the topics are the page, and lead into the builder", () => 
   expect(topics.length).toBeGreaterThan(1);
   act(() => topics[0].props.onClick());
   expect(visited.at(-1)).toBe(`/stream/alert-builder?topic=${String(topics[0].props["data-testid"]).slice(7)}`);
+});
+
+test("alerts that stopped working come first, say why, and appear once", () => {
+  const { page } = show([saved("ok", "raided"), saved("refused", "raided"), saved("gone", "vanished")], undefined, [
+    "refused",
+  ]);
+  expect(listed(page)).toHaveLength(3);
+  const broken = byId(page, "alerts-broken")[0];
+  expect(words(broken)).toContain("Nothing you have installed sets this off");
+  expect(words(broken)).toContain("The gone alert");
+  expect(words(broken)).toContain("couldn't be set up");
+  expect(listed(page).at(-1)).toBe("ok");
+  expect(byId(page, "alert-delete-")).toHaveLength(2);
 });

@@ -10,25 +10,43 @@ import type { Workflow } from "@/engine/types";
 import { useThingNames } from "@/hooks/use-thing-names";
 import { ALERT_TOPIC_PARAM, alertBuilderPath, newAlertPath } from "@/lib/alert-editor-route";
 import { type AlertSection, alertSections, findAlerts } from "@/lib/builder/alert-list";
+import { whyBroken } from "@/lib/builder/broken-alerts";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type ListedAlert, savedAlerts } from "@/lib/builder/saved-alerts";
 import { cn } from "@/lib/utils";
 import { AlertListRow, UnreadableAlertRow } from "./alert-row";
+import { ALERTS_PATH, AlertsTabs } from "./alerts-tabs";
 
 /** Up to this many alerts are read at a glance, so topics to narrow them down only appear above it. */
 const GLANCE_LIMIT = 6;
 
-const ALERTS_PATH = "/stream/alerts";
+interface AlertListProps {
+  rows: readonly Workflow[];
+  catalog: BuilderCatalog;
+  /** The alerts that are on but the engine could not set up, by id. */
+  refused: ReadonlyMap<string, unknown>;
+}
 
-/** Every alert someone has, under the topics they were made in. */
-export function AlertList({ rows, catalog }: { rows: readonly Workflow[]; catalog: BuilderCatalog }) {
+/** Every alert someone has, under the topics they were made in. The ones that stopped working come first. */
+export function AlertList({ rows, catalog, refused }: AlertListProps) {
   const { alerts, unreadable, trees } = useMemo(() => savedAlerts(rows), [rows]);
   const { loadedFor, loaders } = useLoadedNames(trees, catalog);
   const names = useThingNames();
-  const sections = useMemo(
-    () => alertSections(alerts, catalog, ({ tree }) => ({ ...names, loaded: loadedFor(tree) })),
-    [alerts, catalog, names, loadedFor]
+  const broken = useMemo(
+    () =>
+      new Map(
+        alerts.flatMap((alert): [string, string][] => {
+          const reason = whyBroken(alert, catalog, refused);
+          return reason === undefined ? [] : [[alert.id, reason]];
+        })
+      ),
+    [alerts, catalog, refused]
   );
+  const [brokenSections, sections] = useMemo(() => {
+    const arrange = (some: ListedAlert[]) =>
+      alertSections(some, catalog, ({ tree }) => ({ ...names, loaded: loadedFor(tree) }));
+    return [arrange(alerts.filter(({ id }) => broken.has(id))), arrange(alerts.filter(({ id }) => !broken.has(id)))];
+  }, [alerts, broken, catalog, names, loadedFor]);
   const [text, setText] = useState("");
   const topicKey = new URLSearchParams(useSearch()).get(ALERT_TOPIC_PARAM);
 
@@ -40,6 +58,7 @@ export function AlertList({ rows, catalog }: { rows: readonly Workflow[]; catalo
   const isFinding = text.trim() !== "";
   // Looking for an alert covers all of them, whichever topic is open.
   const shown = isFinding ? findAlerts(sections, text) : topic ? [topic] : sections;
+  const shownBroken = (isFinding ? findAlerts(brokenSections, text) : brokenSections).flatMap(({ rows }) => rows);
   const wanted = text.trim().toLowerCase();
   const shownUnreadable =
     topic && !isFinding ? [] : unreadable.filter(({ name }) => name.toLowerCase().includes(wanted));
@@ -66,6 +85,16 @@ export function AlertList({ rows, catalog }: { rows: readonly Workflow[]; catalo
           </>
         }
       />
+      <AlertsTabs current={ALERTS_PATH} />
+      {shownBroken.length > 0 && (
+        <div className="mb-8 rounded-xl border border-destructive/30 bg-destructive/5 py-3" data-testid="alerts-broken">
+          <Group title="Not working" icon="triangle-alert">
+            {shownBroken.map((row) => (
+              <AlertListRow key={row.alert.id} row={row} problem={broken.get(row.alert.id)} />
+            ))}
+          </Group>
+        </div>
+      )}
       {hasTopics && <Topics sections={sections} current={isFinding ? null : topic} />}
       <div className="flex flex-col gap-8">
         {shown.map((section) => (
@@ -82,7 +111,7 @@ export function AlertList({ rows, catalog }: { rows: readonly Workflow[]; catalo
             ))}
           </Group>
         )}
-        {shown.length === 0 && shownUnreadable.length === 0 && (
+        {isFinding && shown.length + shownBroken.length + shownUnreadable.length === 0 && (
           <p className="text-muted-foreground" data-testid="alerts-none-found">
             None of your alerts match “{text.trim()}”.
           </p>
@@ -155,6 +184,7 @@ function NoAlerts({ catalog }: { catalog: BuilderCatalog }) {
   return (
     <>
       <PageHeader title="Alerts" description="You don't have any alerts yet. What should set off your first one?" />
+      <AlertsTabs current={ALERTS_PATH} />
       <AnswerTiles
         answers={topics.map(({ id, label, icon }) => ({
           id,

@@ -10,7 +10,9 @@ Choosing a kind of event on the Alerts rail (`/stream/alerts/<platform>/<kind>�
 
 The new page (`components/alerts/alert-list.tsx`) lists every saved workflow once, under the heading its trigger is found under in the builder. `lib/builder/alert-list.ts` decides the headings, the order and each row's words from the placement contract and the catalog, so no trigger is named in code. The order depends on nothing a person can switch, and topics to narrow the list down only appear above six alerts.
 
-A row opens the builder (`/stream/alert-builder/:workflowId?`), where a new alert can start in one topic with `?topic=<category id>`. The builder's only saved state is the workflow tree; unsaved changes live in the tab's session storage (`lib/builder/draft-store.ts`), which is also how an alert travels to the alert editor (`/stream/alert-look/…`) and back without the saved one changing. A workflow the builder can't read back losslessly (`lib/builder/saved.ts`) stays on the list with the reason, and can be switched on and off.
+A row opens the builder (`/stream/alert-builder/:workflowId?`), where a new alert can start in one topic with `?topic=<category id>`. The builder's only saved state is the workflow tree; unsaved changes live in the tab's session storage (`lib/builder/draft-store.ts`), which is also how an alert travels to the alert editor (`/stream/alert-look/…`) and back without the saved one changing. A workflow the builder can't read back losslessly (`lib/builder/saved.ts`) stays on the list with the reason, and can be switched off or deleted.
+
+Alerts that won't play by themselves come first (`lib/builder/broken-alerts.ts`): the engine could not set them up, or nothing installed sends their event. The page's other half, `/stream/alerts/activity`, is the same dashboard `pages/alerts.tsx` opens on.
 
 ## Triggers and workflows
 

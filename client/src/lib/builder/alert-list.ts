@@ -136,9 +136,11 @@ function alertRow<A extends SavedAlert>(alert: A, catalog: BuilderCatalog, names
   const story = storyOf(alert.tree, catalog, names);
   const settings = story.trigger.parts.filter((part) => part.kind === "field" && part.state === "value");
   const { onlyIf } = story.trigger;
+  const isOffered = resolveCatalogTrigger(alert.tree.trigger, catalog.rows.triggers) !== undefined;
   return {
     alert,
-    trigger: story.trigger.label,
+    // Without its app a trigger is only an event's id, so the name it was saved under says more.
+    trigger: isOffered ? story.trigger.label : String(alert.tree.workflow?.name || story.trigger.label),
     narrowedTo: [...settings.map((part) => part.text), ...(onlyIf ? [`only if ${onlyIf}`] : [])].join(", "),
     gist: gistOf(story.steps),
     sentence: tell(story)

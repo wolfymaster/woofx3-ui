@@ -9,12 +9,19 @@ import type { AlertRow, Gist } from "@/lib/builder/alert-list";
 import type { ListedAlert, UnreadableAlert } from "@/lib/builder/saved-alerts";
 import type { Stop } from "@/lib/builder/sentence";
 import { cn } from "@/lib/utils";
+import { DeleteAlertButton } from "./delete-alert-button";
+
+interface AlertListRowProps {
+  row: AlertRow<ListedAlert>;
+  /** Why it stopped working. It can then be deleted from here, since repairing it may not be possible. */
+  problem?: string;
+}
 
 /** One alert on one line: what starts it, the first things it does, and its switch. All of it opens the alert. */
-export function AlertListRow({ row }: { row: AlertRow<ListedAlert> }) {
+export function AlertListRow({ row, problem }: AlertListRowProps) {
   const { id, isEnabled } = row.alert;
   return (
-    <Row id={id} isEnabled={isEnabled} name={row.sentence}>
+    <Row id={id} isEnabled={isEnabled} name={row.sentence} canDelete={problem !== undefined}>
       <Link
         href={alertBuilderPath(id)}
         aria-label={row.sentence}
@@ -26,7 +33,7 @@ export function AlertListRow({ row }: { row: AlertRow<ListedAlert> }) {
           <span className="mt-0.5 line-clamp-2 block text-sm leading-snug text-muted-foreground">{row.narrowedTo}</span>
         )}
       </Link>
-      <GistLine gist={row.gist} />
+      {problem ? <span className="text-sm leading-snug">{problem}</span> : <GistLine gist={row.gist} />}
     </Row>
   );
 }
@@ -34,14 +41,23 @@ export function AlertListRow({ row }: { row: AlertRow<ListedAlert> }) {
 /** One that can't be opened here: its name, and why. */
 export function UnreadableAlertRow({ alert }: { alert: UnreadableAlert }) {
   return (
-    <Row id={alert.id} isEnabled={alert.isEnabled} name={alert.name}>
+    <Row id={alert.id} isEnabled={alert.isEnabled} name={alert.name} canDelete>
       <span className="min-w-0 truncate font-medium leading-snug">{alert.name}</span>
       <span className="text-sm leading-snug text-muted-foreground">{alert.reason}</span>
     </Row>
   );
 }
 
-function Row({ id, isEnabled, name, children }: { id: string; isEnabled: boolean; name: string; children: ReactNode }) {
+interface RowProps {
+  id: string;
+  isEnabled: boolean;
+  /** The whole alert in words, for a screen reader. */
+  name: string;
+  canDelete: boolean;
+  children: ReactNode;
+}
+
+function Row({ id, isEnabled, name, canDelete, children }: RowProps) {
   return (
     <li
       className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-lg px-3 py-3 transition-colors hover:bg-accent/60"
@@ -55,7 +71,10 @@ function Row({ id, isEnabled, name, children }: { id: string; isEnabled: boolean
       >
         {children}
       </div>
-      <AlertSwitch id={id} isEnabled={isEnabled} name={name} />
+      <div className="flex items-center gap-2">
+        {canDelete && <DeleteAlertButton engineWorkflowId={id} name={name} />}
+        <AlertSwitch id={id} isEnabled={isEnabled} name={name} />
+      </div>
     </li>
   );
 }
