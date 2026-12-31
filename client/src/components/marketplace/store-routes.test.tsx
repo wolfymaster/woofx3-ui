@@ -25,6 +25,7 @@ mock.module("@/pages/modules", () => ({
     return "today: modules";
   },
 }));
+mock.module("@/pages/platforms", () => ({ default: () => "new: platforms" }));
 mock.module("@/pages/admin/integrations", () => ({ default: () => "today: integrations" }));
 
 afterAll(() => {
@@ -32,7 +33,7 @@ afterAll(() => {
 });
 
 // Loaded up front, so the lazy pages resolve within the first render's act.
-await Promise.all([import("@/pages/new-marketplace"), import("@/pages/platforms")]);
+await import("@/pages/new-marketplace");
 const { storeRoutes } = await import("@/components/marketplace/store-routes");
 
 function modeWith(newStore: boolean | undefined, oauth: ReturnType<MarketplaceMode["useOAuthReturn"]>[0] = null) {
@@ -168,8 +169,8 @@ describe("with the new store on", () => {
     ["/stream/modules/woofx3_obs", "/marketplace/library/woofx3_obs", "This item's settings"],
     ["/stream/module-settings", "/marketplace/library", "What you own"],
     ["/stream/module-settings/woofx3_obs?ref=a", "/marketplace/library/woofx3_obs?ref=a", "This item's settings"],
-    ["/stream/platforms", "/stream/platforms", "Your platforms"],
-    ["/admin/integrations?ref=a", "/stream/platforms?ref=a", "Your platforms"],
+    ["/stream/platforms", "/stream/platforms", "new: platforms"],
+    ["/admin/integrations?ref=a", "/stream/platforms?ref=a", "new: platforms"],
   ])("%s lands on %s", async (from, address, page) => {
     const shown = await open(from, modeWith(true));
     expect(shown.address()).toBe(address);
@@ -178,7 +179,7 @@ describe("with the new store on", () => {
 
   test("members can open Platforms", async () => {
     isAdmin = false;
-    expect((await open("/admin/integrations", modeWith(true))).text()).toContain("Your platforms");
+    expect((await open("/admin/integrations", modeWith(true))).text()).toContain("new: platforms");
   });
 
   test("an account connect that returns here reports how it went", async () => {

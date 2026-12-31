@@ -1,10 +1,7 @@
 import type { DashboardPanelWidget } from "@shared/dashboard-layout";
 import { DEFAULT_DASHBOARD_WIDGETS } from "@shared/default-seed";
 import type { DefaultSeedStatus, InstalledModule } from "@/engine/types";
-import { bareModuleKey } from "@/lib/module-key";
-
-/** The Twitch module setup connects and installs. Must match TWITCH_SETUP_MODULE_ID in convex/lib/setupPlatforms.ts. */
-export const TWITCH_MODULE_ID = "woofx3_twitch";
+import { bareModuleKey, TWITCH_MODULE_ID } from "@/lib/module-key";
 
 /** The setup steps local mode serves; it has no engine to wait for, so no "finish" step. */
 export type LocalSetupStep = "connect" | "overlay";

@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useInstance } from "@/hooks/use-instance";
+import { INTEGRATIONS_PATH, PLATFORMS_PATH } from "@/lib/new-store-route";
 import { getStoredValue } from "@/lib/stores";
 import { endpointsToSetUp } from "./local-connections";
 import { useIntegrationsFor } from "./use-integrations";
 
-/** Must match the Integrations route in App.tsx. */
-const LOCAL_CONNECTIONS_PATH = "/admin/integrations";
+/** Forwards to Platforms for a viewer with the new store; both pages list the local connections. */
+const LOCAL_CONNECTIONS_PATH = INTEGRATIONS_PATH;
 
 const DISMISSED_KEY = "woofx3-local-connections-dismissed";
 
@@ -23,7 +24,7 @@ export default function LocalConnectionsGuide() {
   const [dismissed, setDismissed] = useState<string[]>(() => getStoredValue<string[]>(DISMISSED_KEY, []));
 
   const toSetUp = view ? endpointsToSetUp(view, new Set(dismissed)) : [];
-  if (toSetUp.length === 0 || location === LOCAL_CONNECTIONS_PATH) {
+  if (toSetUp.length === 0 || location === LOCAL_CONNECTIONS_PATH || location === PLATFORMS_PATH) {
     return null;
   }
 
