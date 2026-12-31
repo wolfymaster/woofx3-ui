@@ -28,7 +28,9 @@ mock.module("@/components/ui/alert-dialog", () => ({
   AlertDialogTitle: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   AlertDialogDescription: Plain,
   AlertDialogCancel: Plain,
-  AlertDialogAction: (props: { onClick: () => void }) => <button type="button" {...props} />,
+  AlertDialogAction: ({ onClick, ...props }: { onClick: (event: { preventDefault: () => void }) => void }) => (
+    <button type="button" {...props} onClick={() => onClick({ preventDefault: () => undefined })} />
+  ),
 }));
 const windowBefore = Object.getOwnPropertyDescriptor(globalThis, "window");
 Object.defineProperty(globalThis, "window", {
@@ -99,6 +101,10 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
         return update
           ? update(id, definition, revision)
           : Promise.resolve({ conflict: false as const, engineWorkflowId: id, revision: (revision ?? 0) + 1 });
+      },
+      useRemoveRequest: () => (id: string) => {
+        calls.push(["delete", id]);
+        return Promise.resolve();
       },
       useSetEnabledRequest: () => (id: string, isEnabled: boolean) => {
         calls.push(["enable", id, isEnabled]);
@@ -219,6 +225,16 @@ describe("a saved alert", () => {
     await press(page, "builder-leave");
     expect(visited).toHaveLength(1);
     await press(page, "builder-discard");
+    expect(visited.at(-1)).toBe("/stream/alerts");
+    expect(held.size).toBe(0);
+  });
+
+  test("is only deleted after a yes, and its unsaved changes go with it", async () => {
+    const { page, calls, held, visited } = show({ opened: saved(), unsaved: doing("bow") });
+    await press(page, "alert-delete-w1");
+    expect(calls).toEqual([]);
+    await press(page, "alert-delete-confirm");
+    expect(calls).toEqual([["delete", "w1"]]);
     expect(visited.at(-1)).toBe("/stream/alerts");
     expect(held.size).toBe(0);
   });

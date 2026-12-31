@@ -2,6 +2,7 @@ import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { Category } from "@woofx3/placement";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
+import { DeleteAlertButton } from "@/components/alerts/delete-alert-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -229,15 +230,27 @@ export function AlertBuilder({
           })
         }
         controls={
-          <SaveControls
-            isSaved={stored !== null}
-            isOn={isOn}
-            changed={changed}
-            readiness={readinessOf(tree, catalog)}
-            phase={phase}
-            onSave={() => save()}
-            onTurnOn={turnOn}
-          />
+          <>
+            <SaveControls
+              isSaved={stored !== null}
+              isOn={isOn}
+              changed={changed}
+              readiness={readinessOf(tree, catalog)}
+              phase={phase}
+              onSave={() => save()}
+              onTurnOn={turnOn}
+            />
+            {stored && (
+              <DeleteAlertButton
+                engineWorkflowId={stored.engineWorkflowId}
+                name={sentenceOf(stored.tree, catalog, names)}
+                onDeleted={() => {
+                  storage?.removeItem(key);
+                  navigate(ALERTS_PATH);
+                }}
+              />
+            )}
+          </>
         }
         notice={
           <>
