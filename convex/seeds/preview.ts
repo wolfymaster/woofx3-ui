@@ -23,6 +23,15 @@ export default internalMutation({
   handler: async (ctx): Promise<{ setupPlatforms: string[]; plans: string[] }> => {
     const setupPlatforms = await seedDefaultSetupPlatforms(ctx);
     const plans = await seedMissingTierPlans(ctx, "preview-seed");
+    await ctx.db.insert("featureFlags", {
+      key: "alerts.newBuilder",
+      description: "Preview check",
+      owner: "preview",
+      removeBy: "2027-01-31",
+      state: "on",
+      updatedAt: Date.now(),
+      updatedBy: "preview-seed",
+    });
     logger.info("preview seed", { setupPlatforms, plans });
     return { setupPlatforms, plans };
   },
