@@ -4,11 +4,11 @@ You can be live with alerts in a few minutes. woofx3 asks you to do three things
 
 ## 1. Create your account and pick how to run it
 
-Sign up with Twitch, or with an email and password. Then choose **Let woofx3 run it for you**. We run it for you, and there is nothing to keep running on your PC. You pick a plan first. Basic starts a free 30-day trial with no card needed. See [Plans and awake hours](./plans) for the details.
+Sign up with Twitch. Then choose **Let woofx3 run it for you**. We run it for you, and there is nothing to keep running on your PC. You pick a plan first. Basic starts a free 30-day trial with no card needed. See [Plans and awake hours](./plans) for the details.
 
 Prefer to run it on your own Windows PC? Download the free desktop app instead. See [The desktop app](./desktop-app).
 
-Running woofx3 on your own server? Choose **Register self-hosted** when you sign up. There is no plan to pick and no trial to start. Once you're in your account, choose **Create your woofx3**, then **I run it myself**, and enter your server's address.
+Running woofx3 on your own server? Choose **Register self-hosted** when you sign up, with Twitch or with an email and password. There is no plan to pick and no trial to start. Once you're in your account, choose **Create your woofx3**, then **I run it myself**, and enter your server's address.
 
 ## 2. Connect Twitch
 

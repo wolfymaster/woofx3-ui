@@ -10,7 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useNavigateAfterSignIn } from "@/hooks/use-navigate-after-sign-in";
-import { afterRegisterPath, offersEmailSignUp, safeNextPath, withNext } from "@/lib/auth-next-path";
+import {
+  afterRegisterPath,
+  headedForOnboarding,
+  offersEmailSignUp,
+  registersSelfHosted,
+  safeNextPath,
+  withNext,
+} from "@/lib/auth-next-path";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 import { rememberReferral } from "@/lib/referral-capture";
@@ -49,8 +56,8 @@ export default function Register() {
   // Subscribed, not read from the window: the self-hosted link changes only the query of this same page.
   const search = useSearch();
   // An invitee or a sponsor is not here to run a woofx3, so they are not asked who runs it.
-  const offersHosting = !IS_DESKTOP && !offersEmailSignUp(search);
-  const selfHosted = afterRegisterPath(search) === SELF_HOSTED_ONBOARDING_PATH;
+  const offersHosting = !IS_DESKTOP && headedForOnboarding(search);
+  const selfHosted = registersSelfHosted(search);
   const loginPath = withNext("/auth/login", safeNextPath(new URLSearchParams(search).get("next"), "") || null);
   useEffect(() => {
     rememberReferral(window.location.search);

@@ -75,6 +75,10 @@ describe("offersEmailSignUp", () => {
     expect(offersEmailSignUp(`?next=${encodeURIComponent("/auth/onboarding?new-engine=1")}`)).toBe(false);
   });
 
+  test("is on for someone registering self-hosted", () => {
+    expect(offersEmailSignUp(`?next=${encodeURIComponent("/auth/onboarding?self-hosted=1")}`)).toBe(true);
+  });
+
   test("is on for an invitee or a sponsor", () => {
     expect(offersEmailSignUp(`?next=${encodeURIComponent("/auth/accept-invite?token=a")}`)).toBe(true);
     expect(offersEmailSignUp(`?next=${encodeURIComponent("/sponsor/start?amountCents=500")}`)).toBe(true);
