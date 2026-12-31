@@ -98,6 +98,8 @@ const upsertFromWebhookArgs = {
   // Absent from an engine without groups, or a callback that does not know
   // them; the stored list is then left as it is.
   groupIds: v.optional(v.array(v.string())),
+  // Set when it came with a module. What does not say leaves the stored one.
+  projectionKey: v.optional(v.string()),
 };
 
 /**
@@ -106,7 +108,15 @@ const upsertFromWebhookArgs = {
  */
 export async function upsertWorkflowFromWebhook(
   ctx: MutationCtx,
-  { instanceId, engineWorkflowId, definition, isEnabled, revision, groupIds }: ObjectType<typeof upsertFromWebhookArgs>
+  {
+    instanceId,
+    engineWorkflowId,
+    definition,
+    isEnabled,
+    revision,
+    groupIds,
+    projectionKey,
+  }: ObjectType<typeof upsertFromWebhookArgs>
 ) {
   const storedDefinition = escapeDollarKeys(definition);
   const existing = await ctx.db
@@ -125,6 +135,7 @@ export async function upsertWorkflowFromWebhook(
       isEnabled,
       revision,
       ...(groupIds === undefined ? {} : { groupIds }),
+      ...(projectionKey === undefined ? {} : { projectionKey }),
       updatedAt: now,
     });
     return existing._id;
@@ -136,6 +147,7 @@ export async function upsertWorkflowFromWebhook(
     isEnabled,
     revision,
     groupIds,
+    projectionKey,
     createdAt: now,
     updatedAt: now,
   });
