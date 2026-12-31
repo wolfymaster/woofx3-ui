@@ -3,6 +3,7 @@ import type { EngineGateway, ModuleOAuthGateway } from "@/engine/gateway";
 import { directAdBreaksGateway } from "./ad-breaks";
 import { directAlertLibraryGateway } from "./alert-library";
 import { directAlertQueueGateway } from "./alert-queue";
+import { directApiKeysGateway } from "./api-keys";
 import { directChatModerationGateway } from "./chat-moderation";
 import { directClipsGateway } from "./clips";
 import { directCommandsGateway } from "./commands";
@@ -89,5 +90,6 @@ export function createDirectEngineGateway(runtime: DirectRuntime, host: DesktopH
     pageIntros: directPageIntrosGateway(runtime),
     dashboard: directDashboardGateway(runtime),
     logs: directLogsGateway(runtime),
+    apiKeys: directApiKeysGateway(runtime),
   };
 }

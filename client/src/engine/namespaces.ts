@@ -90,6 +90,7 @@ export const ENGINE_NAMESPACE_MODULES = {
   twitchChat: ["twitchBroadcast", "shoutouts.listChatters"],
   clips: ["twitchClips"],
   streamInfo: ["streamInfo"],
+  apiKeys: ["apiKeys"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type EngineNamespace = keyof typeof ENGINE_NAMESPACE_MODULES;

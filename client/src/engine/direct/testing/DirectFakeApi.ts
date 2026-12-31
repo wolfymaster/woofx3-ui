@@ -77,6 +77,7 @@ import type {
   WorkflowUpdateConflict,
 } from "@woofx3/api";
 import type { PlatformAccessInfo } from "@woofx3/api/action-access";
+import type { ApiKeySummary, CreateApiKeyRequest, CreatedApiKey, RevokeApiKeyResult } from "@woofx3/api/api-keys";
 import { formatMarketplaceCatalogError } from "@woofx3/api/marketplace-catalog";
 import {
   DEFAULT_MODERATION_CONFIG,
@@ -84,6 +85,14 @@ import {
   type ModerationConfig,
   parseModerationConfig,
 } from "@woofx3/api/moderation-config";
+import {
+  type DecidePairingRequest,
+  type DecidePairingResponse,
+  type LookupPairingRequest,
+  type LookupPairingResponse,
+  normalizePairingCode,
+  type PendingPairing,
+} from "@woofx3/api/pairing";
 import type {
   TwitchDeviceLoginStartResult,
   TwitchDeviceLoginState,
@@ -175,6 +184,11 @@ type DirectFakeSurface = Pick<
   | "startTwitchDeviceLogin"
   | "getTwitchDeviceLogin"
   | "cancelTwitchDeviceLogin"
+  | "createApiKey"
+  | "listApiKeys"
+  | "revokeApiKey"
+  | "lookupPairing"
+  | "decidePairing"
 >;
 
 /** The engine Twitch methods the fake answers, each with `FakeEngineState.twitchAnswer`. */
@@ -217,6 +231,10 @@ export class FakeEngineState {
   moderationConfig: ModerationConfig = DEFAULT_MODERATION_CONFIG;
   /** Newest first. */
   moderationActions: ModerationActionRecord[] = [];
+  /** Oldest first. */
+  apiKeys: ApiKeySummary[] = [];
+  /** Pairings waiting for approval, by user code. */
+  pairings: Record<string, PendingPairing> = {};
   commands: CommandSnapshot[] = [];
   groups: GroupSnapshot[] = [];
   /** The engine's event log, newest first. */
@@ -365,6 +383,47 @@ export class DirectFakeApi extends FakeApi implements DirectFakeSurface {
   async listModerationActions(limit?: number): Promise<ModerationActionRecord[]> {
     this.state.record("listModerationActions", limit);
     return this.state.moderationActions.slice(0, limit);
+  }
+
+  async createApiKey(request: CreateApiKeyRequest): Promise<CreatedApiKey> {
+    this.state.record("createApiKey", request);
+    const clientId = `key-${this.state.apiKeys.length + 1}`;
+    const created = { clientId, ...request, createdAt: "2026-12-31T10:00:00.000Z" };
+    this.state.apiKeys = [...this.state.apiKeys, { ...created, lastUsedAt: null }];
+    return { ...created, apiKey: `secret-of-${clientId}` };
+  }
+
+  async listApiKeys(): Promise<ApiKeySummary[]> {
+    this.state.record("listApiKeys");
+    return this.state.apiKeys;
+  }
+
+  async revokeApiKey(clientId: string): Promise<RevokeApiKeyResult> {
+    this.state.record("revokeApiKey", clientId);
+    const kept = this.state.apiKeys.filter((key) => key.clientId !== clientId);
+    const revoked = kept.length < this.state.apiKeys.length;
+    this.state.apiKeys = kept;
+    return { revoked };
+  }
+
+  async lookupPairing(request: LookupPairingRequest): Promise<LookupPairingResponse> {
+    this.state.record("lookupPairing", request);
+    const code = normalizePairingCode(request.userCode);
+    if (code === null) {
+      return { ok: false, code: "invalid_code" };
+    }
+    const pairing = this.state.pairings[code];
+    return pairing === undefined ? { ok: false, code: "not_found" } : { ok: true, pairing };
+  }
+
+  async decidePairing(request: DecidePairingRequest): Promise<DecidePairingResponse> {
+    this.state.record("decidePairing", request);
+    const found = Object.entries(this.state.pairings).find(([, pairing]) => pairing.pairingId === request.pairingId);
+    if (found === undefined) {
+      return { ok: false, code: "not_found" };
+    }
+    delete this.state.pairings[found[0]];
+    return { ok: true };
   }
 
   async listCommands(): Promise<CommandSnapshot[]> {

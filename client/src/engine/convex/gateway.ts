@@ -2,6 +2,7 @@ import type { EngineGateway } from "@/engine/gateway";
 import { convexAdBreaksGateway } from "./ad-breaks";
 import { convexAlertLibraryGateway } from "./alert-library";
 import { convexAlertQueueGateway } from "./alert-queue";
+import { convexApiKeysGateway } from "./api-keys";
 import { convexChatModerationGateway } from "./chat-moderation";
 import { convexClipsGateway } from "./clips";
 import { convexCommandsGateway } from "./commands";
@@ -77,4 +78,5 @@ export const convexEngineGateway: EngineGateway = {
   pageIntros: convexPageIntrosGateway,
   dashboard: convexDashboardGateway,
   logs: convexLogsGateway,
+  apiKeys: convexApiKeysGateway,
 };
