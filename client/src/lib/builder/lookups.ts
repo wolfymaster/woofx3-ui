@@ -1,7 +1,7 @@
 import { removeStepFromTree, type StepNode, type WorkflowTree } from "@/lib/workflow-tree";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
 import { addAction } from "./question";
-import { itemOfAction, placeOf, referencesOf, stepLists } from "./tree-reading";
+import { itemOfAction, placeOf, referencesOf, samePath, stepLists } from "./tree-reading";
 
 /**
  * Look-ups as answers.
@@ -97,8 +97,4 @@ function usersOf(steps: readonly StepNode[]): ReadonlyMap<string, readonly strin
     }
   }
   return users;
-}
-
-function samePath(a: ReturnType<typeof placeOf>["path"], b: ReturnType<typeof placeOf>["path"]): boolean {
-  return a?.parentId === b?.parentId && a?.branch === b?.branch;
 }

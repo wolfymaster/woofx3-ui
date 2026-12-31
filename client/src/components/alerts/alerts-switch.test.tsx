@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
-import { Suspense } from "react";
+import { type ComponentType, Suspense } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,6 +14,8 @@ const real = {
   instance: { ...(await import("@/hooks/use-instance")) },
   alerts: { ...(await import("@/pages/alerts")) },
   newAlerts: { ...(await import("@/pages/new-alerts")) },
+  builder: { ...(await import("@/pages/alert-builder")) },
+  wouter: { ...(await import("wouter")) },
 };
 
 mock.module("convex/react", () => ({ ...real.convex, useQuery: () => flags }));
@@ -23,32 +25,40 @@ mock.module("@/hooks/use-instance", () => ({
 }));
 mock.module("@/pages/alerts", () => ({ default: () => "current page" }));
 mock.module("@/pages/new-alerts", () => ({ default: () => "new page" }));
+mock.module("@/pages/alert-builder", () => ({ default: () => "builder" }));
+mock.module("wouter", () => ({ ...real.wouter, Redirect: ({ to }: { to: string }) => `sent to ${to}` }));
 
 afterAll(() => {
   mock.module("convex/react", () => real.convex);
   mock.module("@/hooks/use-instance", () => real.instance);
   mock.module("@/pages/alerts", () => real.alerts);
   mock.module("@/pages/new-alerts", () => real.newAlerts);
+  mock.module("@/pages/alert-builder", () => real.builder);
+  mock.module("wouter", () => real.wouter);
 });
 
-const { AlertsSwitch } = await import("@/components/alerts/alerts-switch");
+const { AlertBuilderSwitch, AlertsSwitch } = await import("@/components/alerts/alerts-switch");
 
-function ui() {
+function ui(Page: ComponentType) {
   return (
     <Suspense fallback="chunk">
-      <AlertsSwitch />
+      <Page />
     </Suspense>
   );
 }
 
-async function show(answer: typeof flags, renderer?: ReactTestRenderer): Promise<ReactTestRenderer> {
+async function show(
+  answer: typeof flags,
+  renderer?: ReactTestRenderer,
+  Page: ComponentType = AlertsSwitch
+): Promise<ReactTestRenderer> {
   flags = answer;
   let next = renderer;
   await act(async () => {
     if (next) {
-      next.update(ui());
+      next.update(ui(Page));
     } else {
-      next = create(ui());
+      next = create(ui(Page));
     }
   });
   if (!next) {
@@ -76,5 +86,13 @@ describe("AlertsSwitch", () => {
     expect(text(renderer)).toBe('"new page"');
     await show({ "alerts.newBuilder": false }, renderer);
     expect(text(renderer)).toBe('"current page"');
+  });
+});
+
+describe("AlertBuilderSwitch", () => {
+  test("opens the builder only with the flag, and otherwise leads to the Alerts page", async () => {
+    expect(text(await show({ "alerts.newBuilder": true }, undefined, AlertBuilderSwitch))).toBe('"builder"');
+    expect(text(await show({}, undefined, AlertBuilderSwitch))).toBe('"sent to /stream/alerts"');
+    expect(text(await show(undefined, undefined, AlertBuilderSwitch))).toContain("animate-spin");
   });
 });

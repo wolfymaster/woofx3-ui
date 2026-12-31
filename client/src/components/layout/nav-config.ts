@@ -22,7 +22,7 @@ import {
   ToggleRight,
   Users,
 } from "lucide-react";
-import { ALERT_LIBRARY_EDITOR_BASE } from "@/lib/alert-editor-route";
+import { ALERT_BUILDER_BASE, ALERT_LIBRARY_EDITOR_BASE } from "@/lib/alert-editor-route";
 import { ALERT_GROUPS_PATH } from "@/lib/alert-groups-route";
 import { ALERT_RUN_BASE } from "@/lib/alert-run-route";
 import { MODERATION_PATH } from "@/lib/chat-moderation-form";
@@ -110,7 +110,7 @@ export const STREAM_ITEMS: NavItem[] = [
     label: "Alerts",
     icon: STREAM_OBJECT_ICONS.alerts,
     href: "/stream/alerts",
-    owns: [ALERT_LIBRARY_EDITOR_BASE, ALERT_RUN_BASE],
+    owns: [ALERT_BUILDER_BASE, ALERT_LIBRARY_EDITOR_BASE, ALERT_RUN_BASE],
     group: STREAM_GROUPS.react,
   },
   { id: "commands", label: "Commands", icon: MessageSquare, href: "/stream/commands", group: STREAM_GROUPS.react },
