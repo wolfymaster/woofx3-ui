@@ -78,12 +78,25 @@ afterAll(() => {
 const NODE = { focus: () => undefined, closest: () => null, parentElement: null };
 
 /** What the questions read from the engine, for an instance with nothing set up. */
-const gateway = {
-  requests: { useCorrelated: () => ({ start: () => undefined, clear: () => undefined, event: null, failure: null }) },
-  moduleResources: { useKindInstances: () => [], useKind: () => null, useCreateInstanceRequest: () => undefined },
+const engine = {
+  requests: {
+    useCorrelated: () => ({
+      correlationKey: null,
+      start: () => undefined,
+      clear: () => undefined,
+      event: null,
+      failure: null,
+    }),
+  },
+  moduleResources: {
+    useKindInstances: () => [],
+    useKind: () => null,
+    useCreateRequest: () => () => Promise.reject(new Error("nothing is made here")),
+  },
   scenes: { useScenes: () => [], useAlertWidgetNames: () => [] },
   commands: { useCommands: () => [] },
-} as unknown as EngineGateway;
+} satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
+const gateway = engine as unknown as EngineGateway;
 
 function show(onLeave: () => void = () => undefined, tree: WorkflowTree | null = null): ReactTestRenderer {
   function Page() {
