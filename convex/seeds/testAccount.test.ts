@@ -108,16 +108,13 @@ describe("the seed", () => {
     expect((await signIn(t, PASSWORD)).tokens).toBeTruthy();
   });
 
-  test("never becomes a login for someone else who has the address", async () => {
+  test.each([undefined, 1])("never becomes a login for another user with the address, verified at %p", async (at) => {
     const t = newBackend();
-    const twitchUser = await t.run((ctx) => ctx.db.insert("users", { email: EMAIL }));
-    await t.run((ctx) => ctx.db.patch(twitchUser, { emailVerificationTime: 1 }));
-    expect(await seed(t)).toBe("email_in_use");
-    expect((await rows(t)).accounts).toEqual([]);
-
-    await t.run((ctx) => ctx.db.patch(twitchUser, { emailVerificationTime: undefined }));
+    const other = await t.run((ctx) => ctx.db.insert("users", { email: EMAIL, emailVerificationTime: at }));
     expect(await seed(t)).toBe("created");
-    expect((await rows(t)).accounts[0]?.userId).not.toBe(twitchUser);
+    const { accounts } = await rows(t);
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.userId).not.toBe(other);
   });
 
   test("creates nothing in production with everything set", async () => {

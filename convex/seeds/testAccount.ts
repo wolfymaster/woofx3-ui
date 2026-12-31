@@ -40,24 +40,16 @@ export function testAccountFromEnv(env: Env): { email: string; password: string 
   return { email, password };
 }
 
-/** `email_in_use`: another user holds the address, verified, and creating the account would sign it in as them. */
-export type SeedOutcome = "created" | "exists" | "email_in_use" | "not_configured";
+export type SeedOutcome = "created" | "exists" | "not_configured";
 
-export const existing = internalQuery({
+export const exists = internalQuery({
   args: { email: v.string() },
-  handler: async (ctx, args): Promise<"exists" | "email_in_use" | null> => {
+  handler: async (ctx, args): Promise<boolean> => {
     const account = await ctx.db
       .query("authAccounts")
       .withIndex("providerAndAccountId", (q) => q.eq("provider", "password").eq("providerAccountId", args.email))
       .unique();
-    if (account !== null) {
-      return "exists";
-    }
-    const users = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", args.email))
-      .take(10);
-    return users.some((user) => user.emailVerificationTime !== undefined) ? "email_in_use" : null;
+    return account !== null;
   },
 });
 
@@ -74,14 +66,14 @@ export default internalAction({
       return "not_configured";
     }
     // stylegate:ignore ANY-CON-005 reason="createAccount looks the account up again in its own transaction, so two seeds at once make one account"
-    const found = await ctx.runQuery(internal.seeds.testAccount.existing, { email: account.email });
-    if (found !== null) {
-      return found;
+    if (await ctx.runQuery(internal.seeds.testAccount.exists, { email: account.email })) {
+      return "exists";
     }
+    // `emailVerified` would let Convex Auth attach this login to another user with the address; the time does not.
     await createAccount(ctx, {
       provider: "password",
       account: { id: account.email, secret: account.password },
-      profile: { email: account.email, emailVerified: true },
+      profile: { email: account.email, emailVerificationTime: Date.now() },
     });
     return "created";
   },
