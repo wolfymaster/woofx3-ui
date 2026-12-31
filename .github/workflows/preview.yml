@@ -158,6 +158,7 @@ jobs:
             /shared/clients/typescript/api/
             /shared/clients/typescript/scene/
             /shared/common/contracts/eventrules/
+            /shared/common/contracts/placement/
           sparse-checkout-cone-mode: false
 
       - uses: oven-sh/setup-bun@v2
