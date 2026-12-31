@@ -1,6 +1,12 @@
 import type { DataShapeField } from "@woofx3/api/ui-schema";
 import type { CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
-import { type ConditionField, inSentence, kindOfType, triggerFieldChoices } from "@/lib/condition-builder";
+import {
+  type ConditionField,
+  findConditionField,
+  inSentence,
+  kindOfType,
+  triggerFieldChoices,
+} from "@/lib/condition-builder";
 import { parseDataShapeFields } from "@/lib/parse-config-fields";
 import { isDelayWait } from "@/lib/wait-config";
 import { payloadFieldLabel, resolveWaitEvent } from "@/lib/wait-event";
@@ -131,4 +137,21 @@ function detail(field: DataShapeField, ref: string, group: string): Detail {
 
 function withChoices(choices: Detail["choices"]): Partial<Detail> {
   return choices ? { kind: "choice", choices } : {};
+}
+
+/** Text with each detail it uses shown by name: "Hi {their name}". */
+export function inWords(value: unknown, details: readonly Detail[]): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  return value.replace(/\$\{[^{}]+\}/g, (ref) => {
+    const detail = findConditionField(details, ref);
+    return detail ? `{${detail.label}}` : ref;
+  });
+}
+
+/** What `inWords` shows, as it is saved. Braces around anything that is not a detail are just text. */
+export function fromWords(text: string, details: readonly Detail[]): string {
+  const refs = new Map(details.map((detail) => [detail.label, detail.ref]));
+  return text.replace(/(?<!\$)\{([^{}]+)\}/g, (typed, label) => refs.get(label.trim()) ?? typed);
 }

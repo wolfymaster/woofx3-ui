@@ -1,29 +1,45 @@
 import { describe, expect, test } from "bun:test";
 import { CATEGORIES, type Category } from "@woofx3/placement";
+import type { WorkflowTree } from "@/lib/workflow-tree";
 import { builderCatalog, type Layout } from "./catalog";
-import { storyOf, tell, withOpening } from "./sentence";
+import { addCondition, addWait } from "./question";
+import { sentenceOf, storyOf, tell, withOpening } from "./sentence";
 import {
   type Asked,
   askedOf,
+  carryOn,
   goBack,
   openCategory,
   openingOf,
   openModule,
+  openSetting,
+  openStop,
+  openSubject,
   pickItem,
   type Session,
   searchItems,
   startSession,
 } from "./session";
+import { answerCheck } from "./settings";
 import { actionRow, triggerRow } from "./test-rows";
+import { WAIT_SETTINGS } from "./waits";
 
 const catalog = builderCatalog({
-  triggers: [triggerRow("arrives", { sentence: "someone arrives" })],
+  triggers: [
+    triggerRow("arrives", {
+      sentence: "someone arrives",
+      emits: [{ path: "name", type: "string", label: "their name" }],
+    }),
+  ],
   actions: [
     actionRow("wave", { sentence: "wave" }),
     actionRow("say", {
       sentence: "say {message}",
       description: "Talks to viewers",
-      configFields: [{ id: "message", label: "Message", type: "text", required: true }],
+      configFields: [
+        { id: "message", label: "Message", type: "text", required: true },
+        { id: "where", label: "Where", type: "text", defaultValue: "here" },
+      ],
     }),
   ],
 });
@@ -45,7 +61,7 @@ function pick(start: Session, name: string): Session {
     const asked = picking(session);
     const item = asked.answers.items.find((candidate) => candidate.row.id === name);
     if (item) {
-      return pickItem(session, asked, item);
+      return pickItem(session, asked, item, catalog);
     }
     const [category] = asked.answers.categories;
     session = category ? openCategory(session, asked, category) : openModule(session, asked, asked.answers.modules[0]);
@@ -59,7 +75,7 @@ describe("askedOf", () => {
     expect(picking(start).title).toBe("What starts it?");
     const triggered = pick(start, "arrives");
     expect(picking(triggered).title).toBe("What should happen?");
-    expect(askedOf(pick(triggered, "wave"), catalog).ask).toBe("more");
+    expect(askedOf(pick(triggered, "wave"), catalog)).toMatchObject({ ask: "stop", nodeId: "wave", isFinished: true });
   });
 
   test("asks each category's own question on the way in", () => {
@@ -72,7 +88,28 @@ describe("askedOf", () => {
 
   test("asks for a setting the new step needs", () => {
     const session = pick(pick(startSession(null), "arrives"), "say");
-    expect(askedOf(session, catalog)).toEqual({ ask: "setting", nodeId: "say", fieldId: "message" });
+    expect(askedOf(session, catalog)).toMatchObject({
+      ask: "setting",
+      nodeId: "say",
+      title: "Message",
+      setting: { field: { id: "message" } },
+    });
+  });
+
+  test("asks about a setting with a default when it is worth asking", () => {
+    const triggered = pick(startSession(null), "arrives");
+    const asked = picking(triggered);
+    const [say] = catalog.items.filter((item) => item.row.id === "say");
+    const session = pickItem(triggered, asked, say, catalog, (field) => field.id === "where");
+    expect(askedOf(session, catalog)).toMatchObject({ ask: "setting", setting: { field: { id: "where" } } });
+    expect(askedOf(carryOn(session, "say"), catalog)).toMatchObject({ setting: { field: { id: "message" } } });
+  });
+
+  test("lays out a stop that is pressed, then goes on with what is needed", () => {
+    const session = pick(pick(startSession(null), "arrives"), "say");
+    const looking = openStop(session, "trigger");
+    expect(askedOf(looking, catalog)).toMatchObject({ ask: "stop", nodeId: "trigger", isFinished: false });
+    expect(askedOf(carryOn(looking, "trigger"), catalog)).toMatchObject({ ask: "setting", nodeId: "say" });
   });
 
   test("follows a layout it has never seen", () => {
@@ -167,5 +204,37 @@ describe("withOpening", () => {
     const inNo = shown({ path: { parentId: "c", branch: "elseBranch" }, index: 0 }).steps[1];
     expect(inNo.no?.map((stop) => stop.open)).toEqual([true]);
     expect(inNo.yes?.map((stop) => stop.nodeId)).toEqual(["b"]);
+    const empty = { ...tree, steps: [{ ...steps[1], thenBranch: [] }, wave("d")] as WorkflowTree["steps"] };
+    expect(sentenceOf(empty, catalog)).toEndWith(", … Either way, wave.");
   });
+});
+
+describe("a wait", () => {
+  const waiting = (): Session => {
+    const { tree } = pick(startSession(null), "arrives");
+    return startSession(tree && addWait(tree, { path: null, index: 0 }));
+  };
+
+  test("asks what to wait for, then the event, then what comes after", () => {
+    const start = waiting();
+    expect(askedOf(start, catalog)).toMatchObject({ ask: "waitFor", nodeId: "wait" });
+    const until = openSetting(start, "wait", WAIT_SETTINGS.event);
+    expect(picking(until)).toMatchObject({ title: "Wait until what happens?", target: { pick: "wait" } });
+    expect(openingOf(picking(until))).toBeNull();
+    const waited = pick(until, "arrives");
+    expect(picking(waited).title).toBe("What should happen?");
+    expect(askedOf(openSetting(waited, "wait", WAIT_SETTINGS.ifNot), catalog).title).toBe("What if it doesn't happen?");
+  });
+});
+
+test("asks for a check by what it looks at, then by what it compares with", () => {
+  const { tree } = pick(startSession(null), "arrives");
+  const start = startSession(tree && addCondition(tree, { path: null, index: 0 }));
+  expect(askedOf(start, catalog)).toMatchObject({ ask: "subject", nodeId: "condition", index: 0 });
+  if (!start.tree) {
+    throw new Error("nothing starts it");
+  }
+  const looked = answerCheck(start.tree, "condition", 0, { field: "${trigger.data.name}", operator: "eq" }, catalog);
+  expect(askedOf(startSession(looked), catalog)).toMatchObject({ ask: "compare", detail: { label: "their name" } });
+  expect(askedOf(openSubject(startSession(looked), "condition", 0), catalog).ask).toBe("subject");
 });

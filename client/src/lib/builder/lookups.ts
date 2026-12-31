@@ -1,7 +1,8 @@
+import { parseDataShapeFields } from "@/lib/parse-config-fields";
 import { removeStepFromTree, type StepNode, type WorkflowTree } from "@/lib/workflow-tree";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
-import { addAction } from "./question";
-import { itemOfAction, placeOf, referencesOf, samePath, stepLists } from "./tree-reading";
+import { addActionAt } from "./question";
+import { itemOfAction, placeOf, referencesOf, stepLists } from "./tree-reading";
 
 /**
  * Look-ups as answers.
@@ -10,6 +11,39 @@ import { itemOfAction, placeOf, referencesOf, samePath, stepLists } from "./tree
  * it is read again on every run. While exactly one step uses it, a person never sees that
  * step: they see "their points" in the words of the step that says it.
  */
+
+/** One thing a look-up can find, such as "their points". */
+export interface Findable {
+  item: Extract<BuilderItem, { type: "action" }>;
+  path: string;
+  label: string;
+}
+
+/** Everything that can be looked up. What a module gave no plain name is left out, unless it is all there is. */
+export function findables(catalog: BuilderCatalog): Findable[] {
+  return catalog.items.flatMap((item) => {
+    if (item.type !== "action" || item.kind !== "lookup") {
+      return [];
+    }
+    const found = parseDataShapeFields(item.row.returns);
+    const named = found.filter((field) => field.label !== undefined);
+    return (named.length > 0 ? named : found.slice(0, 1)).map(({ path, label }) => ({
+      item,
+      path,
+      label: label ?? item.label,
+    }));
+  });
+}
+
+/** Looks `findable` up just before `stepId`, with the reference to what it finds. */
+export function lookUp(
+  tree: WorkflowTree,
+  stepId: string,
+  { item, path }: Findable
+): { tree: WorkflowTree; ref: string } {
+  const added = addLookupFor(tree, stepId, item);
+  return { tree: added.tree, ref: `\${${added.lookupId}.${path}}` };
+}
 
 /** Adds a look-up just before `stepId`, for that step to use what it finds. */
 export function addLookupFor(
@@ -20,14 +54,8 @@ export function addLookupFor(
   if (item.kind !== "lookup") {
     throw new Error(`"${item.label}" does not look anything up`);
   }
-  const place = placeOf(tree, stepId);
-  const next = addAction(tree, place, item);
-  const list = stepLists(next.steps).find(({ path }) => samePath(path, place.path));
-  const lookup = list?.steps[place.index];
-  if (!lookup) {
-    throw new Error(`the look-up for "${stepId}" was not added`);
-  }
-  return { tree: next, lookupId: lookup.id };
+  const added = addActionAt(tree, placeOf(tree, stepId), item);
+  return { tree: added.tree, lookupId: added.stepId };
 }
 
 /**

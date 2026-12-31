@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import type { Stop, Story } from "@/lib/builder/sentence";
 import { cn } from "@/lib/utils";
 import { BuilderIcon } from "./builder-icon";
@@ -14,18 +15,28 @@ const KIND_ICONS: Record<Stop["kind"], string> = {
 
 const WIRE = "absolute border-border";
 
+interface Pressable {
+  /** The stop being asked about. */
+  current: string | null;
+  onStop: (nodeId: string) => void;
+}
+
+const PressableContext = createContext<Pressable>({ current: null, onStop: () => undefined });
+
 /**
  * How the steps connect, left to right. A condition splits the line in two: "Yes" carries
  * straight on and "No" drops below, and both meet again when something follows. "No" is
  * left out while nothing needs it, since a condition never needs an otherwise.
  */
-export function StopLine({ story }: { story: Story }) {
+export function StopLine({ story, current, onStop }: { story: Story } & Pressable) {
   return (
-    <div className="overflow-x-auto pb-2 pt-3" data-testid="builder-line">
-      <div className="flex w-max">
-        <StopList stops={[story.trigger, ...story.steps]} isInside={false} startsLine />
+    <PressableContext.Provider value={{ current, onStop }}>
+      <div className="overflow-x-auto pb-2 pt-3" data-testid="builder-line">
+        <div className="flex w-max">
+          <StopList stops={[story.trigger, ...story.steps]} isInside={false} startsLine />
+        </div>
       </div>
-    </div>
+    </PressableContext.Provider>
   );
 }
 
@@ -52,25 +63,48 @@ function StopList({
 }
 
 function StopCell({ stop, hasBefore, hasAfter }: { stop: Stop; hasBefore: boolean; hasAfter: boolean }) {
-  return (
-    <div className="relative flex w-28 shrink-0 flex-col items-center pb-4 text-center sm:w-32" data-stop={stop.nodeId}>
+  const { current, onStop } = useContext(PressableContext);
+  const isCurrent = !stop.open && stop.nodeId === current;
+  const face = cn(
+    "relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border bg-card text-primary-text ring-[6px] ring-background",
+    stop.kind === "trigger" && !stop.open && "border-primary/25 shadow-[inset_0_0_0_4rem_hsl(var(--primary)/0.1)]",
+    stop.open && "border-dashed text-lg text-muted-foreground",
+    isCurrent && "border-primary"
+  );
+  const wires = (
+    <>
       {hasBefore && <span className={cn(WIRE, "left-0 right-1/2 top-7 border-t-2")} />}
       {hasAfter && <span className={cn(WIRE, "left-1/2 right-0 top-7 border-t-2")} />}
-      <span
-        className={cn(
-          "relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border bg-card text-primary-text ring-[6px] ring-background",
-          stop.kind === "trigger" &&
-            !stop.open &&
-            "border-primary/25 shadow-[inset_0_0_0_4rem_hsl(var(--primary)/0.1)]",
-          stop.open && "border-dashed text-lg text-muted-foreground"
-        )}
-      >
-        {stop.open ? "?" : <BuilderIcon name={stop.icon ?? KIND_ICONS[stop.kind]} className="h-6 w-6" />}
+    </>
+  );
+  const cell = "relative flex w-28 shrink-0 flex-col items-center pb-4 text-center sm:w-32";
+  const label = "mt-3 line-clamp-2 px-1.5 text-sm font-medium leading-tight";
+  if (stop.open) {
+    return (
+      <div className={cell} data-stop="">
+        {wires}
+        <span className={face}>?</span>
+        <span className={label}>
+          <span className="sr-only">Not chosen yet</span>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onStop(stop.nodeId)}
+      aria-pressed={isCurrent}
+      className={cn(cell, "group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+      data-stop={stop.nodeId}
+      data-testid={`stop-${stop.nodeId}`}
+    >
+      {wires}
+      <span className={cn(face, "transition-colors", !isCurrent && "group-hover:border-foreground/30")}>
+        <BuilderIcon name={stop.icon ?? KIND_ICONS[stop.kind]} className="h-6 w-6" />
       </span>
-      <span className="mt-3 line-clamp-2 px-1.5 text-sm font-medium leading-tight">
-        {stop.open ? <span className="sr-only">Not chosen yet</span> : stop.label}
-      </span>
-    </div>
+      <span className={label}>{stop.label}</span>
+    </button>
   );
 }
 

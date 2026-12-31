@@ -113,7 +113,11 @@ export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps
           <Tile
             key={answer.id}
             answer={answer}
-            className="min-h-14 items-center p-3 min-[420px]:min-h-24 min-[420px]:flex-col min-[420px]:items-start min-[420px]:justify-between min-[420px]:p-3.5"
+            className={cn(
+              "min-h-14 items-center p-3",
+              answer.icon &&
+                "min-[420px]:min-h-24 min-[420px]:flex-col min-[420px]:items-start min-[420px]:justify-between min-[420px]:p-3.5"
+            )}
           >
             {answer.icon && (
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
