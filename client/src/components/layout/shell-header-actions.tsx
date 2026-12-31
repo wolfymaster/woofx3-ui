@@ -17,10 +17,16 @@ import { IS_DESKTOP } from "@/lib/desktop";
 import { shortcutModifierLabel } from "@/lib/shortcut-modifier";
 import { $commandPaletteOpen } from "@/lib/stores";
 import { EngineMenuSection } from "./engine-menu";
+import type { NavSection } from "./nav-config";
 import { NotificationsMenu } from "./notifications-menu";
 import { ThemeMenuSub } from "./theme-menu";
 
-function AccountMenu() {
+interface ShellHeaderActionsProps {
+  /** Sections of the menu that this frame offers in the account menu; empty when it has them elsewhere. */
+  sections: NavSection[];
+}
+
+function AccountMenu({ sections }: ShellHeaderActionsProps) {
   const { user } = useConvexUser();
   const { signOut } = useAuthActions();
   const isAdmin = useIsInstanceAdmin() ?? false;
@@ -55,13 +61,22 @@ function AccountMenu() {
         <DropdownMenuSeparator />
         <ThemeMenuSub />
         <DropdownMenuSeparator />
-        {IS_DESKTOP ? (
+        {IS_DESKTOP && (
+          <DropdownMenuItem asChild>
+            <Link href="/settings/profile" data-testid="menu-your-settings">
+              Your settings
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {sections.map((section) => (
+          <DropdownMenuItem key={section.id} asChild>
+            <Link href={section.href} data-testid={`menu-${section.id}`}>
+              {section.label}
+            </Link>
+          </DropdownMenuItem>
+        ))}
+        {IS_DESKTOP && sections.length === 0 && (
           <>
-            <DropdownMenuItem asChild>
-              <Link href="/settings/profile" data-testid="menu-your-settings">
-                Your settings
-              </Link>
-            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/team">Team Settings</Link>
             </DropdownMenuItem>
@@ -71,7 +86,8 @@ function AccountMenu() {
               </DropdownMenuItem>
             )}
           </>
-        ) : (
+        )}
+        {!IS_DESKTOP && (
           <DropdownMenuItem asChild>
             <Link href="/account" data-testid="menu-account">
               Account
@@ -88,7 +104,7 @@ function AccountMenu() {
 }
 
 /** The right end of the hosted app's header: quick actions, notifications and the account menu. */
-export function ShellHeaderActions() {
+export function ShellHeaderActions({ sections }: ShellHeaderActionsProps) {
   const openCommandPalette = useCallback(() => {
     $commandPaletteOpen.set(true);
   }, []);
@@ -111,7 +127,7 @@ export function ShellHeaderActions() {
 
       <NotificationsMenu />
 
-      <AccountMenu />
+      <AccountMenu sections={sections} />
     </>
   );
 }

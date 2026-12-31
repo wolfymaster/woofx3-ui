@@ -7,10 +7,11 @@ import { Route, Switch, useLocation, useSearch } from "wouter";
 import { AlertsSwitch } from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
+import { SplashScreen } from "@/components/common/splash-screen";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AccountViewerName } from "@/components/layout/account-viewer-name";
 import { AdminOnly } from "@/components/layout/admin-only";
-import { BroadcastShell } from "@/components/layout/broadcast-shell";
+import { AppFrame } from "@/components/layout/app-frame";
 import { USER_PAGE_PATH } from "@/components/layout/nav-config";
 import { OnboardingGuard } from "@/components/layout/onboarding-guard";
 import { Toaster } from "@/components/ui/toaster";
@@ -111,17 +112,6 @@ const AccountPortal = IS_DESKTOP ? null : lazy(() => import("@/account-portal/Ac
 const SponsorStart = IS_DESKTOP ? null : lazy(() => import("@/sponsorship/SponsorStart"));
 /** `/account` and every path under it. */
 const ACCOUNT_PORTAL_ROUTE = /^\/account(?:\/.*)?$/;
-
-function SplashScreen() {
-  return (
-    <div className="h-screen w-full flex items-center justify-center bg-background">
-      <div className="text-center">
-        <Loader2 className="h-8 w-8 mx-auto animate-spin text-muted-foreground mb-4" />
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      </div>
-    </div>
-  );
-}
 
 // Fills only the content area, so the shell stays mounted while a page chunk loads.
 function PageLoading() {
@@ -236,7 +226,7 @@ function AppRoutes() {
       </Route>
       <Route path={`${USER_PAGE_PREFIX}*`} component={UserPageHandoff} />
 
-      {/* Outside BroadcastShell: the portal has its own slim layout and needs no engine. */}
+      {/* Outside the app frame: the portal has its own slim layout and needs no engine. */}
       {AccountPortal && (
         <Route path={ACCOUNT_PORTAL_ROUTE}>
           <AuthGuard>
@@ -261,7 +251,7 @@ function AppRoutes() {
       <Route>
         <AuthGuard>
           <InstanceEngineScope>
-            <BroadcastShell>
+            <AppFrame>
               <OnboardingGuard>
                 <PageBoundary resetKey={location}>
                   <Switch>
@@ -419,7 +409,7 @@ function AppRoutes() {
                   </Switch>
                 </PageBoundary>
               </OnboardingGuard>
-            </BroadcastShell>
+            </AppFrame>
           </InstanceEngineScope>
         </AuthGuard>
       </Route>

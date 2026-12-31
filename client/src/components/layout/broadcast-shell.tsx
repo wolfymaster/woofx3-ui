@@ -34,6 +34,9 @@ import { UtilityNav } from "./utility-nav";
 const DesktopUpdateBanner = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateBanner")) : null;
 const DesktopUpdateIndicator = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateIndicator")) : null;
 
+/** Every section quick actions offers. */
+const MENU_SECTIONS = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+
 function StatusBar() {
   return (
     <div className="h-7 bg-card border-t border-border flex items-center px-4 text-xs shrink-0">
@@ -92,7 +95,7 @@ function AppHeader({ sectionNav }: { sectionNav: SectionNav | null }) {
 
         <Separator orientation="vertical" className="h-6 hidden md:block" />
 
-        <ShellHeaderActions />
+        <ShellHeaderActions sections={[]} />
       </div>
     </header>
   );
@@ -141,7 +144,11 @@ export function BroadcastShell({ children }: BroadcastShellProps) {
 
         <StatusBar />
 
-        <CommandPalette open={commandPaletteOpen} onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)} />
+        <CommandPalette
+          menu={MENU_SECTIONS}
+          open={commandPaletteOpen}
+          onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)}
+        />
       </div>
     </StatusBarSlotProvider>
   );

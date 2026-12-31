@@ -3,8 +3,10 @@ import { Boxes } from "lucide-react";
 import { type InstanceHosting, MAIN_NAV_SECTIONS, UTILITY_SECTIONS } from "@/components/layout/nav-config";
 import { navigationCommands } from "./navigation-commands";
 
+const MENU = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+
 function hrefs(hosting: InstanceHosting, isAdmin = true): string[] {
-  return navigationCommands(hosting, isAdmin).flatMap((command) =>
+  return navigationCommands(MENU, hosting, isAdmin).flatMap((command) =>
     command.action.type === "navigate" ? [command.action.href] : []
   );
 }
@@ -13,7 +15,7 @@ describe("navigationCommands", () => {
   // The palette reads the menu rather than listing pages itself, so a page added to the
   // menu can be reached from it without anyone remembering to add it here too.
   test("reaches every menu destination", () => {
-    const destinations = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS].flatMap((section) =>
+    const destinations = MENU.flatMap((section) =>
       section.children ? section.children.map((child) => child.href) : [section.href]
     );
     expect(hrefs("external")).toEqual(expect.arrayContaining(destinations));
@@ -37,18 +39,20 @@ describe("navigationCommands", () => {
       icon: Boxes,
       href: "/stream/resources/wheel_spin/wheel",
     };
-    const command = navigationCommands("external", true, [wheels]).find((entry) => entry.id === `page:${wheels.id}`);
+    const command = navigationCommands(MENU, "external", true, [wheels]).find(
+      (entry) => entry.id === `page:${wheels.id}`
+    );
     expect(command?.action).toEqual({ type: "navigate", href: wheels.href });
     expect(command?.subtitle).toBe("Stream");
   });
 
   test("gives every entry a unique id", () => {
-    const ids = navigationCommands("external", true).map((command) => command.id);
+    const ids = navigationCommands(MENU, "external", true).map((command) => command.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
   test("offers the invite action only to someone who can invite", () => {
-    const ids = (canInvite: boolean) => navigationCommands("external", true, [], canInvite).map((c) => c.id);
+    const ids = (canInvite: boolean) => navigationCommands(MENU, "external", true, [], canInvite).map((c) => c.id);
     expect(ids(true)).toContain("create:invite");
     expect(ids(false)).not.toContain("create:invite");
   });

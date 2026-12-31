@@ -56,6 +56,8 @@ export interface NavItem {
   children?: NavItem[];
   /** Sits at the foot of a section's sidebar, above the collapse control, instead of in the list. */
   docked?: boolean;
+  /** Instance settings, shown only to the instance's owners and admins. */
+  adminOnly?: boolean;
   /** Marked only on its own path, for an index entry whose siblings live below it. */
   exact?: boolean;
   /**
@@ -85,14 +87,17 @@ export function flattenNavItems(items: NavItem[]): NavItem[] {
   return items.flatMap((item) => [item, ...flattenNavItems(item.children ?? [])]);
 }
 
-export interface NavSection extends NavItem {
-  /** Instance settings, shown only to the instance's owners and admins. */
-  adminOnly?: boolean;
-}
+/** A top-level entry of the menu; its `children` make up its sidebar. */
+export type NavSection = NavItem;
 
-/** The sections a user with this standing on the current instance may open. */
+/** The sections, and the entries in them, that a user with this standing on the current instance may open. */
 export function sectionsFor(sections: NavSection[], isAdmin: boolean): NavSection[] {
-  return isAdmin ? sections : sections.filter((section) => !section.adminOnly);
+  if (isAdmin) {
+    return sections;
+  }
+  return sections
+    .filter((section) => !section.adminOnly)
+    .map((section) => (section.children ? { ...section, children: sectionsFor(section.children, isAdmin) } : section));
 }
 
 /** Group headings of the Stream sidebar, in the order the groups appear. */

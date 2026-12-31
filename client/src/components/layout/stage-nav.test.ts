@@ -1,0 +1,88 @@
+import { describe, expect, test } from "bun:test";
+import { navigationCommands } from "@/components/command-palette/navigation-commands";
+import {
+  flattenNavItems,
+  type InstanceHosting,
+  MAIN_NAV_SECTIONS,
+  type NavSection,
+  navItemsFor,
+  sectionsFor,
+  UTILITY_SECTIONS,
+} from "@/components/layout/nav-config";
+import { ACCOUNT_SECTIONS, STAGE_LAYOUT_SECTIONS, STAGES, stageLayoutSection } from "@/components/layout/stage-nav";
+import { alertRunPath } from "@/lib/alert-run-route";
+
+const TODAY = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+
+function pages(sections: NavSection[], hosting: InstanceHosting, isAdmin: boolean): string[] {
+  return sectionsFor(sections, isAdmin)
+    .flatMap((section) => (section.children ? flattenNavItems(navItemsFor(section.children, hosting)) : [section]))
+    .map((item) => item.href)
+    .sort();
+}
+
+describe("the stage layout's menu", () => {
+  for (const hosting of ["managed", "external"] as const) {
+    for (const isAdmin of [true, false]) {
+      test(`lists each page of the section menu once (${hosting}, ${isAdmin ? "admin" : "member"})`, () => {
+        expect(pages(STAGE_LAYOUT_SECTIONS, hosting, isAdmin)).toEqual(pages(TODAY, hosting, isAdmin));
+      });
+    }
+  }
+
+  test("gives quick actions the same pages, under the same ids", () => {
+    const ids = (sections: NavSection[], isAdmin: boolean) =>
+      navigationCommands(sections, "external", isAdmin)
+        .map((command) => command.id)
+        .sort();
+    expect(ids(STAGE_LAYOUT_SECTIONS, true)).toEqual(ids(TODAY, true));
+    expect(ids(STAGE_LAYOUT_SECTIONS, false)).toEqual(ids(TODAY, false));
+  });
+
+  test("hides Integrations from a member", () => {
+    const setup = (isAdmin: boolean) => sectionsFor(STAGES, isAdmin)[0].children?.map((item) => item.id);
+    expect(setup(true)).toContain("integrations");
+    expect(setup(false)).not.toContain("integrations");
+  });
+
+  test("keeps the entries of a group together", () => {
+    for (const section of STAGE_LAYOUT_SECTIONS) {
+      const groups = (section.children ?? []).map((item) => item.group);
+      const starts = groups.filter((group, index) => group !== groups[index - 1]);
+      expect(new Set(starts).size).toBe(starts.length);
+    }
+  });
+});
+
+describe("stageLayoutSection", () => {
+  const cases: [path: string, section: string | null][] = [
+    ["/", "dashboard"],
+    ["/stream/alerts/twitch/follow", "setup"],
+    [alertRunPath("run-1"), "setup"],
+    ["/stream/workflows/w1/runs/r1", "setup"],
+    ["/stream/resources/wheel_spin/wheel", "setup"],
+    ["/marketplace", "setup"],
+    ["/marketplace/upload", "setup"],
+    ["/admin/integrations", "setup"],
+    ["/stream/recaps/s1", "post-stream"],
+    ["/stream/supporters", "post-stream"],
+    ["/admin/engine", "admin"],
+    ["/team/invite", "team"],
+    ["/help/feedback/new", "help"],
+    ["/settings/profile", null],
+    ["/no-such-page", null],
+  ];
+  for (const [path, section] of cases) {
+    test(`${path} is in ${section ?? "no section"}`, () => {
+      expect(stageLayoutSection(path)?.id ?? null).toBe(section);
+    });
+  }
+
+  test("every menu entry opens in the section that lists it", () => {
+    for (const section of [...STAGES, ...ACCOUNT_SECTIONS]) {
+      for (const item of section.children ?? [section]) {
+        expect(stageLayoutSection(item.href)?.id).toBe(section.id);
+      }
+    }
+  });
+});
