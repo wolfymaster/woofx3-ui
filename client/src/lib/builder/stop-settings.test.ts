@@ -24,6 +24,7 @@ const catalog = builderCatalog({
         { id: "loud", label: "Loudly", type: "toggle" },
       ],
     }),
+    actionRow("show", { sentence: "show it", configFields: [{ id: "layout", label: "Alert", type: "layout" }] }),
     actionRow("points", {
       topic: "profile.read",
       returns: [
@@ -52,6 +53,18 @@ describe("stopSettings", () => {
   test("lists what the sentence says and what it leaves out", () => {
     expect(listed(treeWith(say), "say")).toEqual(["message: Message: “Hi”", "loud: Loudly: not set"]);
     expect(listed(treeWith(say), "trigger")).toEqual(["friends: Friends: any friends"]);
+  });
+
+  test("says only that something is set when it was drawn", () => {
+    const show = (parameters: Record<string, unknown>): StepNode => ({
+      type: "action",
+      id: "show",
+      action: "show",
+      ref: "show",
+      parameters,
+    });
+    expect(listed(treeWith(show({ layout: { widgets: {} } })), "show")).toEqual(["layout: Alert: set"]);
+    expect(listed(treeWith(show({})), "show")).toEqual(["layout: Alert: not set"]);
   });
 
   test("lists each check of a condition by how it joins the others", () => {
