@@ -46,7 +46,7 @@ test("a new alert stays open as it was when saving gives it an address", async (
   let page: ReactTestRenderer | undefined;
   act(() => {
     page = create(
-      <Router hook={hook}>
+      <Router hook={hook} searchHook={() => ""}>
         <EngineGatewayProvider gateway={gateway}>
           <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
             <Route path={ALERT_BUILDER_ROUTE} component={AlertBuilderPage} />
