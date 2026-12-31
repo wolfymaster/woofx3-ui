@@ -47,11 +47,11 @@ function ContentPlaceholder({ onDashboard }: { onDashboard: boolean }) {
  *
  * The dashboard needs an engine: where to go is the server's answer
  * (`access.entry`). A user with no registered engine, their own or one they
- * were invited to, is sent on by `noEnginePath`: an organization owner to
- * onboarding, which passes them on to wherever setup is (connecting, or the
- * overlay page while the engine is built), and a user with no organization of
- * their own, such as a sponsor, to their account. The owner of a self-hosted
- * engine that lost its connection goes to reconnect it (`reconnectPath`). That holds across a refresh
+ * were invited to, is sent on by `noEnginePath`: to onboarding, which passes
+ * them on to wherever setup is (connecting, or the overlay page while the
+ * engine is built), or to their account when they run woofx3 themselves or
+ * belong to someone else's organization. The owner of a self-hosted engine
+ * that lost its connection goes to reconnect it (`reconnectPath`). That holds across a refresh
  * or a return days later, and for someone removed from their only engine. A selected engine that isn't usable is swapped for the
  * one the server chose. A hosted engine whose organization is suspended shows
  * the suspended page instead of its content. A managed engine still being
@@ -103,7 +103,7 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
       return;
     }
     if (entry?.kind === "createEngine") {
-      navigate(noEnginePath({ ownsOrganization: entry.accountId !== null, hasAccountPortal: !IS_DESKTOP }));
+      navigate(noEnginePath({ landing: entry.landing, hasAccountPortal: !IS_DESKTOP }));
       return;
     }
     if (entry?.kind === "reconnect") {

@@ -10,12 +10,14 @@ import { useIsInstanceAdmin } from "@/hooks/use-instance-role";
 import { useResourceKindNavItems } from "@/hooks/use-resource-kind-nav-items";
 import { useShellSession } from "@/hooks/use-shell-session";
 import { IS_DESKTOP } from "@/lib/desktop";
+import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { $commandPaletteOpen } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 import {
   findActiveSection,
   isSectionActive,
   MAIN_NAV_SECTIONS,
+  menuSections,
   type NavItem,
   navItemsFor,
   sectionsFor,
@@ -33,9 +35,6 @@ import { UtilityNav } from "./utility-nav";
 // IS_DESKTOP is a build constant, so the web build carries none of it.
 const DesktopUpdateBanner = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateBanner")) : null;
 const DesktopUpdateIndicator = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateIndicator")) : null;
-
-/** Every section quick actions offers. */
-const MENU_SECTIONS = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
 
 function StatusBar() {
   return (
@@ -108,7 +107,8 @@ interface BroadcastShellProps {
 export function BroadcastShell({ children }: BroadcastShellProps) {
   const commandPaletteOpen = useStore($commandPaletteOpen);
   const [location] = useLocation();
-  const activeSection = findActiveSection(location);
+  const newStore = useMarketplaceMode().useNewStore() ?? false;
+  const activeSection = findActiveSection(location, newStore);
   const { instance } = useInstance();
   const resourceKindItems = useResourceKindNavItems();
   const alertGroupsItems = useAlertGroupsNavItems();
@@ -145,7 +145,7 @@ export function BroadcastShell({ children }: BroadcastShellProps) {
         <StatusBar />
 
         <CommandPalette
-          menu={MENU_SECTIONS}
+          menu={menuSections(newStore)}
           open={commandPaletteOpen}
           onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)}
         />

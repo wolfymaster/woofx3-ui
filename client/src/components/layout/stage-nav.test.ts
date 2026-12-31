@@ -4,11 +4,10 @@ import {
   ALERT_GROUPS_ITEM,
   flattenNavItems,
   type InstanceHosting,
-  MAIN_NAV_SECTIONS,
+  menuSections,
   type NavSection,
   navItemsFor,
   sectionsFor,
-  UTILITY_SECTIONS,
   withDynamicItems,
 } from "@/components/layout/nav-config";
 import {
@@ -18,10 +17,11 @@ import {
   STAGE_LAYOUT_SECTIONS,
   STAGES,
   stageLayoutSection,
+  stageLayoutSections,
 } from "@/components/layout/stage-nav";
 import { alertRunPath } from "@/lib/alert-run-route";
 
-const TODAY = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+const TODAY = menuSections(false);
 
 function pages(sections: NavSection[], hosting: InstanceHosting, isAdmin: boolean): string[] {
   return sectionsFor(sections, isAdmin)
@@ -48,6 +48,18 @@ describe("the stage layout's menu", () => {
         .sort();
     expect(ids(STAGE_LAYOUT_SECTIONS, true)).toEqual([...ids(TODAY, true), "page:setup-overview"].sort());
     expect(ids(STAGE_LAYOUT_SECTIONS, false)).toEqual([...ids(TODAY, false), "page:setup-overview"].sort());
+  });
+
+  test("with the new store, offers Marketplace and Platforms to everyone in place of the pages they replace", () => {
+    for (const isAdmin of [true, false]) {
+      const [setup] = sectionsFor(stageLayoutSections(true), isAdmin);
+      const added = setup.children?.filter((item) => item.group === "Add more") ?? [];
+      expect(added.map((item) => item.id)).toEqual(["marketplace", "platforms"]);
+      expect(added.map((item) => stageLayoutSection(item.href)?.id)).toEqual(["setup", "setup"]);
+      expect(pages(stageLayoutSections(true), "external", isAdmin)).toEqual(
+        [...pages(menuSections(true), "external", isAdmin), SETUP_OVERVIEW_PATH].sort()
+      );
+    }
   });
 
   test("hides Integrations from a member", () => {

@@ -17,7 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useInstance } from "@/hooks/use-instance";
 import { ADMIN_ONLY } from "@/lib/copy";
 import { IS_DESKTOP } from "@/lib/desktop";
-import { setupWithoutEnginePath } from "@/lib/onboarding-route";
+import { noEnginePath } from "@/lib/onboarding-route";
 import {
   allowedSetupStep,
   isSetupStepId,
@@ -78,13 +78,8 @@ export default function Setup() {
     if (!noEngine || entry === undefined || entry === null) {
       return;
     }
-    const path = setupWithoutEnginePath({
-      ownsOrganization: entry.kind === "createEngine" ? entry.accountId !== null : true,
-      hasAccountPortal: !IS_DESKTOP,
-    });
-    if (path !== null) {
-      navigate(path, { replace: true });
-    }
+    const landing = entry.kind === "createEngine" ? entry.landing : "onboarding";
+    navigate(noEnginePath({ landing, hasAccountPortal: !IS_DESKTOP }), { replace: true });
   }, [noEngine, entry, navigate]);
 
   useEffect(() => {

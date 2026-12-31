@@ -41,6 +41,7 @@ const PAGE_KEYWORDS: Record<string, readonly string[]> = {
   team: ["members", "users", "sharing", "people"],
   engine: ["instance", "connection", "version", "settings"],
   integrations: ["twitch", "connect", "oauth", "accounts"],
+  platforms: ["twitch", "connect", "oauth", "accounts", "integrations"],
   storage: ["r2", "files", "settings"],
   backup: ["export", "import", "restore"],
   appearance: ["theme", "colors", "dark mode", "palette"],

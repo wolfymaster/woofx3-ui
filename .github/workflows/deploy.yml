@@ -112,6 +112,18 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: bunx convex deploy
 
+      # The seed refuses production by its address too (convex/seeds/testAccount.ts). A failure shows on the run and
+      # does not hold the deploy back.
+      - name: Seed the test account
+        if: inputs.environment == 'staging'
+        continue-on-error: true
+        working-directory: woofx3-ui
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          SEED_ACCOUNT_EMAIL: ${{ secrets.SEED_ACCOUNT_EMAIL }}
+          SEED_ACCOUNT_PASSWORD: ${{ secrets.SEED_ACCOUNT_PASSWORD }}
+        run: scripts/seed-test-account.sh
+
   # Runs only after Convex deployed, so the new client never calls functions
   # that do not exist yet.
   deploy-ui:

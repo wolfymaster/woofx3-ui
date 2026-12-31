@@ -1,4 +1,5 @@
 import { safeRelativePath } from "@convex/lib/safeRedirect";
+import { SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 
 /**
  * Where to go after signing in or registering, from a `?next=` value. Only a
@@ -38,13 +39,25 @@ export function afterRegisterPath(search: string): string {
   return safeNextPath(new URLSearchParams(search).get("next"), "/auth/onboarding");
 }
 
+/** Whether a sign-up is headed for onboarding, so for a woofx3 of its own, and not for an invitation or a sponsorship. */
+export function headedForOnboarding(search: string): boolean {
+  return afterRegisterPath(search).startsWith("/auth/onboarding");
+}
+
+/** Whether a sign-up is by someone who runs woofx3 themselves. */
+export function registersSelfHosted(search: string): boolean {
+  return afterRegisterPath(search) === SELF_HOSTED_ONBOARDING_PATH;
+}
+
 /**
- * Whether the register page offers email and password. Onboarding stops at a
- * step only a Twitch account passes, so an account headed there must start with
- * Twitch. An invitee or a sponsor never reaches that step.
+ * Whether the register page offers email and password. A sign-up for a hosted
+ * woofx3 leads with Twitch alone, because its setup goes straight on to
+ * connecting a Twitch channel. That is a choice, not a limit: an email account
+ * can connect a channel there too. Everyone else, someone who runs woofx3
+ * themselves included, gets both.
  */
 export function offersEmailSignUp(search: string): boolean {
-  return !afterRegisterPath(search).startsWith("/auth/onboarding");
+  return !headedForOnboarding(search) || registersSelfHosted(search);
 }
 
 /** A link to another auth page that carries this page's `?next=` along. */

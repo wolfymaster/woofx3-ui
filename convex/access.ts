@@ -7,22 +7,28 @@ import { engineBuildStalled } from "./lib/firstRun";
 import type { LifecycleReason } from "./lib/organization";
 import { getInstanceMembership } from "./lib/teamAccess";
 import { billingFor, suspensionOf } from "./org/billing";
-import { ownedAccountOf } from "./org/membership";
+import { membershipsOfBatch, ownedAccountOf } from "./org/membership";
 import { orgCan, orgRoleOf } from "./org/policy";
 
 // Bounds the read of a user's engine memberships; a user is on a handful.
 const MAX_MEMBERSHIPS = 100;
+const MAX_ORG_ENGINES = 50;
 
 /**
  * Where the dashboard sends a signed-in user. The dashboard needs an engine:
- * a user with no registered engine is sent to create one, or to reconnect the
- * self-hosted one they own and have used before, and a hosted engine whose org is suspended is locked to a page that says so. A managed engine
+ * a user with no registered engine is sent to where they get one (`landing`), or to reconnect the
+ * self-hosted one they own and have used before, and a hosted engine
+ * whose org is suspended is locked to a page that says so. A managed engine
  * that is still being built is enterable too, with `starting` telling the
  * dashboard to show the shell and a waiting state instead of engine panels.
  */
 export type DashboardEntry =
   | { kind: "engine"; instanceId: Id<"instances">; starting: boolean }
-  | { kind: "createEngine"; accountId: Id<"accounts"> | null }
+  | {
+      kind: "createEngine";
+      accountId: Id<"accounts"> | null;
+      landing: "onboarding" | "account";
+    }
   | { kind: "reconnect"; instanceId: Id<"instances"> }
   | {
       kind: "suspended";
@@ -138,6 +144,29 @@ async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: numbe
 }
 
 /**
+ * Someone with no engine is here to get one, so they onboard. The exceptions
+ * have a reason to be in their account: they run woofx3 themselves, or they
+ * belong to an organization someone else owns.
+ */
+async function landingWithoutEngine(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  owned: Doc<"accounts"> | null
+): Promise<"onboarding" | "account"> {
+  if (owned === null) {
+    return (await membershipsOfBatch(ctx, userId, 1)).length === 0 ? "onboarding" : "account";
+  }
+  if (owned.selfHosted) {
+    return "account";
+  }
+  const instances = await ctx.db
+    .query("instances")
+    .withIndex("by_account", (q) => q.eq("accountId", owned._id))
+    .take(MAX_ORG_ENGINES);
+  return instances.some((instance) => instance.hosting === "external") ? "account" : "onboarding";
+}
+
+/**
  * Locked while the org's billing projection is suspended, by the rule every
  * managed-engine action is refused by (`requireEngineUsable`). Only hosted
  * engines are billed, and an org with no billing yet keeps its engine.
@@ -196,7 +225,11 @@ export const entry = query({
       if (disconnected !== null) {
         return { kind: "reconnect", instanceId: disconnected._id };
       }
-      return { kind: "createEngine", accountId: owned?._id ?? null };
+      return {
+        kind: "createEngine",
+        accountId: owned?._id ?? null,
+        landing: await landingWithoutEngine(ctx, userId, owned),
+      };
     }
     return (
       (await suspendedEntry(ctx, engine.engine, userId)) ?? {
