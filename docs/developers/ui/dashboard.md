@@ -193,6 +193,7 @@ Onboarding ends at the dashboard, so the panel holds what comes after it. Items 
 - **Dismissing optional items.** **Not for me** records `dismissed:<id>` in the same list, and the item leaves the panel, so the panel can finish and hide.
 - **Platform settings.** A chosen platform whose installed module declares settings gets its own item (`setup.status.platformsNeedingSettings`). Twitch never does: connecting it is its setup, and a missing link has its own problem item. Spotify (a Client ID and an authorization) and OBS (its WebSocket address, port and password) are two. Those settings are kept on the engine, so this item is also recorded by the checklist (`platform-settings:<id>`).
 - **OBS connection.** "Set up OBS" follows the engine's actual OBS connection instead of the Done button. `useObsStatus` polls `obsStatus.get` every 5 s while the tab is visible. The item is done once OBS is connected; otherwise it shows why not, for example "OBS refused the password" or "Can't reach OBS at host:port".
+- **On Overview.** The stage layout's Setup opens on a page with the same checklist, which stays there once finished.
 - **When it hides.** The rail item disappears once every item is done or dismissed, or when someone dismisses it from the bottom of the flyout (`gettingStarted.dismiss`). Both are per engine.
 
 ## Notes

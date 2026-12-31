@@ -22,6 +22,7 @@ export const CREATE_GROUP = "Create";
  */
 const PAGE_KEYWORDS: Record<string, readonly string[]> = {
   dashboard: ["dashboard", "home", "widgets", "panels"],
+  "setup-overview": ["getting started", "checklist", "todo"],
   alerts: ["notifications", "follows", "subs", "raids", "cheers", "test event", "overlay"],
   commands: ["chat commands", "!"],
   counters: ["count", "deaths"],
@@ -84,7 +85,9 @@ export function navigationCommands(
     }
   }
 
-  const commandsLabel = menuSections.find((section) => section.children?.some((item) => item.id === "commands"))?.label;
+  const commandsLabel = menuSections.find((section) =>
+    flattenNavItems(section.children ?? []).some((item) => item.id === "commands")
+  )?.label;
   pages.push({
     id: "page:command-groups",
     title: "Command groups",

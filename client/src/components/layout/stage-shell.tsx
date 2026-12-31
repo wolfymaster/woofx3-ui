@@ -13,12 +13,13 @@ import { IS_DESKTOP } from "@/lib/desktop";
 import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
 import { $commandPaletteOpen } from "@/lib/stores";
 import { navItemsFor, sectionsFor, withDynamicItems } from "./nav-config";
+import { PageTabs } from "./page-tabs";
 import { SectionMenu } from "./section-menu";
 import { SectionSidebar } from "./section-sidebar";
 import { ShellBanners } from "./shell-banners";
 import { ShellHeaderActions } from "./shell-header-actions";
 import { LiveLabel, ShellConnections } from "./shell-status";
-import { ACCOUNT_SECTIONS, STAGE_LAYOUT_SECTIONS, STAGES, stageLayoutSection } from "./stage-nav";
+import { ACCOUNT_SECTIONS, pageTabs, STAGE_LAYOUT_SECTIONS, STAGES, stageLayoutSection } from "./stage-nav";
 import { StageSwitcher, useRememberStagePage } from "./stage-switcher";
 
 // IS_DESKTOP is a build constant, so the web build carries none of it.
@@ -51,6 +52,7 @@ export function StageShell({ children }: { children: ReactNode }) {
   const items =
     section?.children &&
     navItemsFor(withDynamicItems(section.children, { alertGroups, resourceKinds }), instance?.hosting);
+  const tabs = pageTabs(items ?? [], location);
   useRememberStagePage(stage, location, instance?._id);
 
   return (
@@ -81,7 +83,10 @@ export function StageShell({ children }: { children: ReactNode }) {
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {(location === MARKETPLACE_PATH || location.startsWith(`${MARKETPLACE_PATH}/`)) && <StoreSidebarCollapse />}
         {section && items && <SectionSidebar title={section.label} items={items} location={location} />}
-        <main className="flex-1 overflow-auto">{children}</main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {tabs.length > 0 && <PageTabs tabs={tabs} location={location} />}
+          <main className="min-h-0 flex-1 overflow-auto">{children}</main>
+        </div>
       </div>
 
       <div className="h-11 bg-card border-t border-border flex items-center gap-3 px-2 sm:px-4 text-xs shrink-0">

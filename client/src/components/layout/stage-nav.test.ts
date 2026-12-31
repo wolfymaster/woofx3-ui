@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { navigationCommands } from "@/components/command-palette/navigation-commands";
 import {
+  ALERT_GROUPS_ITEM,
   flattenNavItems,
   type InstanceHosting,
   MAIN_NAV_SECTIONS,
@@ -8,8 +9,16 @@ import {
   navItemsFor,
   sectionsFor,
   UTILITY_SECTIONS,
+  withDynamicItems,
 } from "@/components/layout/nav-config";
-import { ACCOUNT_SECTIONS, STAGE_LAYOUT_SECTIONS, STAGES, stageLayoutSection } from "@/components/layout/stage-nav";
+import {
+  ACCOUNT_SECTIONS,
+  pageTabs,
+  SETUP_OVERVIEW_PATH,
+  STAGE_LAYOUT_SECTIONS,
+  STAGES,
+  stageLayoutSection,
+} from "@/components/layout/stage-nav";
 import { alertRunPath } from "@/lib/alert-run-route";
 
 const TODAY = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
@@ -24,19 +33,21 @@ function pages(sections: NavSection[], hosting: InstanceHosting, isAdmin: boolea
 describe("the stage layout's menu", () => {
   for (const hosting of ["managed", "external"] as const) {
     for (const isAdmin of [true, false]) {
-      test(`lists each page of the section menu once (${hosting}, ${isAdmin ? "admin" : "member"})`, () => {
-        expect(pages(STAGE_LAYOUT_SECTIONS, hosting, isAdmin)).toEqual(pages(TODAY, hosting, isAdmin));
+      test(`lists each page of the section menu once, beside its Overview (${hosting}, ${isAdmin ? "admin" : "member"})`, () => {
+        expect(pages(STAGE_LAYOUT_SECTIONS, hosting, isAdmin)).toEqual(
+          [...pages(TODAY, hosting, isAdmin), SETUP_OVERVIEW_PATH].sort()
+        );
       });
     }
   }
 
-  test("gives quick actions the same pages, under the same ids", () => {
+  test("gives quick actions the same pages, under the same ids, and Overview", () => {
     const ids = (sections: NavSection[], isAdmin: boolean) =>
       navigationCommands(sections, "external", isAdmin)
         .map((command) => command.id)
         .sort();
-    expect(ids(STAGE_LAYOUT_SECTIONS, true)).toEqual(ids(TODAY, true));
-    expect(ids(STAGE_LAYOUT_SECTIONS, false)).toEqual(ids(TODAY, false));
+    expect(ids(STAGE_LAYOUT_SECTIONS, true)).toEqual([...ids(TODAY, true), "page:setup-overview"].sort());
+    expect(ids(STAGE_LAYOUT_SECTIONS, false)).toEqual([...ids(TODAY, false), "page:setup-overview"].sort());
   });
 
   test("hides Integrations from a member", () => {
@@ -51,6 +62,38 @@ describe("the stage layout's menu", () => {
       const starts = groups.filter((group, index) => group !== groups[index - 1]);
       expect(new Set(starts).size).toBe(starts.length);
     }
+  });
+});
+
+describe("pageTabs", () => {
+  const [setup] = STAGES;
+  const items = withDynamicItems(setup.children ?? [], {
+    alertGroups: [ALERT_GROUPS_ITEM],
+    resourceKinds: [{ ...ALERT_GROUPS_ITEM, id: "wheel", href: "/stream/resources/spin/wheel" }],
+  });
+  const chat = ["commands", "schedules", "moderation"];
+  const cases: [path: string, tabs: string[]][] = [
+    ["/stream/commands", chat],
+    ["/stream/commands/groups", chat],
+    ["/stream/moderation", chat],
+    ["/stream/commands/new", []],
+    ["/stream/commands/groups/g1", []],
+    ["/stream/alerts/twitch/follow", ["alerts", "alert-groups"]],
+    [alertRunPath("run-1"), []],
+    ["/stream/resources/spin/wheel/w1", ["counters", "timers", "queues", "databases", "wheel"]],
+    ["/stream/forms", ["user-page", "forms"]],
+    ["/marketplace/listing/l1", ["marketplace", "modules-settings"]],
+    ["/stream/scenes", []],
+    ["/stream/overview", []],
+  ];
+  for (const [path, tabs] of cases) {
+    test(`${path} has ${tabs.length > 0 ? tabs.join(", ") : "none"}`, () => {
+      expect(pageTabs(items, path).map((tab) => tab.id)).toEqual(tabs);
+    });
+  }
+
+  test("leaves out a row of one", () => {
+    expect(pageTabs(setup.children ?? [], "/stream/alerts")).toEqual([]);
   });
 });
 
