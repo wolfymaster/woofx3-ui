@@ -1,9 +1,14 @@
+import type { ConditionConfig } from "@woofx3/api";
+import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { Category, CategoryId } from "@woofx3/placement";
-import type { WorkflowTree } from "@/lib/workflow-tree";
+import { findStepInTree, type WorkflowTree } from "@/lib/workflow-tree";
 import { type Answers, answersAt, type BuilderCatalog, type BuilderItem, type BuilderModule } from "./catalog";
-import { addAction, nextQuestion, type Question, startWith } from "./question";
+import { addActionAt, nextQuestion, startWith } from "./question";
+import { type Detail, detailsBefore } from "./scope";
 import type { Opening } from "./sentence";
+import { type Setting, settingsOf, stepOf } from "./settings";
 import type { Place } from "./tree-reading";
+import { WAIT_SETTINGS, waitCatalog, waitForEvent } from "./waits";
 
 /**
  * Where a person is in the builder. Only `tree` is ever saved. The rest is which question
@@ -20,18 +25,35 @@ export interface Session {
 type Moment = Omit<Session, "past">;
 
 /** What is being picked from the categories, and where it goes. */
-export type Target = { pick: "trigger" } | { pick: "action"; place: Place };
+export type Target = { pick: "trigger" } | { pick: "action"; place: Place } | { pick: "wait"; nodeId: string };
 
 export type Cursor =
-  /** Whatever the tree still needs. */
-  | { at: "next" }
+  /** Whatever the tree still needs. `nodeId` is the stop that was worked on last. */
+  | { at: "next"; nodeId?: string }
   /** Inside the categories. */
-  | { at: "browse"; target: Target; category: CategoryId | null; module: BuilderModule | null };
+  | { at: "browse"; target: Target; category: CategoryId | null; module: BuilderModule | null }
+  /** Looking at one stop. */
+  | { at: "stop"; nodeId: string }
+  /** At one of a stop's settings, by the id its words in the sentence have. */
+  | { at: "setting"; nodeId: string; fieldId: string }
+  /** Choosing what one of a condition's checks looks at. */
+  | { at: "subject"; nodeId: string; index: number };
 
 /** The question on screen. */
-export type Asked =
-  | { ask: "pick"; target: Target; title: string; answers: Answers; phrase?: string }
-  | Exclude<Question, { ask: "trigger" | "step" }>;
+export type Asked = { title: string } & (
+  | { ask: "pick"; target: Target; answers: Answers; phrase?: string }
+  /** One setting of the trigger, of an action, or of what a wait waits for. */
+  | { ask: "setting"; nodeId: string; setting: Setting }
+  /** What a check looks at. */
+  | { ask: "subject"; nodeId: string; index: number }
+  /** What a check compares it with. */
+  | { ask: "compare"; nodeId: string; index: number; check: ConditionConfig; detail: Detail }
+  | { ask: "waitFor" | "waitTime" | "waitEnough" | "waitIfNot"; nodeId: string }
+  /** Nothing in particular: the settings of one stop are laid out to change. */
+  | { ask: "stop"; nodeId: string; isFinished: boolean }
+);
+
+export type Picking = Extract<Asked, { ask: "pick" }>;
 
 export function startSession(tree: WorkflowTree | null): Session {
   return { tree, cursor: { at: "next" }, past: [] };
@@ -41,19 +63,95 @@ export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Ask
   if (cursor.at === "browse") {
     return pickQuestion(cursor.target, cursor.category, cursor.module, catalog);
   }
+  if (tree === null) {
+    return pickQuestion({ pick: "trigger" }, null, null, catalog);
+  }
+  switch (cursor.at) {
+    case "stop":
+      return { ask: "stop", nodeId: cursor.nodeId, isFinished: false, title: "What do you want to change?" };
+    case "setting":
+      return settingQuestion(tree, cursor.nodeId, cursor.fieldId, catalog);
+    case "subject":
+      return { ask: "subject", nodeId: cursor.nodeId, index: cursor.index, title: "Only if what?" };
+  }
   const question = nextQuestion(tree, catalog);
   switch (question.ask) {
     case "trigger":
       return pickQuestion({ pick: "trigger" }, null, null, catalog);
     case "step":
       return pickQuestion({ pick: "action", place: question.place }, null, null, catalog);
-    default:
-      return question;
+    case "waitFor":
+      return settingQuestion(tree, question.nodeId, WAIT_SETTINGS.kind, catalog);
+    case "check":
+      return checkQuestion(tree, question.nodeId, question.index, catalog);
+    case "setting":
+      return settingQuestion(tree, question.nodeId, question.fieldId, catalog);
+    case "more": {
+      const nodeId = cursor.nodeId !== undefined && hasNode(tree, cursor.nodeId) ? cursor.nodeId : tree.trigger.id;
+      return { ask: "stop", nodeId, isFinished: true, title: "That's everything it needs." };
+    }
   }
 }
 
-const ROOT_QUESTION: Record<Target["pick"], string> = { trigger: "What starts it?", action: "What should happen?" };
-const APP_QUESTION: Record<Target["pick"], string> = { trigger: "What happens there?", action: "What should it do?" };
+const WAIT_QUESTIONS: Readonly<Record<string, Pick<Extract<Asked, { ask: `wait${string}` }>, "ask" | "title">>> = {
+  [WAIT_SETTINGS.kind]: { ask: "waitFor", title: "Wait for what?" },
+  [WAIT_SETTINGS.time]: { ask: "waitTime", title: "Wait how long?" },
+  [WAIT_SETTINGS.enough]: { ask: "waitEnough", title: "When is that enough?" },
+  [WAIT_SETTINGS.ifNot]: { ask: "waitIfNot", title: "What if it doesn't happen?" },
+};
+
+function settingQuestion(tree: WorkflowTree, nodeId: string, fieldId: string, catalog: BuilderCatalog): Asked {
+  if (fieldId === WAIT_SETTINGS.event) {
+    return pickQuestion({ pick: "wait", nodeId }, null, null, catalog);
+  }
+  const wait = WAIT_QUESTIONS[fieldId];
+  if (wait) {
+    return { ...wait, nodeId };
+  }
+  if (nodeId !== tree.trigger.id && stepOf(tree, nodeId).type === "condition") {
+    return checkQuestion(tree, nodeId, Number(fieldId), catalog);
+  }
+  const setting = settingsOf(tree, nodeId, catalog).find((candidate) => candidate.field.id === fieldId);
+  if (!setting) {
+    throw new Error(`${nodeId} has no setting "${fieldId}"`);
+  }
+  return { ask: "setting", nodeId, setting, title: setting.field.label };
+}
+
+function checkQuestion(tree: WorkflowTree, nodeId: string, index: number, catalog: BuilderCatalog): Asked {
+  const step = stepOf(tree, nodeId);
+  const check = step.type === "condition" ? step.conditions[index] : undefined;
+  if (!check) {
+    throw new Error(`${nodeId} has no check ${index}`);
+  }
+  // One written by hand, or about something that is gone, can only be started over.
+  const detail = detailsBefore(tree, nodeId, catalog).find((candidate) => candidate.ref === check.field);
+  return detail
+    ? { ask: "compare", nodeId, index, check, detail, title: `Only if ${detail.label}…` }
+    : { ask: "subject", nodeId, index, title: "Only if what?" };
+}
+
+function hasNode(tree: WorkflowTree, nodeId: string): boolean {
+  return nodeId === tree.trigger.id || findStepInTree(tree.steps, nodeId) !== undefined;
+}
+
+const ROOT_QUESTION: Record<Target["pick"], string> = {
+  trigger: "What starts it?",
+  action: "What should happen?",
+  wait: "Wait until what happens?",
+};
+const APP_QUESTION: Record<Target["pick"], string> = {
+  trigger: "What happens there?",
+  action: "What should it do?",
+  wait: "What happens there?",
+};
+
+/** A wait ends with the same things that start an alert. */
+const PICKED_KIND = { trigger: "trigger", action: "action", wait: "trigger" } as const;
+
+function offeredTo({ pick }: Target, catalog: BuilderCatalog): BuilderCatalog {
+  return pick === "wait" ? waitCatalog(catalog) : catalog;
+}
 
 function pickQuestion(
   target: Target,
@@ -63,18 +161,19 @@ function pickQuestion(
 ): Asked {
   const here = catalog.layout.categories.find((candidate) => candidate.id === category);
   const isChoosingInApp = module !== null && here?.byModule === true;
+  const position = { kind: PICKED_KIND[target.pick], category, module: module?.id ?? null };
   return {
     ask: "pick",
     target,
     title: isChoosingInApp ? APP_QUESTION[target.pick] : (here?.question ?? ROOT_QUESTION[target.pick]),
-    answers: answersAt(catalog, { kind: target.pick, category, module: module?.id ?? null }),
+    answers: answersAt(offeredTo(target, catalog), position),
     ...(here?.phrase ? { phrase: here.phrase } : {}),
   };
 }
 
-/** Where the answer being picked will go, for the sentence and the line. Null when nothing is being picked. */
+/** Where the answer being picked will go, for the sentence and the line. Null when no stop is being added. */
 export function openingOf(asked: Asked): Opening | null {
-  if (asked.ask !== "pick") {
+  if (asked.ask !== "pick" || asked.target.pick === "wait") {
     return null;
   }
   const { target, phrase } = asked;
@@ -85,51 +184,98 @@ export function openingOf(asked: Asked): Opening | null {
   };
 }
 
-export function openCategory(session: Session, asked: Asked, { id }: Category): Session {
+export function openCategory(session: Session, asked: Picking, { id }: Category): Session {
   return browse(session, asked, (at) => ({ ...at, category: id }));
 }
 
-export function openModule(session: Session, asked: Asked, module: BuilderModule): Session {
+export function openModule(session: Session, asked: Picking, module: BuilderModule): Session {
   return browse(session, asked, (at) => ({ ...at, module }));
 }
 
 type Browsing = Extract<Cursor, { at: "browse" }>;
 
-function browse(session: Session, asked: Asked, move: (at: Browsing) => Browsing): Session {
-  if (asked.ask !== "pick") {
-    throw new Error(`nothing is being picked while "${asked.ask}" is asked`);
-  }
+function browse(session: Session, asked: Picking, move: (at: Browsing) => Browsing): Session {
   const { cursor } = session;
   const at: Browsing =
     cursor.at === "browse" ? cursor : { at: "browse", target: asked.target, category: null, module: null };
   return goTo(session, { tree: session.tree, cursor: move(at) });
 }
 
-export function pickItem(session: Session, { target }: Extract<Asked, { ask: "pick" }>, item: BuilderItem): Session {
+/**
+ * `isWorthAsking` picks out a setting to ask about at once although it has a default, such
+ * as which alert box to use when there are several.
+ */
+export function pickItem(
+  session: Session,
+  { target }: Picking,
+  item: BuilderItem,
+  catalog: BuilderCatalog,
+  isWorthAsking: (field: ConfigField) => boolean = () => false
+): Session {
+  const { tree } = session;
   if (target.pick === "trigger" && item.type === "trigger") {
-    return change(session, startWith(session.tree, item));
+    const next = startWith(tree, item);
+    return answered(session, next, next.trigger.id);
   }
-  if (target.pick === "action" && item.type === "action" && session.tree) {
-    return change(session, addAction(session.tree, target.place, item));
+  if (target.pick === "wait" && item.type === "trigger" && tree) {
+    return answered(session, waitForEvent(tree, target.nodeId, item, catalog), target.nodeId);
+  }
+  if (target.pick === "action" && item.type === "action" && tree) {
+    const { tree: next, stepId } = addActionAt(tree, target.place, item);
+    const asked = settingsOf(next, stepId, catalog).find(({ field }) => isWorthAsking(field));
+    return asked
+      ? goTo(session, { tree: next, cursor: { at: "setting", nodeId: stepId, fieldId: asked.field.id } })
+      : answered(session, next, stepId);
   }
   throw new Error(`"${item.label}" cannot be picked as ${target.pick}`);
 }
 
 /** Everything of the kind being picked that matches every word, wherever it is listed. */
-export function searchItems(catalog: BuilderCatalog, { pick }: Target, text: string): BuilderItem[] {
+export function searchItems(catalog: BuilderCatalog, target: Target, text: string): BuilderItem[] {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return [];
   }
-  return catalog.items.filter((item) => {
+  return offeredTo(target, catalog).items.filter((item) => {
     const said = `${item.label} ${item.row.name} ${item.row.description} ${item.module.name}`.toLowerCase();
-    return item.kind === pick && words.every((word) => said.includes(word));
+    return item.kind === PICKED_KIND[target.pick] && words.every((word) => said.includes(word));
   });
 }
 
-/** The tree changed, so ask whatever it needs now. */
-function change(session: Session, tree: WorkflowTree): Session {
-  return goTo(session, { tree, cursor: { at: "next" } });
+/** The tree changed at `nodeId`, so ask whatever it needs now. */
+export function answered(session: Session, tree: WorkflowTree, nodeId: string): Session {
+  return goTo(session, { tree, cursor: { at: "next", nodeId } });
+}
+
+export function openStop(session: Session, nodeId: string): Session {
+  return goTo(session, { tree: session.tree, cursor: { at: "stop", nodeId } });
+}
+
+export function openSetting(session: Session, nodeId: string, fieldId: string): Session {
+  return goTo(session, { tree: session.tree, cursor: { at: "setting", nodeId, fieldId } });
+}
+
+/** Chooses again what a check looks at. */
+export function openSubject(session: Session, nodeId: string, index: number): Session {
+  return goTo(session, { tree: session.tree, cursor: { at: "subject", nodeId, index } });
+}
+
+/** Asks what should happen at `place`, in a tree that may have just changed. */
+export function openPlace(session: Session, tree: WorkflowTree, place: Place): Session {
+  return goTo(session, {
+    tree,
+    cursor: { at: "browse", target: { pick: "action", place }, category: null, module: null },
+  });
+}
+
+/** The tree changed, and the same question goes on. */
+export function stayAt(session: Session, tree: WorkflowTree, nodeId: string, fieldId: string): Session {
+  return goTo(session, { tree, cursor: { at: "setting", nodeId, fieldId } });
+}
+
+/** Leaves the stop being looked at for whatever is still needed. */
+export function carryOn(session: Session, nodeId: string): Session {
+  return goTo(session, { tree: session.tree, cursor: { at: "next", nodeId } });
 }
 
 function goTo({ tree, cursor, past }: Session, next: Moment): Session {

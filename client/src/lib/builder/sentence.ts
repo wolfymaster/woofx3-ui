@@ -15,8 +15,9 @@ import type { ActionNode, ConditionNode, StepNode, WaitNode, WorkflowTree } from
 import type { BuilderCatalog } from "./catalog";
 import { eventSettings, filterPart, savedFilters } from "./event-settings";
 import { foldedLookups } from "./lookups";
-import { type Detail, detailsBefore, eventDetails } from "./scope";
+import { type Detail, detailsBefore, eventDetails, inWords } from "./scope";
 import { isBlankCheck, itemOfAction, type Place, samePath, stepLists } from "./tree-reading";
+import { WAIT_SETTINGS } from "./waits";
 
 /** The names of the streamer's own things, which a saved automation holds only the ids of. */
 export interface ThingNames extends Pick<StepSummaryContext, "resourceLabels" | "scenes"> {
@@ -115,6 +116,13 @@ export function withOpening(story: Story | null, tree: WorkflowTree | null, open
   return { ...story, steps: within(story.steps) };
 }
 
+/** Every stop of the story, in reading order, with what is looked up for each. */
+export function stopsOf({ trigger, steps }: Story): Stop[] {
+  const all = (stops: readonly Stop[]): Stop[] =>
+    stops.flatMap((stop) => [...(stop.lookups ?? []), stop, ...all(stop.yes ?? []), ...all(stop.no ?? [])]);
+  return [trigger, ...all(steps)];
+}
+
 /** A run of words in the sentence, with the stop and the setting it stands for. */
 export interface Piece {
   text: string;
@@ -134,7 +142,16 @@ export function tell({ trigger, steps }: Story): Piece[] {
   }
   const does = tellSteps(steps);
   const pieces = [{ text: "When " }, ...ownPieces(trigger), { text: ", " }, ...(does.length > 0 ? does : [BLANK])];
-  return pieces.at(-1)?.text.endsWith(UNFINISHED) ? pieces : [...pieces, { text: "." }];
+  return withoutDoubleStops(pieces.at(-1)?.text.endsWith(UNFINISHED) ? pieces : [...pieces, { text: "." }]);
+}
+
+/** A gap already ends in dots, so the full stop after one goes. */
+function withoutDoubleStops(pieces: readonly Piece[]): Piece[] {
+  return pieces.map((piece, index) =>
+    piece.text.startsWith(".") && pieces[index - 1]?.text.endsWith(UNFINISHED)
+      ? { ...piece, text: piece.text.slice(1) }
+      : piece
+  );
 }
 
 export function sentenceOf(tree: WorkflowTree, catalog: BuilderCatalog, names?: ThingNames): string {
@@ -239,7 +256,10 @@ function actionParts(step: ActionNode, tree: WorkflowTree, catalog: BuilderCatal
   const details = detailsBefore(tree, step.id, catalog);
   const fields = parseConfigFields(row.configFields);
   const settings = Object.fromEntries(
-    Object.entries(step.parameters).map(([id, value]) => [id, isWholeReference(value) ? value : named(value, details)])
+    Object.entries(step.parameters).map(([id, value]) => [
+      id,
+      isWholeReference(value) ? value : inWords(value, details),
+    ])
   );
   const labels = new Map([
     ...actionOptionLabels(fields, step.parameters, names),
@@ -253,17 +273,6 @@ function actionParts(step: ActionNode, tree: WorkflowTree, catalog: BuilderCatal
     return { ...part, text: detail?.label ?? part.text };
   });
   return midSentence(parts);
-}
-
-/** Text with each detail it uses shown by name: "Hi {their name}". */
-function named(value: unknown, details: readonly Detail[]): unknown {
-  if (typeof value !== "string") {
-    return value;
-  }
-  return value.replace(/\$\{[^{}]+\}/g, (ref) => {
-    const detail = findConditionField(details, ref);
-    return detail ? `{${detail.label}}` : ref;
-  });
 }
 
 function conditionParts(step: ConditionNode, tree: WorkflowTree, catalog: BuilderCatalog): SentencePart[] {
@@ -297,10 +306,10 @@ function checkPhrase(check: ConditionConfig, details: readonly Detail[]): string
 
 function waitParts({ id, wait }: WaitNode, catalog: BuilderCatalog, names: ThingNames): SentencePart[] {
   if (isDelayWait(wait)) {
-    return [text("wait "), setting("durationMs", durationText(wait.durationMs))];
+    return [text("wait "), setting(WAIT_SETTINGS.time, durationText(wait.durationMs))];
   }
   if (wait.event.trim() === "") {
-    return [text("wait until "), { ...setting("event", UNFINISHED), state: "missing" }];
+    return [text("wait until "), { ...setting(WAIT_SETTINGS.event, UNFINISHED), state: "missing" }];
   }
   const row = resolveWaitEvent(wait.event, catalog.rows.triggers)?.choice.row;
   const event = { id, event: wait.event, conditions: wait.conditions ?? [], source: "event" as const };
@@ -308,25 +317,25 @@ function waitParts({ id, wait }: WaitNode, catalog: BuilderCatalog, names: Thing
   const { aggregation } = wait;
   switch (aggregation?.strategy) {
     case "count":
-      parts.push(text(" "), setting("threshold", formatAmount(aggregation.threshold, "times")));
+      parts.push(text(" "), setting(WAIT_SETTINGS.enough, formatAmount(aggregation.threshold, "times")));
       break;
     case "sum":
-      parts.push(text(", adding up to "), setting("threshold", formatAmount(aggregation.threshold)));
+      parts.push(text(", adding up to "), setting(WAIT_SETTINGS.enough, formatAmount(aggregation.threshold)));
       break;
     case "threshold":
       parts.push(
         text(`, with ${amountName(aggregation.field, row)} at least `),
-        setting("threshold", formatAmount(aggregation.threshold))
+        setting(WAIT_SETTINGS.enough, formatAmount(aggregation.threshold))
       );
       break;
   }
   if (aggregation?.timeWindow) {
-    parts.push(text(" within "), setting("timeWindow", goDurationText(String(aggregation.timeWindow))));
+    parts.push(text(` within ${goDurationText(String(aggregation.timeWindow))}`));
   }
   if (wait.timeout) {
     const gives = (wait.onTimeout ?? DEFAULT_ON_TIMEOUT) === "fail" ? "stop" : "carry on";
-    parts.push(text(", or "), setting("onTimeout", gives), text(" after "));
-    parts.push(setting("timeout", goDurationText(String(wait.timeout))));
+    parts.push(text(", or "), setting(WAIT_SETTINGS.ifNot, gives), text(" after "));
+    parts.push(setting(WAIT_SETTINGS.ifNot, goDurationText(String(wait.timeout))));
   }
   return parts;
 }
@@ -403,7 +412,7 @@ function setting(fieldId: string, words: string): Extract<SentencePart, { kind: 
   return { kind: "field", fieldId, text: words, state: "value" };
 }
 
-function durationText(durationMs: number): string {
+export function durationText(durationMs: number): string {
   const unit = pickDurationUnit(durationMs, ["seconds", "minutes", "hours"]);
   return formatAmount(durationAmount(durationMs, unit), unit);
 }

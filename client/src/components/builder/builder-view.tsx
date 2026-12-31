@@ -1,35 +1,40 @@
+import type { ConfigField } from "@woofx3/api/ui-schema";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
-import { storyOf, type ThingNames, tell, withOpening } from "@/lib/builder/sentence";
+import { stopsOf, storyOf, type ThingNames, tell, withOpening } from "@/lib/builder/sentence";
 import {
   type Asked,
   askedOf,
+  carryOn,
   goBack,
-  openCategory,
   openingOf,
-  openModule,
-  pickItem,
+  openSetting,
+  openStop,
   type Session,
 } from "@/lib/builder/session";
 import { BigSentence } from "./big-sentence";
-import { PickQuestion } from "./pick-question";
+import { QuestionBody } from "./question-body";
 import { StopLine } from "./stop-line";
 
 interface BuilderViewProps {
   session: Session;
   catalog: BuilderCatalog;
   names: ThingNames;
+  /** Settings to ask about at once although they have a default. */
+  isWorthAsking?: (field: ConfigField) => boolean;
   onChange: (next: Session) => void;
   onLeave: () => void;
 }
+
+const NEVER = () => false;
 
 /**
  * The alert so far as one plain sentence, the same thing as a line of stops, and one
  * question under them.
  */
-export function BuilderView({ session, catalog, names, onChange, onLeave }: BuilderViewProps) {
+export function BuilderView({ session, catalog, names, isWorthAsking = NEVER, onChange, onLeave }: BuilderViewProps) {
   const { tree } = session;
   const asked = useMemo(() => askedOf(session, catalog), [session, catalog]);
   const story = useMemo(() => {
@@ -65,32 +70,50 @@ export function BuilderView({ session, catalog, names, onChange, onLeave }: Buil
         <div className="mx-auto flex min-h-full w-full max-w-[1160px] flex-col px-4 pb-7 sm:px-8">
           {story && (
             <div className="flex flex-1 flex-col justify-center gap-5 py-6">
-              <BigSentence pieces={tell(story)} />
-              <StopLine story={story} />
+              <BigSentence
+                pieces={tell(story)}
+                asked={askedSetting(asked)}
+                onSetting={(nodeId, fieldId) => onChange(openSetting(session, nodeId, fieldId))}
+              />
+              <StopLine
+                story={story}
+                current={asked.ask === "pick" ? null : asked.nodeId}
+                onStop={(nodeId) => onChange(openStop(session, nodeId))}
+              />
             </div>
           )}
           <Question
             key={`${session.past.length} ${isSearching}`}
-            title={isSearching ? "What are you looking for?" : titleOf(asked)}
+            title={isSearching ? "What are you looking for?" : asked.title}
           >
-            {asked.ask === "pick" && (
-              <PickQuestion
-                asked={asked}
-                catalog={catalog}
-                isSearching={isSearching}
-                onCategory={(category) => onChange(openCategory(session, asked, category))}
-                onModule={(module) => onChange(openModule(session, asked, module))}
-                onItem={(item) => onChange(pickItem(session, asked, item))}
-              />
-            )}
+            <QuestionBody
+              session={session}
+              asked={asked}
+              catalog={catalog}
+              names={names}
+              stops={story ? stopsOf(story) : []}
+              isSearching={isSearching}
+              isWorthAsking={isWorthAsking}
+              onChange={onChange}
+            />
           </Question>
-          <div className="-mx-4 flex min-h-14 items-center justify-between pt-3">
-            <Button variant="ghost" onClick={back} data-testid="builder-back">
+          <div className="flex min-h-14 items-center justify-between pt-3">
+            <Button variant="ghost" className="-ml-4" onClick={back} data-testid="builder-back">
               Back
             </Button>
             {asked.ask === "pick" && !isSearching && (
-              <Button variant="ghost" onClick={() => setSearchedAt(session.past.length)} data-testid="builder-search">
+              <Button
+                variant="ghost"
+                className="-mr-4"
+                onClick={() => setSearchedAt(session.past.length)}
+                data-testid="builder-search"
+              >
                 Search instead
+              </Button>
+            )}
+            {asked.ask === "stop" && !asked.isFinished && (
+              <Button onClick={() => onChange(carryOn(session, asked.nodeId))} data-testid="builder-carry-on">
+                Done with this
               </Button>
             )}
           </div>
@@ -100,8 +123,17 @@ export function BuilderView({ session, catalog, names, onChange, onLeave }: Buil
   );
 }
 
-function titleOf(asked: Asked): string {
-  return asked.ask === "pick" ? asked.title : "That's everything it needs.";
+/** The words of the sentence that the question is about. */
+function askedSetting(asked: Asked): { nodeId: string; fieldId: string } | null {
+  switch (asked.ask) {
+    case "setting":
+      return { nodeId: asked.nodeId, fieldId: asked.setting.field.id };
+    case "subject":
+    case "compare":
+      return { nodeId: asked.nodeId, fieldId: String(asked.index) };
+    default:
+      return null;
+  }
 }
 
 /** Mounted again for each question, so a keyboard or screen reader lands on it when it changes. */

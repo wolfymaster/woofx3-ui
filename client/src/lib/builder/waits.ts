@@ -31,7 +31,19 @@ import type { BuilderCatalog, BuilderItem } from "./catalog";
 import { eventSettings, unansweredFilters } from "./event-settings";
 import { freeStepId } from "./question";
 import { stepOf } from "./settings";
-import { withConditions } from "./tree-reading";
+import { type Place, withConditions } from "./tree-reading";
+
+/**
+ * A wait's own settings, by the id each goes by in its sentence. The event it waits for
+ * has settings too, and no module can name one with an "@".
+ */
+export const WAIT_SETTINGS = {
+  kind: "@kind",
+  time: "@time",
+  event: "@event",
+  enough: "@enough",
+  ifNot: "@ifNot",
+} as const;
 
 type TriggerItem = Extract<BuilderItem, { type: "trigger" }>;
 
@@ -201,6 +213,12 @@ export function setIfNot(tree: WorkflowTree, nodeId: string, choice: IfNot, time
 }
 
 const happened = (waitId: string) => `\${${waitId}.satisfied}`;
+
+/** Where what happens instead goes. Undefined unless the wait is set to do something else. */
+export function placeIfNot(tree: WorkflowTree, nodeId: string): Place | undefined {
+  const split = splitAfter(tree, nodeId);
+  return split && { path: { parentId: split.id, branch: "elseBranch" }, index: split.elseBranch.length };
+}
 
 /** Puts everything after the wait under a condition on whether it happened. */
 function splitOnWait(tree: WorkflowTree, waitId: string): WorkflowTree {

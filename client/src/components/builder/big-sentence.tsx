@@ -8,7 +8,15 @@ const SIZES = [
   { upTo: Number.POSITIVE_INFINITY, fontSize: "clamp(1.375rem, 2.7cqi, 1.875rem)" },
 ];
 
-export function BigSentence({ pieces }: { pieces: readonly Piece[] }) {
+interface BigSentenceProps {
+  pieces: readonly Piece[];
+  /** The setting being asked about, whose words stand out. */
+  asked: { nodeId: string; fieldId: string } | null;
+  onSetting: (nodeId: string, fieldId: string) => void;
+}
+
+/** The whole alert in words. The words of a setting change it when pressed. */
+export function BigSentence({ pieces, asked, onSetting }: BigSentenceProps) {
   const length = pieces.reduce((sum, piece) => sum + piece.text.length, 0);
   const size = SIZES.find(({ upTo }) => length <= upTo) ?? SIZES[SIZES.length - 1];
   return (
@@ -27,14 +35,31 @@ export function BigSentence({ pieces }: { pieces: readonly Piece[] }) {
               </span>
             );
           }
+          const { nodeId, part } = piece;
+          if (nodeId === undefined) {
+            throw new Error(`"${piece.text}" is a setting of no stop`);
+          }
+          const isAsked = asked?.nodeId === nodeId && asked.fieldId === part.fieldId;
+          // Inline, unlike a button, so a long value wraps with the words around it.
           return (
+            // biome-ignore lint/a11y/useSemanticElements: a button cannot break across lines
             <span
               key={key}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSetting(nodeId, part.fieldId)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSetting(nodeId, part.fieldId);
+                }
+              }}
               className={cn(
-                "rounded-md box-decoration-clone px-1",
-                piece.part.state === "missing" ? "bg-primary/20" : "bg-primary/10",
-                "text-primary-text"
+                "cursor-pointer rounded-md box-decoration-clone px-1 text-primary-text transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                part.state === "missing" ? "bg-primary/20" : "bg-primary/10",
+                isAsked && "bg-primary/25 underline decoration-2 underline-offset-[0.2em]"
               )}
+              data-testid={`word-${nodeId}-${part.fieldId}`}
             >
               {piece.text}
             </span>

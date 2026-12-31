@@ -167,11 +167,21 @@ export function addAction(
   place: Place,
   item: Extract<BuilderItem, { type: "action" }>
 ): WorkflowTree {
-  const node = presetToActionNode(toActionPreset(item.row), freeStepId(tree, item.label));
+  return addActionAt(tree, place, item).tree;
+}
+
+/** As `addAction`, with the id the new step got. */
+export function addActionAt(
+  tree: WorkflowTree,
+  place: Place,
+  item: Extract<BuilderItem, { type: "action" }>
+): { tree: WorkflowTree; stepId: string } {
+  const stepId = freeStepId(tree, item.label);
+  const node = presetToActionNode(toActionPreset(item.row), stepId);
   // Only what the module declares: a 0 made up for a required number would never be asked about.
   const declared = parseConfigFields(item.row.configFields).filter((field) => field.defaultValue !== undefined);
   const parameters = Object.fromEntries(declared.map((field) => [field.id, field.defaultValue]));
-  return insertAt(tree, place, { ...node, parameters });
+  return { tree: insertAt(tree, place, { ...node, parameters }), stepId };
 }
 
 /** The tree with an unanswered condition at `place`, so a condition can come first. */
