@@ -104,7 +104,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
       },
       useRemoveRequest: () => (id: string) => {
         calls.push(["delete", id]);
-        return Promise.resolve();
+        return Promise.resolve({ deleted: true as const });
       },
       useSetEnabledRequest: () => (id: string, isEnabled: boolean) => {
         calls.push(["enable", id, isEnabled]);
