@@ -17,10 +17,9 @@ import { SectionMenu } from "./section-menu";
 import { SectionSidebar } from "./section-sidebar";
 import { ShellBanners } from "./shell-banners";
 import { ShellHeaderActions } from "./shell-header-actions";
-import { LiveLabel, LiveUptime, ShellConnections } from "./shell-status";
+import { LiveLabel, ShellConnections } from "./shell-status";
 import { ACCOUNT_SECTIONS, STAGE_LAYOUT_SECTIONS, STAGES, stageLayoutSection } from "./stage-nav";
 import { StageSwitcher, useRememberStagePage } from "./stage-switcher";
-import { StatusBarCenterMount, StatusBarSlotProvider } from "./status-bar-slot";
 
 // IS_DESKTOP is a build constant, so the web build carries none of it.
 const DesktopUpdateBanner = IS_DESKTOP ? lazy(() => import("@/desktop/UpdateBanner")) : null;
@@ -55,57 +54,49 @@ export function StageShell({ children }: { children: ReactNode }) {
   useRememberStagePage(stage, location, instance?._id);
 
   return (
-    <StatusBarSlotProvider>
-      <div className="flex flex-col h-screen w-full overflow-hidden bg-background">
-        {DesktopUpdateBanner && (
-          <Suspense fallback={null}>
-            <DesktopUpdateBanner />
-          </Suspense>
-        )}
-        <header className="h-14 bg-card border-b border-border flex items-center px-4 gap-3 shrink-0">
-          {section && items && <SectionMenu title={section.label} items={items} location={location} />}
-          <div className="flex-1 min-w-0">
-            <Button asChild variant="ghost" size="sm" className="h-8">
-              <Link href="/">woofx3</Link>
-            </Button>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {DesktopUpdateIndicator && (
-              <Suspense fallback={null}>
-                <DesktopUpdateIndicator />
-              </Suspense>
-            )}
-            <ShellHeaderActions sections={sectionsFor(ACCOUNT_SECTIONS, isAdmin)} />
-          </div>
-        </header>
-        <ShellBanners />
-
-        {/* The dashboard puts its tabs and edit controls in this slot. */}
-        {location === "/" && (
-          <StatusBarCenterMount className="h-9 shrink-0 flex items-center border-b border-border bg-card px-4" />
-        )}
-
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          {(location === MARKETPLACE_PATH || location.startsWith(`${MARKETPLACE_PATH}/`)) && <StoreSidebarCollapse />}
-          {section && items && <SectionSidebar title={section.label} items={items} location={location} />}
-          <main className="flex-1 overflow-auto">{children}</main>
+    <div className="flex flex-col h-screen w-full overflow-hidden bg-background">
+      {DesktopUpdateBanner && (
+        <Suspense fallback={null}>
+          <DesktopUpdateBanner />
+        </Suspense>
+      )}
+      <header className="h-14 bg-card border-b border-border flex items-center px-4 gap-3 shrink-0">
+        {section && items && <SectionMenu title={section.label} items={items} location={location} />}
+        <div className="flex-1 min-w-0">
+          <Button asChild variant="ghost" size="sm" className="h-8">
+            <Link href="/">woofx3</Link>
+          </Button>
         </div>
-
-        <div className="h-11 bg-card border-t border-border flex items-center gap-3 px-2 sm:px-4 text-xs shrink-0">
-          <ShellConnections />
-          <StageSwitcher current={stage} />
-          <div className="hidden flex-1 items-center justify-end gap-3 min-w-0 sm:flex">
-            <LiveLabel />
-            <LiveUptime />
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {DesktopUpdateIndicator && (
+            <Suspense fallback={null}>
+              <DesktopUpdateIndicator />
+            </Suspense>
+          )}
+          <ShellHeaderActions sections={sectionsFor(ACCOUNT_SECTIONS, isAdmin)} />
         </div>
+      </header>
+      <ShellBanners />
 
-        <CommandPalette
-          menu={STAGE_LAYOUT_SECTIONS}
-          open={commandPaletteOpen}
-          onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)}
-        />
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {(location === MARKETPLACE_PATH || location.startsWith(`${MARKETPLACE_PATH}/`)) && <StoreSidebarCollapse />}
+        {section && items && <SectionSidebar title={section.label} items={items} location={location} />}
+        <main className="flex-1 overflow-auto">{children}</main>
       </div>
-    </StatusBarSlotProvider>
+
+      <div className="h-11 bg-card border-t border-border flex items-center gap-3 px-2 sm:px-4 text-xs shrink-0">
+        <ShellConnections />
+        <StageSwitcher current={stage} />
+        <div className="hidden flex-1 items-center justify-end gap-3 min-w-0 sm:flex">
+          <LiveLabel />
+        </div>
+      </div>
+
+      <CommandPalette
+        menu={STAGE_LAYOUT_SECTIONS}
+        open={commandPaletteOpen}
+        onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)}
+      />
+    </div>
   );
 }

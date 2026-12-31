@@ -2,8 +2,10 @@ import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect } from "react";
 import { Link } from "wouter";
+import { Uptime } from "@/components/common/uptime";
 import { Button } from "@/components/ui/button";
 import { useLiveState } from "@/engine/hooks/use-live-state";
+import { $commandBarHidden } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 import type { NavSection } from "./nav-config";
 import { STAGES } from "./stage-nav";
@@ -30,7 +32,9 @@ export function useRememberStagePage(stage: NavSection | undefined, location: st
 /** Setup, Live and Post-stream. Only a click changes stage; a stream starting or ending never does. */
 export function StageSwitcher({ current }: { current: NavSection | undefined }) {
   const { paths } = useStore($leftOff);
-  const isLive = useLiveState()?.isLive ?? false;
+  const live = useLiveState();
+  const isLive = live?.isLive ?? false;
+  const commandBarHidden = useStore($commandBarHidden);
 
   return (
     <nav aria-label="Stages" className="flex shrink-0 items-center gap-1">
@@ -54,6 +58,10 @@ export function StageSwitcher({ current }: { current: NavSection | undefined }) 
               )}
               {stage.label}
               {onAir && <span className="sr-only">, on air</span>}
+              {/* The open dashboard has the time in its command bar; a phone has no room for it here. */}
+              {onAir && live?.startedAt && (!isCurrent || commandBarHidden) && (
+                <Uptime startedAt={live.startedAt} className="hidden font-system-mono sm:inline" />
+              )}
             </Link>
           </Button>
         );

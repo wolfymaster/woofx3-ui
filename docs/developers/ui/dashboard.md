@@ -27,13 +27,19 @@ settings do (see [Data sources](#data-sources)).
   layout is opened with an account. See
   [Dashboard widgets keep a fixed height](/developers/patterns/dashboard-widgets) for how a
   mode's catalog is chosen.
+- **Where the tabs go.** `DashboardView` puts the panel tabs in the status bar, and
+  a swipe, a drag or the wheel changes panel too. In the
+  [stage layout](/developers/ui/overview) (`tabsOnTop`) they share a row with the
+  command bar above the panels, only a click changes panel, and the dashboard
+  reopens on the panel it was left on until the page reloads (`$openPanelId`).
+  Both read and write the same saved panels.
 - **Layout** is chosen per panel from `client/src/lib/dashboard-layouts.ts`. Zone ids
   are positional (`${rowIndex}-${columnIndex}`); a zone can hold several stacked,
   resizable widgets, each identified by `slotId`.
-- **Editing.** The edit button sits next to the panel tabs in the status bar. Edit
+- **Editing.** The edit button sits next to the panel tabs. Edit
   mode adds Save and Cancel there, plus add, rename and delete panel buttons
   (double-clicking a tab also renames it; right-clicking a tab still offers the
-  same actions). Those controls go in the status bar, and each widget's edit
+  same actions). Those controls go in the tabs' own row, and each widget's edit
   controls are laid over it, so the canvas keeps the same size in and out of edit
   mode. While editing, each widget is covered by a drag surface with a remove
   button. Dragging a widget reorders it within its zone or moves it to another
@@ -225,7 +231,9 @@ under [Stream recaps](./stream-recaps).
 The strip above the panels (`client/src/components/dashboard/command-bar.tsx`):
 stream preview, live pill, counter cards, Clip. It is not a widget and is not in
 the layout — it spans the whole dashboard and is hidden per browser through the
-`$commandBarHidden` nanostore.
+`$commandBarHidden` nanostore. Beside the tabs in the stage layout it also shows,
+while live, the stream's time, its viewers and **Mark this**, which opens the
+Stream Info widget's marker form.
 
 Clip creates the clip from `convex/twitchClips.ts`, on Helix or through
 the instance's engine (see
