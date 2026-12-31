@@ -1055,7 +1055,8 @@ export default defineSchema({
     slug: v.string(), // stable id, e.g. twitch.channel.follow (namespaced by module)
     name: v.string(),
     description: v.string(),
-    category: v.string(),
+    // Optional, so this version still deploys over rows a newer one wrote without it.
+    category: v.optional(v.string()),
     color: v.string(),
     icon: v.string(),
     event: v.optional(v.string()),
@@ -1093,7 +1094,8 @@ export default defineSchema({
     slug: v.string(),
     name: v.string(),
     description: v.string(),
-    category: v.string(),
+    // Optional, so this version still deploys over rows a newer one wrote without it.
+    category: v.optional(v.string()),
     color: v.string(),
     icon: v.string(),
     configFields: v.optional(v.array(v.any())),

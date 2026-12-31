@@ -1,5 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { canonicalRefFromProjectionKey } from "@shared/canonical-ref";
+import { DEFAULT_ACTION_CATEGORY, DEFAULT_TRIGGER_CATEGORY } from "@shared/definition-rows";
 import { bareModuleKey } from "@shared/module-key";
 import { BUILTIN_MODULE_LABEL } from "@shared/module-labels";
 import { isWebhookTrigger } from "@shared/webhook-endpoint-key";
@@ -22,7 +23,7 @@ function catalogTriggerRow(
     id,
     name: def.name,
     description: def.description,
-    category: def.category,
+    category: def.category ?? DEFAULT_TRIGGER_CATEGORY,
     color: def.color,
     icon: def.icon,
     event: def.event,
@@ -53,7 +54,7 @@ function catalogActionRow(
     id,
     name: def.name,
     description: def.description,
-    category: def.category,
+    category: def.category ?? DEFAULT_ACTION_CATEGORY,
     color: def.color,
     icon: def.icon,
     configFields: def.configFields,

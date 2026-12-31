@@ -4,9 +4,9 @@ import { parseDataShape, parseFieldList } from "@woofx3/api/ui-schema";
 // these; the category is the engine's for a trigger that names one.
 const DEFAULT_UI_COLOR = "#888888";
 const DEFAULT_TRIGGER_ICON = "Zap";
-const DEFAULT_TRIGGER_CATEGORY = "General";
+export const DEFAULT_TRIGGER_CATEGORY = "General";
 const DEFAULT_ACTION_ICON = "ArrowRight";
-const DEFAULT_ACTION_CATEGORY = "General";
+export const DEFAULT_ACTION_CATEGORY = "General";
 
 /**
  * A trigger as the engine describes it, from either a `module.trigger.*`
