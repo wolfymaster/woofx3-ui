@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { CATEGORIES, type Category, type CategoryId } from "@woofx3/placement";
+import type { CategoryId } from "@woofx3/placement";
 import type { WorkflowTree } from "@/lib/workflow-tree";
-import { builderCatalog, type Layout } from "./catalog";
+import { builderCatalog } from "./catalog";
 import { addCondition, addWait } from "./question";
 import { sentenceOf, storyOf, tell, withOpening } from "./sentence";
 import {
@@ -21,7 +21,7 @@ import {
   startSession,
 } from "./session";
 import { answerCheck } from "./settings";
-import { actionRow, triggerRow } from "./test-rows";
+import { actionRow, OTHER_CONTRACT, triggerRow } from "./test-rows";
 import { WAIT_SETTINGS } from "./waits";
 
 const catalog = builderCatalog({
@@ -59,7 +59,7 @@ function pick(start: Session, name: string): Session {
   let session = start;
   for (let step = 0; step < 6; step++) {
     const asked = picking(session);
-    const item = asked.answers.items.find((candidate) => candidate.row.id === name);
+    const item = asked.answers.sections.flatMap(({ items }) => items).find((candidate) => candidate.row.id === name);
     if (item) {
       return pickItem(session, asked, item, catalog);
     }
@@ -78,12 +78,14 @@ describe("askedOf", () => {
     expect(askedOf(pick(triggered, "wave"), catalog)).toMatchObject({ ask: "stop", nodeId: "wave", isFinished: true });
   });
 
-  test("asks each category's own question on the way in", () => {
+  test("asks which app, then what happens there", () => {
     const start = startSession(null);
     const [category] = picking(start).answers.categories;
     const inside = openCategory(start, picking(start), category);
-    expect(picking(inside).title).toBe(category.question);
-    expect(picking(inside).answers.modules.map((module) => module.name)).toEqual(["Acme"]);
+    expect(picking(inside).title).toBe("Which app?");
+    const [acme] = picking(inside).answers.modules;
+    expect(acme.name).toBe("Acme");
+    expect(picking(openModule(inside, picking(inside), acme)).title).toBe("What happens?");
   });
 
   test("asks for a setting the new step needs", () => {
@@ -112,19 +114,34 @@ describe("askedOf", () => {
     expect(askedOf(carryOn(looking, "trigger"), catalog)).toMatchObject({ ask: "setting", nodeId: "say" });
   });
 
+  test("asks what it is about first where there is more than fits", () => {
+    const topics = ["follow.received", "stream", "bits.cheered"];
+    const triggers = topics.flatMap((topic) => [1, 2, 3].map((n) => triggerRow(`${topic} ${n}`, { topic })));
+    const crowded = builderCatalog({ triggers, actions: [] });
+    let session = startSession(null);
+    const titles: string[] = [];
+    for (let asked = askedOf(session, crowded) as Picking; ; asked = askedOf(session, crowded) as Picking) {
+      titles.push(asked.title);
+      const { categories, modules } = asked.answers;
+      if (categories.length + modules.length === 0) {
+        break;
+      }
+      session =
+        categories.length > 0 ? openCategory(session, asked, categories[0]) : openModule(session, asked, modules[0]);
+    }
+    expect(titles).toEqual(["What starts it?", "Which app?", "What is it about?", "What happens?"]);
+  });
+
   test("follows a layout it has never seen", () => {
-    const top = { ...(CATEGORIES.find((category) => category.byModule) as Category), byModule: false };
-    const layout: Layout = {
-      categories: [{ ...top, id: "made-up" as Category["id"], parent: null, kind: "trigger", question: "Well?" }],
-      place: (entries) => entries.map((entry) => ({ entry, kind: entry.kind, places: ["made-up" as Category["id"]] })),
-      limit: 8,
-    };
-    const other = builderCatalog(catalog.rows, layout);
+    const other = builderCatalog(
+      { triggers: [triggerRow("arrives", { builtIn: true })], actions: [] },
+      [],
+      OTHER_CONTRACT
+    );
     const start = startSession(null);
     const asked = askedOf(start, other) as Picking;
     const inside = askedOf(openCategory(start, asked, asked.answers.categories[0]), other) as Picking;
-    expect(inside.title).toBe("Well?");
-    expect(inside.answers.items.map((item) => item.label)).toEqual(["arrives"]);
+    expect(inside.answers.sections.flatMap(({ items }) => items).map((item) => item.label)).toEqual(["arrives"]);
   });
 });
 

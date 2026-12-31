@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { CATEGORIES } from "@woofx3/placement";
+import { place } from "@woofx3/placement";
 import { Glob } from "bun";
 
 const CORE = import.meta.dirname;
@@ -15,7 +15,7 @@ const NAMED = /^[a-z][\w-]*([.:][a-z*][\w*-]*)+$/i;
 const TAILWIND_VARIANT = /^(sm|md|lg|xl|dark|hover|focus|focus-visible|disabled|motion-reduce|group-hover):/;
 
 test("the builder names no category, event or module entry", async () => {
-  const categories = new Set<string>(CATEGORIES.map((category) => category.id));
+  const categories = new Set<string>(place([], []).categories.map((category) => category.id));
   const named: string[] = [];
   const files = [CORE, SCREENS].flatMap((folder) =>
     [...new Glob("*.{ts,tsx}").scanSync(folder)].map((file) => join(folder, file))

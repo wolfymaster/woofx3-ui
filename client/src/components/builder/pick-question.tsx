@@ -27,25 +27,32 @@ interface PickQuestionProps {
 
 /** One question whose answers are categories, apps and the things in them. */
 export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule, onItem }: PickQuestionProps) {
-  const { categories, modules, items } = asked.answers;
+  const { categories, modules, sections } = asked.answers;
 
   if (isSearching) {
     return <SearchItems asked={asked} catalog={catalog} onItem={onItem} />;
   }
-  const inApp = asked.app !== null;
-  const groups: ShownAnswer[] = categories.map((category) => ({
-    id: `category ${category.id}`,
-    label: category.label,
-    icon: category.icon,
-    // An app's groups are the core's, so what this app has in one is worth a look before going in.
-    ...(inApp ? { note: namesOf(itemsBehind(asked, category, catalog)) } : {}),
-    onChoose: () => onCategory(category),
-  }));
-  // Nothing says how this many belong together, so at least they can be looked up.
-  const ordered = items.length > LARGE_LIMIT ? [...items].sort((a, b) => a.row.name.localeCompare(b.row.name)) : items;
-  const single = ordered.map((item) => itemAnswer(item, onItem));
+  if (sections.length > 1) {
+    return (
+      <div className="flex flex-col gap-5">
+        {sections.map(({ group, items }) => (
+          <section key={group?.id} aria-label={group?.label} data-testid="answer-group">
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">{group?.label}</h3>
+            <AnswerTiles answers={items.map((item) => itemAnswer(item, onItem))} empty="" />
+          </section>
+        ))}
+      </div>
+    );
+  }
   const answers: ShownAnswer[] = [
-    ...(inApp ? [...groups, ...single] : [...single, ...groups]),
+    ...sections.flatMap(({ items }) => items).map((item) => itemAnswer(item, onItem)),
+    ...categories.map((category) => ({
+      id: `category ${category.id}`,
+      label: category.label,
+      icon: category.icon,
+      note: namesOf(whatIsIn(itemsBehind(asked, category, catalog), category)),
+      onChoose: () => onCategory(category),
+    })),
     ...modules.map((module) => ({
       id: `app ${module.id}`,
       label: module.name,
@@ -58,13 +65,19 @@ export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule
   );
 }
 
-/** How many of a group's entries are named on it. */
+/** What to name on a category: the apps or the groups in it, or its entries when it has only one group. */
+function whatIsIn(items: readonly BuilderItem[], { byModule, parent }: Category): string[] {
+  const about = [...new Set(items.map(({ module, group }) => (byModule ? module.name : group.label)))];
+  return parent === null && (byModule || about.length > 1) ? about : items.map(({ row }) => row.name);
+}
+
+/** How many of what is in a category are named on it. */
 const NAMED_LIMIT = 2;
 
-function namesOf(items: readonly BuilderItem[]): string {
-  const named = items.slice(0, NAMED_LIMIT).map((item) => item.row.name);
-  const more = items.length - named.length;
-  return more > 0 ? `${named.join(", ")} and ${more} more` : named.join(", ");
+function namesOf(names: readonly string[]): string {
+  const more = names.length - NAMED_LIMIT;
+  const named = names.slice(0, NAMED_LIMIT).join(", ");
+  return more > 0 ? `${named} and ${more} more` : named;
 }
 
 function itemAnswer(item: BuilderItem, onItem: (item: BuilderItem) => void, note = item.row.description): ShownAnswer {
@@ -75,16 +88,8 @@ function SearchItems({ asked, catalog, onItem }: Pick<PickQuestionProps, "asked"
   const [text, setText] = useState("");
   const { app } = asked;
   const found = searchItems(catalog, asked, text);
-  // Directly in the list of apps, the app says it all.
-  const titles = new Map(
-    catalog.layout.categories
-      .filter((category) => !category.byModule || category.parent !== null)
-      .map((category) => [category.id, category.title])
-  );
-  const whereIs = ({ module, places, builtIn }: BuilderItem) => {
-    const title = titles.get(places[0]);
-    return title && (app || builtIn) ? title : [module.name, title].filter(Boolean).join(", ");
-  };
+  const whereIs = ({ module, group, builtIn }: BuilderItem) =>
+    app || builtIn ? group.label : `${module.name}, ${group.label}`;
   return (
     <div className="flex flex-col gap-3">
       <Input

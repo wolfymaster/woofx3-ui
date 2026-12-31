@@ -187,11 +187,21 @@ describe("BuilderView", () => {
     expect(answers(renderer)).toHaveLength(3);
   });
 
+  test("shows what fits on one screen under what each is about", () => {
+    const triggers = ["stream", "follow.received"].map((topic) => triggerRow(topic, { topic }));
+    const renderer = show(undefined, null, builderCatalog({ triggers, actions: [] }));
+    openApp(renderer);
+    const groups = renderer.root.findAll(
+      (node) => node.type === "section" && node.props["data-testid"] === "answer-group"
+    );
+    expect(groups.map(words)).toEqual(["Follows and visitsfollow.received", "My streamstream"]);
+  });
+
   test("searches everything at once, and back returns to the choices", () => {
     const renderer = show();
     press(byTestId(renderer, "builder-search"));
     act(() => byTestId(renderer, "builder-search-text").props.onChange({ target: { value: "arr" } }));
-    expect(answers(renderer).map(words)).toEqual(["arrivesAcme"]);
+    expect(answers(renderer).map(words)).toEqual(["arrivesAcme, Everything else"]);
     press(byTestId(renderer, "builder-back"));
     expect(title(renderer)).toBe("What starts it?");
     press(byTestId(renderer, "builder-search"));
