@@ -6,6 +6,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import type { Workflow, WorkflowGroup } from "@/engine/types";
+import { AlertGroupsButton } from "./alert-groups-button";
 import { InlineGroupPicker, TriggerGroupChips } from "./trigger-workflow-groups";
 
 function workflow(id: string, groupIds: string[]): Workflow {
@@ -27,6 +28,7 @@ function gatewayWith(supported: boolean, onGroupsRead: () => void = () => {}): E
   return {
     session: { useCapabilities: () => capabilities },
     workflows: {
+      useWorkflow: () => workflow("w-1", []),
       useGroups: () => {
         onGroupsRead();
         return [holiday, sponsor];
@@ -97,5 +99,13 @@ describe("InlineGroupPicker", () => {
   test("is hidden on an engine without groups", async () => {
     const renderer = await render(gatewayWith(false), <InlineGroupPicker workflows={[workflow("w-1", [])]} />);
     expect(renderer.toJSON()).toBeNull();
+  });
+});
+
+describe("AlertGroupsButton", () => {
+  test("is offered only where the engine has groups", async () => {
+    const button = <AlertGroupsButton engineWorkflowId="w-1" />;
+    expect(text(await render(gatewayWith(true), button))).toContain("Groups");
+    expect(text(await render(gatewayWith(false), button))).toBe("null");
   });
 });
