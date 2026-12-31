@@ -285,6 +285,7 @@ export default defineSchema({
     awakeHoursOverride: v.optional(awakeHoursOverrideValidator),
   })
     .index("by_account", ["accountId"])
+    .index("by_hosting", ["hosting"])
     .index("by_webhook_secret", ["webhookSecret"]),
 
   // instanceLiveState: live stream presence per instance, driven by STREAM_ONLINE/OFFLINE

@@ -118,6 +118,7 @@ export const accountSummaryDtoSchema = z
     memberCount: z.number().int(),
     plan: z.union([planRefSchema, z.null()]),
     managedEngineCount: z.number().int(),
+    selfHostedEngineCount: z.number().int(),
     createdAt: epochMs,
   })
   .openapi("AccountSummaryDto");
@@ -143,6 +144,8 @@ export const instanceDtoSchema = z
     hosting: z.enum(["managed", "external"]),
     createdAt: epochMs,
     lastEngineActivityAt: epochMs.nullable(),
+    /** Whether the engine is registered with the UI, which a self-hosted one stops being when its address changes. */
+    connected: z.boolean(),
     companionHostname: z.string().nullable(),
     marketplaceDevAccess: z.boolean(),
   })
@@ -901,8 +904,11 @@ export const OPS_ROUTES = [
     name: "accounts.list",
     method: "GET",
     path: "/api/ops/accounts",
-    summary: "Accounts with owner, member count, plan and managed engine count; `q` searches the name.",
-    query: searchQuery,
+    summary:
+      "Accounts with owner, member count, plan and engine counts; `q` searches the name. With `selfHosted=true`, only accounts with a self-hosted engine; an account with several can then appear on more than one page.",
+    query: searchQuery.extend({
+      selfHosted: z.literal("true").optional().openapi({ description: "Only accounts with a self-hosted engine." }),
+    }),
     response: pageOf("AccountPage", accountSummaryDtoSchema),
   },
   {
