@@ -4,7 +4,13 @@ Choosing a kind of event on the Alerts rail (`/stream/alerts/<platform>/<kind>â€
 
 ## Two Alerts pages
 
-`components/alerts/alerts-switch.tsx` picks the page at `/stream/alerts`: `pages/new-alerts.tsx` for viewers with the `alerts.newBuilder` [feature flag](../patterns/feature-flags.md), `pages/alerts.tsx` for everyone else. Every new alert screen reads the flag through `useNewAlerts()`, so one viewer never gets a mix. Local mode has no flags and always serves `pages/alerts.tsx`. The rest of this page describes `pages/alerts.tsx`.
+`components/alerts/alerts-switch.tsx` picks the page at `/stream/alerts`: `pages/new-alerts.tsx` for viewers with the `alerts.newBuilder` [feature flag](../patterns/feature-flags.md), `pages/alerts.tsx` for everyone else. Every new alert screen reads the flag through `useNewAlerts()`, so one viewer never gets a mix. Local mode has no flags and always serves `pages/alerts.tsx`. The rest of this page, apart from the next section, describes `pages/alerts.tsx`.
+
+## The new Alerts page and its builder
+
+The new page (`components/alerts/alert-list.tsx`) lists every saved workflow once, under the heading its trigger is found under in the builder. `lib/builder/alert-list.ts` decides the headings, the order and each row's words from the placement contract and the catalog, so no trigger is named in code. The order depends on nothing a person can switch, and topics to narrow the list down only appear above six alerts.
+
+A row opens the builder (`/stream/alert-builder/:workflowId?`), where a new alert can start in one topic with `?topic=<category id>`. The builder's only saved state is the workflow tree; unsaved changes live in the tab's session storage (`lib/builder/draft-store.ts`), which is also how an alert travels to the alert editor (`/stream/alert-look/â€¦`) and back without the saved one changing. A workflow the builder can't read back losslessly (`lib/builder/saved.ts`) stays on the list with the reason, and can be switched on and off.
 
 ## Triggers and workflows
 

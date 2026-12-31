@@ -24,6 +24,14 @@ export function alertBuilderPath(engineWorkflowId: string | null): string {
     : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
 }
 
+/** Names the topic a new alert starts in, in the builder's address. */
+export const ALERT_TOPIC_PARAM = "topic";
+
+/** The builder on a new alert that starts with one topic, such as raids. */
+export function newAlertPath(topicId: string): string {
+  return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: topicId })}`;
+}
+
 /**
  * The alert editor on what one step of an alert shows. It changes the builder's unsaved copy,
  * so it is only reached from there.

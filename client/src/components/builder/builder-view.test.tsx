@@ -101,7 +101,16 @@ const gateway = engine as unknown as EngineGateway;
 function show(onLeave: () => void = () => undefined, tree: WorkflowTree | null = null): ReactTestRenderer {
   function Page() {
     const [session, setSession] = useState<Session>(startSession(tree));
-    return <BuilderView session={session} catalog={catalog} names={{}} onChange={setSession} onLeave={onLeave} />;
+    return (
+      <BuilderView
+        session={session}
+        catalog={catalog}
+        names={{}}
+        onChange={setSession}
+        onLook={() => undefined}
+        onLeave={onLeave}
+      />
+    );
   }
   let renderer: ReactTestRenderer | undefined;
   act(() => {

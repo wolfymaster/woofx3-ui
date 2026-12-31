@@ -98,7 +98,6 @@ export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay, onLook
             setting={setting}
             narrows={narrows}
             values={isStep ? parametersOf(tree, nodeId) : {}}
-            details={details}
             onAnswer={answer}
           />
         )
@@ -335,13 +334,11 @@ function TypedQuestion({
   setting,
   narrows,
   values,
-  details,
   onAnswer,
 }: {
   setting: Setting;
   narrows: boolean;
   values: Record<string, unknown>;
-  details: readonly Detail[];
   onAnswer: (answer: Answer) => void;
 }) {
   const { field, value } = setting;

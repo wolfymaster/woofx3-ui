@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CATEGORIES, type Category } from "@woofx3/placement";
+import { CATEGORIES, type Category, type CategoryId } from "@woofx3/placement";
 import type { WorkflowTree } from "@/lib/workflow-tree";
 import { builderCatalog, type Layout } from "./catalog";
 import { addCondition, addWait } from "./question";
@@ -237,4 +237,10 @@ test("asks for a check by what it looks at, then by what it compares with", () =
   const looked = answerCheck(start.tree, "condition", 0, { field: "${trigger.data.name}", operator: "eq" }, catalog);
   expect(askedOf(startSession(looked), catalog)).toMatchObject({ ask: "compare", detail: { label: "their name" } });
   expect(askedOf(openSubject(startSession(looked), "condition", 0), catalog).ask).toBe("subject");
+});
+
+test("a new automation can start in one category, with everything one step back", () => {
+  const session = startSession(null, "raids" as CategoryId);
+  expect(session.cursor).toMatchObject({ at: "browse", category: "raids" });
+  expect(goBack(session)).toMatchObject({ tree: null, cursor: { at: "next" } });
 });

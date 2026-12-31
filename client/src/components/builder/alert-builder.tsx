@@ -1,5 +1,6 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
-import { useEffect, useState } from "react";
+import type { Category } from "@woofx3/placement";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import {
   AlertDialog,
@@ -39,7 +40,7 @@ import type { FlowSavePhase } from "@/lib/flow-save";
 import { useLogger } from "@/lib/logger-context";
 import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
 import { BuilderView } from "./builder-view";
-import { LoadedNames, useLoadedNames } from "./loaded-names";
+import { useLoadedNames } from "./loaded-names";
 import { SaveControls } from "./save-controls";
 
 const ALERTS_PATH = "/stream/alerts";
@@ -57,6 +58,8 @@ interface AlertBuilderProps {
   savedRevision: number | undefined;
   /** Where unsaved changes are kept; null when the browser allows none. */
   storage: DraftStorage | null;
+  /** Where a new alert starts looking for its trigger, when it was picked before coming here. */
+  topic?: Category["id"];
   /** Called with a new alert's id before the address changes to it. */
   onCreated: (engineWorkflowId: string) => void;
 }
@@ -69,6 +72,7 @@ export function AlertBuilder({
   isOn,
   savedRevision,
   storage,
+  topic,
   onCreated,
 }: AlertBuilderProps) {
   const [, navigate] = useLocation();
@@ -77,8 +81,6 @@ export function AlertBuilder({
   const create = useCreateWorkflowRequest();
   const update = useUpdateWorkflowRequest();
   const setEnabled = useSetWorkflowEnabledRequest();
-  const { loaded, onLoaded } = useLoadedNames();
-  const names = useThingNames(loaded);
   // With one alert box there is nothing to choose, so where an alert plays is only asked once there are more.
   const hasAlertBoxes = (useAlertWidgetNames()?.length ?? 0) > 1;
 
@@ -88,12 +90,17 @@ export function AlertBuilder({
   const [isResumed, setIsResumed] = useState(draft !== null && !draft.isAway);
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
-  const [session, setSession] = useState(() => (draft ? resumeSession(draft) : startSession(opened?.tree ?? null)));
+  const [session, setSession] = useState(() =>
+    draft ? resumeSession(draft) : startSession(opened?.tree ?? null, topic)
+  );
   const [phase, setPhase] = useState<FlowSavePhase>("idle");
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
 
   const { tree } = session;
+  const trees = useMemo(() => (tree ? [tree] : []), [tree]);
+  const { loadedFor, loaders } = useLoadedNames(trees, catalog);
+  const names = useThingNames(tree ? loadedFor(tree) : undefined);
   const changed = tree !== null && !jsonEqual(tree, stored?.tree);
   const { leaveTo, isAsking, discard, keepEditing } = useDiscardGuard(changed);
   useUnloadWarning(changed);
@@ -207,7 +214,7 @@ export function AlertBuilder({
 
   return (
     <>
-      {tree && <LoadedNames tree={tree} catalog={catalog} onLoaded={onLoaded} />}
+      {loaders}
       <BuilderView
         session={session}
         catalog={catalog}

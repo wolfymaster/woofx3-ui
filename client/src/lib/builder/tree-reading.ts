@@ -2,6 +2,7 @@ import type { ConditionConfig } from "@woofx3/api";
 import { type ConfigField, isFieldVisible } from "@woofx3/api/ui-schema";
 import { isValuelessOperator } from "@/lib/condition-builder";
 import { expressionReferences } from "@/lib/expression-text";
+import { fieldOptionsOwnerFromCanonicalId, withFieldOptionsOwner } from "@/lib/field-options-reference";
 import { parseConfigFields } from "@/lib/parse-config-fields";
 import type { EventWaitConfig } from "@/lib/wait-config";
 import { resolveCatalogAction } from "@/lib/workflow-node-label";
@@ -21,9 +22,13 @@ export function itemOfAction(step: ActionNode, catalog: BuilderCatalog): Builder
 
 /** The settings an action step has now: one that depends on another is left out while it does not apply. */
 export function actionFields(step: ActionNode, catalog: BuilderCatalog): ConfigField[] {
-  return parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields).filter(
-    (field) => field.type !== "button" && isFieldVisible(field, step.parameters)
+  const row = resolveCatalogAction(step, catalog.rows.actions);
+  // A list a service answers is asked for by where its setting was declared.
+  const fields = withFieldOptionsOwner(
+    parseConfigFields(row?.configFields),
+    fieldOptionsOwnerFromCanonicalId(row?.canonicalRef)
   );
+  return fields.filter((field) => field.type !== "button" && isFieldVisible(field, step.parameters));
 }
 
 /** Where a step goes: at `index` in the top list, or in one branch of a condition. */

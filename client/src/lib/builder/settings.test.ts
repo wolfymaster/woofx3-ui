@@ -220,3 +220,23 @@ describe("a detail that is gone", () => {
     expect(nextQuestion(fixed, catalog).ask).toBe("more");
   });
 });
+
+test("a list a service answers says where its setting was declared, for a trigger and a step alike", () => {
+  const listed = field("scene", { type: "select", source: { kind: "internal", request: { event: "acme.scenes" } } });
+  const listing = builderCatalog({
+    triggers: [row("acme:trigger:shown", { event: "acme.shown", configFields: [listed] })] as WorkflowCatalogTrigger[],
+    actions: [
+      row("acme:action:show", { handlerType: "show", configFields: [listed] }),
+    ] as unknown as WorkflowCatalogAction[],
+  });
+  const tree: WorkflowTree = {
+    trigger: { type: "trigger", id: "trigger", event: "acme.shown", ref: "acme:trigger:shown", conditions: [] },
+    steps: [{ type: "action", id: "a", action: "show", ref: "acme:action:show", parameters: {} }],
+  };
+  const declared = (nodeId: string) => settingsOf(tree, nodeId, listing).map((setting) => setting.field.source);
+  const reference = { moduleId: "acme", fieldId: "scene" };
+  expect(declared("trigger")).toMatchObject([
+    { reference: { ...reference, declaration: "trigger", declarationId: "shown" } },
+  ]);
+  expect(declared("a")).toMatchObject([{ reference: { ...reference, declaration: "action", declarationId: "show" } }]);
+});
