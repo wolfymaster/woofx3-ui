@@ -1,3 +1,4 @@
+import type { Id } from "@convex/_generated/dataModel";
 import type { DashboardEntry } from "@convex/access";
 import { PauseCircle } from "lucide-react";
 import { Link } from "wouter";
@@ -26,9 +27,17 @@ export function suspensionText(entry: Pick<SuspendedEntry, "reason" | "exempt">)
 /**
  * The whole content area while a hosted engine's organization is suspended.
  * The owner can reactivate from Billing; everyone else is told who can. The
- * desktop app never shows billing, so there it only explains.
+ * desktop app never shows billing, so there it only explains. Someone with
+ * another engine that works, such as a self-hosted one, can go on to it.
  */
-export function SuspendedEngine({ entry }: { entry: SuspendedEntry }) {
+export function SuspendedEngine({
+  entry,
+  onOpen,
+}: {
+  entry: SuspendedEntry;
+  onOpen: (instanceId: Id<"instances">) => void;
+}) {
+  const { openInstead } = entry;
   const owner = entry.ownerName ?? "the account owner";
   return (
     <div className="max-w-lg mx-auto p-6">
@@ -46,6 +55,16 @@ export function SuspendedEngine({ entry }: { entry: SuspendedEntry }) {
         {entry.canManageBilling && !IS_DESKTOP && (
           <Button asChild className="w-full" data-testid="button-reactivate">
             <Link href={BILLING_PATH}>{entry.exempt ? "Subscribe" : "Reactivate"}</Link>
+          </Button>
+        )}
+        {openInstead !== null && (
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => onOpen(openInstead.instanceId)}
+            data-testid="button-open-instead"
+          >
+            Open {openInstead.name}
           </Button>
         )}
       </div>
