@@ -1,7 +1,7 @@
 import { unescapeDollarKeys } from "@shared/dollar-keys";
 import type { WorkflowDefinition } from "@woofx3/api";
 import { Bell, Loader2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef } from "react";
 import { useLocation, useParams, useSearch } from "wouter";
 import { AlertBuilder } from "@/components/builder/alert-builder";
 import { EmptyState } from "@/components/common/empty-state";
@@ -24,9 +24,10 @@ export default function AlertBuilderPage() {
   const topic = catalog?.layout.categories.find(({ id, kind }) => id === topicId && kind === "trigger");
   const saved = useWorkflow(workflowId);
   const storage = useMemo(sessionStorageOrNull, []);
-  // An alert made here gets its own address while it stays open, so that must not open it again.
-  const [createdId, setCreatedId] = useState<string | null>(null);
-  const isNew = workflowId === null || workflowId === createdId;
+  // An alert made here gets its own address while it stays open, so that must not open it again. A ref, because
+  // React draws a new address before state set along with it, and for that one draw it would look like another alert.
+  const createdId = useRef<string | null>(null);
+  const isNew = workflowId === null || workflowId === createdId.current;
 
   const definition = saved?.definition;
   const opened = useMemo(
@@ -47,7 +48,9 @@ export default function AlertBuilderPage() {
     storage,
     isOn: saved?.isEnabled ?? false,
     savedRevision: saved?.revision,
-    onCreated: setCreatedId,
+    onCreated: (id: string) => {
+      createdId.current = id;
+    },
   };
   if (isNew) {
     return <AlertBuilder key="new" {...shared} opened={null} topic={topic?.id} />;
