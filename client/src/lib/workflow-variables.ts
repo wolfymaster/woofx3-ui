@@ -84,6 +84,13 @@ export function isStepIdReferenced(steps: StepNode[], stepId: string): boolean {
   return walk(steps);
 }
 
+/**
+ * What a step's `${...}` can start with besides an earlier step's id: the event, facts about
+ * its viewer, the environment and an asset's address. Must match the sources the engine
+ * resolves a step with (workflow/internal/expression/resolver.go).
+ */
+export const ENGINE_SOURCES: ReadonlySet<string> = new Set(["trigger", "viewer", "env", "woofx3_asset_url"]);
+
 export interface VariableOption {
   /** The literal ${...} token to insert, e.g. "${increment.next}" or "${trigger.data.user}". */
   value: string;

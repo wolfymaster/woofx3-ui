@@ -41,6 +41,7 @@ const catalog = builderCatalog({
   actions: [
     row("say", { handlerType: "say", configFields: [field("message"), field("color", { required: false })] }),
     row("wave", { handlerType: "wave" }),
+    row("Viewer", { handlerType: "viewer" }),
     row("give", {
       handlerType: "give",
       configFields: [field("amount", { type: "number" }), field("times", { type: "number", defaultValue: 1 })],
@@ -150,6 +151,10 @@ describe("the next question", () => {
     const tree = startWith(add(from("filtered"), "wave"), item("trigger", "plain"));
     expect(tree.trigger).toEqual({ type: "trigger", id: "trigger", event: "acme.plain", ref: "plain", conditions: [] });
     expect(tree.steps.map((step) => step.id)).toEqual(["wave"]);
+  });
+
+  test("never names a step after something the engine already calls that", () => {
+    expect(add(from("plain"), "Viewer").steps[0].id).toBe("viewer-2");
   });
 
   test("asks nothing about a step whose module is gone", () => {

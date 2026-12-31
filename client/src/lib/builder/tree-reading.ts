@@ -1,5 +1,7 @@
 import type { ConditionConfig } from "@woofx3/api";
+import { type ConfigField, isFieldVisible } from "@woofx3/api/ui-schema";
 import { isValuelessOperator } from "@/lib/condition-builder";
+import { parseConfigFields } from "@/lib/parse-config-fields";
 import { resolveCatalogAction } from "@/lib/workflow-node-label";
 import type { ActionNode } from "@/lib/workflow-tree";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
@@ -13,4 +15,11 @@ export function isBlankCheck(check: ConditionConfig): boolean {
 export function itemOfAction(step: ActionNode, catalog: BuilderCatalog): BuilderItem | undefined {
   const row = resolveCatalogAction(step, catalog.rows.actions);
   return row && catalog.items.find((item) => item.row === row);
+}
+
+/** The settings an action step has now: one that depends on another is left out while it does not apply. */
+export function actionFields(step: ActionNode, catalog: BuilderCatalog): ConfigField[] {
+  return parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields).filter(
+    (field) => field.type !== "button" && isFieldVisible(field, step.parameters)
+  );
 }

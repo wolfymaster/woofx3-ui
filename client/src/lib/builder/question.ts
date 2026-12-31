@@ -4,7 +4,7 @@ import { toActionPreset } from "@/hooks/use-workflow-catalog";
 import { missingSettings } from "@/lib/action-settings";
 import { parseConfigFields } from "@/lib/parse-config-fields";
 import { waitEventIncomplete } from "@/lib/wait-event";
-import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import { resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import { conditionReference, presetToActionNode } from "@/lib/workflow-presets-json";
 import {
   type BranchPath,
@@ -15,10 +15,11 @@ import {
   updateStepInTree,
   type WorkflowTree,
 } from "@/lib/workflow-tree";
-import { collectStepIds, generateStepId } from "@/lib/workflow-variables";
+import { collectStepIds, ENGINE_SOURCES, generateStepId } from "@/lib/workflow-variables";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
 import { eventSettings } from "./event-settings";
-import { isBlankCheck, itemOfAction } from "./tree-reading";
+import { usesLostDetail } from "./scope";
+import { actionFields, isBlankCheck, itemOfAction } from "./tree-reading";
 
 /**
  * What the builder asks next, worked out from the tree alone.
@@ -52,7 +53,8 @@ export function nextQuestion(tree: WorkflowTree | null, catalog: BuilderCatalog)
     return { ask: "trigger" };
   }
   const unanswered =
-    triggerQuestion(tree.trigger, catalog) ?? firstOf(allSteps(tree.steps), (step) => stepQuestion(step, catalog));
+    triggerQuestion(tree.trigger, catalog) ??
+    firstOf(allSteps(tree.steps), (step) => stepQuestion(step, tree, catalog));
   if (unanswered) {
     return unanswered;
   }
@@ -71,14 +73,18 @@ function triggerQuestion(trigger: TriggerNode, catalog: BuilderCatalog): Questio
   return blank && { ask: "setting", nodeId: trigger.id, fieldId: blank.id };
 }
 
-function stepQuestion(step: StepNode, catalog: BuilderCatalog): Question | undefined {
+function stepQuestion(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog): Question | undefined {
+  const isLost = (value: unknown) => usesLostDetail(value, tree, step.id, catalog);
   if (step.type === "action") {
-    const fields = parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields);
-    const [field] = missingSettings(fields, step.parameters);
+    const fields = actionFields(step, catalog);
+    const missing = new Set(missingSettings(fields, step.parameters));
+    const field = fields.find((candidate) => missing.has(candidate) || isLost(step.parameters[candidate.id]));
     return field && { ask: "setting", nodeId: step.id, fieldId: field.id };
   }
   if (step.type === "condition") {
-    const index = step.conditions.findIndex(isBlankCheck);
+    const index = step.conditions.findIndex(
+      (check) => isBlankCheck(check) || isLost(check.field) || [check.value].flat().some(isLost)
+    );
     return index < 0 ? undefined : { ask: "check", nodeId: step.id, index };
   }
   return undefined;
@@ -220,7 +226,8 @@ function blankCondition(tree: WorkflowTree): ConditionNode {
 }
 
 function freeStepId(tree: WorkflowTree, label: string): string {
-  return generateStepId(label, collectStepIds(tree.steps).add(tree.trigger.id));
+  // A step named after one of the engine's own sources would hide it from the steps after it.
+  return generateStepId(label, new Set([...collectStepIds(tree.steps), ...ENGINE_SOURCES]));
 }
 
 function insertAt(tree: WorkflowTree, { path, index }: Place, step: StepNode): WorkflowTree {
