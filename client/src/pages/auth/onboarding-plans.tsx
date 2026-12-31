@@ -19,7 +19,7 @@ import { AnalyticsEvent } from "@/lib/analytics";
 import { useAnalytics, useTrackCheckoutCompleted } from "@/lib/analytics-context";
 import { CHECKOUT_POLL_TEXT } from "@/lib/checkout-return";
 import { useLogger } from "@/lib/logger-context";
-import { ACCOUNT_PATH, SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
+import { ACCOUNT_PLANS_PATH, SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 import { useCheckoutPoll } from "@/lib/use-checkout-poll";
 import { cn } from "@/lib/utils";
 import { RegisterSelfHostedLink } from "./onboarding-self-hosted";
@@ -188,7 +188,7 @@ function PlanAlreadyChosen({ usable, onHosted }: { usable: boolean; onHosted: ()
           </Button>
         ) : (
           <Button asChild className="w-full">
-            <Link href={`${ACCOUNT_PATH}/plans`} data-testid="link-choose-plan">
+            <Link href={ACCOUNT_PLANS_PATH} data-testid="link-choose-plan">
               Choose a plan
             </Link>
           </Button>

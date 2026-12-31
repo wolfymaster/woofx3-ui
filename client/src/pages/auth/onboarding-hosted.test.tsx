@@ -3,6 +3,7 @@ import { getFunctionName } from "convex/server";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
+import { ACCOUNT_PLANS_PATH } from "@/lib/onboarding-route";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -83,7 +84,7 @@ async function open(): Promise<ReactTestRenderer> {
 const madeEngine = () => calls.includes("setup:ensureFirstRun");
 
 test.each([
-  { name: "an ended plan", state: "suspended", offers: "link-choose-plan" },
+  { name: "an ended plan", state: "suspended", offers: `"href":"${ACCOUNT_PLANS_PATH}"` },
   { name: "a running plan", state: "active", offers: "button-set-up-hosted" },
   { name: "a trial", state: "trialing", offers: "button-set-up-hosted" },
 ])("opening onboarding with $name makes no hosted engine by itself", async ({ state, offers }) => {
