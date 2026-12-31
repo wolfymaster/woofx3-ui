@@ -97,7 +97,7 @@ describe("the seed", () => {
     expect(accounts[0]?.secret).toBeString();
     expect(accounts[0]?.secret).not.toContain(PASSWORD);
     expect((await signIn(t, PASSWORD)).tokens).toBeTruthy();
-    await expect(signIn(t, "another password")).rejects.toThrow();
+    await expect(signIn(t, "another password")).rejects.toThrow("InvalidSecret");
   });
 
   test("leaves the password of an account that exists alone", async () => {

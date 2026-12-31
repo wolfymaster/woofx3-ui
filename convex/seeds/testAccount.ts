@@ -73,6 +73,7 @@ export default internalAction({
     if (account === null) {
       return "not_configured";
     }
+    // stylegate:ignore ANY-CON-005 reason="createAccount looks the account up again in its own transaction, so two seeds at once make one account"
     const found = await ctx.runQuery(internal.seeds.testAccount.existing, { email: account.email });
     if (found !== null) {
       return found;
