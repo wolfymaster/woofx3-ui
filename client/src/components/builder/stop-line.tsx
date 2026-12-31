@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react";
+import { TONE_STYLE } from "@/components/alert-run/tone-style";
 import type { Stop, Story } from "@/lib/builder/sentence";
 import { cn } from "@/lib/utils";
+import type { Tone } from "@/lib/workflow-run-timeline";
 import { BuilderIcon } from "./builder-icon";
 
 /** For the stops no module names an icon for. */
@@ -23,6 +25,8 @@ interface Pressable {
   /** The stop being asked about. */
   current: string | null;
   onStop: (nodeId: string) => void;
+  /** How each stop went, when the line shows a time it played. Undefined for one that did not run. */
+  toneOf?: (stop: Stop) => Tone | undefined;
 }
 
 const PressableContext = createContext<Pressable>({ current: null, onStop: () => undefined });
@@ -32,9 +36,9 @@ const PressableContext = createContext<Pressable>({ current: null, onStop: () =>
  * straight on and "No" drops below, and both meet again when something follows. "No" is
  * left out while nothing needs it, since a condition never needs an otherwise.
  */
-export function StopLine({ story, current, onStop }: { story: Story } & Pressable) {
+export function StopLine({ story, current, onStop, toneOf }: { story: Story } & Pressable) {
   return (
-    <PressableContext.Provider value={{ current, onStop }}>
+    <PressableContext.Provider value={{ current, onStop, toneOf }}>
       <div className="overflow-x-auto pb-2 pt-3" data-testid="builder-line">
         <div className="flex w-max">
           <StopList stops={[story.trigger, ...story.steps]} isInside={false} startsLine />
@@ -67,7 +71,7 @@ function StopList({
 }
 
 function StopCell({ stop, hasBefore, hasAfter }: { stop: Stop; hasBefore: boolean; hasAfter: boolean }) {
-  const { current, onStop } = useContext(PressableContext);
+  const { current, onStop, toneOf } = useContext(PressableContext);
   const isCurrent = !stop.open && stop.nodeId === current;
   const face = cn(
     "relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border bg-card text-primary-text ring-[6px] ring-background",
@@ -94,6 +98,7 @@ function StopCell({ stop, hasBefore, hasAfter }: { stop: Stop; hasBefore: boolea
       </div>
     );
   }
+  const tone = toneOf?.(stop);
   return (
     <button
       type="button"
@@ -105,10 +110,29 @@ function StopCell({ stop, hasBefore, hasAfter }: { stop: Stop; hasBefore: boolea
     >
       {wires}
       <span className={cn(face, "transition-colors", !isCurrent && "group-hover:border-foreground/30")}>
-        <StopIcon stop={stop} className="h-6 w-6" />
+        <StopIcon stop={stop} className={cn("h-6 w-6", toneOf && !tone && "opacity-40")} />
+        {tone && <ToneMark tone={tone} />}
       </span>
-      <span className={label}>{stop.label}</span>
+      <span className={cn(label, toneOf && !tone && "text-muted-foreground")}>{stop.label}</span>
+      {toneOf && !tone && <span className="sr-only">Didn't run</span>}
     </button>
+  );
+}
+
+const TONE_WORDS: Record<Tone, string> = {
+  running: "Still going",
+  success: "Worked",
+  failure: "Didn't work",
+  neutral: "Didn't run",
+};
+
+function ToneMark({ tone }: { tone: Tone }) {
+  const { icon: Icon, color, spin } = TONE_STYLE[tone];
+  return (
+    <span className={cn("absolute -right-2 -top-2 rounded-full bg-background", color)}>
+      <Icon className={cn("h-5 w-5", spin && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
+      <span className="sr-only">{TONE_WORDS[tone]}</span>
+    </span>
   );
 }
 

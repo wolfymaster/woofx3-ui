@@ -18,6 +18,7 @@ const real = {
   builder: { ...(await import("@/pages/alert-builder")) },
   look: { ...(await import("@/pages/alert-look")) },
   workflows: { ...(await import("@/pages/workflows")) },
+  run: { ...(await import("@/pages/workflow-run")) },
   wouter: { ...(await import("wouter")) },
 };
 
@@ -31,6 +32,7 @@ mock.module("@/pages/new-alerts", () => ({ default: () => "new page" }));
 mock.module("@/pages/alert-builder", () => ({ default: () => "builder" }));
 mock.module("@/pages/alert-look", () => ({ default: () => "alert editor" }));
 mock.module("@/pages/workflows", () => ({ default: () => "workflows page" }));
+mock.module("@/pages/workflow-run", () => ({ default: () => "run page" }));
 mock.module("wouter", () => ({ ...real.wouter, Redirect: ({ to }: { to: string }) => `sent to ${to}` }));
 
 afterAll(() => {
@@ -41,10 +43,11 @@ afterAll(() => {
   mock.module("@/pages/alert-builder", () => real.builder);
   mock.module("@/pages/alert-look", () => real.look);
   mock.module("@/pages/workflows", () => real.workflows);
+  mock.module("@/pages/workflow-run", () => real.run);
   mock.module("wouter", () => real.wouter);
 });
 
-const { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch, WorkflowsSwitch } = await import(
+const { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch, WorkflowRunSwitch, WorkflowsSwitch } = await import(
   "@/components/alerts/alerts-switch"
 );
 
@@ -133,7 +136,17 @@ describe("WorkflowsSwitch", () => {
     expect(text(await show({}, undefined, at(path)))).toBe('"workflows page"');
   });
 
-  test("past runs keep opening where they are shown", async () => {
-    expect(text(await show(on, undefined, at("/stream/workflows/w1", "tab=runs")))).toBe('"workflows page"');
+  test("past runs open on the alert's own line", async () => {
+    expect(text(await show(on, undefined, at("/stream/workflows/w1", "tab=runs")))).toBe(
+      '"sent to /stream/alert-builder/w1/history"'
+    );
+    const { hook } = memoryLocation({ path: "/stream/workflows/w1/runs/r%2F1" });
+    const run = () => (
+      <Router hook={hook}>
+        <Route path="/stream/workflows/:id/runs/:engineRunId" component={WorkflowRunSwitch} />
+      </Router>
+    );
+    expect(text(await show(on, undefined, run))).toBe('"sent to /stream/alert-builder/w1/history/r%2F1"');
+    expect(text(await show({}, undefined, run))).toBe('"run page"');
   });
 });
