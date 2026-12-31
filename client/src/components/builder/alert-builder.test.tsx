@@ -91,7 +91,9 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     keepDraft(storage, key, { tree: unsaved, cursor: { at: "next" }, revision: opened?.revision });
   }
   const engine = {
+    session: { useCapabilities: () => [] },
     workflows: {
+      useWorkflow: () => null,
       useCreateRequest: () => (definition: unknown) => {
         calls.push(["create", definition]);
         return Promise.resolve({ engineWorkflowId: "w1" });
