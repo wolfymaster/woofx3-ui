@@ -1,7 +1,7 @@
 import type { EngineInfo, EngineModuleSummary, Workflow } from "@woofx3/api";
 import { alertWidgetNamesOf, DEFAULT_ALERT_WIDGET_NAME, placedWidgetsOf } from "./alert-widgets";
 import { parseSceneWidgets } from "./scene-serialization";
-import { STARTER_ACTION_REFS, type StarterPack, type StarterWorkflowItem } from "./starter-packs";
+import { fillTokens, STARTER_ACTION_REFS, type StarterPack, type StarterWorkflowItem } from "./starter-packs";
 import { stableWidgetId, widgetCanonicalKey } from "./widget-key";
 
 /**
@@ -367,6 +367,45 @@ export function defaultAlertsToInstall(
     pack: { ...pack, items: pack.items.filter((item) => !covered(item)) },
     coveredItemIds: pack.items.filter(covered).map((item) => item.id),
   };
+}
+
+/** What each picture is called where designs are picked. */
+const ART_NAMES: Readonly<Record<DefaultAlertArt, string>> = {
+  follow: "Follow",
+  cheer: "Cheer",
+  sub: "Sub",
+  resub: "Resub",
+  gift: "Gift",
+  "community-gift": "Gift bomb",
+  upgrade: "Upgrade",
+  "pay-it-forward": "Pay it forward",
+};
+
+/**
+ * Every default alert's look, for an alert on any event. The defaults made for `event` come
+ * first with their own text, and the other pictures follow with `text`. Without the images
+ * there is only text to show.
+ */
+export function readyMadeAlerts(
+  event: string,
+  text: string,
+  imagesBaseUrl: string | null
+): { id: string; name: string; layout: Record<string, unknown> }[] {
+  const own = DEFAULT_ALERT_SPECS.filter((spec) => spec.trigger.event === event).map((spec) => ({
+    id: spec.id,
+    name: ART_NAMES[spec.art],
+    art: spec.art,
+    text: fillTokens(spec.text, spec.tokens),
+  }));
+  const used = new Set(own.map(({ art }) => art));
+  const others = (Object.keys(ART_NAMES) as DefaultAlertArt[])
+    .filter((art) => !used.has(art))
+    .map((art) => ({ id: `art-${art}`, name: ART_NAMES[art], art, text: own[0]?.text ?? text }));
+  const designs = [...own, ...others].map(({ art, text, ...design }) => ({
+    ...design,
+    layout: alertComposition(text, art, imagesBaseUrl),
+  }));
+  return imagesBaseUrl === null ? designs.slice(0, 1).map((design) => ({ ...design, name: "Just text" })) : designs;
 }
 
 /** The engine calls the seed makes, satisfied by either delivery's engine connection. */

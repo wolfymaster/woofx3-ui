@@ -38,6 +38,66 @@ export function AlertListRow({ row, problem }: AlertListRowProps) {
   );
 }
 
+/**
+ * Everything one trigger starts: the trigger said once, then a line for each part with its own
+ * switch. What apps added comes after what the person made.
+ */
+export function AlertTriggerRow({ rows }: { rows: readonly AlertRow<ListedAlert>[] }) {
+  const own = rows.filter(({ alert }) => !alert.isFromApp);
+  const added = rows.filter(({ alert }) => alert.isFromApp);
+  const [{ trigger, narrowedTo }] = rows;
+  return (
+    <li
+      className="grid gap-x-6 gap-y-1.5 py-1 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      data-testid="alert-trigger-row"
+    >
+      <div className="px-3 pt-2">
+        <span className="block font-medium leading-snug">{trigger}</span>
+        {narrowedTo && (
+          <span className="mt-0.5 line-clamp-2 block text-sm leading-snug text-muted-foreground">{narrowedTo}</span>
+        )}
+      </div>
+      <div className="min-w-0">
+        {own.length > 0 && <AlertParts rows={own} />}
+        {added.length > 0 && (
+          <AlertParts rows={added} title={own.length > 0 ? "Also runs, from your apps" : "From your apps"} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** What each of these does, one to a line. The trigger they share is said by whatever holds them. */
+export function AlertParts({ rows, title }: { rows: readonly AlertRow<ListedAlert>[]; title?: string }) {
+  return (
+    <section>
+      {title && <h3 className="px-3 pt-2 text-xs font-medium text-muted-foreground">{title}</h3>}
+      <ul>
+        {rows.map(({ alert: { id, isEnabled }, gist, sentence }) => (
+          <li
+            key={id}
+            className="relative flex items-center gap-4 rounded-lg px-3 py-2 transition-colors hover:bg-accent/60"
+            data-testid={`alert-row-${id}`}
+          >
+            <Link
+              href={alertBuilderPath(id)}
+              aria-label={sentence}
+              className={cn(
+                "min-w-0 flex-1 rounded-sm after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring",
+                !isEnabled && "opacity-60"
+              )}
+              data-testid={`alert-open-${id}`}
+            >
+              <GistLine gist={gist} />
+            </Link>
+            <AlertSwitch id={id} isEnabled={isEnabled} name={sentence} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** One that can't be opened here: its name, and why. */
 export function UnreadableAlertRow({ alert }: { alert: UnreadableAlert }) {
   return (

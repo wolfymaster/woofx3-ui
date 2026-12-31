@@ -30,6 +30,8 @@ interface BuilderViewProps {
   onLeave: () => void;
   /** Saving and turning on, at the end of the top bar. */
   controls?: ReactNode;
+  /** What else starts at the same moment, under the alert itself. */
+  beside?: ReactNode;
   /** Said above the question. */
   notice?: ReactNode;
 }
@@ -49,6 +51,7 @@ export function BuilderView({
   onLook,
   onLeave,
   controls,
+  beside,
   notice,
 }: BuilderViewProps) {
   const { tree } = session;
@@ -97,6 +100,7 @@ export function BuilderView({
                 current={currentStop(asked)}
                 onStop={(nodeId) => onChange(openStop(session, nodeId))}
               />
+              {beside}
             </div>
           )}
           {notice}

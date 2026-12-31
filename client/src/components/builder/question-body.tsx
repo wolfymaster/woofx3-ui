@@ -5,10 +5,10 @@ import type { Stop, ThingNames } from "@/lib/builder/sentence";
 import {
   type Asked,
   answered,
-  openCategory,
   openModule,
   openPlace,
   openSetting,
+  openShelf,
   openSubject,
   pickItem,
   type Session,
@@ -52,7 +52,7 @@ export function QuestionBody({
   if (asked.ask === "pick") {
     const { target } = asked;
     // Offered with the first question only: further in, a person has already said what they are after.
-    const isFirst = session.cursor.at !== "browse" || session.cursor.category === null;
+    const isFirst = session.cursor.at !== "browse" || session.cursor.shelf === null;
     const canPrepare = isFirst && !isSearching && target.pick === "action" && target.replaces === undefined;
     return (
       <div className="flex flex-col gap-4">
@@ -60,7 +60,7 @@ export function QuestionBody({
           asked={asked}
           catalog={catalog}
           isSearching={isSearching}
-          onCategory={(category) => onChange(openCategory(session, asked, category))}
+          onShelf={(shelf) => onChange(openShelf(session, asked, shelf))}
           onModule={(module) => onChange(openModule(session, asked, module))}
           onItem={(item) => onChange(pickItem(session, asked, item, catalog, isWorthAsking))}
         />

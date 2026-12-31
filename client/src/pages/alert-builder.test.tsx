@@ -38,9 +38,14 @@ afterAll(() => {
 });
 const { default: AlertBuilderPage } = await import("./alert-builder");
 
+// The same every time, as from a live read.
+const KINDS: never[] = [];
+const CATALOG = { triggers: [], actions: [] };
+
 test("a new alert stays open as it was when saving gives it an address", async () => {
   const gateway = {
-    workflows: { useCatalog: () => ({ triggers: [], actions: [] }), useWorkflow: () => undefined },
+    moduleResources: { useKinds: () => KINDS },
+    workflows: { useCatalog: () => CATALOG, useWorkflow: () => undefined },
   } as unknown as EngineGateway;
   const { hook, history } = memoryLocation({ path: alertBuilderPath(null), record: true });
   let page: ReactTestRenderer | undefined;

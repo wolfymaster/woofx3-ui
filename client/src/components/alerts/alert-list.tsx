@@ -12,9 +12,10 @@ import { ALERT_TOPIC_PARAM, alertBuilderPath, newAlertPath } from "@/lib/alert-e
 import { type AlertSection, alertSections, findAlerts } from "@/lib/builder/alert-list";
 import { whyBroken } from "@/lib/builder/broken-alerts";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
+import { byTrigger } from "@/lib/builder/same-trigger";
 import { type ListedAlert, savedAlerts } from "@/lib/builder/saved-alerts";
 import { cn } from "@/lib/utils";
-import { AlertListRow, UnreadableAlertRow } from "./alert-row";
+import { AlertListRow, AlertTriggerRow, UnreadableAlertRow } from "./alert-row";
 import { ALERTS_PATH, AlertsTabs } from "./alerts-tabs";
 
 /** Up to this many alerts are read at a glance, so topics to narrow them down only appear above it. */
@@ -29,7 +30,7 @@ interface AlertListProps {
 
 /** Every alert someone has, under the topics they were made in. The ones that stopped working come first. */
 export function AlertList({ rows, catalog, refused }: AlertListProps) {
-  const { alerts, unreadable, trees } = useMemo(() => savedAlerts(rows), [rows]);
+  const { alerts, unreadable, trees } = useMemo(() => savedAlerts(rows, catalog), [rows, catalog]);
   const { loadedFor, loaders } = useLoadedNames(trees, catalog);
   const names = useThingNames();
   const broken = useMemo(
@@ -50,11 +51,12 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
   const [text, setText] = useState("");
   const topicKey = new URLSearchParams(useSearch()).get(ALERT_TOPIC_PARAM);
 
-  if (rows.length === 0) {
+  const count = alerts.length + unreadable.length;
+  if (count === 0) {
     return <NoAlerts catalog={catalog} />;
   }
-  const hasTopics = rows.length > GLANCE_LIMIT && sections.length > 1;
-  const topic = hasTopics ? sections.find((section) => keyOf(section) === topicKey) : undefined;
+  const hasTopics = count > GLANCE_LIMIT && sections.length > 1;
+  const topic = hasTopics ? sections.find((section) => section.id === topicKey) : undefined;
   const isFinding = text.trim() !== "";
   // Looking for an alert covers all of them, whichever topic is open.
   const shown = isFinding ? findAlerts(sections, text) : topic ? [topic] : sections;
@@ -98,10 +100,10 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
       {hasTopics && <Topics sections={sections} current={isFinding ? null : topic} />}
       <div className="flex flex-col gap-8">
         {shown.map((section) => (
-          <Group key={keyOf(section)} title={section.title || "Everything else"} icon={section.icon}>
-            {section.rows.map((row) => (
-              <AlertListRow key={row.alert.id} row={row} />
-            ))}
+          <Group key={section.id} title={section.title} icon={section.icon}>
+            {byTrigger(section.rows).map(({ key, rows }) =>
+              rows.length === 1 ? <AlertListRow key={key} row={rows[0]} /> : <AlertTriggerRow key={key} rows={rows} />
+            )}
           </Group>
         ))}
         {shownUnreadable.length > 0 && (
@@ -121,10 +123,6 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
   );
 }
 
-function keyOf({ kind, id }: Pick<AlertSection<ListedAlert>, "kind" | "id">): string {
-  return `${kind}:${id}`;
-}
-
 function Topics({
   sections,
   current,
@@ -136,10 +134,10 @@ function Topics({
   const topics = [
     { key: "all", label: "All of mine", href: ALERTS_PATH, isCurrent: current === undefined },
     ...sections.map((section) => ({
-      key: keyOf(section),
-      label: section.title || "Everything else",
-      href: `${ALERTS_PATH}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: keyOf(section) })}`,
-      isCurrent: current != null && keyOf(section) === keyOf(current),
+      key: section.id,
+      label: section.title,
+      href: `${ALERTS_PATH}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: section.id })}`,
+      isCurrent: current != null && section.id === current.id,
     })),
   ];
   return (
@@ -180,7 +178,7 @@ function Group({ title, icon, children }: { title: string; icon?: string; childr
 /** With nothing made yet, the page is the first question. */
 function NoAlerts({ catalog }: { catalog: BuilderCatalog }) {
   const [, navigate] = useLocation();
-  const topics = catalog.layout.categories.filter(({ kind, parent }) => kind === "trigger" && parent === null);
+  const topics = catalog.shelves.filter(({ kind, parent }) => kind === "trigger" && parent === null);
   return (
     <>
       <PageHeader title="Alerts" description="You don't have any alerts yet. What should set off your first one?" />

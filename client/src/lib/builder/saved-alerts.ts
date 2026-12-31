@@ -2,11 +2,16 @@ import { unescapeDollarKeys } from "@shared/dollar-keys";
 import type { WorkflowDefinition } from "@woofx3/api";
 import type { Workflow } from "@/engine/types";
 import type { WorkflowTree } from "@/lib/workflow-tree";
-import type { SavedAlert } from "./alert-list";
+import { isInternal, type SavedAlert } from "./alert-list";
+import type { BuilderCatalog } from "./catalog";
 import { openSaved } from "./saved";
 
 export interface ListedAlert extends SavedAlert {
   isEnabled: boolean;
+  /** An installed app added it, so it stays apart from what the person made. */
+  isFromApp: boolean;
+  /** The alert groups it is in. */
+  groupIds: readonly string[];
 }
 
 /** One the builder can't show in words, listed by its name so it can still be switched. */
@@ -24,15 +29,19 @@ export interface SavedAlerts {
   trees: WorkflowTree[];
 }
 
-/** Everything the engine has saved, read for the list. */
-export function savedAlerts(rows: readonly Workflow[]): SavedAlerts {
+/** Everything the engine has saved for a person to see, read for the list. */
+export function savedAlerts(rows: readonly Workflow[], catalog: BuilderCatalog): SavedAlerts {
   const alerts: ListedAlert[] = [];
   const unreadable: UnreadableAlert[] = [];
-  for (const { engineWorkflowId: id, definition, isEnabled } of rows) {
+  for (const { engineWorkflowId: id, definition, isEnabled, projectionKey, groupIds } of rows) {
     const saved = unescapeDollarKeys(definition) as WorkflowDefinition;
+    const { trigger } = saved ?? {};
+    if (trigger?.type === "event" && isInternal(trigger, catalog)) {
+      continue;
+    }
     const opened = openSaved(saved);
     if (opened.editable) {
-      alerts.push({ id, tree: opened.tree, isEnabled });
+      alerts.push({ id, tree: opened.tree, isEnabled, isFromApp: projectionKey !== undefined, groupIds });
     } else {
       unreadable.push({ id, name: saved?.name || "Unnamed alert", reason: opened.reason, isEnabled });
     }

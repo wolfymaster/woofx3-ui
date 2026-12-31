@@ -1,8 +1,9 @@
-import type { Category } from "@woofx3/placement";
+import type { Shelf } from "@woofx3/placement";
 import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BuilderCatalog, BuilderItem, BuilderModule } from "@/lib/builder/catalog";
-import { type Asked, searchItems } from "@/lib/builder/session";
+import { itemsBehind, type Picking, searchItems } from "@/lib/builder/session";
 import { cn } from "@/lib/utils";
 import { BuilderIcon } from "./builder-icon";
 
@@ -15,29 +16,42 @@ const BY_THREES: ReadonlySet<number> = new Set([3, 5, 6]);
 const APP_ICON = "puzzle";
 
 interface PickQuestionProps {
-  asked: Extract<Asked, { ask: "pick" }>;
+  asked: Picking;
   catalog: BuilderCatalog;
-  /** Everything is searched instead of stepping through the categories. */
+  /** Everything is searched instead of stepping through the shelves. */
   isSearching: boolean;
-  onCategory: (category: Category) => void;
+  onShelf: (shelf: Shelf) => void;
   onModule: (module: BuilderModule) => void;
   onItem: (item: BuilderItem) => void;
 }
 
-/** One question whose answers are categories, apps and the things in them. */
-export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule, onItem }: PickQuestionProps) {
-  const { categories, modules, items } = asked.answers;
+/** One question whose answers are shelves, apps and the things in them. */
+export function PickQuestion({ asked, catalog, isSearching, onShelf, onModule, onItem }: PickQuestionProps) {
+  const { shelves, modules, sections } = asked.answers;
 
   if (isSearching) {
     return <SearchItems asked={asked} catalog={catalog} onItem={onItem} />;
   }
+  if (sections.length > 1) {
+    return (
+      <div className="flex flex-col gap-5">
+        {sections.map(({ group, items }) => (
+          <section key={group?.id} aria-label={group?.label} data-testid="answer-group">
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">{group?.label}</h3>
+            <AnswerTiles answers={items.map((item) => itemAnswer(item, onItem))} empty="" />
+          </section>
+        ))}
+      </div>
+    );
+  }
   const answers: ShownAnswer[] = [
-    ...items.map((item) => itemAnswer(item, onItem)),
-    ...categories.map((category) => ({
-      id: `category ${category.id}`,
-      label: category.label,
-      icon: category.icon,
-      onChoose: () => onCategory(category),
+    ...sections.flatMap(({ items }) => items).map((item) => itemAnswer(item, onItem)),
+    ...shelves.map((shelf) => ({
+      id: `shelf ${shelf.id}`,
+      label: shelf.label,
+      icon: shelf.icon,
+      note: namesOf(whatIsIn(itemsBehind(asked, shelf, catalog), shelf)),
+      onChoose: () => onShelf(shelf),
     })),
     ...modules.map((module) => ({
       id: `app ${module.id}`,
@@ -46,7 +60,24 @@ export function PickQuestion({ asked, catalog, isSearching, onCategory, onModule
       onChoose: () => onModule(module),
     })),
   ];
-  return <AnswerTiles answers={answers} empty="Nothing here yet. Add an app from the Marketplace to get more." />;
+  return (
+    <AnswerTiles answers={answers} empty="Nothing here yet. Add an app from the Marketplace to get more." isShortened />
+  );
+}
+
+/** What to name on a shelf: the apps or the groups in it, or its entries when it has only one group. */
+function whatIsIn(items: readonly BuilderItem[], { byModule, parent }: Shelf): string[] {
+  const about = [...new Set(items.map(({ module, group }) => (byModule ? module.name : group.label)))];
+  return parent === null && (byModule || about.length > 1) ? about : items.map(({ row }) => row.name);
+}
+
+/** How many of what is in a shelf are named on it. */
+const NAMED_LIMIT = 2;
+
+function namesOf(names: readonly string[]): string {
+  const more = names.length - NAMED_LIMIT;
+  const named = names.slice(0, NAMED_LIMIT).join(", ");
+  return more > 0 ? `${named} and ${more} more` : named;
 }
 
 function itemAnswer(item: BuilderItem, onItem: (item: BuilderItem) => void, note = item.row.description): ShownAnswer {
@@ -55,24 +86,28 @@ function itemAnswer(item: BuilderItem, onItem: (item: BuilderItem) => void, note
 
 function SearchItems({ asked, catalog, onItem }: Pick<PickQuestionProps, "asked" | "catalog" | "onItem">) {
   const [text, setText] = useState("");
-  const found = searchItems(catalog, asked.target, text);
+  const { app } = asked;
+  const found = searchItems(catalog, asked, text);
+  const whereIs = ({ module, group, builtIn }: BuilderItem) =>
+    app || builtIn ? group.label : `${module.name}, ${group.label}`;
   return (
     <div className="flex flex-col gap-3">
       <Input
         type="search"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder="Try a name, or an app"
-        aria-label="Search everything"
+        placeholder={app ? `Search ${app.name}` : "Try a name, or an app"}
+        aria-label={app ? `Search ${app.name}` : "Search everything"}
         className="h-12 max-w-xl text-base"
         autoFocus
         data-testid="builder-search-text"
       />
       {text.trim() !== "" && (
         <AnswerTiles
-          answers={found.map((item) => itemAnswer(item, onItem, item.module.name))}
+          answers={found.map((item) => itemAnswer(item, onItem, whereIs(item)))}
           empty={`Nothing matches “${text.trim()}”.`}
           canFind={false}
+          isShortened
         />
       )}
     </div>
@@ -92,11 +127,14 @@ interface AnswerTilesProps {
   answers: readonly ShownAnswer[];
   empty: string;
   canFind?: boolean;
+  /** Too many are cut to the first few until the rest is asked for. */
+  isShortened?: boolean;
 }
 
 /** The answers to choose from: large while there are few, small with a find box once there are many. */
-export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps) {
+export function AnswerTiles({ answers, empty, canFind = true, isShortened = false }: AnswerTilesProps) {
   const [text, setText] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
   if (answers.length === 0) {
     return <p className="text-muted-foreground">{empty}</p>;
   }
@@ -130,7 +168,8 @@ export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps
     );
   }
   const wanted = text.trim().toLowerCase();
-  const shown = answers.filter((answer) => `${answer.label} ${answer.note ?? ""}`.toLowerCase().includes(wanted));
+  const matching = answers.filter((answer) => `${answer.label} ${answer.note ?? ""}`.toLowerCase().includes(wanted));
+  const shown = isShortened && !isOpen ? matching.slice(0, LARGE_LIMIT) : matching;
   return (
     <div className="flex flex-col gap-3">
       {canFind && (
@@ -154,6 +193,11 @@ export function AnswerTiles({ answers, empty, canFind = true }: AnswerTilesProps
             </Tile>
           ))}
         </ul>
+      )}
+      {shown.length < matching.length && (
+        <Button variant="outline" className="self-start" onClick={() => setIsOpen(true)} data-testid="answers-show-all">
+          Show all {matching.length}
+        </Button>
       )}
     </div>
   );

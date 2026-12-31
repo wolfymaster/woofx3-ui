@@ -1,8 +1,15 @@
 import type { ConditionConfig } from "@woofx3/api";
 import type { ConfigField } from "@woofx3/api/ui-schema";
-import type { Category, CategoryId } from "@woofx3/placement";
+import type { Shelf, ShelfId } from "@woofx3/placement";
 import { findStepInTree, type WorkflowTree } from "@/lib/workflow-tree";
-import { type Answers, answersAt, type BuilderCatalog, type BuilderItem, type BuilderModule } from "./catalog";
+import {
+  type Answers,
+  answersAt,
+  type BuilderCatalog,
+  type BuilderItem,
+  type BuilderModule,
+  itemsWithin,
+} from "./catalog";
 import { removeStep } from "./lookups";
 import { addActionAt, nextQuestion, startWith } from "./question";
 import { type Detail, detailsBefore } from "./scope";
@@ -25,7 +32,7 @@ export interface Session {
 
 type Moment = Omit<Session, "past">;
 
-/** What is being picked from the categories, and where it goes. */
+/** What is being picked from the shelves, and where it goes. */
 export type Target =
   | { pick: "trigger" }
   /** `replaces` is the step whose place it takes. */
@@ -38,8 +45,8 @@ export type Cursor =
    * `removed` says that getting here took a stop away.
    */
   | { at: "next"; nodeId?: string; removed?: true }
-  /** Inside the categories. */
-  | { at: "browse"; target: Target; category: CategoryId | null; module: BuilderModule | null }
+  /** On the shelves. */
+  | { at: "browse"; target: Target; shelf: ShelfId | null; module: BuilderModule | null }
   /** Looking at one stop. */
   | { at: "stop"; nodeId: string }
   /** At one of a stop's settings, by the id its words in the sentence have. */
@@ -50,8 +57,8 @@ export type Cursor =
   | { at: "subject"; nodeId: string; index: number };
 
 /** The question on screen. */
-export type Asked = { title: string } & (
-  | { ask: "pick"; target: Target; answers: Answers; phrase?: string }
+export type Asked = { title: string } /** `app` is the one whose part of the shelves this is. */ & (
+  | { ask: "pick"; target: Target; answers: Answers; app: BuilderModule | null; phrase?: string }
   /** One setting of the trigger, of an action, or of what a wait waits for. */
   | { ask: "setting"; nodeId: string; setting: Setting }
   /** What a check looks at. */
@@ -67,18 +74,18 @@ export type Asked = { title: string } & (
 
 export type Picking = Extract<Asked, { ask: "pick" }>;
 
-/** `topic` is the category a new automation starts looking for its trigger in. */
-export function startSession(tree: WorkflowTree | null, topic?: CategoryId): Session {
+/** `startOn` is the shelf a new automation starts looking for its trigger on. */
+export function startSession(tree: WorkflowTree | null, startOn?: ShelfId): Session {
   const start: Moment = { tree, cursor: { at: "next" } };
-  if (topic === undefined) {
+  if (startOn === undefined) {
     return { ...start, past: [] };
   }
-  return { tree, cursor: { at: "browse", target: { pick: "trigger" }, category: topic, module: null }, past: [start] };
+  return { tree, cursor: { at: "browse", target: { pick: "trigger" }, shelf: startOn, module: null }, past: [start] };
 }
 
 export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Asked {
   if (cursor.at === "browse") {
-    return pickQuestion(cursor.target, cursor.category, cursor.module, catalog);
+    return pickQuestion(cursor.target, cursor.shelf, cursor.module, catalog);
   }
   if (tree === null) {
     return pickQuestion({ pick: "trigger" }, null, null, catalog);
@@ -134,7 +141,8 @@ function settingQuestion(tree: WorkflowTree, nodeId: string, fieldId: string, ca
   if (!setting) {
     throw new Error(`${nodeId} has no setting "${fieldId}"`);
   }
-  return { ask: "setting", nodeId, setting, title: setting.field.label };
+  const title = setting.field.type === "layout" ? "What should it look like?" : setting.field.label;
+  return { ask: "setting", nodeId, setting, title };
 }
 
 function checkQuestion(tree: WorkflowTree, nodeId: string, index: number, catalog: BuilderCatalog): Asked {
@@ -159,10 +167,11 @@ const ROOT_QUESTION: Record<Target["pick"], string> = {
   action: "What should happen?",
   wait: "Wait until what happens?",
 };
-const APP_QUESTION: Record<Target["pick"], string> = {
-  trigger: "What happens there?",
+/** Asked once it is known where to look. */
+const ITEM_QUESTION: Record<Target["pick"], string> = {
+  trigger: "What happens?",
   action: "What should it do?",
-  wait: "What happens there?",
+  wait: "What happens?",
 };
 
 /** A wait ends with the same things that start an alert. */
@@ -174,20 +183,28 @@ function offeredTo({ pick }: Target, catalog: BuilderCatalog): BuilderCatalog {
 
 function pickQuestion(
   target: Target,
-  category: CategoryId | null,
+  shelf: ShelfId | null,
   module: BuilderModule | null,
   catalog: BuilderCatalog
 ): Asked {
-  const here = catalog.layout.categories.find((candidate) => candidate.id === category);
-  const isChoosingInApp = module !== null && here?.byModule === true;
-  const position = { kind: PICKED_KIND[target.pick], category, module: module?.id ?? null };
+  const position = { kind: PICKED_KIND[target.pick], shelf, module: module?.id ?? null };
+  const answers = answersAt(offeredTo(target, catalog), position);
+  const phrase = catalog.shelves.find(({ id }) => id === shelf)?.phrase;
   return {
     ask: "pick",
     target,
-    title: isChoosingInApp ? APP_QUESTION[target.pick] : (here?.question ?? ROOT_QUESTION[target.pick]),
-    answers: answersAt(offeredTo(target, catalog), position),
-    ...(here?.phrase ? { phrase: here.phrase } : {}),
+    title: shelf === null ? ROOT_QUESTION[target.pick] : questionFor(answers, target),
+    answers,
+    app: module,
+    ...(phrase ? { phrase } : {}),
   };
+}
+
+function questionFor({ shelves, sections }: Answers, { pick }: Target): string {
+  if (shelves.length > 0) {
+    return "What is it about?";
+  }
+  return sections.length > 0 ? ITEM_QUESTION[pick] : "Which app?";
 }
 
 /**
@@ -209,8 +226,8 @@ export function openingOf(asked: Asked): Opening | null {
   };
 }
 
-export function openCategory(session: Session, asked: Picking, { id }: Category): Session {
-  return browse(session, asked, (at) => ({ ...at, category: id }));
+export function openShelf(session: Session, asked: Picking, { id }: Shelf): Session {
+  return browse(session, asked, (at) => ({ ...at, shelf: id }));
 }
 
 export function openModule(session: Session, asked: Picking, module: BuilderModule): Session {
@@ -222,7 +239,7 @@ type Browsing = Extract<Cursor, { at: "browse" }>;
 function browse(session: Session, asked: Picking, move: (at: Browsing) => Browsing): Session {
   const { cursor } = session;
   const at: Browsing =
-    cursor.at === "browse" ? cursor : { at: "browse", target: asked.target, category: null, module: null };
+    cursor.at === "browse" ? cursor : { at: "browse", target: asked.target, shelf: null, module: null };
   return goTo(session, { tree: session.tree, cursor: move(at) });
 }
 
@@ -271,15 +288,26 @@ function withAction(
   return { ...added, tree: removeStep(added.tree, replaces, catalog) };
 }
 
-/** Everything of the kind being picked that matches every word, wherever it is listed. */
-export function searchItems(catalog: BuilderCatalog, target: Target, text: string): BuilderItem[] {
+/** What a shelf being offered leads to. */
+export function itemsBehind({ target, app }: Picking, { id }: Shelf, catalog: BuilderCatalog): BuilderItem[] {
+  const position = { kind: PICKED_KIND[target.pick], module: app?.id ?? null };
+  return itemsWithin(offeredTo(target, catalog), position, id);
+}
+
+/** Everything that can be picked here and matches every word, wherever it is listed, within the app once one is chosen. */
+export function searchItems(catalog: BuilderCatalog, { target, app }: Picking, text: string): BuilderItem[] {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return [];
   }
   return offeredTo(target, catalog).items.filter((item) => {
-    const said = `${item.label} ${item.row.name} ${item.row.description} ${item.module.name}`.toLowerCase();
-    return item.kind === PICKED_KIND[target.pick] && words.every((word) => said.includes(word));
+    const { label, row, module, group } = item;
+    const said = `${label} ${row.name} ${row.description} ${module.name} ${group.label}`.toLowerCase();
+    return (
+      item.kind === PICKED_KIND[target.pick] &&
+      (app === null || module.id === app.id) &&
+      words.every((word) => said.includes(word))
+    );
   });
 }
 
@@ -305,7 +333,7 @@ export function openSubject(session: Session, nodeId: string, index: number): Se
 export function openPlace(session: Session, tree: WorkflowTree, place: Place): Session {
   return goTo(session, {
     tree,
-    cursor: { at: "browse", target: { pick: "action", place }, category: null, module: null },
+    cursor: { at: "browse", target: { pick: "action", place }, shelf: null, module: null },
   });
 }
 
@@ -314,7 +342,7 @@ export function openReplacement(session: Session, step: (Place & { stepId: strin
   const target: Target = step
     ? { pick: "action", place: { path: step.path, index: step.index }, replaces: step.stepId }
     : { pick: "trigger" };
-  return goTo(session, { tree: session.tree, cursor: { at: "browse", target, category: null, module: null } });
+  return goTo(session, { tree: session.tree, cursor: { at: "browse", target, shelf: null, module: null } });
 }
 
 export function openFit(session: Session, nodeId: string): Session {

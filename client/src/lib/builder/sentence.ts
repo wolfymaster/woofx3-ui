@@ -1,5 +1,5 @@
 import type { ConditionConfig } from "@woofx3/api";
-import type { TopicKind } from "@woofx3/placement";
+import type { EntryKind } from "@woofx3/placement";
 import { actionSentenceParts } from "@/lib/action-sentence";
 import { isWholeReference } from "@/lib/action-settings";
 import { formatAmount } from "@/lib/amount-unit";
@@ -32,7 +32,7 @@ export interface ThingNames extends Pick<StepSummaryContext, "resourceLabels" | 
 export interface Stop {
   nodeId: string;
   /** `other` is a step the builder shows and keeps but cannot change. */
-  kind: TopicKind | "condition" | "wait" | "other";
+  kind: EntryKind | "condition" | "wait" | "other";
   /** Its short name, for the picture. */
   label: string;
   /** A Lucide icon name. A wait, a condition and a step the builder cannot change have none of their own. */

@@ -13,7 +13,6 @@ export type CatalogTriggerRow = {
   canonicalRef?: string;
   name: string;
   description: string;
-  category: string;
   color: string;
   icon: string;
   event?: string;
@@ -44,7 +43,6 @@ export type CatalogActionRow = {
   functionCall?: string;
   name: string;
   description: string;
-  category: string;
   color: string;
   icon: string;
   configFields?: unknown;
@@ -74,7 +72,6 @@ export function toTriggerPreset(row: CatalogTriggerRow): TriggerPreset {
     name: row.name,
     description: row.description,
     icon,
-    category: row.category,
     color: row.color,
     event: row.event,
     taxonomy: row.taxonomy,
@@ -106,7 +103,6 @@ export function toActionPreset(row: CatalogActionRow): ActionPreset {
     name: row.name,
     description: row.description,
     icon,
-    category: row.category,
     color: row.color,
     source: row.moduleLabel ?? BUILTIN_MODULE_LABEL,
     taxonomy: row.taxonomy,

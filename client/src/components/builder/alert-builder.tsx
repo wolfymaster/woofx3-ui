@@ -1,8 +1,9 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
-import type { Category } from "@woofx3/placement";
+import type { Shelf } from "@woofx3/placement";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { AlertGroupsButton } from "@/components/alerts/alert-groups-button";
+import { AlertParts } from "@/components/alerts/alert-row";
 import { DeleteAlertButton } from "@/components/alerts/delete-alert-button";
 import {
   AlertDialog,
@@ -20,14 +21,17 @@ import {
   useCreateWorkflowRequest,
   useSetWorkflowEnabledRequest,
   useUpdateWorkflowRequest,
+  useWorkflows,
 } from "@/engine/hooks/use-workflows";
 import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useThingNames } from "@/hooks/use-thing-names";
 import { useToast } from "@/hooks/use-toast";
 import { useUnloadWarning } from "@/hooks/use-unload-warning";
 import { alertBuilderPath, alertHistoryPath, alertLookPath } from "@/lib/alert-editor-route";
+import { alertRow } from "@/lib/builder/alert-list";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft, readDraft, resumeSession } from "@/lib/builder/draft-store";
+import { type RunsWith, runsWith } from "@/lib/builder/same-trigger";
 import {
   nameFor,
   readinessOf,
@@ -36,6 +40,7 @@ import {
   type StoredAlert,
   saveAlert,
 } from "@/lib/builder/save";
+import { savedAlerts } from "@/lib/builder/saved-alerts";
 import { sentenceOf } from "@/lib/builder/sentence";
 import { openStop, type Session, startSession } from "@/lib/builder/session";
 import type { FlowSavePhase } from "@/lib/flow-save";
@@ -61,7 +66,7 @@ interface AlertBuilderProps {
   /** Where unsaved changes are kept; null when the browser allows none. */
   storage: DraftStorage | null;
   /** Where a new alert starts looking for its trigger, when it was picked before coming here. */
-  topic?: Category["id"];
+  startOn?: Shelf["id"];
   /** Called with a new alert's id before the address changes to it. */
   onCreated: (engineWorkflowId: string) => void;
 }
@@ -74,7 +79,7 @@ export function AlertBuilder({
   isOn,
   savedRevision,
   storage,
-  topic,
+  startOn,
   onCreated,
 }: AlertBuilderProps) {
   const [, navigate] = useLocation();
@@ -93,17 +98,35 @@ export function AlertBuilder({
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
   const [session, setSession] = useState(() =>
-    draft ? resumeSession(draft) : startSession(opened?.tree ?? null, topic)
+    draft ? resumeSession(draft) : startSession(opened?.tree ?? null, startOn)
   );
   const [phase, setPhase] = useState<FlowSavePhase>("idle");
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
 
   const { tree } = session;
-  const trees = useMemo(() => (tree ? [tree] : []), [tree]);
+  const changed = tree !== null && !jsonEqual(tree, stored?.tree);
+  const workflows = useWorkflows();
+  const alerts = useMemo(() => savedAlerts(workflows ?? [], catalog).alerts, [workflows, catalog]);
+  const { joins, beside } = useMemo((): RunsWith => {
+    if (tree === null) {
+      return { beside: [] };
+    }
+    const found = runsWith(tree, stored?.engineWorkflowId ?? null, alerts);
+    // One that is on as it stands would be together with it already, so something keeps the two apart.
+    return isOn && !changed && found.joins ? { beside: [found.joins, ...found.beside] } : found;
+  }, [tree, stored, alerts, isOn, changed]);
+  const trees = useMemo(
+    () => [...(tree ? [tree] : []), ...[...(joins ? [joins] : []), ...beside].map((alert) => alert.tree)],
+    [tree, joins, beside]
+  );
   const { loadedFor, loaders } = useLoadedNames(trees, catalog);
   const names = useThingNames(tree ? loadedFor(tree) : undefined);
-  const changed = tree !== null && !jsonEqual(tree, stored?.tree);
+  const rowsBeside = (isFromApp: boolean) =>
+    beside
+      .filter((alert) => alert.isFromApp === isFromApp)
+      .map((alert) => alertRow(alert, catalog, { ...names, loaded: loadedFor(alert.tree) }));
+  const [alsoYours, fromApps] = [rowsBeside(false), rowsBeside(true)];
   const { leaveTo, isAsking, discard, keepEditing } = useDiscardGuard(changed);
   useUnloadWarning(changed);
   useEffect(() => {
@@ -210,7 +233,10 @@ export function AlertBuilder({
       setProblem({ text: "It's saved, but couldn't be turned on. Try again.", nodeId: null });
       return;
     }
-    toast({ title: "Your alert is on" });
+    toast({
+      title: "Your alert is on",
+      ...(joins ? { description: "It's together with the one you already had for this." } : {}),
+    });
     navigate(ALERTS_PATH);
   };
 
@@ -259,8 +285,44 @@ export function AlertBuilder({
             )}
           </>
         }
+        beside={
+          beside.length > 0 && (
+            <div className="-mx-3 max-w-2xl" data-testid="builder-beside">
+              {alsoYours.length > 0 && <AlertParts rows={alsoYours} title="Also yours" />}
+              {fromApps.length > 0 && <AlertParts rows={fromApps} title="Also runs, from your apps" />}
+            </div>
+          )
+        }
         notice={
           <>
+            {tree && joins && (
+              <output
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+                data-testid="builder-joins"
+              >
+                <span className="min-w-0 flex-1 basis-64">
+                  <span className="block font-medium">You already have an alert for this</span>
+                  <span className="block text-muted-foreground">
+                    {sentenceOf(joins.tree, catalog, { ...names, loaded: loadedFor(joins.tree) })}{" "}
+                    {tree.steps.length > 0 && "Turning this one on puts them together."}
+                  </span>
+                </span>
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    href={alertBuilderPath(joins.id)}
+                    onClick={() => {
+                      // With nothing to do in it yet, there is nothing to come back for.
+                      if (stored === null && tree.steps.length === 0) {
+                        storage?.removeItem(key);
+                      }
+                    }}
+                    data-testid="builder-open-joins"
+                  >
+                    {tree.steps.length > 0 ? "Open that one" : "Add to that one"}
+                  </Link>
+                </Button>
+              </output>
+            )}
             {isResumed && changed && (
               <output className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 Picked up where you left off.

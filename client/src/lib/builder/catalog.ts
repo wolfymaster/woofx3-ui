@@ -1,12 +1,27 @@
-import { CATEGORIES, type Category, type CategoryId, type Entry, place, type TopicKind } from "@woofx3/placement";
-import type { WorkflowCatalog, WorkflowCatalogAction, WorkflowCatalogTrigger } from "@/engine/types";
+import { resourceKindMatches } from "@shared/resource-kinds";
+import {
+  type CategoryContract,
+  type Entry,
+  type EntryKind,
+  place,
+  QUESTION_LIMIT,
+  type Shelf,
+  type ShelfId,
+} from "@woofx3/placement";
+import type {
+  DeclaredResourceKind,
+  WorkflowCatalog,
+  WorkflowCatalogAction,
+  WorkflowCatalogTrigger,
+} from "@/engine/types";
+import { parseConfigFields } from "@/lib/parse-config-fields";
 
 /**
  * What the builder can offer, arranged as the answers to its questions.
  *
  * Where an entry is listed comes from `place`, and nothing here names a module, a trigger,
- * an action or a category: a module nobody has heard of is offered the moment it is
- * installed, and a new layout of the categories needs no change.
+ * an action or a shelf: a module nobody has heard of is offered the moment it is
+ * installed, and a new layout of the shelves needs no change.
  */
 
 export interface BuilderModule {
@@ -16,117 +31,181 @@ export interface BuilderModule {
 
 /** A trigger, action or look-up a person can pick. */
 export type BuilderItem = CatalogRow & {
-  kind: TopicKind;
+  kind: EntryKind;
   module: BuilderModule;
   builtIn: boolean;
   /** Its name where space is tight. */
   label: string;
-  /** Every category it is listed in. */
-  places: readonly CategoryId[];
+  /** What it is about: one of {@link BuilderCatalog.shelves}, the same wherever it is listed. */
+  group: Shelf;
+  /** Every shelf it is listed on. */
+  places: readonly ShelfId[];
 };
 
 /** The catalog row an entry stands for. */
 type CatalogRow = { type: "trigger"; row: WorkflowCatalogTrigger } | { type: "action"; row: WorkflowCatalogAction };
 
-/** How the categories are laid out and which of them an entry is listed in. */
-export interface Layout {
-  categories: readonly Category[];
-  place: typeof place;
-  /** The most answers one question shows. */
-  limit: number;
-}
-
-/** `limit` must match `limits.question` in the engine's shared/common/contracts/categories.json. */
-const LAYOUT: Layout = { categories: CATEGORIES, place, limit: 8 };
-
 export interface BuilderCatalog {
   /** Everything installed, including what is never offered: a saved step may still use it. */
   rows: WorkflowCatalog;
   items: readonly BuilderItem[];
-  layout: Layout;
+  /** In reading order: every first answer, each followed by the groups in it. */
+  shelves: readonly Shelf[];
+  /** The most answers one question shows. */
+  limit: number;
 }
 
-/** Where a person is while choosing: inside a category, and inside one app's part of it. */
+/** Where a person is while choosing: on a shelf, and inside one app's part of it. */
 export interface Position {
-  kind: TopicKind;
+  kind: EntryKind;
   /** Null at the first question. */
-  category: CategoryId | null;
+  shelf: ShelfId | null;
   /** Null until an app is chosen. */
   module: string | null;
 }
 
 /** The answers to choose from at one position. Each leads somewhere: none of them is empty. */
 export interface Answers {
-  categories: Category[];
+  shelves: Shelf[];
   modules: BuilderModule[];
+  sections: AnswerSection[];
+}
+
+export interface AnswerSection {
+  /** What its items are about. Null when all the answers are about one thing. */
+  group: Shelf | null;
   items: BuilderItem[];
 }
 
-export function builderCatalog(rows: WorkflowCatalog, layout: Layout = LAYOUT): BuilderCatalog {
+/** An icon for a kind of thing whose module chose none. */
+const KIND_ICON = "shapes";
+
+/** `kinds` are the kinds of thing the installed modules let a person make. */
+export function builderCatalog(
+  rows: WorkflowCatalog,
+  kinds: readonly DeclaredResourceKind[] = [],
+  contract?: CategoryContract
+): BuilderCatalog {
   const entries = [
-    ...rows.triggers.map((row) => catalogEntry({ type: "trigger", row })),
-    ...rows.actions.map((row) => catalogEntry({ type: "action", row })),
+    // One without an event only receives a service's calls for its module, so nothing can start with it.
+    ...rows.triggers.filter(({ event }) => event).map((row) => catalogEntry({ type: "trigger", row }, kinds)),
+    ...rows.actions.map((row) => catalogEntry({ type: "action", row }, kinds)),
   ];
-  const items = layout.place(entries).map(({ entry, kind, places }) => ({
-    ...entry.source,
-    kind,
-    module: { id: entry.moduleId, name: entry.source.row.moduleLabel },
-    builtIn: entry.builtIn,
-    label: entry.source.row.label ?? entry.source.row.name,
-    places,
-  }));
-  return { rows, items, layout };
+  const { shelves, placed } = place(
+    entries,
+    kinds.map((kind) => ({ id: kindId(kind), label: kind.name, icon: kind.icon ?? KIND_ICON })),
+    contract
+  );
+  const byId = new Map(shelves.map((shelf) => [shelf.id, shelf]));
+  const items = placed.map(({ entry, kind, places }) => {
+    const group = byId.get(places[0]);
+    if (!group) {
+      throw new Error(`"${entry.source.row.name}" is listed nowhere`);
+    }
+    return {
+      ...entry.source,
+      kind,
+      module: { id: entry.moduleId, name: entry.source.row.moduleLabel },
+      builtIn: entry.builtIn,
+      label: entry.source.row.label ?? entry.source.row.name,
+      group,
+      places,
+    };
+  });
+  return { rows, items, shelves, limit: contract?.limits.question ?? QUESTION_LIMIT };
 }
 
-function catalogEntry(source: CatalogRow): Entry & { source: CatalogRow } {
+function kindId({ moduleName, kind }: DeclaredResourceKind): string {
+  return `${moduleName}:${kind}`;
+}
+
+function catalogEntry(source: CatalogRow, kinds: readonly DeclaredResourceKind[]): Entry & { source: CatalogRow } {
   const { type, row } = source;
   return {
     kind: type,
     source,
     moduleId: row.moduleName ?? row.moduleLabel,
     builtIn: row.builtIn,
-    topic: row.topic ?? null,
-    inCategory: row.inCategory ?? false,
+    category: row.category ?? null,
+    event: source.type === "trigger" ? source.row.event : undefined,
+    internal: row.internal ?? false,
+    lookup: row.lookup ?? false,
+    resourceKind: worksOn(row, kinds),
+    alsoOutsideApp: row.alsoOutsideApp ?? false,
   };
+}
+
+/** The kind of thing an entry names, else the one its settings pick, unless several modules have one of that name. */
+function worksOn(
+  { resourceKind, configFields }: WorkflowCatalogTrigger | WorkflowCatalogAction,
+  kinds: readonly DeclaredResourceKind[]
+): string | undefined {
+  const named =
+    resourceKind ?? parseConfigFields(configFields).find(({ type }) => type === "resource_ref")?.resourceKind;
+  const matches = kinds.map(kindId).filter((id) => resourceKindMatches(named, id));
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 /**
- * The answers at a position.
+ * The answers at a position: an app where the apps are listed, else what is there.
  *
- * - The category that lists the apps asks which app first.
- * - A shared category with too many answers keeps the built-in ones and folds the rest into
- *   the apps they come from, so it stays short however many modules are installed.
+ * - Up to the limit everything is shown at once, under what each is about. With more, that is asked first.
+ * - A group outside the apps with too many answers keeps the built-in ones and folds the rest
+ *   into the apps they come from, so it stays short however many modules are installed.
  */
-export function answersAt(catalog: BuilderCatalog, { kind, category, module }: Position): Answers {
-  const { categories, limit } = catalog.layout;
-  const offered = catalog.items.filter((item) => item.kind === kind && (module === null || item.module.id === module));
-  const holds = (id: CategoryId) => offered.some((item) => item.places.some((at) => isWithin(categories, at, id)));
-
-  const here = categories.find((candidate) => candidate.id === category);
-  if (here?.byModule && module === null) {
-    const inside = offered.filter((item) => item.places.some((at) => isWithin(categories, at, here.id)));
-    return { categories: [], modules: modulesOf(inside), items: [] };
+export function answersAt(catalog: BuilderCatalog, { kind, shelf, module }: Position): Answers {
+  const { shelves, limit } = catalog;
+  const answers = (some: Partial<Answers>): Answers => ({ shelves: [], modules: [], sections: [], ...some });
+  if (shelf === null) {
+    return answers({
+      shelves: shelves.filter(
+        ({ id, kind: ofKind, parent }) =>
+          parent === null && ofKind === kind && itemsWithin(catalog, { kind, module }, id).length > 0
+      ),
+    });
   }
-
-  const children = categories.filter((child) => child.parent === category && child.kind === kind && holds(child.id));
-  const items = offered.filter((item) => item.places.some((at) => at === category));
-  if (module !== null || children.length + items.length <= limit) {
-    return { categories: children, modules: [], items };
+  const inside = itemsWithin(catalog, { kind, module }, shelf);
+  if (module === null && shelves.some(({ id, byModule }) => id === shelf && byModule)) {
+    return answers({ modules: modulesOf(inside) });
   }
-  return {
-    categories: children,
-    modules: modulesOf(items.filter((item) => !item.builtIn)),
-    items: items.filter((item) => item.builtIn),
-  };
+  const sections = shelves
+    .filter(({ parent }) => parent === shelf)
+    .map((group) => ({ group, items: inside.filter(({ places }) => places.includes(group.id)) }))
+    .filter(({ items }) => items.length > 0);
+  if (sections.length > 1) {
+    return inside.length > limit ? answers({ shelves: sections.map(({ group }) => group) }) : answers({ sections });
+  }
+  if (module !== null || inside.length <= limit) {
+    return answers({ sections: [{ group: null, items: inside }] });
+  }
+  const builtIn = inside.filter((item) => item.builtIn);
+  return answers({
+    sections: builtIn.length > 0 ? [{ group: null, items: builtIn }] : [],
+    modules: modulesOf(inside.filter((item) => !item.builtIn)),
+  });
 }
 
-export function isWithin(categories: readonly Category[], id: CategoryId, ancestor: CategoryId): boolean {
-  for (let at: CategoryId | null = id; at !== null; ) {
+/** Everything of one kind found by going on from a shelf, within the app when one is chosen. */
+export function itemsWithin(
+  { items, shelves }: BuilderCatalog,
+  { kind, module }: Omit<Position, "shelf">,
+  shelf: ShelfId
+): BuilderItem[] {
+  return items.filter(
+    (item) =>
+      item.kind === kind &&
+      (module === null || item.module.id === module) &&
+      item.places.some((at) => isWithin(shelves, at, shelf))
+  );
+}
+
+function isWithin(shelves: readonly Shelf[], id: ShelfId, ancestor: ShelfId): boolean {
+  for (let at: ShelfId | null = id; at !== null; ) {
     if (at === ancestor) {
       return true;
     }
-    const current: CategoryId = at;
-    at = categories.find((category) => category.id === current)?.parent ?? null;
+    const current: ShelfId = at;
+    at = shelves.find((shelf) => shelf.id === current)?.parent ?? null;
   }
   return false;
 }

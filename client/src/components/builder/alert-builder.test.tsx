@@ -6,7 +6,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
-import type { EngineScope, WorkflowSaveOutcome } from "@/engine/types";
+import type { EngineScope, Workflow, WorkflowSaveOutcome } from "@/engine/types";
 import { builderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft } from "@/lib/builder/draft-store";
 import type { StoredAlert } from "@/lib/builder/save";
@@ -17,8 +17,8 @@ import { treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// A dialog draws itself elsewhere in the page, which these tests don't have. bun's mock.module is
-// process-wide, so the real module goes back in afterAll.
+// Dialogs and tabs reach for the page itself, which these tests don't have. bun's mock.module is
+// process-wide, so the real modules go back in afterAll.
 const real = { ...(await import("@/components/ui/alert-dialog")) };
 const Plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
 mock.module("@/components/ui/alert-dialog", () => ({
@@ -32,14 +32,32 @@ mock.module("@/components/ui/alert-dialog", () => ({
     <button type="button" {...props} onClick={() => onClick({ preventDefault: () => undefined })} />
   ),
 }));
+const realTabs = { ...(await import("@/components/ui/tabs")) };
+mock.module("@/components/ui/tabs", () => ({
+  Tabs: Plain,
+  TabsList: Plain,
+  TabsTrigger: Plain,
+  TabsContent: Plain,
+}));
+/** A switch sets a hidden checkbox, for which it reaches for the browser's own class. */
+class HTMLInputElement {
+  set checked(_: boolean) {}
+}
 const windowBefore = Object.getOwnPropertyDescriptor(globalThis, "window");
 Object.defineProperty(globalThis, "window", {
   configurable: true,
   writable: true,
-  value: { addEventListener: () => undefined, removeEventListener: () => undefined, clearTimeout, setTimeout },
+  value: {
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    clearTimeout,
+    setTimeout,
+    HTMLInputElement,
+  },
 });
 afterAll(() => {
   mock.module("@/components/ui/alert-dialog", () => real);
+  mock.module("@/components/ui/tabs", () => realTabs);
   if (windowBefore) {
     Object.defineProperty(globalThis, "window", windowBefore);
   } else {
@@ -63,7 +81,17 @@ const doing = (...actions: string[]): WorkflowTree => ({
   trigger: { type: "trigger", id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
   steps: actions.map((action) => ({ type: "action", id: action, action, ref: action, parameters: {} })),
 });
-const NODE = { focus: () => undefined, closest: () => null, querySelector: () => null, parentElement: null };
+// The same ones each time, as the engine's own hooks give them.
+const NONE: never[] = [];
+const refresh = () => Promise.resolve({ count: 0 });
+const noInfo = () => Promise.resolve(null);
+const NODE = {
+  focus: () => undefined,
+  dispatchEvent: () => true,
+  closest: () => null,
+  querySelector: () => null,
+  parentElement: null,
+};
 
 function memory(): DraftStorage & { held: Map<string, string> } {
   const held = new Map<string, string>();
@@ -78,12 +106,14 @@ function memory(): DraftStorage & { held: Map<string, string> } {
 interface Setup {
   opened?: StoredAlert | null;
   isOn?: boolean;
+  /** Every alert the engine has. */
+  workflows?: Workflow[];
   /** Unsaved changes from before. */
   unsaved?: WorkflowTree;
   update?: (id: string, definition: unknown, revision?: number) => Promise<WorkflowSaveOutcome>;
 }
 
-function show({ opened = null, isOn = false, unsaved, update }: Setup) {
+function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }: Setup) {
   const calls: unknown[][] = [];
   const storage = memory();
   const key = draftKey("one", opened?.engineWorkflowId ?? null);
@@ -94,6 +124,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     session: { useCapabilities: () => [] },
     workflows: {
       useWorkflow: () => null,
+      useWorkflows: () => workflows,
       useCreateRequest: () => (definition: unknown) => {
         calls.push(["create", definition]);
         return Promise.resolve({ engineWorkflowId: "w1" });
@@ -125,6 +156,9 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     moduleResources: { useInstances: () => [], useKindInstances: () => [], useKind: () => null },
     scenes: { useScenes: () => [], useAlertWidgetNames: () => [] },
     commands: { useCommands: () => [] },
+    status: { useEngineInfoRequest: () => noInfo },
+    modules: { useInstalled: () => NONE },
+    alertLibrary: { useAlerts: () => NONE, useRefreshRequest: () => refresh },
   } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
   const location = memoryLocation({ path: "/stream/alert-builder", record: true });
   let renderer: ReactTestRenderer | undefined;
@@ -170,6 +204,50 @@ async function press(page: ReactTestRenderer, id: string) {
 }
 const saved = (tree = doing("wave")): StoredAlert => ({ engineWorkflowId: "w1", name: "Wave", tree, revision: 3 });
 const kinds = (calls: unknown[][]) => calls.map(([kind]) => kind);
+
+const kept = (id: string, action: string, more: Partial<Workflow> = {}): Workflow => ({
+  engineWorkflowId: id,
+  isEnabled: true,
+  groupIds: [],
+  createdAt: 0,
+  updatedAt: 0,
+  definition: treeToDefinition(doing(action)),
+  ...more,
+});
+
+describe("what else starts at the same moment", () => {
+  const added = kept("added", "bow", { projectionKey: "acme:workflow:bow" });
+
+  test("a new alert says at once that there is one already, and what that does", () => {
+    const { page, held } = show({ unsaved: doing(), workflows: [kept("w9", "wave"), added] });
+    expect(words(all(page, "builder-joins")[0])).toContain("When someone arrives, wave.");
+    expect(words(all(page, "builder-joins")[0])).toContain("Add to that one");
+    expect(all(page, "builder-open-joins")[0].props.href).toBe("/stream/alert-builder/w9");
+    expect(words(all(page, "builder-beside")[0])).toContain("Also runs, from your apps");
+    expect(all(page, "alert-open-added")).toHaveLength(1);
+    expect(held.size).toBe(1);
+    act(() => all(page, "builder-open-joins")[0].props.onClick({ preventDefault: () => undefined, button: 0 }));
+    expect(held.size).toBe(0);
+  });
+
+  test("with steps in it, it says the two become one", () => {
+    const { page } = show({ unsaved: doing("bow"), workflows: [kept("w9", "wave")] });
+    expect(words(all(page, "builder-joins")[0])).toContain("puts them together");
+    expect(words(all(page, "builder-joins")[0])).toContain("Open that one");
+  });
+
+  test("two that are on and stay apart are only shown side by side", () => {
+    const { page } = show({ opened: saved(), isOn: true, workflows: [kept("w1", "wave"), kept("w9", "bow")] });
+    expect(all(page, "builder-joins")).toEqual([]);
+    expect(words(all(page, "builder-beside")[0])).toContain("Also yours");
+  });
+
+  test("nothing is said when nothing else does", () => {
+    const { page } = show({ opened: saved(), isOn: true, workflows: [kept("w1", "wave")] });
+    expect(all(page, "builder-joins")).toEqual([]);
+    expect(all(page, "builder-beside")).toEqual([]);
+  });
+});
 
 describe("a new alert", () => {
   test("is saved and turned on in one press", async () => {
@@ -290,5 +368,17 @@ describe("the alert editor", () => {
     expect(visited.at(-1)).toBe("/stream/alert-look/show/look/w1");
     const kept = JSON.parse(held.get(key) ?? "null");
     expect(kept).toMatchObject({ isAway: true, revision: 3, tree: { steps: [{ id: "show" }] } });
+  });
+
+  test("is not needed when a ready-made design will do", async () => {
+    const { page } = show({ opened: saved(), unsaved: doing("show") });
+    await act(async () => undefined);
+    const [design] = page.root.findAll(
+      (node) => node.type === "button" && String(node.props["data-testid"]).startsWith("design-")
+    );
+    await act(async () => design.props.onClick());
+    expect(all(page, "answer-other-look")).toHaveLength(1);
+    await press(page, "answer-keep-look");
+    expect(canPress(page, "builder-save")).toBe(true);
   });
 });

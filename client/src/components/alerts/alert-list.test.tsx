@@ -42,8 +42,9 @@ const REWARD = {
 };
 const catalog = builderCatalog({
   triggers: [
-    triggerRow("raided", { name: "Someone raids", topic: "raid.received", builtIn: true }),
-    triggerRow("live", { name: "You go live", topic: "stream", builtIn: true }),
+    triggerRow("raided", { name: "Someone raids", category: "raid.received", builtIn: true }),
+    triggerRow("tick", { internal: true, builtIn: true }),
+    triggerRow("live", { name: "You go live", category: "stream", builtIn: true }),
     triggerRow("spent", {
       canonicalRef: "acme:trigger:spent",
       sentence: "Someone redeems {reward}",
@@ -166,6 +167,16 @@ test("an alert that can't be opened is still listed, with why, and can be switch
   expect(byId(page, "alert-switch-timed")).toHaveLength(1);
 });
 
+test("an alert that belongs to a feature that runs by itself is not listed", () => {
+  const { page } = show([
+    saved("w1", "raided"),
+    saved("inner", "tick"),
+    { ...timed, definition: { ...timed.definition, trigger: { type: "event", event: "acme.tick" } } },
+  ]);
+  expect(listed(page)).toEqual(["w1"]);
+  expect(byId(show([saved("inner", "tick")]).page, "answer-").length).toBeGreaterThan(1);
+});
+
 test("topics appear above six alerts, and only the ones in use", () => {
   expect(byId(show(MANY.slice(1)).page, "alerts-topic-")).toEqual([]);
   const topics = byId(show(MANY).page, "alerts-topic-");
@@ -210,4 +221,20 @@ test("alerts that stopped working come first, say why, and appear once", () => {
   expect(words(broken)).toContain("couldn't be set up");
   expect(listed(page).at(-1)).toBe("ok");
   expect(byId(page, "alert-delete-")).toHaveLength(2);
+});
+
+test("what one trigger starts is one entry: the person's own first, then what apps added", () => {
+  const fromApp = { ...saved("a-app", "raided"), projectionKey: "acme:workflow:raid" };
+  const { page } = show([fromApp, saved("mine", "raided"), saved("other", "live")]);
+  const [entry, ...more] = byId(page, "alert-trigger-row");
+  expect(more).toEqual([]);
+  expect(words(entry)).toBe("Someone raidscheer loudlyAlso runs, from your appscheer loudly");
+  expect(listed(page)).toEqual(["mine", "a-app", "other"]);
+  expect(byId(page, "alert-switch-")).toHaveLength(3);
+});
+
+test("the same trigger with other checks is another entry", () => {
+  const { page } = show([rewarded("a"), saved("b", "spent")]);
+  expect(byId(page, "alert-trigger-row")).toEqual([]);
+  expect(listed(page)).toHaveLength(2);
 });
