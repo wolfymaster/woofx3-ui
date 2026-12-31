@@ -120,7 +120,7 @@ export function answersAt(catalog: BuilderCatalog, { kind, category, module }: P
   };
 }
 
-function isWithin(categories: readonly Category[], id: CategoryId, ancestor: CategoryId): boolean {
+export function isWithin(categories: readonly Category[], id: CategoryId, ancestor: CategoryId): boolean {
   for (let at: CategoryId | null = id; at !== null; ) {
     if (at === ancestor) {
       return true;
