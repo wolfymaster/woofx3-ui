@@ -37,7 +37,7 @@ import { type BillingView, billingView, checkoutRefusalAction } from "../billing
 import { useOrganization } from "../organization-context";
 import { PlanChangeDialog, type PlanChangeTarget } from "../plan-change-dialog";
 import { PlanEnding } from "../plan-ending";
-import { exemptionText, planLabel, stateLabel, subscriptionNotice } from "../subscription-text";
+import { exemptionText, planLabel, shownSubscription, stateLabel, subscriptionNotice } from "../subscription-text";
 import { TwitchWaiverCard } from "../twitch-waiver-card";
 
 const INTERVALS: Array<{ interval: BillingInterval; label: string; note?: string }> = [
@@ -300,8 +300,10 @@ function ActivePlan({
     view.kind === "exempt" || view.kind === "provider_managed" || view.kind === "choose_plan"
       ? view.subscription
       : null;
-  const notice = subscription === null ? null : subscriptionNotice(subscription);
-  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names);
+  const { engines } = organization;
+  const warns = subscription !== null && shownSubscription(organization) !== null;
+  const notice = warns ? subscriptionNotice(subscription, engines) : null;
+  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names, engines);
   const discount = organization.subscription?.discount ?? null;
   const plan = subscription?.plan ?? null;
 

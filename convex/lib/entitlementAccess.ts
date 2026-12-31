@@ -77,16 +77,38 @@ export function hasFeature(availability: EngineAvailability, feature: Entitlemen
   return availability.availability === "hosted" && availability.entitlements.features.includes(feature);
 }
 
+/** Whether woofx3 hosts an engine for the org. One whose first build failed never ran, so it does not count. */
+async function hostsEngine(ctx: QueryCtx, instances: readonly Doc<"instances">[]): Promise<boolean> {
+  for (const instance of instances) {
+    if (instance.hosting !== "managed") {
+      continue;
+    }
+    if (instance.clientId) {
+      return true;
+    }
+    const provisioning = await ctx.db
+      .query("engineProvisioning")
+      .withIndex("by_instance", (q) => q.eq("instanceId", instance._id))
+      .first();
+    if (provisioning?.status !== "failed") {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Whether a seat limit applies to the org. Seats belong to the org, not to an
- * engine: the limit applies once the org has a plan (a projection tier) or any
- * managed engine, whichever engine a person joins through. An org with only
- * self-hosted engines has none.
+ * engine: the limit applies once the org has a plan (a projection tier) or a
+ * hosted engine (see hostsEngine), whichever engine a person joins through. An
+ * org with only self-hosted engines has none.
  */
-export function isSeated(billing: OrgBilling | null, instances: readonly Doc<"instances">[]): boolean {
-  return (
-    (billing !== null && billing.summary.plan !== null) || instances.some((instance) => instance.hosting === "managed")
-  );
+export async function isSeated(
+  ctx: QueryCtx,
+  billing: OrgBilling | null,
+  instances: readonly Doc<"instances">[]
+): Promise<boolean> {
+  return (billing !== null && billing.summary.plan !== null) || (await hostsEngine(ctx, instances));
 }
 
 /** The `org.members` limit (every org member, owner included) the entitlements grant; null is unlimited. */
@@ -105,7 +127,7 @@ export async function orgSeatLimit(ctx: QueryCtx, accountId: Id<"accounts">): Pr
     .withIndex("by_account", (q) => q.eq("accountId", accountId))
     .collect();
   const billing = await billingFor(ctx, accountId);
-  if (!isSeated(billing, instances)) {
+  if (!(await isSeated(ctx, billing, instances))) {
     return null;
   }
   return seatLimitOf(await entitlementsFor(ctx, billing));

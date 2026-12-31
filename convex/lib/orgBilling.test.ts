@@ -133,6 +133,36 @@ describe("a projection with no tier keeps its standing", () => {
   });
 });
 
+describe("a hosted engine next to a self-hosted one once the plan is over", () => {
+  test.each<["failed" | "stopped", number | null]>([
+    ["failed", null],
+    ["stopped", 5],
+  ])("%s before it registered: the seat limit is %p", async (status, limit) => {
+    const t = newBackend();
+    const accountId = await seedOrg(t);
+    await t.run(async (ctx) => {
+      const engine = { accountId, name: "Box", url: "", createdAt: 1 };
+      await ctx.db.insert("instances", { ...engine, hosting: "external" });
+      const instanceId = await ctx.db.insert("instances", { ...engine, hosting: "managed" });
+      const account = await ctx.db.get(accountId);
+      await ctx.db.insert("engineProvisioning", {
+        instanceId,
+        accountId,
+        requestedBy: account?.ownerId as Id<"users">,
+        slug: "org",
+        status,
+        steps: [],
+        registrationToken: "token",
+        registrationAttempts: 0,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    });
+    await giveProjection(t, accountId, { standing: "suspended", reason: "no_payment_method" });
+    expect(await t.run((ctx) => orgSeatLimit(ctx, accountId))).toBe(limit);
+  });
+});
+
 describe("with and without a projection", () => {
   test("no projection row keeps the default-plan behaviour: no billing, no seat limit", async () => {
     const t = newBackend();

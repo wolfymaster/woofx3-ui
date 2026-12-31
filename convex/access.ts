@@ -38,12 +38,16 @@ export type DashboardEntry =
       exempt: boolean;
       canManageBilling: boolean;
       ownerName: string | null;
+      /** An engine of theirs that still works, such as a self-hosted one, which no plan touches. */
+      openInstead: { instanceId: Id<"instances">; name: string } | null;
     };
 
 /** A membership the dashboard can open, and whether its engine has finished registering. */
 interface EnterableEngine {
   engine: Doc<"instances">;
   starting: boolean;
+  /** Its organization's billing is suspended, so it opens to a page that says so. */
+  locked: boolean;
 }
 
 /** The statuses a managed engine passes through while woofx3 builds and registers it. */
@@ -62,20 +66,26 @@ function byNewest(a: EnterableEngine, b: EnterableEngine): number {
  * The engine to open: the selected one, else the user's default, else the
  * newest registered one, else the newest still starting. A registered engine
  * wins the fallback so an older working one is not hidden behind a new one
- * that is still coming up.
+ * that is still coming up. Only a selected engine opens to its lock while
+ * another one works.
  */
 function chooseEngine(
   engines: EnterableEngine[],
   selectedId: Id<"instances"> | null,
   defaultId: Id<"instances"> | undefined
 ): EnterableEngine | null {
-  const byId = (id: Id<"instances"> | null | undefined) => engines.find((candidate) => candidate.engine._id === id);
-  const selected = byId(selectedId) ?? byId(defaultId);
+  const selected = engines.find((candidate) => candidate.engine._id === selectedId);
   if (selected) {
     return selected;
   }
-  const registered = engines.filter((candidate) => !candidate.starting).sort(byNewest)[0];
-  return registered ?? [...engines].sort(byNewest)[0] ?? null;
+  const working = engines.filter((candidate) => !candidate.locked);
+  const candidates = working.length > 0 ? working : engines;
+  const preferred = candidates.find((candidate) => candidate.engine._id === defaultId);
+  if (preferred) {
+    return preferred;
+  }
+  const registered = candidates.filter((candidate) => !candidate.starting).sort(byNewest)[0];
+  return registered ?? [...candidates].sort(byNewest)[0] ?? null;
 }
 
 /**
@@ -137,7 +147,11 @@ async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: numbe
     }
     const opening = await engineOpening(ctx, engine, now);
     if (opening !== null) {
-      enterable.push({ engine, starting: opening === "starting" });
+      enterable.push({
+        engine,
+        starting: opening === "starting",
+        locked: (await suspensionOf(ctx, engine)) !== null,
+      });
     }
   }
   return enterable;
@@ -174,7 +188,8 @@ async function landingWithoutEngine(
 async function suspendedEntry(
   ctx: QueryCtx,
   engine: Doc<"instances">,
-  userId: Id<"users">
+  userId: Id<"users">,
+  openInstead: Doc<"instances"> | null
 ): Promise<DashboardEntry | null> {
   const suspension = await suspensionOf(ctx, engine);
   if (suspension === null) {
@@ -196,6 +211,7 @@ async function suspendedEntry(
     exempt: suspension.summary.exemptUntil !== null,
     canManageBilling: orgCan(await orgRoleOf(ctx, account, userId), "manageBilling"),
     ownerName: owner?.name ?? null,
+    openInstead: openInstead === null ? null : { instanceId: openInstead._id, name: openInstead.name },
   };
 }
 
@@ -214,11 +230,8 @@ export const entry = query({
       .query("userSettings")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
-    const engine = chooseEngine(
-      await enterableEnginesOf(ctx, userId, Date.now()),
-      selectedInstanceId,
-      settings?.defaultInstanceId
-    );
+    const engines = await enterableEnginesOf(ctx, userId, Date.now());
+    const engine = chooseEngine(engines, selectedInstanceId, settings?.defaultInstanceId);
     if (engine === null) {
       const owned = await ownedAccountOf(ctx, userId);
       const disconnected = owned === null ? null : await engineToReconnect(ctx, owned._id, selectedInstanceId);
@@ -231,8 +244,10 @@ export const entry = query({
         landing: await landingWithoutEngine(ctx, userId, owned),
       };
     }
+    const fallback = chooseEngine(engines, null, settings?.defaultInstanceId);
+    const openInstead = fallback === null || fallback.locked ? null : fallback.engine;
     return (
-      (await suspendedEntry(ctx, engine.engine, userId)) ?? {
+      (await suspendedEntry(ctx, engine.engine, userId, openInstead)) ?? {
         kind: "engine",
         instanceId: engine.engine._id,
         starting: engine.starting,

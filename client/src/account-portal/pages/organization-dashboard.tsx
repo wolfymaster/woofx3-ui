@@ -9,7 +9,7 @@ import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PLANS_PATH, portalPage } from "../portal-pages";
-import { exemptionText, stateLabel, subscriptionNotice } from "../subscription-text";
+import { exemptionText, shownSubscription, stateLabel, subscriptionNotice } from "../subscription-text";
 import { usePayments } from "../use-payments";
 import { EngineList } from "./engine-list";
 
@@ -43,13 +43,15 @@ function Stat({
 }
 
 function runningEngines(engines: MyOrganization["engines"]): number {
-  return engines.filter((engine) => engine.hosting === "managed" && engine.status === "registered").length;
+  return engines.filter((engine) => (engine.hosting === "managed" ? engine.status === "registered" : engine.opens))
+    .length;
 }
 
 /** What the organization's billing owner sees at a glance: plan, next bill, engines, seats, and the last payments. */
 function BillingStats({ organization, planPrices }: { organization: MyOrganization; planPrices: PlanPrices }) {
   const { prices, names } = planPrices;
-  const { subscription, seats, engines } = organization;
+  const { seats, engines } = organization;
+  const subscription = shownSubscription(organization);
   const plan = subscription?.plan ?? null;
   // A lapsed plan has ended: no price is charged and no bill is coming, so neither is shown.
   const lapsed = subscription?.state === "payment_lapsed";
@@ -119,9 +121,10 @@ function RecentPayments({ organization }: { organization: MyOrganization }) {
 /** The organization's overview: how it stands (plan, billing, seats), its engines, and what it last paid. */
 export function OrganizationDashboard({ organization }: { organization: MyOrganization }) {
   const planPrices = usePlanPrices();
-  const { subscription } = organization;
-  const notice = subscription === null ? null : subscriptionNotice(subscription);
-  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names);
+  const { engines } = organization;
+  const subscription = shownSubscription(organization);
+  const notice = subscription === null ? null : subscriptionNotice(subscription, engines);
+  const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names, engines);
   return (
     <div className="space-y-8" data-testid="section-organization-dashboard">
       {exemption ? (

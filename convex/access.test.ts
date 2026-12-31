@@ -325,6 +325,7 @@ describe("access.entry", () => {
       exempt: false,
       canManageBilling: true,
       ownerName: "Wolfy",
+      openInstead: null,
     });
     expect(await as(t, modId).query(api.access.entry, { selectedInstanceId: engine })).toMatchObject({
       kind: "suspended",
@@ -354,6 +355,26 @@ describe("access.entry", () => {
       kind: "engine",
       instanceId: engine,
       starting: false,
+    });
+  });
+
+  test("with both kinds in a suspended org, the self-hosted engine opens first and the paused one offers it", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seed(t);
+    const own = await addEngine(t, accountId, [ownerId], { hosting: "external" });
+    const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
+    const owner = as(t, ownerId);
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({ instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+      kind: "engine",
+      instanceId: own,
+    });
+    expect(await owner.query(api.access.entry, { selectedInstanceId: hosted })).toMatchObject({
+      kind: "suspended",
+      instanceId: hosted,
+      openInstead: { instanceId: own },
     });
   });
 
