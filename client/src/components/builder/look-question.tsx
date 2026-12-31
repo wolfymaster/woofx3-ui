@@ -77,7 +77,11 @@ function DesignChoice({
     return [
       { id: "ready", label: "Ready-made", designs: images === undefined ? [] : readyMadeDesigns(target, images) },
       { id: "library", label: "My library", designs: libraryDesigns(library ?? [], target) },
-      { id: "in-use", label: "My other alerts", designs: designsInUse(savedAlerts(workflows ?? [], catalog).alerts, target) },
+      {
+        id: "in-use",
+        label: "My other alerts",
+        designs: designsInUse(savedAlerts(workflows ?? [], catalog).alerts, target),
+      },
     ].filter(({ designs }) => designs.length > 0);
   }, [tree, stepId, catalog, images, library, workflows]);
 
