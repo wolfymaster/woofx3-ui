@@ -88,6 +88,11 @@ function chooseEngine(
   return registered ?? [...candidates].sort(byNewest)[0] ?? null;
 }
 
+/** Whether a managed engine is gone or going, whatever credentials its instance still holds. */
+export function engineLeaving(provisioning: Doc<"engineProvisioning"> | null): boolean {
+  return provisioning?.status === "deprovisioning" || provisioning?.status === "deleted";
+}
+
 /**
  * How the dashboard opens an engine: as `registered`, as `starting` while
  * woofx3 is building it, or not at all (null). A failed, torn-down or
@@ -98,16 +103,19 @@ export async function engineOpening(
   engine: Doc<"instances">,
   now: number
 ): Promise<"registered" | "starting" | null> {
-  if (engine.clientId) {
-    return "registered";
-  }
   if (engine.hosting !== "managed") {
-    return null;
+    return engine.clientId ? "registered" : null;
   }
   const provisioning = await ctx.db
     .query("engineProvisioning")
     .withIndex("by_instance", (q) => q.eq("instanceId", engine._id))
     .first();
+  if (engineLeaving(provisioning)) {
+    return null;
+  }
+  if (engine.clientId) {
+    return "registered";
+  }
   if (provisioning === null || !BUILDING_STATUSES.has(provisioning.status)) {
     return null;
   }
@@ -159,8 +167,9 @@ async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: numbe
 
 /**
  * Someone with no engine is here to get one, so they onboard. The exceptions
- * have a reason to be in their account: they run woofx3 themselves, or they
- * belong to an organization someone else owns.
+ * have a reason to be in their account: they run woofx3 themselves, they
+ * belong to an organization someone else owns, or their hosted engine is still
+ * being removed, which setup would take for one being built.
  */
 async function landingWithoutEngine(
   ctx: QueryCtx,
@@ -177,7 +186,14 @@ async function landingWithoutEngine(
     .query("instances")
     .withIndex("by_account", (q) => q.eq("accountId", owned._id))
     .take(MAX_ORG_ENGINES);
-  return instances.some((instance) => instance.hosting === "external") ? "account" : "onboarding";
+  if (instances.some((instance) => instance.hosting === "external")) {
+    return "account";
+  }
+  const provisioning = await ctx.db
+    .query("engineProvisioning")
+    .withIndex("by_account", (q) => q.eq("accountId", owned._id))
+    .take(MAX_ORG_ENGINES);
+  return provisioning.some((row) => row.status === "deprovisioning") ? "account" : "onboarding";
 }
 
 /**

@@ -90,6 +90,8 @@ describe("isPersonalOnlyPage", () => {
 describe("reconnectPath", () => {
   test("is the engine's account page, or the server form where there is no account portal", () => {
     expect(reconnectPath({ instanceId: "i1", hasAccountPortal: true })).toBe(enginePath("i1"));
-    expect(reconnectPath({ instanceId: "i1", hasAccountPortal: false })).toBe("/auth/onboarding?external=1");
+    expect(reconnectPath({ instanceId: "i1", hasAccountPortal: false })).toBe(
+      "/auth/onboarding?external=1&reconnect=i1"
+    );
   });
 });

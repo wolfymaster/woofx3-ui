@@ -155,6 +155,10 @@ M1 and M2 converge in either order. The chain below is still the one to use.
 
 Billing is not migrated here. The management plane owns subscriptions, trials and exemptions, and pushes each org's billing projection to Convex. An org's billing record is created by `ensure`, which Convex calls when the org gets its first managed engine. An org with no projection yet is gated as an org with no subscription is: its entitlements are the code defaults with no plan, and nothing is refused.
 
+### Deleted engine credentials
+
+Run `migrations/deletedEngineCredentials:clearDeletedEngineCredentials` once in each deployment. It drops the credentials an instance kept from a hosted engine that was deleted, so its owner can set up a new one. Engines deleted from now on lose them as they go, and a second run changes nothing.
+
 ### Setup import migration
 
 | Command `fn` | What it does |

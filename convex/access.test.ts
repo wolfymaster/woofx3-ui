@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { newBackend } from "./lib/convexTest.testing";
 
@@ -183,6 +183,57 @@ describe("access.entry", () => {
       kind: "engine",
       instanceId: registered,
       starting: false,
+    });
+  });
+
+  describe("a hosted engine that registered and is gone or going", () => {
+    test.each([
+      { status: "deleted", landing: "onboarding" },
+      { status: "deprovisioning", landing: "account" },
+    ] as const)("$status: does not open, and setup does not take it for working", async ({ status, landing }) => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const gone = await addEngine(t, accountId, [ownerId], { provisioning: status });
+      const owner = as(t, ownerId);
+      expect(await owner.query(api.access.entry, { selectedInstanceId: gone })).toEqual({
+        kind: "createEngine",
+        accountId,
+        landing,
+      });
+      expect(await owner.query(api.setup.status, { instanceId: gone })).toMatchObject({
+        engineRegistered: false,
+        usernameNeeded: status === "deleted",
+      });
+      const [organization] = await owner.query(api.organizations.mine, {});
+      expect(organization?.engines).toMatchObject([{ opens: false, status }]);
+    });
+
+    test("does not stand in the way of reconnecting a self-hosted one", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const gone = await addEngine(t, accountId, [ownerId], { createdAt: 2, provisioning: "deleted" });
+      const own = await addEngine(t, accountId, [ownerId], {
+        hosting: "external",
+        registered: false,
+        lastEngineActivityAt: 5,
+      });
+      expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: gone })).toEqual({
+        kind: "reconnect",
+        instanceId: own,
+      });
+    });
+
+    test("the migration drops only a deleted one's credentials", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const gone = await addEngine(t, accountId, [ownerId], { provisioning: "deleted" });
+      const works = await addEngine(t, accountId, [ownerId], { createdAt: 2, provisioning: "registered" });
+      await t.mutation(internal.migrations.index.run, {
+        fn: "migrations/deletedEngineCredentials:clearDeletedEngineCredentials",
+      });
+      const clientIdOf = (id: Id<"instances">) => t.run(async (ctx) => (await ctx.db.get(id))?.clientId);
+      expect(await clientIdOf(gone)).toBeNull();
+      expect(await clientIdOf(works)).toBe("client-2");
     });
   });
 
