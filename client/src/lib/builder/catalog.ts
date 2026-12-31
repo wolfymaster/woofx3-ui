@@ -15,17 +15,18 @@ export interface BuilderModule {
 }
 
 /** A trigger, action or look-up a person can pick. */
-export interface BuilderItem {
+export type BuilderItem = CatalogRow & {
   kind: TopicKind;
-  /** The catalog row it stands for. */
-  row: WorkflowCatalogTrigger | WorkflowCatalogAction;
   module: BuilderModule;
   builtIn: boolean;
   /** Its name where space is tight. */
   label: string;
   /** Every category it is listed in. */
   places: readonly CategoryId[];
-}
+};
+
+/** The catalog row an entry stands for. */
+type CatalogRow = { type: "trigger"; row: WorkflowCatalogTrigger } | { type: "action"; row: WorkflowCatalogAction };
 
 /** How the categories are laid out and which of them an entry is listed in. */
 export interface Layout {
@@ -39,6 +40,8 @@ export interface Layout {
 const LAYOUT: Layout = { categories: CATEGORIES, place, limit: 8 };
 
 export interface BuilderCatalog {
+  /** Everything installed, including what is never offered: a saved step may still use it. */
+  rows: WorkflowCatalog;
   items: readonly BuilderItem[];
   layout: Layout;
 }
@@ -59,26 +62,27 @@ export interface Answers {
   items: BuilderItem[];
 }
 
-export function builderCatalog({ triggers, actions }: WorkflowCatalog, layout: Layout = LAYOUT): BuilderCatalog {
+export function builderCatalog(rows: WorkflowCatalog, layout: Layout = LAYOUT): BuilderCatalog {
   const entries = [
-    ...triggers.map((row) => catalogEntry("trigger", row)),
-    ...actions.map((row) => catalogEntry("action", row)),
+    ...rows.triggers.map((row) => catalogEntry({ type: "trigger", row })),
+    ...rows.actions.map((row) => catalogEntry({ type: "action", row })),
   ];
   const items = layout.place(entries).map(({ entry, kind, places }) => ({
+    ...entry.source,
     kind,
-    row: entry.row,
-    module: { id: entry.moduleId, name: entry.row.moduleLabel },
+    module: { id: entry.moduleId, name: entry.source.row.moduleLabel },
     builtIn: entry.builtIn,
-    label: entry.row.label ?? entry.row.name,
+    label: entry.source.row.label ?? entry.source.row.name,
     places,
   }));
-  return { items, layout };
+  return { rows, items, layout };
 }
 
-function catalogEntry(kind: Entry["kind"], row: BuilderItem["row"]): Entry & { row: BuilderItem["row"] } {
+function catalogEntry(source: CatalogRow): Entry & { source: CatalogRow } {
+  const { type, row } = source;
   return {
-    kind,
-    row,
+    kind: type,
+    source,
     moduleId: row.moduleName ?? row.moduleLabel,
     builtIn: row.builtIn,
     topic: row.topic ?? null,
