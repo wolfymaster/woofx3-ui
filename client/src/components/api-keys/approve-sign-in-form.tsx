@@ -13,12 +13,18 @@ import { signInRefusalMessage } from "@/lib/sign-in-refusal";
 
 type Decision = DecidePairingRequest["decision"];
 
-type Step = { kind: "code" } | { kind: "review"; pairing: PendingPairing } | { kind: "decided"; decision: Decision };
+type Step = { kind: "code" } | { kind: "review"; pairing: PendingPairing } | { kind: "decided"; message: string };
 
-const DECIDED_COPY: Record<Decision, string> = {
-  approve: "Approved. It signs in by itself in a few seconds. Refresh the list to see its key.",
-  deny: "Denied. It gets no access.",
-};
+// A website becomes a paired client rather than an API key, so the list never shows it.
+function decidedMessage(kind: PendingPairing["kind"], decision: Decision): string {
+  if (decision === "deny") {
+    return "Denied. It gets no access.";
+  }
+  if (kind === "browser") {
+    return "Approved. The website connects by itself in a few seconds.";
+  }
+  return "Approved. It signs in by itself in a few seconds. Refresh the list to see its key.";
+}
 
 /**
  * Approves a sign-in by the code its program shows. The person types the code
@@ -63,12 +69,12 @@ export function ApproveSignInForm() {
     });
   }
 
-  function answer(pairingId: string, decision: Decision) {
+  function answer({ pairingId, kind }: PendingPairing, decision: Decision) {
     void run(async () => {
       const result = await decide({ pairingId, decision });
       if (result.ok) {
         setCode("");
-        setStep({ kind: "decided", decision });
+        setStep({ kind: "decided", message: decidedMessage(kind, decision) });
         return;
       }
       setError(signInRefusalMessage(result));
@@ -87,11 +93,7 @@ export function ApproveSignInForm() {
       </div>
 
       {step.kind === "review" ? (
-        <ReviewSignIn
-          pairing={step.pairing}
-          busy={busy}
-          onDecide={(decision) => answer(step.pairing.pairingId, decision)}
-        />
+        <ReviewSignIn pairing={step.pairing} busy={busy} onDecide={(decision) => answer(step.pairing, decision)} />
       ) : (
         <form className="flex flex-wrap items-end gap-2" onSubmit={find}>
           <div className="space-y-1.5">
@@ -121,7 +123,7 @@ export function ApproveSignInForm() {
 
       {step.kind === "decided" && (
         <output className="block text-sm" data-testid="sign-in-decided">
-          {DECIDED_COPY[step.decision]}
+          {step.message}
         </output>
       )}
       {error !== null && (
@@ -153,7 +155,7 @@ function ReviewSignIn({ pairing, busy, onDecide }: ReviewSignInProps) {
       ) : (
         <p className="text-sm break-words">
           It's a website, <span className="font-medium break-all">{pairing.origin}</span>, and it gets full access to
-          your engine.
+          your engine. You can't take that access back from this page.
         </p>
       )}
       <p className="text-xs text-muted-foreground">

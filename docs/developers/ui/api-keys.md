@@ -25,8 +25,8 @@ The engine keeps a hash, so `createApiKey` is the only answer that ever holds th
 
 ## Approving a sign-in code
 
-A program such as a command line tool starts a sign-in on the engine and shows a short code. The admin types that code here, reads what the program asks for, and approves or denies it. A website that pairs with a local or self-hosted engine uses the same form; it shows the site's address, and gets full access.
+A program such as a command line tool starts a sign-in on the engine and shows a short code. The admin types that code here, reads what the program asks for, and approves or denies it. A website that pairs with a local or self-hosted engine uses the same form; it shows the site's address, and gets full access. A website becomes a paired client rather than an API key: it is not in the list, and this page cannot withdraw its access, which the form says before the approval.
 
 The form asks for the code and never lists the waiting sign-ins. Anyone who can reach the engine can start one under any name, so only the code ties a sign-in to the program in front of the admin. `client/src/lib/sign-in-refusal.ts` turns each refusal code into a sentence.
 
-The new key appears in the list once the program collects it, a few seconds after the approval; the list has a refresh button for that.
+A program's new key appears in the list once it collects it, a few seconds after the approval; the list has a refresh button for that.

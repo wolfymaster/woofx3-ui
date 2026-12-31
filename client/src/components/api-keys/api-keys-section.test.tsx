@@ -285,6 +285,17 @@ describe("approving a sign-in code", () => {
     expect(decided).toEqual([{ pairingId: "p-1", decision: "deny" }]);
   });
 
+  test("approving a website warns that it cannot be withdrawn here, and promises no key", async () => {
+    const { kind: _kind, scopes: _scopes, ...rest } = DEVICE;
+    pairing = { ...rest, kind: "browser", origin: "https://app.example" };
+    const view = await render();
+    await find(view);
+    expect(text(view)).toContain("take that access back from this page");
+    await click(view, "button-approve-sign-in");
+    expect(text(view)).toContain("The website connects by itself");
+    expect(text(view)).not.toContain("see its key");
+  });
+
   test("a code nothing waits for says so", async () => {
     const view = await render();
     await find(view, "zzzz-2345");
