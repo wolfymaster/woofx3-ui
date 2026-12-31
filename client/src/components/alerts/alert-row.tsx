@@ -48,11 +48,12 @@ export function AlertTriggerRow({ rows }: { rows: readonly AlertRow<ListedAlert>
   const [{ trigger, narrowedTo }] = rows;
   const saysWhen = rows.some((row) => row.narrowedTo !== narrowedTo);
   return (
+    // The first column is as wide as in `Row`, which leaves out its padding, gaps and switch.
     <li
-      className="grid gap-x-6 gap-y-1.5 py-1 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      className="grid gap-x-6 gap-y-1.5 py-1 md:grid-cols-[calc((100%-6.75rem)*0.4)_minmax(0,1fr)]"
       data-testid="alert-trigger-row"
     >
-      <div className="px-3 pt-2">
+      <div className="pl-3 pt-2">
         <span className="block font-medium leading-snug">{trigger}</span>
         {!saysWhen && narrowedTo && (
           <span className="mt-0.5 line-clamp-2 block text-sm leading-snug text-muted-foreground">{narrowedTo}</span>

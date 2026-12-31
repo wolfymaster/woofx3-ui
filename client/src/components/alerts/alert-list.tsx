@@ -102,7 +102,7 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
         {shown.map((section) => (
           <Group key={section.id} title={section.title} icon={section.icon}>
             {byTrigger(section.rows).map(({ event, rows }) =>
-              rows.length === 1 ? (
+              rows.length === 1 && !rows[0].alert.isFromApp ? (
                 <AlertListRow key={event} row={rows[0]} />
               ) : (
                 <AlertTriggerRow key={event} rows={rows} />

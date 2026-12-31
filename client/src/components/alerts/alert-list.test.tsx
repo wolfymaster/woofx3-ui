@@ -233,6 +233,11 @@ test("what one trigger starts is one entry: the person's own first, then what ap
   expect(byId(page, "alert-switch-")).toHaveLength(3);
 });
 
+test("what only an app added says so", () => {
+  const { page } = show([{ ...saved("a-app", "raided"), projectionKey: "acme:workflow:raid" }]);
+  expect(words(byId(page, "alert-trigger-row")[0])).toBe("Someone raidsFrom your appscheer loudly");
+});
+
 test("parts with other checks stay in the entry, each saying when it runs", () => {
   const { page } = show([rewarded("a"), saved("b", "spent")]);
   const [entry] = byId(page, "alert-trigger-row");
