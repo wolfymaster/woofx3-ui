@@ -233,8 +233,18 @@ test("what one trigger starts is one entry: the person's own first, then what ap
   expect(byId(page, "alert-switch-")).toHaveLength(3);
 });
 
-test("the same trigger with other checks is another entry", () => {
+test("parts with other checks stay in the entry, each saying when it runs", () => {
   const { page } = show([rewarded("a"), saved("b", "spent")]);
-  expect(byId(page, "alert-trigger-row")).toEqual([]);
+  const [entry] = byId(page, "alert-trigger-row");
+  expect(words(entry)).toContain("every time");
   expect(listed(page)).toHaveLength(2);
+});
+
+test("a broken one that an app added is named without the app's id", () => {
+  const gone = saved("gone", "vanished");
+  const { page } = show([
+    { ...gone, projectionKey: "acme:workflow:raid", definition: { ...gone.definition, name: "acme/Count raids" } },
+  ]);
+  expect(words(byId(page, "alerts-broken")[0])).toContain("Count raids");
+  expect(words(byId(page, "alerts-broken")[0])).not.toContain("acme");
 });

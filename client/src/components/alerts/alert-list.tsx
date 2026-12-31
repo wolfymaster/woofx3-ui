@@ -101,8 +101,12 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
       <div className="flex flex-col gap-8">
         {shown.map((section) => (
           <Group key={section.id} title={section.title} icon={section.icon}>
-            {byTrigger(section.rows).map(({ key, rows }) =>
-              rows.length === 1 ? <AlertListRow key={key} row={rows[0]} /> : <AlertTriggerRow key={key} rows={rows} />
+            {byTrigger(section.rows).map(({ event, rows }) =>
+              rows.length === 1 ? (
+                <AlertListRow key={event} row={rows[0]} />
+              ) : (
+                <AlertTriggerRow key={event} rows={rows} />
+              )
             )}
           </Group>
         ))}
