@@ -167,10 +167,11 @@ const ROOT_QUESTION: Record<Target["pick"], string> = {
   action: "What should happen?",
   wait: "Wait until what happens?",
 };
-const APP_QUESTION: Record<Target["pick"], string> = {
-  trigger: "What happens there?",
+/** Asked once it is known where to look. */
+const ITEM_QUESTION: Record<Target["pick"], string> = {
+  trigger: "What happens?",
   action: "What should it do?",
-  wait: "What happens there?",
+  wait: "What happens?",
 };
 
 /** A wait ends with the same things that start an alert. */
@@ -186,17 +187,24 @@ function pickQuestion(
   module: BuilderModule | null,
   catalog: BuilderCatalog
 ): Asked {
-  const here = catalog.layout.categories.find((candidate) => candidate.id === category);
-  const isChoosingInApp = module !== null && here?.byModule === true;
   const position = { kind: PICKED_KIND[target.pick], category, module: module?.id ?? null };
+  const answers = answersAt(offeredTo(target, catalog), position);
+  const phrase = catalog.categories.find(({ id }) => id === category)?.phrase;
   return {
     ask: "pick",
     target,
-    title: isChoosingInApp ? APP_QUESTION[target.pick] : (here?.question ?? ROOT_QUESTION[target.pick]),
-    answers: answersAt(offeredTo(target, catalog), position),
+    title: category === null ? ROOT_QUESTION[target.pick] : questionFor(answers, target),
+    answers,
     app: module,
-    ...(here?.phrase ? { phrase: here.phrase } : {}),
+    ...(phrase ? { phrase } : {}),
   };
+}
+
+function questionFor({ categories, sections }: Answers, { pick }: Target): string {
+  if (categories.length > 0) {
+    return "What is it about?";
+  }
+  return sections.length > 0 ? ITEM_QUESTION[pick] : "Which app?";
 }
 
 /**
@@ -282,7 +290,7 @@ function withAction(
 
 /** What a category being offered leads to. */
 export function itemsBehind({ target, app }: Picking, { id }: Category, catalog: BuilderCatalog): BuilderItem[] {
-  const position = { kind: PICKED_KIND[target.pick], category: null, module: app?.id ?? null };
+  const position = { kind: PICKED_KIND[target.pick], module: app?.id ?? null };
   return itemsWithin(offeredTo(target, catalog), position, id);
 }
 
@@ -293,10 +301,11 @@ export function searchItems(catalog: BuilderCatalog, { target, app }: Picking, t
     return [];
   }
   return offeredTo(target, catalog).items.filter((item) => {
-    const said = `${item.label} ${item.row.name} ${item.row.description} ${item.module.name}`.toLowerCase();
+    const { label, row, module, group } = item;
+    const said = `${label} ${row.name} ${row.description} ${module.name} ${group.label}`.toLowerCase();
     return (
       item.kind === PICKED_KIND[target.pick] &&
-      (app === null || item.module.id === app.id) &&
+      (app === null || module.id === app.id) &&
       words.every((word) => said.includes(word))
     );
   });

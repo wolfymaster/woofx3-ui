@@ -62,7 +62,8 @@ function open(storage: DraftStorage | null) {
   shown.storage = storage;
   const location = memoryLocation({ path: alertLookPath("w1", "show", "look"), record: true });
   const engine = {
-    workflows: { useCatalog: () => ({ triggers: [], actions: [] }) },
+    moduleResources: { useKinds: () => KINDS },
+    workflows: { useCatalog: () => CATALOG },
   } satisfies { workflows: Partial<EngineGateway["workflows"]> };
   let renderer: ReactTestRenderer | undefined;
   act(() => {
@@ -80,6 +81,10 @@ function open(storage: DraftStorage | null) {
   });
   return location.history;
 }
+
+// The same every time, as from a live read.
+const KINDS: never[] = [];
+const CATALOG = { triggers: [], actions: [] };
 
 test("hands the result back through the unsaved copy, at the step it was for", () => {
   const storage = memory();

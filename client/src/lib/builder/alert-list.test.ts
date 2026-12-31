@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { type Category, type CategoryId, place } from "@woofx3/placement";
 import type { WorkflowCatalogAction, WorkflowCatalogTrigger } from "@/engine/types";
 import type { ActionNode, ConditionNode, StepNode, WorkflowTree } from "@/lib/workflow-tree";
-import { type AlertSection, alertSections, findAlerts, gistOf, type SavedAlert } from "./alert-list";
+import { type AlertSection, alertSections, findAlerts, gistOf, isInternal, type SavedAlert } from "./alert-list";
 import { builderCatalog } from "./catalog";
 import { storyOf } from "./sentence";
+import { OTHER_CONTRACT } from "./test-rows";
 
 const row = (module: string | null, id: string, more: object = {}) => ({
   id,
@@ -20,7 +20,7 @@ const row = (module: string | null, id: string, more: object = {}) => ({
 
 const catalog = builderCatalog({
   triggers: [
-    row("Zed", "Ping"),
+    row("Zed", "Ping", { topic: "raid.received" }),
     row(null, "Go live", { topic: "stream" }),
     row(null, "Someone raids", { topic: "raid.received" }),
     row(null, "Someone cheers", {
@@ -74,7 +74,7 @@ function alert(id: string, trigger: string, conditions: object[] = [], ...steps:
 }
 const amount = (operator: string, value: unknown) => ({ field: AMOUNT, operator, value });
 const layoutOf = (sections: AlertSection<SavedAlert>[]) =>
-  sections.map((section) => [section.kind, section.title, section.rows.map((entry) => entry.alert.id)]);
+  sections.map((section) => [section.title, section.rows.map((entry) => entry.alert.id)]);
 
 describe("the headings", () => {
   const alerts = [
@@ -83,19 +83,14 @@ describe("the headings", () => {
     alert("live", "Go live"),
     alert("bell", "Bell rings"),
     alert("raid", "Someone raids"),
-    alert("saved", "Saved"),
   ];
 
-  test("follow the categories, then the apps by name, and no alert is lost", () => {
-    const sections = alertSections(alerts, catalog);
-    expect(sections.map((section) => section.kind)).toEqual(["category", "category", "module", "module", "unlisted"]);
-    expect(sections.flatMap((section) => section.rows.map((entry) => entry.alert.id))).toEqual([
-      "raid",
-      "live",
-      "bell",
-      "ping",
-      "gone",
-      "saved",
+  test("say what alerts are about, never which app they come from, and no alert is lost", () => {
+    expect(layoutOf(alertSections(alerts, catalog))).toEqual([
+      ["Follows and visits", ["ping", "raid"]],
+      ["My stream", ["live"]],
+      ["Everything else", ["bell"]],
+      ["", ["gone"]],
     ]);
   });
 
@@ -104,24 +99,17 @@ describe("the headings", () => {
   });
 
   test("move when the layout does", () => {
-    const only: Category = {
-      id: "one" as CategoryId,
-      parent: null,
-      kind: "trigger",
-      byModule: false,
-      label: "All",
-      title: "All of it",
-      question: "",
-      phrase: null,
-      icon: "star",
-    };
-    const swapped = {
-      ...catalog,
-      layout: { categories: [only], place, limit: 8 },
-      items: catalog.items.map((item) => ({ ...item, places: [only.id] })),
-    };
-    expect(alertSections(alerts, swapped).map((section) => section.title)).toEqual(["All of it", ""]);
+    const swapped = builderCatalog(catalog.rows, [], OTHER_CONTRACT);
+    expect(alertSections(alerts, swapped).map((section) => section.title)).toEqual(["Y", ""]);
   });
+});
+
+test.each([
+  ["installed but never offered", "Saved", true],
+  ["offered", "Ping", false],
+  ["gone", "Removed", false],
+])("a trigger that is %s", (_name, trigger, want) => {
+  expect(isInternal(alert("a", trigger).tree.trigger, catalog)).toBe(want);
 });
 
 test("alerts with one trigger go from the smallest amount up, any amount first", () => {
