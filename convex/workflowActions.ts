@@ -94,6 +94,19 @@ async function requireInstanceContext(ctx: ActionCtx, instanceId: Id<"instances"
   };
 }
 
+/** Must match assertValidWorkflowDefinition in the engine's api/src/workflow/validate-definition.ts. */
+const REFUSED_DEFINITION = "Invalid workflow definition: ";
+
+/**
+ * The engine's reasons for refusing a definition name the setting to put right, so the person
+ * saving it has to see them. Convex hides the text of any other kind of error in production.
+ */
+export function refusalForClient(error: unknown): unknown {
+  return error instanceof Error && error.message.startsWith(REFUSED_DEFINITION)
+    ? new ConvexError(error.message.slice(REFUSED_DEFINITION.length))
+    : error;
+}
+
 /**
  * Create a workflow in the engine and wait up to 10s for the webhook echo that
  * mirrors it into Convex, returning the engine-minted id. The caller has
@@ -116,10 +129,14 @@ export async function createWorkflowInEngine(
   });
 
   const rpc = createEngineRpcSession<EngineApi>(instance.url, instance.clientId, instance.clientSecret);
-  await rpc.createWorkflow({
-    definition,
-    correlationKey,
-  });
+  try {
+    await rpc.createWorkflow({
+      definition,
+      correlationKey,
+    });
+  } catch (error) {
+    throw refusalForClient(error);
+  }
 
   return waitForCompletion(ctx, correlationKey);
 }
@@ -168,11 +185,16 @@ export async function updateWorkflowInEngine(
   });
 
   const rpc = createEngineRpcSession<EngineApi>(instance.url, instance.clientId, instance.clientSecret);
-  const updated = await rpc.updateWorkflow(engineWorkflowId, {
-    definition: engineDefinition,
-    correlationKey,
-    expectedRevision,
-  });
+  let updated: Awaited<ReturnType<EngineApi["updateWorkflow"]>>;
+  try {
+    updated = await rpc.updateWorkflow(engineWorkflowId, {
+      definition: engineDefinition,
+      correlationKey,
+      expectedRevision,
+    });
+  } catch (error) {
+    throw refusalForClient(error);
+  }
   if (updated !== null && "conflict" in updated) {
     return {
       conflict: true,
