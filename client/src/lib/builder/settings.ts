@@ -109,6 +109,18 @@ export function answerCheck(
   return dropUnusedLookups(tree, { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) }, catalog);
 }
 
+/** The tree with one check of a condition that has several taken out. */
+export function removeCheck(tree: WorkflowTree, nodeId: string, index: number, catalog: BuilderCatalog): WorkflowTree {
+  const step = stepOf(tree, nodeId);
+  if (step.type !== "condition" || step.conditions.length < 2) {
+    throw new Error(`${nodeId} has no check to spare`);
+  }
+  const { conditionLogic, ...rest } = step;
+  const conditions = step.conditions.toSpliced(index, 1);
+  const next = { ...rest, ...(conditions.length > 1 && conditionLogic ? { conditionLogic } : {}), conditions };
+  return dropUnusedLookups(tree, { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) }, catalog);
+}
+
 /** Settings that depended on this one and no longer apply go with the change, as the engine expects. */
 function answerAction(step: ActionNode, fieldId: string, value: unknown, catalog: BuilderCatalog): ActionNode {
   const declared = parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields);

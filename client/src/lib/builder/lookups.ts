@@ -103,9 +103,26 @@ export function dropUnusedLookups(before: WorkflowTree, after: WorkflowTree, cat
   }
 }
 
+/**
+ * The tree without a step. A condition leaves behind what happened when it was true: that
+ * was the point of the alert before the condition was added.
+ */
 export function removeStep(tree: WorkflowTree, stepId: string, catalog: BuilderCatalog): WorkflowTree {
   placeOf(tree, stepId);
-  return dropUnusedLookups(tree, { ...tree, steps: removeStepFromTree(tree.steps, stepId) }, catalog);
+  return dropUnusedLookups(tree, { ...tree, steps: withoutStep(tree.steps, stepId) }, catalog);
+}
+
+function withoutStep(steps: StepNode[], stepId: string): StepNode[] {
+  return steps.flatMap((step) => {
+    if (step.type !== "condition") {
+      return step.id === stepId ? [] : [step];
+    }
+    if (step.id === stepId) {
+      return step.thenBranch;
+    }
+    const thenBranch = withoutStep(step.thenBranch, stepId);
+    return [{ ...step, thenBranch, elseBranch: withoutStep(step.elseBranch, stepId) }];
+  });
 }
 
 function isPlainLookup(step: StepNode, catalog: BuilderCatalog): boolean {

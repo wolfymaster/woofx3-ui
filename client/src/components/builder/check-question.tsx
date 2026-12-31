@@ -6,7 +6,7 @@ import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { findables, lookUp } from "@/lib/builder/lookups";
 import { detailsBefore } from "@/lib/builder/scope";
 import type { Asked } from "@/lib/builder/session";
-import { answerCheck } from "@/lib/builder/settings";
+import { answerCheck, removeCheck, stepOf } from "@/lib/builder/settings";
 import { isBlankCheck } from "@/lib/builder/tree-reading";
 import {
   conditionForField,
@@ -62,6 +62,7 @@ export function SubjectQuestion({ asked: { nodeId, index }, tree, catalog, onAns
           More details
         </Button>
       )}
+      <RemoveCheck nodeId={nodeId} index={index} tree={tree} catalog={catalog} onAnswer={onAnswer} />
     </div>
   );
 }
@@ -130,10 +131,36 @@ export function CompareQuestion({ asked, tree, catalog, onAnswer, onSubject }: C
           </div>
         </AnswerForm>
       )}
-      <Button variant="outline" onClick={onSubject} data-testid="answer-subject">
-        Check something else
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={onSubject} data-testid="answer-subject">
+          Check something else
+        </Button>
+        <RemoveCheck nodeId={nodeId} index={index} tree={tree} catalog={catalog} onAnswer={onAnswer} />
+      </div>
     </div>
+  );
+}
+
+/** A condition with several checks can do without one. Its last one goes with the condition. */
+function RemoveCheck({
+  nodeId,
+  index,
+  tree,
+  catalog,
+  onAnswer,
+}: Pick<SubjectQuestionProps, "tree" | "catalog" | "onAnswer"> & { nodeId: string; index: number }) {
+  const step = stepOf(tree, nodeId);
+  if (step.type !== "condition" || step.conditions.length < 2) {
+    return null;
+  }
+  return (
+    <Button
+      variant="outline"
+      onClick={() => onAnswer(removeCheck(tree, nodeId, index, catalog))}
+      data-testid="answer-remove-check"
+    >
+      Leave this one out
+    </Button>
   );
 }
 

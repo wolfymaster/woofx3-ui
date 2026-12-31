@@ -1,5 +1,6 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
+import { additions, fits, preparations, stopChanges } from "@/lib/builder/changes";
 import type { Stop, ThingNames } from "@/lib/builder/sentence";
 import {
   type Asked,
@@ -16,6 +17,7 @@ import {
 import { stopSettings } from "@/lib/builder/stop-settings";
 import { placeIfNot } from "@/lib/builder/waits";
 import type { WorkflowTree } from "@/lib/workflow-tree";
+import { ChangeButtons, ChangeTiles } from "./change-list";
 import { CompareQuestion, SubjectQuestion } from "./check-question";
 import { PickQuestion } from "./pick-question";
 import { SettingQuestion } from "./setting-question";
@@ -46,15 +48,22 @@ export function QuestionBody({
 }: QuestionBodyProps) {
   const { tree } = session;
   if (asked.ask === "pick") {
+    const { target } = asked;
+    // Offered with the first question only: further in, a person has already said what they are after.
+    const isFirst = session.cursor.at !== "browse" || session.cursor.category === null;
+    const canPrepare = isFirst && !isSearching && target.pick === "action" && target.replaces === undefined;
     return (
-      <PickQuestion
-        asked={asked}
-        catalog={catalog}
-        isSearching={isSearching}
-        onCategory={(category) => onChange(openCategory(session, asked, category))}
-        onModule={(module) => onChange(openModule(session, asked, module))}
-        onItem={(item) => onChange(pickItem(session, asked, item, catalog, isWorthAsking))}
-      />
+      <div className="flex flex-col gap-4">
+        <PickQuestion
+          asked={asked}
+          catalog={catalog}
+          isSearching={isSearching}
+          onCategory={(category) => onChange(openCategory(session, asked, category))}
+          onModule={(module) => onChange(openModule(session, asked, module))}
+          onItem={(item) => onChange(pickItem(session, asked, item, catalog, isWorthAsking))}
+        />
+        {canPrepare && <ChangeButtons changes={preparations(session, target.place)} onChange={onChange} />}
+      </div>
     );
   }
   if (tree === null) {
@@ -112,11 +121,19 @@ export function QuestionBody({
           }}
         />
       );
+    case "fit":
+      return <ChangeTiles changes={fits(session, nodeId)} onChange={onChange} />;
     case "stop": {
       const stop = stops.find((candidate) => candidate.nodeId === nodeId);
-      return stop ? (
-        <StopPanel label={stop.label} settings={stopSettings(tree, stop, catalog, names)} onSetting={change} />
-      ) : null;
+      const changes = asked.isFinished ? additions(session) : stopChanges(session, nodeId, catalog);
+      return (
+        <div className="flex flex-col gap-5">
+          {stop && (
+            <StopPanel label={stop.label} settings={stopSettings(tree, stop, catalog, names)} onSetting={change} />
+          )}
+          <ChangeTiles changes={changes} onChange={onChange} />
+        </div>
+      );
     }
   }
 }

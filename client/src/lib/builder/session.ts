@@ -3,6 +3,7 @@ import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { Category, CategoryId } from "@woofx3/placement";
 import { findStepInTree, type WorkflowTree } from "@/lib/workflow-tree";
 import { type Answers, answersAt, type BuilderCatalog, type BuilderItem, type BuilderModule } from "./catalog";
+import { removeStep } from "./lookups";
 import { addActionAt, nextQuestion, startWith } from "./question";
 import { type Detail, detailsBefore } from "./scope";
 import type { Opening } from "./sentence";
@@ -25,17 +26,26 @@ export interface Session {
 type Moment = Omit<Session, "past">;
 
 /** What is being picked from the categories, and where it goes. */
-export type Target = { pick: "trigger" } | { pick: "action"; place: Place } | { pick: "wait"; nodeId: string };
+export type Target =
+  | { pick: "trigger" }
+  /** `replaces` is the step whose place it takes. */
+  | { pick: "action"; place: Place; replaces?: string }
+  | { pick: "wait"; nodeId: string };
 
 export type Cursor =
-  /** Whatever the tree still needs. `nodeId` is the stop that was worked on last. */
-  | { at: "next"; nodeId?: string }
+  /**
+   * Whatever the tree still needs. `nodeId` is the stop that was worked on last, and
+   * `removed` says that getting here took a stop away.
+   */
+  | { at: "next"; nodeId?: string; removed?: true }
   /** Inside the categories. */
   | { at: "browse"; target: Target; category: CategoryId | null; module: BuilderModule | null }
   /** Looking at one stop. */
   | { at: "stop"; nodeId: string }
   /** At one of a stop's settings, by the id its words in the sentence have. */
   | { at: "setting"; nodeId: string; fieldId: string }
+  /** Choosing how another condition joins the one at `nodeId`. */
+  | { at: "fit"; nodeId: string }
   /** Choosing what one of a condition's checks looks at. */
   | { at: "subject"; nodeId: string; index: number };
 
@@ -49,6 +59,8 @@ export type Asked = { title: string } & (
   /** What a check compares it with. */
   | { ask: "compare"; nodeId: string; index: number; check: ConditionConfig; detail: Detail }
   | { ask: "waitFor" | "waitTime" | "waitEnough" | "waitIfNot"; nodeId: string }
+  /** How another condition joins the one at `nodeId`. */
+  | { ask: "fit"; nodeId: string }
   /** Nothing in particular: the settings of one stop are laid out to change. */
   | { ask: "stop"; nodeId: string; isFinished: boolean }
 );
@@ -71,6 +83,8 @@ export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Ask
       return { ask: "stop", nodeId: cursor.nodeId, isFinished: false, title: "What do you want to change?" };
     case "setting":
       return settingQuestion(tree, cursor.nodeId, cursor.fieldId, catalog);
+    case "fit":
+      return { ask: "fit", nodeId: cursor.nodeId, title: "How does the new condition fit in?" };
     case "subject":
       return { ask: "subject", nodeId: cursor.nodeId, index: cursor.index, title: "Only if what?" };
   }
@@ -88,7 +102,7 @@ export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Ask
       return settingQuestion(tree, question.nodeId, question.fieldId, catalog);
     case "more": {
       const nodeId = cursor.nodeId !== undefined && hasNode(tree, cursor.nodeId) ? cursor.nodeId : tree.trigger.id;
-      return { ask: "stop", nodeId, isFinished: true, title: "That's everything it needs." };
+      return { ask: "stop", nodeId, isFinished: true, title: "Want to add anything?" };
     }
   }
 }
@@ -171,12 +185,18 @@ function pickQuestion(
   };
 }
 
-/** Where the answer being picked will go, for the sentence and the line. Null when no stop is being added. */
+/**
+ * Where the answer being picked will go, for the sentence and the line. Null when no stop is being added:
+ * one that is being replaced stays until its replacement is picked.
+ */
 export function openingOf(asked: Asked): Opening | null {
   if (asked.ask !== "pick" || asked.target.pick === "wait") {
     return null;
   }
   const { target, phrase } = asked;
+  if (target.pick === "action" && target.replaces !== undefined) {
+    return null;
+  }
   return {
     kind: target.pick,
     place: target.pick === "action" ? target.place : null,
@@ -221,13 +241,29 @@ export function pickItem(
     return answered(session, waitForEvent(tree, target.nodeId, item, catalog), target.nodeId);
   }
   if (target.pick === "action" && item.type === "action" && tree) {
-    const { tree: next, stepId } = addActionAt(tree, target.place, item);
+    const { tree: next, stepId } = withAction(tree, target, item, catalog);
     const asked = settingsOf(next, stepId, catalog).find(({ field }) => isWorthAsking(field));
     return asked
       ? goTo(session, { tree: next, cursor: { at: "setting", nodeId: stepId, fieldId: asked.field.id } })
       : answered(session, next, stepId);
   }
   throw new Error(`"${item.label}" cannot be picked as ${target.pick}`);
+}
+
+type ActionItem = Extract<BuilderItem, { type: "action" }>;
+
+/** A replacement goes in after the step it replaces, whose own look-ups then go with it. */
+function withAction(
+  tree: WorkflowTree,
+  { place, replaces }: Extract<Target, { pick: "action" }>,
+  item: ActionItem,
+  catalog: BuilderCatalog
+): { tree: WorkflowTree; stepId: string } {
+  if (replaces === undefined) {
+    return addActionAt(tree, place, item);
+  }
+  const added = addActionAt(tree, { ...place, index: place.index + 1 }, item);
+  return { ...added, tree: removeStep(added.tree, replaces, catalog) };
 }
 
 /** Everything of the kind being picked that matches every word, wherever it is listed. */
@@ -266,6 +302,23 @@ export function openPlace(session: Session, tree: WorkflowTree, place: Place): S
     tree,
     cursor: { at: "browse", target: { pick: "action", place }, category: null, module: null },
   });
+}
+
+/** Picks something else for a step, or for what starts it all when `step` is null. */
+export function openReplacement(session: Session, step: (Place & { stepId: string }) | null): Session {
+  const target: Target = step
+    ? { pick: "action", place: { path: step.path, index: step.index }, replaces: step.stepId }
+    : { pick: "trigger" };
+  return goTo(session, { tree: session.tree, cursor: { at: "browse", target, category: null, module: null } });
+}
+
+export function openFit(session: Session, nodeId: string): Session {
+  return goTo(session, { tree: session.tree, cursor: { at: "fit", nodeId } });
+}
+
+/** The tree lost a stop. "Back" brings it back, which the screen says. */
+export function removedFrom(session: Session, tree: WorkflowTree): Session {
+  return goTo(session, { tree, cursor: { at: "next", removed: true } });
 }
 
 /** The tree changed, and the same question goes on. */
