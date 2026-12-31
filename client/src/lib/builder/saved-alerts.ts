@@ -34,7 +34,12 @@ export function savedAlerts(rows: readonly Workflow[], catalog: BuilderCatalog):
   const alerts: ListedAlert[] = [];
   const unreadable: UnreadableAlert[] = [];
   for (const { engineWorkflowId: id, definition, isEnabled, projectionKey, groupIds } of rows) {
-    const saved = unescapeDollarKeys(definition) as WorkflowDefinition;
+    const stored = unescapeDollarKeys(definition) as WorkflowDefinition;
+    // The engine keeps an app's names as "<app id>/<name>", and an app's id is never shown.
+    const saved =
+      projectionKey === undefined || !stored?.name
+        ? stored
+        : { ...stored, name: stored.name.slice(stored.name.indexOf("/") + 1) };
     const { trigger } = saved ?? {};
     if (trigger?.type === "event" && isInternal(trigger, catalog)) {
       continue;

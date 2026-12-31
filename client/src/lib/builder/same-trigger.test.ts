@@ -39,8 +39,17 @@ test.each<[string, string | null, ListedAlert[], [string | undefined, string[]]]
     [alert("self", { isFromApp: true }), alert("a")],
     [undefined, ["a"]],
   ],
-  ["other checks are another alert", null, [alert("a", { tree: tree("raid", 5) })], [undefined, []]],
+  [
+    "one with a check of its own does not always run along",
+    null,
+    [alert("a", { tree: tree("raid", 5) })],
+    [undefined, []],
+  ],
   ["it is not beside itself", "self", [alert("self")], [undefined, []]],
 ])("%s", (_name, id, alerts, want) => {
   expect(ids(runsWith(tree("raid"), id, alerts))).toEqual(want);
+});
+
+test("one without the check runs along, but never becomes one with it", () => {
+  expect(ids(runsWith(tree("raid", 5), null, [alert("every")]))).toEqual([undefined, ["every"]]);
 });
