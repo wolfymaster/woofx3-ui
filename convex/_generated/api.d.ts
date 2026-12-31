@@ -286,6 +286,7 @@ import type * as ops_storageLimits from "../ops/storageLimits.js";
 import type * as ops_users from "../ops/users.js";
 import type * as org_billing from "../org/billing.js";
 import type * as org_context from "../org/context.js";
+import type * as org_engineRemoval from "../org/engineRemoval.js";
 import type * as org_engines from "../org/engines.js";
 import type * as org_identity from "../org/identity.js";
 import type * as org_membership from "../org/membership.js";
@@ -639,6 +640,7 @@ declare const fullApi: ApiFromModules<{
   "ops/users": typeof ops_users;
   "org/billing": typeof org_billing;
   "org/context": typeof org_context;
+  "org/engineRemoval": typeof org_engineRemoval;
   "org/engines": typeof org_engines;
   "org/identity": typeof org_identity;
   "org/membership": typeof org_membership;
