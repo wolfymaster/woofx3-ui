@@ -17,8 +17,10 @@ import { AnalyticsEvent } from "@/lib/analytics";
 import { useAnalytics, useTrackCheckoutCompleted } from "@/lib/analytics-context";
 import { CHECKOUT_POLL_TEXT } from "@/lib/checkout-return";
 import { useLogger } from "@/lib/logger-context";
+import { SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 import { useCheckoutPoll } from "@/lib/use-checkout-poll";
 import { cn } from "@/lib/utils";
+import { RegisterSelfHostedLink } from "./onboarding-self-hosted";
 
 const INTERVALS: Array<{ interval: BillingInterval; label: string; note?: string }> = [
   { interval: "month", label: "Monthly" },
@@ -255,6 +257,7 @@ export function WebPlanStep({
           Use this preview&apos;s woofx3
         </Button>
       ) : null}
+      <RegisterSelfHostedLink href={SELF_HOSTED_ONBOARDING_PATH} />
     </div>
   );
 }

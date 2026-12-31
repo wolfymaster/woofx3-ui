@@ -8,6 +8,8 @@ Sign up with Twitch, or with an email and password. Then choose **Let woofx3 run
 
 Prefer to run it on your own Windows PC? Download the free desktop app instead. See [The desktop app](./desktop-app).
 
+Running woofx3 on your own server? Choose **Register self-hosted** when you sign up. There is no plan to pick and no trial to start. Once you're in your account, choose **Create your woofx3**, then **I run it myself**, and enter your server's address.
+
 ## 2. Connect Twitch
 
 woofx3 shows you what it can do on your Twitch account, in plain words, before you approve anything. Connecting means you approve what's listed. When you're done, you're taken straight on to the next step.

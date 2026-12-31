@@ -79,7 +79,7 @@ export default function Setup() {
       return;
     }
     const path = setupWithoutEnginePath({
-      ownsOrganization: entry.kind === "createEngine" ? entry.accountId !== null : true,
+      startedHosted: entry.kind === "createEngine" ? entry.startedHosted : true,
       hasAccountPortal: !IS_DESKTOP,
     });
     if (path !== null) {

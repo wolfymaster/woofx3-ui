@@ -3,6 +3,8 @@ export type OnboardingRoute =
   | "setup"
   /** Ask for the address of an engine the user runs. */
   | "own-engine-form"
+  /** Confirm registering with no plan or trial, for someone who runs woofx3 themselves. */
+  | "self-hosted"
   /** A pull request preview's paired engine, once the user asked to connect it. */
   | "paired-engine"
   /** Make the rows the connect screen works on; the engine follows connecting. */
@@ -13,6 +15,8 @@ export type OnboardingRoute =
 export interface OnboardingFacts {
   instances: ReadonlyArray<{ engineRegistered?: boolean; hosting?: "managed" | "external" }>;
   wantsOwnEngine: boolean;
+  /** Followed "Register self-hosted". */
+  wantsSelfHosted: boolean;
   /** Pressed "Let woofx3 run it for you", which outranks the form and a paired engine that would not connect. */
   choseManaged: boolean;
   /** Pressed "Connect this preview's engine". */
@@ -27,6 +31,9 @@ export function onboardingRoute(facts: OnboardingFacts): OnboardingRoute {
   }
   if (facts.wantsOwnEngine && !facts.choseManaged) {
     return "own-engine-form";
+  }
+  if (facts.wantsSelfHosted && !facts.choseManaged) {
+    return "self-hosted";
   }
   if (facts.instances.some((instance) => instance.hosting === "managed")) {
     return "setup";
@@ -51,12 +58,22 @@ export const NEW_ENGINE_PARAM = "new-engine";
 
 export const NEW_ENGINE_ONBOARDING_PATH = `/auth/onboarding?${NEW_ENGINE_PARAM}=1`;
 
-/** The engines onboarding looks at: only the user's own when they asked to set one up. */
+/** Marks a visit to onboarding, or a sign-up on its way there, as someone who runs woofx3 themselves. */
+export const SELF_HOSTED_PARAM = "self-hosted";
+
+export const SELF_HOSTED_ONBOARDING_PATH = `/auth/onboarding?${SELF_HOSTED_PARAM}=1`;
+
+/** Where a "Running your own server?" link goes. The desktop app connects one on the spot; the web does it from the account. */
+export function ownServerPath(isDesktop: boolean): string {
+  return isDesktop ? "/auth/onboarding?external=1" : SELF_HOSTED_ONBOARDING_PATH;
+}
+
+/** The engines onboarding looks at: only the user's own when they asked to set up something of their own. */
 export function enginesForOnboarding<T extends { ownedByMe: boolean }>(
   instances: ReadonlyArray<T>,
-  wantsNewEngine: boolean
+  ownOnly: boolean
 ): T[] {
-  return wantsNewEngine ? instances.filter((instance) => instance.ownedByMe) : [...instances];
+  return ownOnly ? instances.filter((instance) => instance.ownedByMe) : [...instances];
 }
 
 /** The account portal. It is only in the web build, so this is spelled out rather than imported from it. */
@@ -64,27 +81,28 @@ export const ACCOUNT_PATH = "/account";
 
 /**
  * Where the dashboard sends a signed-in user it has no engine to open for. An
- * organization owner whose engine is gone sets up another. A plain user, such
- * as a sponsor, is not pushed into making one: they go to their account, which
- * offers it. The desktop app has no account portal, so it always onboards.
+ * owner who began with a hosted engine goes back to onboarding. A plain user,
+ * such as a sponsor, and an owner who registered self-hosted are not pushed
+ * towards a plan: they go to their account, which offers an engine. The
+ * desktop app has no account portal, so it always onboards.
  */
-export function noEnginePath(facts: { ownsOrganization: boolean; hasAccountPortal: boolean }): string {
-  if (facts.ownsOrganization || !facts.hasAccountPortal) {
+export function noEnginePath(facts: { startedHosted: boolean; hasAccountPortal: boolean }): string {
+  if (facts.startedHosted || !facts.hasAccountPortal) {
     return "/auth/onboarding";
   }
   return ACCOUNT_PATH;
 }
 
 /**
- * Where /setup goes when there is no engine to set up. `ownsOrganization` is null until the server has answered,
+ * Where /setup goes when there is no engine to set up. `startedHosted` is null until the server has answered,
  * and then nothing moves yet.
  */
 export function setupWithoutEnginePath(facts: {
-  ownsOrganization: boolean | null;
+  startedHosted: boolean | null;
   hasAccountPortal: boolean;
 }): string | null {
-  if (facts.ownsOrganization === null) {
+  if (facts.startedHosted === null) {
     return null;
   }
-  return noEnginePath({ ownsOrganization: facts.ownsOrganization, hasAccountPortal: facts.hasAccountPortal });
+  return noEnginePath({ startedHosted: facts.startedHosted, hasAccountPortal: facts.hasAccountPortal });
 }

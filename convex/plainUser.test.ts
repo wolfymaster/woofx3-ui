@@ -47,6 +47,7 @@ describe("a signed-in user with no engine", () => {
     expect(await asUser.query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId: null,
+      startedHosted: false,
     });
     expect(await asUser.query(api.instances.listForCurrentUser, {})).toEqual([]);
     expect(await asUser.query(api.provisioning.isAvailable, {})).toEqual({ available: true });
@@ -55,6 +56,22 @@ describe("a signed-in user with no engine", () => {
     await asUser.query(api.users.getMe, {});
 
     expect(await organizationRows(t)).toEqual(NOTHING);
+  });
+
+  test("registering self-hosted makes an organization with no engine, trial or billing", async () => {
+    const t = newBackend();
+    const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Self-hoster" }));
+    const asUser = t.withIdentity({ subject: `${userId}|session` });
+    const accountId = await asUser.mutation(api.accounts.ensureMyAccount, {});
+    expect(await asUser.query(api.access.entry, { selectedInstanceId: null })).toEqual({
+      kind: "createEngine",
+      accountId,
+      startedHosted: false,
+    });
+    const [organization] = await asUser.query(api.organizations.mine, {});
+    expect(organization).toMatchObject({ accountId, engines: [], subscription: null });
+    expect(await t.run((ctx) => ctx.db.query("orgBilling").collect())).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())).toEqual([]);
   });
 
   test("choosing a hosted engine is what makes the organization, engine and trial", async () => {

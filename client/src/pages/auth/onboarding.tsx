@@ -19,11 +19,13 @@ import {
   NEW_ENGINE_PARAM,
   type OnboardingRoute,
   onboardingRoute,
+  SELF_HOSTED_PARAM,
 } from "@/lib/onboarding-route";
 import { takeReferral } from "@/lib/referral-capture";
 import { connectFailureMessage, registrationTokenArgs } from "@/lib/registration-token";
 import { $currentInstanceId } from "@/lib/stores";
 import { WebPlanStep } from "./onboarding-plans";
+import { SelfHostedStep } from "./onboarding-self-hosted";
 
 /**
  * Where a user sets up an engine, on the way to setup. The page asks one
@@ -55,9 +57,10 @@ export default function Onboarding() {
   const checkoutReturn = parseCheckoutReturn(search);
   const confirmingCheckoutId = checkoutReturn.kind === "done" ? checkoutReturn.checkoutId : null;
   const wantsNewEngine = new URLSearchParams(search).has(NEW_ENGINE_PARAM);
+  const wantsSelfHosted = !IS_DESKTOP && new URLSearchParams(search).has(SELF_HOSTED_PARAM);
   const instances = useMemo(
-    () => memberInstances && enginesForOnboarding(memberInstances, wantsNewEngine),
-    [memberInstances, wantsNewEngine]
+    () => memberInstances && enginesForOnboarding(memberInstances, wantsNewEngine || wantsSelfHosted),
+    [memberInstances, wantsNewEngine, wantsSelfHosted]
   );
 
   const [instanceUrl, setInstanceUrl] = useState("localhost:8080");
@@ -75,6 +78,7 @@ export default function Onboarding() {
       : onboardingRoute({
           instances,
           wantsOwnEngine: IS_DESKTOP && new URLSearchParams(search).has("external"),
+          wantsSelfHosted,
           choseManaged,
           chosePairedEngine,
           hasPreviewEngine: previewEngine !== null,
@@ -123,7 +127,13 @@ export default function Onboarding() {
       navigate("/setup", { replace: true });
       return;
     }
-    if (started.current === route || route === null || route === "own-engine-form" || route === "choose") {
+    if (
+      started.current === route ||
+      route === null ||
+      route === "own-engine-form" ||
+      route === "self-hosted" ||
+      route === "choose"
+    ) {
       return;
     }
     started.current = route;
@@ -223,7 +233,9 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {!showForm && route !== "choose" && !error && (
+      {route === "self-hosted" && <SelfHostedStep />}
+
+      {!showForm && route !== "choose" && route !== "self-hosted" && !error && (
         <output className="flex justify-center py-6" aria-label="Getting you set up">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </output>
@@ -285,7 +297,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {!IS_DESKTOP && (
+      {!IS_DESKTOP && route !== "self-hosted" && (
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Not now?{" "}
           <Link href={ACCOUNT_PATH} className="underline" data-testid="link-go-to-account">

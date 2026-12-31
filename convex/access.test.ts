@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { newBackend } from "./lib/convexTest.testing";
+import { insertProjection } from "./lib/orgBilling.testing";
 
 type Backend = ReturnType<typeof newBackend>;
 type Hosting = "managed" | "external";
@@ -101,7 +102,23 @@ describe("access.entry", () => {
     expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId,
+      startedHosted: false,
     });
+  });
+
+  test("an owner with billing but no engine started hosted; one whose own server never connected did not", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seed(t);
+    const startedHosted = async () => {
+      const entry = await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null });
+      return entry?.kind === "createEngine" && entry.startedHosted;
+    };
+    await t.run((ctx) =>
+      ctx.db.insert("instances", { accountId, name: "Mine", url: "http://own", hosting: "external", createdAt: 1 })
+    );
+    expect(await startedHosted()).toBe(false);
+    await t.run((ctx) => insertProjection(ctx, accountId));
+    expect(await startedHosted()).toBe(true);
   });
 
   test("a managed engine still being built is an engine to enter, with starting set", async () => {
@@ -125,6 +142,7 @@ describe("access.entry", () => {
     expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId,
+      startedHosted: true,
     });
   });
 
@@ -135,6 +153,7 @@ describe("access.entry", () => {
     expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId,
+      startedHosted: true,
     });
   });
 
@@ -183,6 +202,7 @@ describe("access.entry", () => {
     expect(await mod.query(api.access.entry, { selectedInstanceId: engine })).toEqual({
       kind: "createEngine",
       accountId: null,
+      startedHosted: false,
     });
   });
 

@@ -2,6 +2,8 @@ import { CreditCard, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { TRIAL_DAYS } from "@/billing/plan-details";
 import { Button } from "@/components/ui/button";
+import { IS_DESKTOP } from "@/lib/desktop";
+import { ownServerPath } from "@/lib/onboarding-route";
 
 const BILLING_PATH = "/account";
 
@@ -42,7 +44,7 @@ export function ChoosePlan() {
         </a>
       </Button>
       <Link
-        href="/auth/onboarding?external=1"
+        href={ownServerPath(IS_DESKTOP)}
         className="block text-center text-xs text-muted-foreground hover:text-foreground"
         data-testid="link-connect-own-engine"
       >

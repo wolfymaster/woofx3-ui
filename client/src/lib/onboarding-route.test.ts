@@ -5,12 +5,15 @@ import {
   type OnboardingFacts,
   type OnboardingRoute,
   onboardingRoute,
+  ownServerPath,
+  SELF_HOSTED_ONBOARDING_PATH,
   setupWithoutEnginePath,
 } from "./onboarding-route";
 
 const none: OnboardingFacts = {
   instances: [],
   wantsOwnEngine: false,
+  wantsSelfHosted: false,
   choseManaged: false,
   chosePairedEngine: false,
   hasPreviewEngine: false,
@@ -98,21 +101,39 @@ describe("enginesForOnboarding", () => {
 
 describe("noEnginePath", () => {
   test.each([
-    { name: "a plain user goes to their account", owns: false, portal: true, path: "/account" },
-    { name: "an owner whose engine is gone sets up another", owns: true, portal: true, path: "/auth/onboarding" },
+    { name: "a plain or self-hosted user goes to their account", owns: false, portal: true, path: "/account" },
+    { name: "an owner who began hosted goes on with it", owns: true, portal: true, path: "/auth/onboarding" },
     { name: "the desktop app, with no account portal, onboards", owns: false, portal: false, path: "/auth/onboarding" },
   ])("$name", ({ owns, portal, path }) => {
-    expect(noEnginePath({ ownsOrganization: owns, hasAccountPortal: portal })).toBe(path);
+    expect(noEnginePath({ startedHosted: owns, hasAccountPortal: portal })).toBe(path);
   });
 });
 
 describe("setupWithoutEnginePath", () => {
   test.each([
     { name: "waits for the answer", owns: null, portal: true, path: null },
-    { name: "a plain user goes to their account", owns: false, portal: true, path: "/account" },
+    { name: "a plain or self-hosted user goes to their account", owns: false, portal: true, path: "/account" },
     { name: "an owner without an engine onboards", owns: true, portal: true, path: "/auth/onboarding" },
     { name: "the desktop app onboards", owns: false, portal: false, path: "/auth/onboarding" },
   ])("$name", ({ owns, portal, path }) => {
-    expect(setupWithoutEnginePath({ ownsOrganization: owns, hasAccountPortal: portal })).toBe(path);
+    expect(setupWithoutEnginePath({ startedHosted: owns, hasAccountPortal: portal })).toBe(path);
+  });
+});
+
+describe("registering self-hosted", () => {
+  const facts: OnboardingFacts = { ...none, wantsSelfHosted: true, managedAvailable: true };
+
+  test("asks to confirm in place of the plans, also after a hosted setup was begun", () => {
+    expect(onboardingRoute(facts)).toBe("self-hosted");
+    expect(onboardingRoute({ ...facts, instances: [{ hosting: "managed" }] })).toBe("self-hosted");
+  });
+
+  test("someone with a connected engine goes to it", () => {
+    expect(onboardingRoute({ ...facts, instances: [{ engineRegistered: true, hosting: "external" }] })).toBe("setup");
+  });
+
+  test("the web never links to the form only the desktop app shows", () => {
+    expect(ownServerPath(false)).toBe(SELF_HOSTED_ONBOARDING_PATH);
+    expect(ownServerPath(true)).toBe("/auth/onboarding?external=1");
   });
 });

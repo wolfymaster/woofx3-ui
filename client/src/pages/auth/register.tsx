@@ -12,11 +12,13 @@ import { Separator } from "@/components/ui/separator";
 import { useNavigateAfterSignIn } from "@/hooks/use-navigate-after-sign-in";
 import { afterRegisterPath, nextPathFromLocation, offersEmailSignUp, withNext } from "@/lib/auth-next-path";
 import { IS_DESKTOP } from "@/lib/desktop";
+import { SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 import { rememberReferral } from "@/lib/referral-capture";
 import { PASSWORD_MIN_LENGTH, type RegisterError, registerError } from "@/lib/register-error";
 import { signUpSiteKey } from "@/lib/sign-up-challenge";
 import { startTwitchSignIn, TWITCH_SIGN_IN_STORAGE_ERROR } from "@/lib/twitch-sign-in";
 import { loadTurnstileScript, TurnstileChallenge } from "@/user-page/widgets/turnstile";
+import { RegisterSelfHostedLink } from "./onboarding-self-hosted";
 
 // The desktop app signs in with Twitch through the system browser, which its
 // window cannot follow. IS_DESKTOP is a build constant, so the web build
@@ -31,6 +33,7 @@ const SIGN_UP_SITE_KEY = IS_DESKTOP
   : signUpSiteKey(import.meta.env.VITE_TURNSTILE_SITE_KEY, import.meta.env.DEV);
 
 export default function Register() {
+  const selfHosted = afterRegisterPath(window.location.search) === SELF_HOSTED_ONBOARDING_PATH;
   useEffect(() => {
     rememberReferral(window.location.search);
   }, []);
@@ -82,8 +85,12 @@ export default function Register() {
     <AuthLayout>
       <Card className={AUTH_CARD_CLASS}>
         <CardHeader>
-          <CardTitle>Create account</CardTitle>
-          <CardDescription>Sign up to start streaming with woofx3</CardDescription>
+          <CardTitle>{selfHosted ? "Register self-hosted" : "Create account"}</CardTitle>
+          <CardDescription>
+            {selfHosted
+              ? "For running woofx3 on your own server. No plan or trial needed."
+              : "Sign up to start streaming with woofx3"}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {DesktopTwitchSignIn ? (
@@ -164,6 +171,16 @@ export default function Register() {
                 </Button>
               </form>
             </>
+          )}
+
+          {IS_DESKTOP || offersEmailSignUp(window.location.search) ? null : selfHosted ? (
+            <p className="text-center text-sm text-muted-foreground">
+              <Link href="/auth/register" className="underline underline-offset-4" data-testid="link-hosted-instead">
+                Let woofx3 run it for me instead
+              </Link>
+            </p>
+          ) : (
+            <RegisterSelfHostedLink href={withNext("/auth/register", SELF_HOSTED_ONBOARDING_PATH)} />
           )}
         </CardContent>
         <CardFooter className="justify-center">

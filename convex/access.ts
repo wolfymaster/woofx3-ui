@@ -12,6 +12,7 @@ import { orgCan, orgRoleOf } from "./org/policy";
 
 // Bounds the read of a user's engine memberships; a user is on a handful.
 const MAX_MEMBERSHIPS = 100;
+const MAX_ORG_ENGINES = 50;
 
 /**
  * Where the dashboard sends a signed-in user. The dashboard needs an engine:
@@ -22,7 +23,12 @@ const MAX_MEMBERSHIPS = 100;
  */
 export type DashboardEntry =
   | { kind: "engine"; instanceId: Id<"instances">; starting: boolean }
-  | { kind: "createEngine"; accountId: Id<"accounts"> | null }
+  | {
+      kind: "createEngine";
+      accountId: Id<"accounts"> | null;
+      /** The user's organization has billing or a hosted engine, so onboarding has something to go on with. */
+      startedHosted: boolean;
+    }
   | {
       kind: "suspended";
       instanceId: Id<"instances">;
@@ -106,6 +112,17 @@ async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: numbe
   return enterable;
 }
 
+async function startedHosted(ctx: QueryCtx, accountId: Id<"accounts">): Promise<boolean> {
+  if ((await billingFor(ctx, accountId)) !== null) {
+    return true;
+  }
+  const instances = await ctx.db
+    .query("instances")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .take(MAX_ORG_ENGINES);
+  return instances.some((instance) => instance.hosting === "managed");
+}
+
 /**
  * Locked while the org's billing projection is suspended, by the rule every
  * managed-engine action is refused by (`requireEngineUsable`). Only hosted
@@ -161,7 +178,11 @@ export const entry = query({
     );
     if (engine === null) {
       const owned = await ownedAccountOf(ctx, userId);
-      return { kind: "createEngine", accountId: owned?._id ?? null };
+      return {
+        kind: "createEngine",
+        accountId: owned?._id ?? null,
+        startedHosted: owned !== null && (await startedHosted(ctx, owned._id)),
+      };
     }
     return (
       (await suspendedEntry(ctx, engine.engine, userId)) ?? {
