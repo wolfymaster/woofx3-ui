@@ -85,7 +85,7 @@ function show(rows: Workflow[], path = "/stream/alerts", refused: string[] = [])
     workflows: {
       useRemoveRequest: () => (id: string) => {
         deleted.push(id);
-        return Promise.resolve();
+        return Promise.resolve({ deleted: true as const });
       },
       useSetEnabledRequest: () => (id: string, isEnabled: boolean) => {
         switched.push([id, isEnabled]);

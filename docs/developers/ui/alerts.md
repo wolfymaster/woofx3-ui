@@ -14,7 +14,7 @@ A row opens the builder (`/stream/alert-builder/:workflowId?`), where a new aler
 
 Alerts that won't play by themselves come first (`lib/builder/broken-alerts.ts`): the engine could not set them up, or nothing installed sends their event. The page's other half, `/stream/alerts/activity`, is the same dashboard `pages/alerts.tsx` opens on.
 
-For these viewers the Workflows addresses lead to the same alert in the builder (`WorkflowsSwitch`), so existing links keep working. Only a workflow's past runs still open on the Workflows page.
+For these viewers the Workflows addresses lead to the same alert in the builder (`WorkflowsSwitch`, `WorkflowRunSwitch`), so existing links keep working. Its past runs are at `/stream/alert-builder/:workflowId/history`; one of them is drawn on the alert's line as it is saved now (`lib/builder/past-run.ts`), so a step added since shows as one that didn't run.
 
 ## Triggers and workflows
 

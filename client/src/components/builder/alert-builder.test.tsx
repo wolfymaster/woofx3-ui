@@ -63,7 +63,7 @@ const doing = (...actions: string[]): WorkflowTree => ({
   trigger: { type: "trigger", id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
   steps: actions.map((action) => ({ type: "action", id: action, action, ref: action, parameters: {} })),
 });
-const NODE = { focus: () => undefined, closest: () => null, parentElement: null };
+const NODE = { focus: () => undefined, closest: () => null, querySelector: () => null, parentElement: null };
 
 function memory(): DraftStorage & { held: Map<string, string> } {
   const held = new Map<string, string>();
@@ -104,7 +104,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
       },
       useRemoveRequest: () => (id: string) => {
         calls.push(["delete", id]);
-        return Promise.resolve();
+        return Promise.resolve({ deleted: true as const });
       },
       useSetEnabledRequest: () => (id: string, isEnabled: boolean) => {
         calls.push(["enable", id, isEnabled]);
