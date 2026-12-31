@@ -121,13 +121,17 @@ async function moduleOnEngine(ctx: ActionCtx, instanceId: Id<"instances">, modul
   };
 }
 
-/** `moduleOnEngine` for the requests behind the keep-or-remove flag, with the key the engine knows the module by. */
-async function moduleForRemoval(ctx: ActionCtx, instanceId: Id<"instances">, moduleId: Id<"moduleRepository">) {
-  const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
+async function requireKeepOrRemove(ctx: ActionCtx, instanceId: Id<"instances">) {
   const flags = await ctx.runQuery(api.featureFlags.forViewer, { instanceId });
   if (!flags[KEEP_OR_REMOVE_FLAG]) {
     throw new Error("This feature isn't available yet");
   }
+}
+
+/** `moduleOnEngine` for the requests behind the keep-or-remove flag, with the key the engine knows the module by. */
+async function moduleForRemoval(ctx: ActionCtx, instanceId: Id<"instances">, moduleId: Id<"moduleRepository">) {
+  await requireKeepOrRemove(ctx, instanceId);
+  const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
   if (!module.moduleKey) {
     throw new Error("woofx3 has no install key for this module");
   }
@@ -188,6 +192,9 @@ export const requestModuleUninstall = action({
     answers: v.optional(removalAnswersField),
   },
   handler: async (ctx, { instanceId, moduleId, answers }): Promise<{ moduleKey: string }> => {
+    if (answers !== undefined) {
+      await requireKeepOrRemove(ctx, instanceId);
+    }
     const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
 
     const moduleKey = module.moduleKey ?? `${module.name}:${module.version}:manual-${Date.now()}`;
