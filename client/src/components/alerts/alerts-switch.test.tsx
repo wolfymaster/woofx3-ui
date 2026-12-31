@@ -2,6 +2,8 @@ import { afterAll, describe, expect, mock, test } from "bun:test";
 import { type ComponentType, Suspense } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { memoryLocation } from "wouter/memory-location";
+import { EngineGatewayProvider } from "@/engine/context";
+import type { EngineGateway } from "@/engine/gateway";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,6 +21,7 @@ const real = {
   look: { ...(await import("@/pages/alert-look")) },
   workflows: { ...(await import("@/pages/workflows")) },
   run: { ...(await import("@/pages/workflow-run")) },
+  alertRun: { ...(await import("@/pages/alert-run")) },
   wouter: { ...(await import("wouter")) },
 };
 
@@ -33,6 +36,7 @@ mock.module("@/pages/alert-builder", () => ({ default: () => "builder" }));
 mock.module("@/pages/alert-look", () => ({ default: () => "alert editor" }));
 mock.module("@/pages/workflows", () => ({ default: () => "workflows page" }));
 mock.module("@/pages/workflow-run", () => ({ default: () => "run page" }));
+mock.module("@/pages/alert-run", () => ({ default: () => "trace page" }));
 mock.module("wouter", () => ({ ...real.wouter, Redirect: ({ to }: { to: string }) => `sent to ${to}` }));
 
 afterAll(() => {
@@ -44,12 +48,12 @@ afterAll(() => {
   mock.module("@/pages/alert-look", () => real.look);
   mock.module("@/pages/workflows", () => real.workflows);
   mock.module("@/pages/workflow-run", () => real.run);
+  mock.module("@/pages/alert-run", () => real.alertRun);
   mock.module("wouter", () => real.wouter);
 });
 
-const { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch, WorkflowRunSwitch, WorkflowsSwitch } = await import(
-  "@/components/alerts/alerts-switch"
-);
+const { AlertBuilderSwitch, AlertLookSwitch, AlertRunSwitch, AlertsSwitch, WorkflowRunSwitch, WorkflowsSwitch } =
+  await import("@/components/alerts/alerts-switch");
 
 function ui(Page: ComponentType) {
   return (
@@ -149,4 +153,28 @@ describe("WorkflowsSwitch", () => {
     expect(text(await show(on, undefined, run))).toBe('"sent to /stream/alert-builder/w1/history/r%2F1"');
     expect(text(await show({}, undefined, run))).toBe('"run page"');
   });
+});
+
+test("a run opens on its alert's line, or as a trace when it was not an alert's", async () => {
+  const { Route, Router } = real.wouter;
+  const { hook } = memoryLocation({ path: "/stream/alert-run/r1" });
+  const ofAlert = (isAlert: boolean) => {
+    const gateway = {
+      workflows: {
+        useRun: (id: string | null) => (id === null ? undefined : { run: { workflowId: "w1" }, steps: [], alerts: [] }),
+        useWorkflow: (id: string | null) => (id !== null && isAlert ? { engineWorkflowId: id } : null),
+      },
+    } as unknown as EngineGateway;
+    return () => (
+      <EngineGatewayProvider gateway={gateway}>
+        <Router hook={hook}>
+          <Route path="/stream/alert-run/:engineRunId" component={AlertRunSwitch} />
+        </Router>
+      </EngineGatewayProvider>
+    );
+  };
+  const on = { "alerts.newBuilder": true };
+  expect(text(await show(on, undefined, ofAlert(true)))).toBe('"sent to /stream/alert-builder/w1/history/r1"');
+  expect(text(await show(on, undefined, ofAlert(false)))).toBe('"trace page"');
+  expect(text(await show({}, undefined, ofAlert(true)))).toBe('"trace page"');
 });

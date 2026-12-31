@@ -177,6 +177,7 @@ function toRecordedWorkflowRun(row: RecordedRunRow): RecordedWorkflowRun {
     completedAt: row.completedAt,
     hasTriggerEvent: row.hasTriggerEvent,
     dryRun: row.dryRun,
+    failedAlert: row.failedAlert,
   };
 }
 

@@ -1071,6 +1071,8 @@ export interface RecordedWorkflowRun {
   completedAt: string | undefined;
   hasTriggerEvent: boolean;
   dryRun: boolean;
+  /** An alert it sent that never played, though the run itself completed. Absent where the engine is read directly. */
+  failedAlert?: { error: string | undefined };
 }
 
 /** An enabled workflow the engine reported it could not set up. */
