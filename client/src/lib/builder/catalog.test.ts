@@ -12,12 +12,11 @@ function row(module: string | null, name: string, offer: Offer) {
     moduleName: module ?? "core",
     moduleLabel: module ?? "Built in",
     builtIn: module === null,
-    event: `${module}.${name}`,
     ...offer,
   };
 }
 const trigger = (module: string | null, name: string, offer: Offer = {}) =>
-  row(module, name, offer) as WorkflowCatalogTrigger;
+  ({ ...row(module, name, offer), event: `${module}.${name}`, ...offer }) as WorkflowCatalogTrigger;
 const action = (module: string | null, name: string, offer: Offer = {}) =>
   row(module, name, offer) as WorkflowCatalogAction;
 

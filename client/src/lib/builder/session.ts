@@ -57,8 +57,7 @@ export type Cursor =
   | { at: "subject"; nodeId: string; index: number };
 
 /** The question on screen. */
-export type Asked = { title: string } & /** `app` is the one whose part of the categories this is. */
-(
+export type Asked = { title: string } /** `app` is the one whose part of the categories this is. */ & (
   | { ask: "pick"; target: Target; answers: Answers; app: BuilderModule | null; phrase?: string }
   /** One setting of the trigger, of an action, or of what a wait waits for. */
   | { ask: "setting"; nodeId: string; setting: Setting }
@@ -142,7 +141,8 @@ function settingQuestion(tree: WorkflowTree, nodeId: string, fieldId: string, ca
   if (!setting) {
     throw new Error(`${nodeId} has no setting "${fieldId}"`);
   }
-  return { ask: "setting", nodeId, setting, title: setting.field.label };
+  const title = setting.field.type === "layout" ? "What should it look like?" : setting.field.label;
+  return { ask: "setting", nodeId, setting, title };
 }
 
 function checkQuestion(tree: WorkflowTree, nodeId: string, index: number, catalog: BuilderCatalog): Asked {
