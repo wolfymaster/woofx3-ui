@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { ArrowLeft, ChevronRight, CornerDownLeft, Loader2 } from "lucide-react";
 import { type KeyboardEvent, useMemo, useState } from "react";
 import { useLocation } from "wouter";
+import type { NavSection } from "@/components/layout/nav-config";
 import {
   Command,
   CommandEmpty,
@@ -28,7 +29,6 @@ import {
   SCOPE_PREFIXES,
 } from "@/lib/command-palette";
 import { TRY_AGAIN } from "@/lib/copy";
-import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { $paletteRecents } from "@/lib/stores";
 import { teamInviteAccess } from "@/lib/team-invite-access";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,8 @@ import { useActionCommands } from "./use-action-commands";
 import { useItemCommands } from "./use-item-commands";
 
 interface CommandPaletteProps {
+  /** The menu whose pages it offers; the caller passes the same array each render. */
+  menu: NavSection[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -47,11 +49,11 @@ const SEARCH_LIMIT_PER_GROUP = 5;
 
 const ON_THIS_PAGE_HEADING = "On this page";
 
-export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+export function CommandPalette({ menu, open, onOpenChange }: CommandPaletteProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Mounted only while open, so the palette's queries run only while it is in use. */}
-      {open && <PaletteContent onClose={() => onOpenChange(false)} />}
+      {open && <PaletteContent menu={menu} onClose={() => onOpenChange(false)} />}
     </Dialog>
   );
 }
@@ -93,7 +95,7 @@ function openItem(commands: readonly PaletteCommand[], location: string): Palett
     .sort((a, b) => href(b).length - href(a).length)[0];
 }
 
-function PaletteContent({ onClose }: { onClose: () => void }) {
+function PaletteContent({ menu, onClose }: { menu: NavSection[]; onClose: () => void }) {
   const [location, navigate] = useLocation();
   const { instance, instances, setInstance } = useInstance();
   const { toast } = useToast();
@@ -107,13 +109,12 @@ function PaletteContent({ onClose }: { onClose: () => void }) {
 
   const hosting = instance?.hosting;
   const isAdmin = useIsInstanceAdmin() ?? false;
-  const newStore = useMarketplaceMode().useNewStore() ?? false;
   const resourceKindItems = useResourceKindNavItems();
   const teamData = useQuery(api.engineMembers.listForEngine, instance?._id ? { instanceId: instance._id } : "skip");
   const canInviteTeammates = teamInviteAccess(teamData) === "allowed";
   const navigation = useMemo(
-    () => navigationCommands(hosting, isAdmin, resourceKindItems, canInviteTeammates, newStore),
-    [hosting, isAdmin, resourceKindItems, canInviteTeammates, newStore]
+    () => navigationCommands(menu, hosting, isAdmin, resourceKindItems, canInviteTeammates),
+    [menu, hosting, isAdmin, resourceKindItems, canInviteTeammates]
   );
   const items = useItemCommands(instance);
   const actions = useActionCommands(instance, instances, setInstance);

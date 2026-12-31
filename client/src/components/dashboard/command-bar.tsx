@@ -1,14 +1,17 @@
 import { COUNTER_KIND } from "@shared/resource-kinds";
-import { Check, Clapperboard, Loader2, Maximize2, Plus, Radio, X } from "lucide-react";
+import { Check, Clapperboard, Flag, Loader2, Maximize2, Plus, Radio, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
+import { Uptime } from "@/components/common/uptime";
 import { LiveThumbnail } from "@/components/dashboard/live-thumbnail";
 import { StreamPlayerDialog } from "@/components/dashboard/stream-player-dialog";
+import { MarkerSection } from "@/components/dashboard/widgets/stream-info";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEngineScope } from "@/engine/context";
+import { useActionAccess } from "@/engine/hooks/use-action-access";
 import { useCreateClipRequest } from "@/engine/hooks/use-clips";
 import { usePinCounterRequest, usePinnedCounters, useUnpinCounterRequest } from "@/engine/hooks/use-dashboard";
 import { useLiveState } from "@/engine/hooks/use-live-state";
@@ -18,7 +21,7 @@ import {
   useResourceValues,
 } from "@/engine/hooks/use-module-resources";
 import { useTwitchLink } from "@/engine/hooks/use-twitch-link";
-import type { ModuleResourceInstance } from "@/engine/types";
+import type { InstanceLiveState, ModuleResourceInstance } from "@/engine/types";
 import { useToast } from "@/hooks/use-toast";
 import { TRY_AGAIN } from "@/lib/copy";
 import { resourceName, resourceSettings } from "@/lib/resource-instance";
@@ -245,7 +248,44 @@ function CounterPicker({
   );
 }
 
+/** How long the stream has been on and who is watching, as far as either is known. */
+function LiveNumbers({ live }: { live: InstanceLiveState }) {
+  return (
+    <div className="flex shrink-0 flex-col text-xs tabular-nums" data-testid="command-bar-live-numbers">
+      {live.startedAt && <Uptime startedAt={live.startedAt} className="font-system-mono" />}
+      {live.viewerCount !== undefined && (
+        <span className="text-muted-foreground">{live.viewerCount.toLocaleString()} watching</span>
+      )}
+    </div>
+  );
+}
+
+/** Marks this moment of the stream. Render it only while live: Twitch takes no marker offline. */
+function MarkButton() {
+  if (useActionAccess("twitch", "stream.info.manage") !== "ready") {
+    return null;
+  }
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline" className="shrink-0 gap-1.5" data-testid="button-mark-this">
+          <Flag className="h-4 w-4" />
+          Mark this
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-3">
+        <MarkerSection />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 interface CommandBarProps {
+  /**
+   * Whether the bar shares a row with the panel tabs. It then also has the
+   * stream's time, viewers and Mark this, which that layout shows nowhere else.
+   */
+  besideTabs: boolean;
   /** Hides the bar for this browser — see $commandBarHidden in lib/stores.ts. */
   onDismiss: () => void;
 }
@@ -256,7 +296,7 @@ interface CommandBarProps {
  * the stream-status and stream-preview widgets do, and the gateway shares
  * one read between them, so this is one data path, not a second.
  */
-export function CommandBar({ onDismiss }: CommandBarProps) {
+export function CommandBar({ besideTabs, onDismiss }: CommandBarProps) {
   const { toast } = useToast();
   const { instanceId } = useEngineScope();
 
@@ -341,11 +381,22 @@ export function CommandBar({ onDismiss }: CommandBarProps) {
   };
 
   return (
-    <Card className="shrink-0 mx-4 mt-4 mb-0 p-2 flex items-center gap-3" data-testid="dashboard-command-bar">
+    <Card
+      className={cn(
+        "p-2 flex items-center gap-3",
+        besideTabs ? "min-w-0 xl:flex-1" : "shrink-0 mx-4 mt-4 mb-0",
+        // Live adds more than a phone's width holds, so the buttons take a second line there.
+        besideTabs && isLive && "max-sm:flex-wrap"
+      )}
+      data-testid="dashboard-command-bar"
+    >
       <StreamPreviewThumbnail isLive={isLive} login={login} title={liveState?.streamTitle} />
       <StatusPill isLive={isLive} />
+      {besideTabs && liveState?.isLive && <LiveNumbers live={liveState} />}
 
-      <div className="flex-1 min-w-0 flex items-center gap-2 scroll-strip-x py-0.5">
+      <div
+        className={cn("flex-1 min-w-0 flex items-center gap-2 scroll-strip-x py-0.5", besideTabs && "max-sm:basis-20")}
+      >
         {cards.map((card) => (
           <CounterCard
             key={card.canonicalId}
@@ -364,6 +415,7 @@ export function CommandBar({ onDismiss }: CommandBarProps) {
         )}
       </div>
 
+      {besideTabs && isLive && <MarkButton />}
       <Button
         size="sm"
         className="shrink-0 gap-1.5"

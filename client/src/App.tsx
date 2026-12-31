@@ -7,17 +7,20 @@ import { Route, Switch, useLocation } from "wouter";
 import { AlertsSwitch } from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
+import { SplashScreen } from "@/components/common/splash-screen";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AccountViewerName } from "@/components/layout/account-viewer-name";
 import { AdminOnly } from "@/components/layout/admin-only";
-import { BroadcastShell } from "@/components/layout/broadcast-shell";
+import { AppFrame } from "@/components/layout/app-frame";
 import { USER_PAGE_PATH } from "@/components/layout/nav-config";
 import { OnboardingGuard } from "@/components/layout/onboarding-guard";
+import { SETUP_OVERVIEW_PATH } from "@/components/layout/stage-nav";
 import { storeRoutes } from "@/components/marketplace/store-routes";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { hostedEngineGateway, InstanceEngineScope } from "@/engine/boot/hosted";
 import { EngineGatewayProvider } from "@/engine/context";
+import { useStageLayout } from "@/hooks/use-stage-layout";
 import { AdminAccessProvider } from "@/lib/admin-access";
 import { ALERT_LIBRARY_EDITOR_ROUTE } from "@/lib/alert-editor-route";
 import { ALERT_GROUPS_PATH, LEGACY_ALERT_GROUPS_PATH, legacyAlertGroupsRedirect } from "@/lib/alert-groups-route";
@@ -73,6 +76,7 @@ const Logs = lazy(() => import("@/pages/logs"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const Scenes = lazy(() => import("@/pages/scenes"));
 const Setup = lazy(() => import("@/pages/setup"));
+const SetupOverview = lazy(() => import("@/pages/setup-overview"));
 const StreamRecap = lazy(() => import("@/pages/stream-recap"));
 const StreamRecaps = lazy(() => import("@/pages/stream-recaps"));
 const Supporters = lazy(() => import("@/pages/supporters"));
@@ -96,17 +100,6 @@ const AccountPortal = IS_DESKTOP ? null : lazy(() => import("@/account-portal/Ac
 const SponsorStart = IS_DESKTOP ? null : lazy(() => import("@/sponsorship/SponsorStart"));
 /** `/account` and every path under it. */
 const ACCOUNT_PORTAL_ROUTE = /^\/account(?:\/.*)?$/;
-
-function SplashScreen() {
-  return (
-    <div className="h-screen w-full flex items-center justify-center bg-background">
-      <div className="text-center">
-        <Loader2 className="h-8 w-8 mx-auto animate-spin text-muted-foreground mb-4" />
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      </div>
-    </div>
-  );
-}
 
 // Fills only the content area, so the shell stays mounted while a page chunk loads.
 function PageLoading() {
@@ -184,6 +177,11 @@ function Redirect({ to }: { to: string }) {
   return null;
 }
 
+/** Setup's first page. Only the stage layout has a Setup, so without it the address leads to the dashboard. */
+function SetupOverviewSwitch() {
+  return useStageLayout() ? <SetupOverview /> : <Redirect to="/" />;
+}
+
 /** An old `/stream/alerts/groups` path, forwarded to the Alert Groups pages (see `legacyAlertGroupsRedirect`). */
 function LegacyAlertGroupsRedirect() {
   const [location] = useLocation();
@@ -216,7 +214,7 @@ function AppRoutes() {
       </Route>
       <Route path={`${USER_PAGE_PREFIX}*`} component={UserPageHandoff} />
 
-      {/* Outside BroadcastShell: the portal has its own slim layout and needs no engine. */}
+      {/* Outside the app frame: the portal has its own slim layout and needs no engine. */}
       {AccountPortal && (
         <Route path={ACCOUNT_PORTAL_ROUTE}>
           <AuthGuard>
@@ -241,7 +239,7 @@ function AppRoutes() {
       <Route>
         <AuthGuard>
           <InstanceEngineScope>
-            <BroadcastShell>
+            <AppFrame>
               <OnboardingGuard>
                 <PageBoundary resetKey={location}>
                   <Switch>
@@ -251,6 +249,7 @@ function AppRoutes() {
                     <Route path="/stream">
                       <Redirect to="/stream/alerts" />
                     </Route>
+                    <Route path={SETUP_OVERVIEW_PATH} component={SetupOverviewSwitch} />
                     <Route path={ALERT_GROUPS_PATH} component={AlertGroups} />
                     <Route path={`${ALERT_GROUPS_PATH}/*`} component={AlertGroups} />
                     <Route path={LEGACY_ALERT_GROUPS_PATH} component={LegacyAlertGroupsRedirect} />
@@ -384,7 +383,7 @@ function AppRoutes() {
                   </Switch>
                 </PageBoundary>
               </OnboardingGuard>
-            </BroadcastShell>
+            </AppFrame>
           </InstanceEngineScope>
         </AuthGuard>
       </Route>

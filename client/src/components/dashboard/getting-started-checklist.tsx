@@ -84,17 +84,21 @@ export interface GettingStarted {
   dismiss: () => void;
 }
 
+/** Where the checklist stands. `finished` keeps its items, every one of them done. */
+export type GettingStartedState =
+  | { status: "loading" }
+  | { status: "dismissed" }
+  | { status: "open" | "finished"; gettingStarted: GettingStarted };
+
 /**
  * The Todo panel: get the overlay into the streaming app, see a test alert,
- * make the alerts yours, and the optional extras. Null while loading, once
- * every item is done or dismissed, or once someone dismissed the whole panel;
- * both are per instance, so the whole team sees the same list. Null too while
- * no instance is selected.
+ * make the alerts yours, and the optional extras. What is done and what is
+ * dismissed are per instance, so the whole team sees the same list. Loading
+ * while no instance is selected.
  *
- * Called once by the dashboard and handed to both the rail icon and its
- * flyout, so the OBS status poll behind it runs once.
+ * Called once by whatever shows the checklist, since it polls the OBS status.
  */
-export function useGettingStarted(instanceId: Id<"instances"> | null): GettingStarted | null {
+export function useGettingStarted(instanceId: Id<"instances"> | null): GettingStartedState {
   const setup = useQuery(api.setup.status, instanceId ? { instanceId } : "skip");
   const seed = useDefaultSeedStatus();
   const scenes = useScenes();
@@ -113,17 +117,19 @@ export function useGettingStarted(instanceId: Id<"instances"> | null): GettingSt
   const watchesObs = Boolean(state && !state.dismissed && setup?.platformsNeedingSettings.includes(OBS_MODULE_ID));
   const { status: obsStatus } = useObsStatus(watchesObs);
 
+  if (state?.dismissed) {
+    return { status: "dismissed" };
+  }
   if (
     !instanceId ||
     !setup ||
     !seed ||
     !state ||
-    state.dismissed ||
     latestImport === undefined ||
     !installedModules ||
     page === undefined
   ) {
-    return null;
+    return { status: "loading" };
   }
   // Narrowed once here, so the actions below keep it non-null.
   const selectedInstanceId = instanceId;
@@ -139,9 +145,6 @@ export function useGettingStarted(instanceId: Id<"instances"> | null): GettingSt
     pagePublished: page !== null && page.published !== null,
   });
   const progress = gettingStartedProgress(items);
-  if (progress.done === progress.total) {
-    return null;
-  }
 
   async function runAction(action: GettingStartedAction) {
     setBusyAction(action.kind);
@@ -181,13 +184,16 @@ export function useGettingStarted(instanceId: Id<"instances"> | null): GettingSt
   }
 
   return {
-    items,
-    progress,
-    hasProblem: items.some((entry) => entry.status === "problem"),
-    busyAction,
-    runAction,
-    actionUnavailable,
-    dismiss: () => void dismissMutation({ instanceId: selectedInstanceId }),
+    status: progress.done === progress.total ? "finished" : "open",
+    gettingStarted: {
+      items,
+      progress,
+      hasProblem: items.some((entry) => entry.status === "problem"),
+      busyAction,
+      runAction,
+      actionUnavailable,
+      dismiss: () => void dismissMutation({ instanceId: selectedInstanceId }),
+    },
   };
 }
 

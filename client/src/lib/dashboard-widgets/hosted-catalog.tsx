@@ -42,10 +42,11 @@ const hostedMacroPadWidget: DashboardWidgetDefinition = { ...macroPadWidget, com
 /** The getting started checklist, pinned first on the rail while it has anything left to do. */
 function useGettingStartedRailItem(): RailPinnedItem | null {
   const { instance } = useInstance();
-  const gettingStarted = useGettingStarted(instance?._id ?? null);
-  if (!gettingStarted) {
+  const state = useGettingStarted(instance?._id ?? null);
+  if (state.status !== "open") {
     return null;
   }
+  const { gettingStarted } = state;
   return {
     id: "getting-started",
     label: `Getting started · ${gettingStarted.progress.done} of ${gettingStarted.progress.total} done`,

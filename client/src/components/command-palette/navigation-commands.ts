@@ -2,13 +2,11 @@ import { FilePlus2, FolderTree, MessageSquarePlus, PackageOpen, Plus, UserPlus }
 import {
   flattenNavItems,
   type InstanceHosting,
-  MAIN_NAV_SECTIONS,
   type NavItem,
+  type NavSection,
   navItemsFor,
   STREAM_ITEMS,
   sectionsFor,
-  UTILITY_SECTIONS,
-  withAddOnItems,
   withResourceKindItems,
 } from "@/components/layout/nav-config";
 import { COMMAND_GROUP_NEW_ROUTE, COMMAND_GROUPS_PATH, COMMAND_NEW_ROUTE } from "@/lib/command-editor-route";
@@ -23,7 +21,8 @@ export const CREATE_GROUP = "Create";
  * that the label does not already hold.
  */
 const PAGE_KEYWORDS: Record<string, readonly string[]> = {
-  dashboard: ["home", "widgets", "panels"],
+  dashboard: ["dashboard", "home", "widgets", "panels"],
+  "setup-overview": ["getting started", "checklist", "todo"],
   alerts: ["notifications", "follows", "subs", "raids", "cheers", "test event", "overlay"],
   commands: ["chat commands", "!"],
   counters: ["count", "deaths"],
@@ -32,7 +31,7 @@ const PAGE_KEYWORDS: Record<string, readonly string[]> = {
   queues: ["line", "viewers queue"],
   schedules: ["repeat", "interval", "every", "recurring"],
   forms: ["questions", "submissions", "answers"],
-  recaps: ["history", "past streams", "sessions", "summary"],
+  recaps: ["recaps", "history", "past streams", "sessions", "summary"],
   supporters: ["leaderboard", "top cheerers", "gifters", "bits"],
   assets: ["files", "media", "images", "sounds", "uploads", "resources"],
   modules: ["plugins", "extensions", "marketplace", "install"],
@@ -62,20 +61,19 @@ function pageCommand(item: NavItem, section?: string): PaletteCommand {
 }
 
 /**
- * Every destination in the menu for an instance hosted this way, in menu order, plus the
+ * Every destination in a menu's `menuSections` for an instance hosted this way, in menu order, plus the
  * pages it only reaches by a link. Instance settings are left out for a non-admin.
  * `resourceKindItems` are the pages of the kinds installed modules declare, which the
  * menu lists under Data. The invite action is offered only when `canInviteTeammates`.
- * `newStore` offers the new store's pages in place of the ones it replaces.
  */
 export function navigationCommands(
+  menuSections: NavSection[],
   hosting: InstanceHosting,
   isAdmin: boolean,
   resourceKindItems: NavItem[] = [],
-  canInviteTeammates = false,
-  newStore = false
+  canInviteTeammates = false
 ): PaletteCommand[] {
-  const sections = sectionsFor(withAddOnItems([...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS], newStore), isAdmin);
+  const sections = sectionsFor(menuSections, isAdmin);
   const pages: PaletteCommand[] = [];
   for (const section of sections) {
     if (!section.children) {
@@ -88,13 +86,15 @@ export function navigationCommands(
     }
   }
 
-  const streamLabel = MAIN_NAV_SECTIONS.find((section) => section.children === STREAM_ITEMS)?.label;
+  const commandsLabel = menuSections.find((section) =>
+    flattenNavItems(section.children ?? []).some((item) => item.id === "commands")
+  )?.label;
   pages.push({
     id: "page:command-groups",
     title: "Command groups",
     kind: "page",
     group: GO_TO_GROUP,
-    subtitle: streamLabel,
+    subtitle: commandsLabel,
     keywords: ["permissions", "roles", "access"],
     icon: FolderTree,
     action: { type: "navigate", href: COMMAND_GROUPS_PATH },
