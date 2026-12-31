@@ -167,14 +167,16 @@ test("an alert that can't be opened is still listed, with why, and can be switch
   expect(byId(page, "alert-switch-timed")).toHaveLength(1);
 });
 
-test("an alert that belongs to a feature that runs by itself is not listed", () => {
+test("an app's alert that belongs to a feature that runs by itself is not listed", () => {
+  const projectionKey = "acme:workflow:tick";
+  const inner = { ...saved("inner", "tick"), projectionKey };
   const { page } = show([
     saved("w1", "raided"),
-    saved("inner", "tick"),
-    { ...timed, definition: { ...timed.definition, trigger: { type: "event", event: "acme.tick" } } },
+    inner,
+    { ...timed, projectionKey, definition: { ...timed.definition, trigger: { type: "event", event: "acme.tick" } } },
   ]);
   expect(listed(page)).toEqual(["w1"]);
-  expect(byId(show([saved("inner", "tick")]).page, "answer-").length).toBeGreaterThan(1);
+  expect(byId(show([inner]).page, "answer-").length).toBeGreaterThan(1);
 });
 
 test("topics appear above six alerts, and only the ones in use", () => {
@@ -252,4 +254,11 @@ test("a broken one that an app added is named without the app's id", () => {
   ]);
   expect(words(byId(page, "alerts-broken")[0])).toContain("Count raids");
   expect(words(byId(page, "alerts-broken")[0])).not.toContain("acme");
+});
+
+test("a person's own is listed even when it starts on something no list offers", () => {
+  const { page } = show([saved("mine", "tick")]);
+  expect(listed(page)).toEqual(["mine"]);
+  expect(words(page.root)).toContain("The mine alert");
+  expect(byId(page, "alert-switch-")).toHaveLength(1);
 });

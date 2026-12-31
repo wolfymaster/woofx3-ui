@@ -28,6 +28,9 @@ interface AlertListProps {
   refused: ReadonlyMap<string, unknown>;
 }
 
+/** The heading of alerts that start on something no list offers. */
+const UNGROUPED = "Something else";
+
 /** Every alert someone has, under the topics they were made in. The ones that stopped working come first. */
 export function AlertList({ rows, catalog, refused }: AlertListProps) {
   const { alerts, unreadable, trees } = useMemo(() => savedAlerts(rows, catalog), [rows, catalog]);
@@ -100,7 +103,7 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
       {hasTopics && <Topics sections={sections} current={isFinding ? null : topic} />}
       <div className="flex flex-col gap-8">
         {shown.map((section) => (
-          <Group key={section.id} title={section.title} icon={section.icon}>
+          <Group key={section.id} title={section.title || UNGROUPED} icon={section.icon}>
             {byTrigger(section.rows).map(({ event, rows }) =>
               rows.length === 1 && !rows[0].alert.isFromApp ? (
                 <AlertListRow key={event} row={rows[0]} />
@@ -139,7 +142,7 @@ function Topics({
     { key: "all", label: "All of mine", href: ALERTS_PATH, isCurrent: current === undefined },
     ...sections.map((section) => ({
       key: section.id,
-      label: section.title,
+      label: section.title || UNGROUPED,
       href: `${ALERTS_PATH}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: section.id })}`,
       isCurrent: current != null && section.id === current.id,
     })),

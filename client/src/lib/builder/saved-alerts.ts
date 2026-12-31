@@ -41,7 +41,8 @@ export function savedAlerts(rows: readonly Workflow[], catalog: BuilderCatalog):
         ? stored
         : { ...stored, name: stored.name.slice(stored.name.indexOf("/") + 1) };
     const { trigger } = saved ?? {};
-    if (trigger?.type === "event" && isInternal(trigger, catalog)) {
+    // One a person made is theirs to switch off, whatever starts it.
+    if (projectionKey !== undefined && trigger?.type === "event" && isInternal(trigger, catalog)) {
       continue;
     }
     const opened = openSaved(saved);
