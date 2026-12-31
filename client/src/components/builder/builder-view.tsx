@@ -26,6 +26,10 @@ interface BuilderViewProps {
   isWorthAsking?: (field: ConfigField) => boolean;
   onChange: (next: Session) => void;
   onLeave: () => void;
+  /** Saving and turning on, at the end of the top bar. */
+  controls?: ReactNode;
+  /** Said above the question. */
+  notice?: ReactNode;
 }
 
 const NEVER = () => false;
@@ -34,7 +38,16 @@ const NEVER = () => false;
  * The alert so far as one plain sentence, the same thing as a line of stops, and one
  * question under them.
  */
-export function BuilderView({ session, catalog, names, isWorthAsking = NEVER, onChange, onLeave }: BuilderViewProps) {
+export function BuilderView({
+  session,
+  catalog,
+  names,
+  isWorthAsking = NEVER,
+  onChange,
+  onLeave,
+  controls,
+  notice,
+}: BuilderViewProps) {
   const { tree } = session;
   const asked = useMemo(() => askedOf(session, catalog), [session, catalog]);
   const story = useMemo(() => {
@@ -60,11 +73,12 @@ export function BuilderView({ session, catalog, names, isWorthAsking = NEVER, on
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="alert-builder">
-      <div className="flex shrink-0 items-center border-b px-2 py-1.5">
+      <div className="flex min-h-[51px] shrink-0 flex-wrap items-center justify-between gap-2 border-b py-1.5 pl-2 pr-3 sm:pr-4">
         <Button variant="ghost" onClick={onLeave} data-testid="builder-leave">
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
           Alerts
         </Button>
+        {controls}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-[1160px] flex-col px-4 pb-7 sm:px-8">
@@ -82,6 +96,7 @@ export function BuilderView({ session, catalog, names, isWorthAsking = NEVER, on
               />
             </div>
           )}
+          {notice}
           {session.cursor.at === "next" && session.cursor.removed && (
             <output className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
               Removed.

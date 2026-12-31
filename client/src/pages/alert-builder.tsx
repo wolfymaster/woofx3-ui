@@ -1,46 +1,69 @@
-import { Loader2 } from "lucide-react";
+import { unescapeDollarKeys } from "@shared/dollar-keys";
+import type { WorkflowDefinition } from "@woofx3/api";
+import { Bell, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation } from "wouter";
-import { BuilderView } from "@/components/builder/builder-view";
-import { LoadedNames, useLoadedNames } from "@/components/builder/loaded-names";
-import { useAlertWidgetNames } from "@/engine/hooks/use-scenes";
-import { useRawWorkflowCatalog } from "@/engine/hooks/use-workflows";
+import { useLocation, useParams } from "wouter";
+import { AlertBuilder } from "@/components/builder/alert-builder";
+import { EmptyState } from "@/components/common/empty-state";
+import { useEngineScope } from "@/engine/context";
+import { useRawWorkflowCatalog, useWorkflow } from "@/engine/hooks/use-workflows";
 import { useCollapsedSidebar } from "@/hooks/use-collapsed-sidebar";
-import { useThingNames } from "@/hooks/use-thing-names";
 import { builderCatalog } from "@/lib/builder/catalog";
-import { startSession } from "@/lib/builder/session";
-
-const ALERTS_PATH = "/stream/alerts";
+import { openSaved } from "@/lib/builder/saved";
+import { sessionStorageOrNull } from "@/lib/twitch-scope-banner";
 
 export default function AlertBuilderPage() {
   useCollapsedSidebar();
   const [, navigate] = useLocation();
+  const { workflowId = null } = useParams<{ workflowId?: string }>();
+  const { instanceId } = useEngineScope();
   const rows = useRawWorkflowCatalog();
   const catalog = useMemo(() => (rows ? builderCatalog(rows) : null), [rows]);
-  const { loaded, onLoaded } = useLoadedNames();
-  const names = useThingNames(loaded);
-  // With one alert box there is nothing to choose, so where an alert plays is only asked once there are more.
-  const hasAlertBoxes = (useAlertWidgetNames()?.length ?? 0) > 1;
-  const [session, setSession] = useState(() => startSession(null));
+  const saved = useWorkflow(workflowId);
+  const storage = useMemo(sessionStorageOrNull, []);
+  // An alert made here gets its own address while it stays open, so that must not open it again.
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const isNew = workflowId === null || workflowId === createdId;
 
-  if (catalog === null) {
+  const definition = saved?.definition;
+  const opened = useMemo(
+    () => (definition === undefined ? null : openSaved(unescapeDollarKeys(definition) as WorkflowDefinition)),
+    [definition]
+  );
+
+  if (catalog === null || instanceId === null || (!isNew && saved === undefined)) {
     return (
       <div className="flex h-full items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
+  const shared = {
+    instanceId,
+    catalog,
+    storage,
+    isOn: saved?.isEnabled ?? false,
+    savedRevision: saved?.revision,
+    onCreated: setCreatedId,
+  };
+  if (isNew) {
+    return <AlertBuilder key="new" {...shared} opened={null} />;
+  }
+  if (!saved || !opened?.editable) {
+    return (
+      <div className="p-8">
+        <EmptyState
+          icon={Bell}
+          title={saved ? "This alert can't be changed here" : "This alert isn't here anymore"}
+          description={opened && !opened.editable ? opened.reason : "It may have been deleted."}
+          action={{ label: "Back to alerts", onClick: () => navigate("/stream/alerts") }}
+        />
+      </div>
+    );
+  }
+  const { engineWorkflowId, revision } = saved;
+  const name = String(opened.tree.workflow?.name ?? "");
   return (
-    <>
-      {session.tree && <LoadedNames tree={session.tree} catalog={catalog} onLoaded={onLoaded} />}
-      <BuilderView
-        session={session}
-        catalog={catalog}
-        names={names}
-        isWorthAsking={(field) => hasAlertBoxes && field.source?.kind === "alertWidgets"}
-        onChange={setSession}
-        onLeave={() => navigate(ALERTS_PATH)}
-      />
-    </>
+    <AlertBuilder key={engineWorkflowId} {...shared} opened={{ engineWorkflowId, name, tree: opened.tree, revision }} />
   );
 }

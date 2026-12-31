@@ -16,3 +16,10 @@ export function libraryAlertEditorPath(engineCompositionId: string): string {
  */
 export const ALERT_BUILDER_BASE = "/stream/alert-builder";
 export const ALERT_BUILDER_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId?`;
+
+/** The builder on a saved alert, or on a new one. */
+export function alertBuilderPath(engineWorkflowId: string | null): string {
+  return engineWorkflowId === null
+    ? ALERT_BUILDER_BASE
+    : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
+}
