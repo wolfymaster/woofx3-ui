@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { newBackend } from "./lib/convexTest.testing";
+import { turnFlagOn } from "./lib/featureFlags.testing";
+import { SELF_HOSTED_FALLBACK_FLAG } from "./lib/selfHostedFallback";
 
 type Backend = ReturnType<typeof newBackend>;
 type Hosting = "managed" | "external";
@@ -411,6 +413,7 @@ describe("access.entry", () => {
 
   test("with both kinds in a suspended org, the self-hosted engine opens first and the paused one offers it", async () => {
     const t = newBackend();
+    await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
     const { ownerId, accountId } = await seed(t);
     const own = await addEngine(t, accountId, [ownerId], { hosting: "external" });
     const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
@@ -429,8 +432,70 @@ describe("access.entry", () => {
     });
   });
 
+  test("with the fallback flag off, a paused default still opens to its lock and offers nothing", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seed(t);
+    await addEngine(t, accountId, [ownerId], { hosting: "external" });
+    const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
+    const owner = as(t, ownerId);
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+      kind: "suspended",
+      instanceId: hosted,
+      openInstead: null,
+    });
+    expect(await owner.query(api.access.signInEngine, { lastUsedId: null })).toEqual({ instanceId: hosted });
+  });
+
   test("signed out, there is no entry", async () => {
     const t = newBackend();
     expect(await t.query(api.access.entry, { selectedInstanceId: null })).toBeNull();
+  });
+});
+
+describe("access.signInEngine", () => {
+  async function bothKinds() {
+    const t = newBackend();
+    await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
+    const { ownerId, accountId } = await seed(t);
+    const own = await addEngine(t, accountId, [ownerId], { hosting: "external" });
+    const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
+    const owner = as(t, ownerId);
+    const opens = async (lastUsedId: Id<"instances"> | null) =>
+      (await owner.query(api.access.signInEngine, { lastUsedId }))?.instanceId;
+    return { t, accountId, own, hosted, owner, opens };
+  }
+
+  test("is the default while it works, whatever was used last", async () => {
+    const { own, hosted, owner, opens } = await bothKinds();
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    expect(await opens(own)).toBe(hosted);
+  });
+
+  test("is the working engine when the default is paused", async () => {
+    const { t, accountId, own, hosted, owner, opens } = await bothKinds();
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await opens(hosted)).toBe(own);
+    expect(await opens(own)).toBe(own);
+  });
+
+  test("with no default, is the one used last unless it is paused", async () => {
+    const { t, accountId, own, hosted, opens } = await bothKinds();
+    expect(await opens(hosted)).toBe(hosted);
+    await suspend(t, accountId);
+    expect(await opens(hosted)).toBe(own);
+  });
+
+  test("leaves a paused default alone when nothing else works", async () => {
+    const t = newBackend();
+    await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
+    const { ownerId, accountId } = await seed(t);
+    const hosted = await addEngine(t, accountId, [ownerId]);
+    const owner = as(t, ownerId);
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await owner.query(api.access.signInEngine, { lastUsedId: hosted })).toEqual({ instanceId: hosted });
   });
 });

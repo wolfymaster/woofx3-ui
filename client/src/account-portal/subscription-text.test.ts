@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Id } from "@convex/_generated/dataModel";
 import type { OrgEngine, OrgSubscription } from "@convex/organizations";
-import { exemptionText, shownSubscription, stateLabel, subscriptionNotice } from "./subscription-text";
+import { billingSubject, exemptionText, stateLabel, subscriptionNotice } from "./subscription-text";
 
 const DAY = Date.UTC(2026, 11, 20);
 
@@ -60,14 +60,17 @@ describe("a plan that is over", () => {
   test.each<[string, OrgEngine[], boolean]>([
     ["only self-hosted", [own], false],
     ["self-hosted and a hosted one that was never built", [own, neverBuilt], false],
+    ["self-hosted and a hosted one that was deleted", [own, engine({ status: "deleted" })], false],
     ["both kinds", [own, hosted], true],
     ["only hosted", [hosted], true],
   ])("%s: shown is %p", (_name, engines, shown) => {
-    expect(shownSubscription({ subscription: over, engines }) !== null).toBe(shown);
+    const organization = { subscription: over, engines };
+    expect(billingSubject(organization, true).subscription !== null).toBe(shown);
+    expect(billingSubject(organization, false)).toEqual({ subscription: over, engines: [] });
   });
 
   test("a running plan is shown whatever the engines", () => {
-    expect(shownSubscription({ subscription: subscription({}), engines: [own] })).not.toBeNull();
+    expect(billingSubject({ subscription: subscription({}), engines: [own] }, true).subscription).not.toBeNull();
   });
 
   test("says which woofx3 is paused only when there are both kinds", () => {

@@ -5,7 +5,9 @@ import { assertNotSuspended, billingFor } from "../org/billing";
 import { PLAN_SEEDS } from "../seeds/plans";
 import { newBackend } from "./convexTest.testing";
 import { accountEntitlements, orgSeatLimit } from "./entitlementAccess";
+import { turnFlagOn } from "./featureFlags.testing";
 import { upsertPlan } from "./plans";
+import { SELF_HOSTED_FALLBACK_FLAG } from "./selfHostedFallback";
 
 type Backend = ReturnType<typeof newBackend>;
 type Standing = Doc<"orgBilling">["standing"];
@@ -134,16 +136,24 @@ describe("a projection with no tier keeps its standing", () => {
 });
 
 describe("a hosted engine next to a self-hosted one once the plan is over", () => {
-  test.each<["failed" | "stopped", number | null]>([
-    ["failed", null],
-    ["stopped", 5],
-  ])("%s before it registered: the seat limit is %p", async (status, limit) => {
+  test.each<["failed" | "stopped" | "deleted", string | undefined, "on" | "off", number | null]>([
+    ["failed", undefined, "on", null],
+    ["failed", "client", "on", 5],
+    ["stopped", undefined, "on", 5],
+    ["deleted", undefined, "on", null],
+    ["deleted", "client", "on", null],
+    ["failed", undefined, "off", 5],
+    ["deleted", "client", "off", 5],
+  ])("%s with client id %p and the fallback flag %s: the seat limit is %p", async (status, clientId, flag, limit) => {
     const t = newBackend();
+    if (flag === "on") {
+      await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
+    }
     const accountId = await seedOrg(t);
     await t.run(async (ctx) => {
       const engine = { accountId, name: "Box", url: "", createdAt: 1 };
       await ctx.db.insert("instances", { ...engine, hosting: "external" });
-      const instanceId = await ctx.db.insert("instances", { ...engine, hosting: "managed" });
+      const instanceId = await ctx.db.insert("instances", { ...engine, hosting: "managed", clientId });
       const account = await ctx.db.get(accountId);
       await ctx.db.insert("engineProvisioning", {
         instanceId,

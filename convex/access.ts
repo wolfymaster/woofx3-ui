@@ -5,6 +5,7 @@ import { type QueryCtx, query } from "./_generated/server";
 import { isUsable } from "./lib/entitlements";
 import { engineBuildStalled } from "./lib/firstRun";
 import type { LifecycleReason } from "./lib/organization";
+import { selfHostedFallbackOn } from "./lib/selfHostedFallback";
 import { getInstanceMembership } from "./lib/teamAccess";
 import { billingFor, suspensionOf } from "./org/billing";
 import { membershipsOfBatch, ownedAccountOf } from "./org/membership";
@@ -66,19 +67,20 @@ function byNewest(a: EnterableEngine, b: EnterableEngine): number {
  * The engine to open: the selected one, else the user's default, else the
  * newest registered one, else the newest still starting. A registered engine
  * wins the fallback so an older working one is not hidden behind a new one
- * that is still coming up. Only a selected engine opens to its lock while
- * another one works.
+ * that is still coming up. With `skipLocked`, only a selected engine opens to
+ * its lock while another one works.
  */
 function chooseEngine(
   engines: EnterableEngine[],
   selectedId: Id<"instances"> | null,
-  defaultId: Id<"instances"> | undefined
+  defaultId: Id<"instances"> | undefined,
+  skipLocked: boolean
 ): EnterableEngine | null {
   const selected = engines.find((candidate) => candidate.engine._id === selectedId);
   if (selected) {
     return selected;
   }
-  const working = engines.filter((candidate) => !candidate.locked);
+  const working = skipLocked ? engines.filter((candidate) => !candidate.locked) : [];
   const candidates = working.length > 0 ? working : engines;
   const preferred = candidates.find((candidate) => candidate.engine._id === defaultId);
   if (preferred) {
@@ -247,7 +249,8 @@ export const entry = query({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
     const engines = await enterableEnginesOf(ctx, userId, Date.now());
-    const engine = chooseEngine(engines, selectedInstanceId, settings?.defaultInstanceId);
+    const separate = await selfHostedFallbackOn(ctx, { userId });
+    const engine = chooseEngine(engines, selectedInstanceId, settings?.defaultInstanceId, separate);
     if (engine === null) {
       const owned = await ownedAccountOf(ctx, userId);
       const disconnected = owned === null ? null : await engineToReconnect(ctx, owned._id, selectedInstanceId);
@@ -260,7 +263,7 @@ export const entry = query({
         landing: await landingWithoutEngine(ctx, userId, owned),
       };
     }
-    const fallback = chooseEngine(engines, null, settings?.defaultInstanceId);
+    const fallback = separate ? chooseEngine(engines, null, settings?.defaultInstanceId, separate) : null;
     const openInstead = fallback === null || fallback.locked ? null : fallback.engine;
     return (
       (await suspendedEntry(ctx, engine.engine, userId, openInstead)) ?? {
@@ -269,6 +272,36 @@ export const entry = query({
         starting: engine.starting,
       }
     );
+  },
+});
+
+/**
+ * The engine a new browser session opens: the user's default, or null to stay on the one used last. When that one is
+ * paused and another works, the working one, so nobody signs in to a lock they can walk around. Null when
+ * unauthenticated.
+ */
+export const signInEngine = query({
+  args: { lastUsedId: v.union(v.id("instances"), v.null()) },
+  handler: async (ctx, { lastUsedId }): Promise<{ instanceId: Id<"instances"> | null } | null> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    const settings = await ctx.db
+      .query("userSettings")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    const defaultId = settings?.defaultInstanceId ?? null;
+    if (!(await selfHostedFallbackOn(ctx, { userId }))) {
+      return { instanceId: defaultId };
+    }
+    const engines = await enterableEnginesOf(ctx, userId, Date.now());
+    const opens = engines.find((candidate) => candidate.engine._id === (defaultId ?? lastUsedId));
+    if (opens && !opens.locked) {
+      return { instanceId: opens.engine._id };
+    }
+    const instead = chooseEngine(engines, null, lastUsedId ?? undefined, true);
+    return { instanceId: instead === null || instead.locked ? defaultId : instead.engine._id };
   },
 });
 

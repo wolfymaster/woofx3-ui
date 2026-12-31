@@ -10,6 +10,7 @@ import {
   isUsable,
   resolveEntitlements,
 } from "./entitlements";
+import { selfHostedFallbackOn } from "./selfHostedFallback";
 
 /**
  * The plan row for a tier, or null when the tier has none. Reads must not
@@ -77,20 +78,21 @@ export function hasFeature(availability: EngineAvailability, feature: Entitlemen
   return availability.availability === "hosted" && availability.entitlements.features.includes(feature);
 }
 
-/** Whether woofx3 hosts an engine for the org. One whose first build failed never ran, so it does not count. */
+/**
+ * Whether woofx3 hosts an engine for the org. One that was deleted, or whose first build failed so that it never ran,
+ * does not count.
+ */
 async function hostsEngine(ctx: QueryCtx, instances: readonly Doc<"instances">[]): Promise<boolean> {
   for (const instance of instances) {
     if (instance.hosting !== "managed") {
       continue;
     }
-    if (instance.clientId) {
-      return true;
-    }
     const provisioning = await ctx.db
       .query("engineProvisioning")
       .withIndex("by_instance", (q) => q.eq("instanceId", instance._id))
       .first();
-    if (provisioning?.status !== "failed") {
+    const neverRan = !instance.clientId && provisioning?.status === "failed";
+    if (provisioning?.status !== "deleted" && !neverRan) {
       return true;
     }
   }
@@ -105,10 +107,16 @@ async function hostsEngine(ctx: QueryCtx, instances: readonly Doc<"instances">[]
  */
 export async function isSeated(
   ctx: QueryCtx,
+  accountId: Id<"accounts">,
   billing: OrgBilling | null,
   instances: readonly Doc<"instances">[]
 ): Promise<boolean> {
-  return (billing !== null && billing.summary.plan !== null) || (await hostsEngine(ctx, instances));
+  if (billing !== null && billing.summary.plan !== null) {
+    return true;
+  }
+  return (await selfHostedFallbackOn(ctx, { accountId }))
+    ? hostsEngine(ctx, instances)
+    : instances.some((instance) => instance.hosting === "managed");
 }
 
 /** The `org.members` limit (every org member, owner included) the entitlements grant; null is unlimited. */
@@ -127,7 +135,7 @@ export async function orgSeatLimit(ctx: QueryCtx, accountId: Id<"accounts">): Pr
     .withIndex("by_account", (q) => q.eq("accountId", accountId))
     .collect();
   const billing = await billingFor(ctx, accountId);
-  if (!(await isSeated(ctx, billing, instances))) {
+  if (!(await isSeated(ctx, accountId, billing, instances))) {
     return null;
   }
   return seatLimitOf(await entitlementsFor(ctx, billing));

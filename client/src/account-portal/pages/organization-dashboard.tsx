@@ -9,8 +9,9 @@ import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PLANS_PATH, portalPage } from "../portal-pages";
-import { exemptionText, shownSubscription, stateLabel, subscriptionNotice } from "../subscription-text";
+import { billingSubject, exemptionText, stateLabel, subscriptionNotice } from "../subscription-text";
 import { usePayments } from "../use-payments";
+import { useSelfHostedFallback } from "../use-self-hosted-fallback";
 import { EngineList } from "./engine-list";
 
 const RECENT_PAYMENTS = 5;
@@ -42,16 +43,18 @@ function Stat({
   );
 }
 
-function runningEngines(engines: MyOrganization["engines"]): number {
-  return engines.filter((engine) => (engine.hosting === "managed" ? engine.status === "registered" : engine.opens))
-    .length;
+function runningEngines(engines: MyOrganization["engines"], countSelfHosted: boolean): number {
+  return engines.filter((engine) =>
+    engine.hosting === "managed" ? engine.status === "registered" : countSelfHosted && engine.opens
+  ).length;
 }
 
 /** What the organization's billing owner sees at a glance: plan, next bill, engines, seats, and the last payments. */
 function BillingStats({ organization, planPrices }: { organization: MyOrganization; planPrices: PlanPrices }) {
   const { prices, names } = planPrices;
   const { seats, engines } = organization;
-  const subscription = shownSubscription(organization);
+  const separate = useSelfHostedFallback();
+  const { subscription } = billingSubject(organization, separate);
   const plan = subscription?.plan ?? null;
   // A lapsed plan has ended: no price is charged and no bill is coming, so neither is shown.
   const lapsed = subscription?.state === "payment_lapsed";
@@ -85,7 +88,7 @@ function BillingStats({ organization, planPrices }: { organization: MyOrganizati
         icon={<Server className="h-4 w-4" />}
         label="woofx3"
         value={String(engines.length)}
-        detail={`${runningEngines(engines)} running`}
+        detail={`${runningEngines(engines, separate)} running`}
       />
       {seats ? (
         <Stat testId="stat-seats" icon={<Users className="h-4 w-4" />} label="Seats" value={formatSeats(seats)} />
@@ -121,8 +124,7 @@ function RecentPayments({ organization }: { organization: MyOrganization }) {
 /** The organization's overview: how it stands (plan, billing, seats), its engines, and what it last paid. */
 export function OrganizationDashboard({ organization }: { organization: MyOrganization }) {
   const planPrices = usePlanPrices();
-  const { engines } = organization;
-  const subscription = shownSubscription(organization);
+  const { subscription, engines } = billingSubject(organization, useSelfHostedFallback());
   const notice = subscription === null ? null : subscriptionNotice(subscription, engines);
   const exemption = subscription === null ? null : exemptionText(subscription, planPrices.names, engines);
   return (

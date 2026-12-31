@@ -49,14 +49,32 @@ function runsItsOwn(engines: Engines): boolean {
 
 /**
  * The subscription an organization's pages speak of. Null once its plan is over and nothing hosted is left to pause:
- * a hosted engine whose first build failed never ran.
+ * a deleted engine is gone, and one whose first build failed never ran.
  */
-export function shownSubscription({
+function shownSubscription({
   subscription,
   engines,
 }: Pick<MyOrganization, "subscription" | "engines">): OrgSubscription | null {
-  const hosts = engines.some((engine) => engine.hosting === "managed" && (engine.opens || engine.status !== "failed"));
+  const hosts = engines.some(
+    ({ hosting, status, opens }) => hosting === "managed" && status !== "deleted" && (opens || status !== "failed")
+  );
   return subscription?.state === "suspended" && !hosts ? null : subscription;
+}
+
+export interface BillingSubject {
+  subscription: OrgSubscription | null;
+  /** The engines the texts tell apart; none while the pages speak of woofx3 as one thing. */
+  engines: Engines;
+}
+
+/** What an organization's pages say about its billing, with its self-hosted engines kept apart from the plan or not. */
+export function billingSubject(
+  organization: Pick<MyOrganization, "subscription" | "engines">,
+  separate: boolean
+): BillingSubject {
+  return separate
+    ? { subscription: shownSubscription(organization), engines: organization.engines }
+    : { subscription: organization.subscription, engines: [] };
 }
 
 function suspendedText({ spinDownAt }: OrgSubscription, engines: Engines): string {
