@@ -25,7 +25,7 @@ A new store is being built behind the `marketplace.newStore` [feature flag](../p
 | `/stream/platforms` | `/admin/integrations` | New page, open to members too |
 | `/admin/integrations` | Today's page | `/stream/platforms` |
 
-**Platforms** (`pages/platforms.tsx`) has a card per installed platform: its connection as the status bar reports it, a button per `oauth[]` integration, and, once opened, its webhook addresses and settings. Installing a platform adds its card. `settingsHome()` in `client/src/lib/settings-home.ts` decides from a manifest's `taxonomy`, else its `category`, where an installed item's settings belong; `platform` means this page. With the flag on, `toggle` settings are switches that save at once.
+**Platforms** (`pages/platforms.tsx`) has a card per installed platform: its connection as the status bar reports it, a button per `oauth[]` integration, and, once opened, its webhook addresses and settings. Installing a platform adds its card. `settingsHome()` in `client/src/lib/settings-home.ts` decides from a manifest's `taxonomy`, else its `category`, where an installed item's settings belong; `platform` means this page. Chat items are edited from Commands and timed messages from Schedules, through `ItemSettings`, which opens the same form in a side sheet. With the flag on, `toggle` settings are switches that save at once.
 
 Every redirect keeps the query string, so an account connect that starts in one store and returns to the other still finishes.
 

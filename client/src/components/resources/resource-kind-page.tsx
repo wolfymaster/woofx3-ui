@@ -1,4 +1,4 @@
-import { bareKind, parseKindRef, WOOFX3_MODULE } from "@shared/resource-kinds";
+import { bareKind, parseKindRef, SCHEDULE_KIND, WOOFX3_MODULE } from "@shared/resource-kinds";
 import { numberSettingsProblem } from "@shared/resource-settings";
 import { Boxes, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -9,6 +9,7 @@ import { configFieldRenderers } from "@/components/common/field-renderers";
 import { ListDetail } from "@/components/layout/list-detail";
 import { LIST_RAIL } from "@/components/layout/sidebar-rail";
 import { CreateResourceDialog } from "@/components/modules/create-resource-dialog";
+import { ItemSettings } from "@/components/modules/item-settings";
 import { GenericResourceDetail } from "@/components/resources/generic-resource-detail";
 import { type KindView, kindViewFor } from "@/components/resources/kind-views";
 import { ResourceActionEditors } from "@/components/resources/resource-action-editors";
@@ -135,6 +136,9 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
     );
   }
 
+  // Timed messages repeat like a schedule but are not one, so they have no row in the list.
+  const itemSettings = kind === SCHEDULE_KIND && <ItemSettings home="schedules" className="p-3" />;
+
   if (kindDefinition === null) {
     return (
       <div className="p-6 lg:p-8 max-w-[900px]">
@@ -147,6 +151,7 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
               : "That page doesn't exist."
           }
         />
+        {itemSettings}
       </div>
     );
   }
@@ -198,6 +203,7 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
                 )}
               </div>
             </ScrollArea>
+            {itemSettings}
           </nav>
         }
         detail={
