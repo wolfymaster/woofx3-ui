@@ -1,6 +1,6 @@
-import { parseManifestSettings } from "@shared/module-detail";
+import { type ManifestSettingField, parseManifestSettings } from "@shared/module-detail";
 import { Loader2, Settings } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useInstalledModules } from "@/engine/hooks/use-modules";
@@ -30,13 +30,24 @@ export function ItemSettings(props: ItemSettingsProps) {
   return newStore ? <ItemSettingsButtons {...props} /> : null;
 }
 
-function ItemSettingsButtons({ home, className }: ItemSettingsProps) {
-  const items = (useInstalledModules() ?? []).flatMap((module) => {
+interface InstalledItem {
+  moduleId: string;
+  name: string;
+  settings: ManifestSettingField[];
+}
+
+/** The installed items that have settings and whose settings belong on `home`. */
+function useItemsAt(home: SettingsHome): InstalledItem[] {
+  return (useInstalledModules() ?? []).flatMap((module) => {
     const moduleId = bareModuleKey(module.moduleKey);
     const settings = parseManifestSettings(module.manifest);
     const belongs = module.status === "installed" && settings.length > 0 && settingsHome(module.manifest) === home;
     return belongs && moduleId !== undefined ? [{ moduleId, name: module.name, settings }] : [];
   });
+}
+
+function ItemSettingsButtons({ home, className }: ItemSettingsProps) {
+  const items = useItemsAt(home);
   if (items.length === 0) {
     return null;
   }
@@ -55,12 +66,41 @@ function ItemSettingsButtons({ home, className }: ItemSettingsProps) {
               <SheetTitle>{name}</SheetTitle>
               <SheetDescription>Changes apply to your stream as soon as they are saved.</SheetDescription>
             </SheetHeader>
-            <Suspense fallback={<Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />}>
-              <ModuleSettingsSections moduleId={moduleId} manifestSettings={settings} />
-            </Suspense>
+            <ItemSettingsForm moduleId={moduleId} settings={settings} />
           </SheetContent>
         </Sheet>
       ))}
     </div>
+  );
+}
+
+function ItemSettingsForm({ moduleId, settings }: Pick<InstalledItem, "moduleId" | "settings">) {
+  return (
+    <Suspense fallback={<Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />}>
+      <ModuleSettingsSections moduleId={moduleId} manifestSettings={settings} />
+    </Suspense>
+  );
+}
+
+/**
+ * The settings every copy of a widget shares, to show under the copy's own;
+ * null when its module has none, keeps them on another page, or the viewer
+ * does not have the new store.
+ */
+export function useSharedWidgetSettings(widgetCanonicalId: string | undefined): ReactNode {
+  const newStore = useMarketplaceMode().useNewStore() ?? false;
+  const items = useItemsAt("scene");
+  const item = items.find(({ moduleId }) => widgetCanonicalId?.startsWith(`${moduleId}:widget:`));
+  if (!newStore || item === undefined) {
+    return null;
+  }
+  return (
+    <section className="mt-6 space-y-4 border-t pt-4" data-testid="shared-widget-settings">
+      <div>
+        <h3 className="text-sm font-medium">Shared by every copy</h3>
+        <p className="text-xs text-muted-foreground">These change {item.name} in every scene as soon as you save.</p>
+      </div>
+      <ItemSettingsForm key={item.moduleId} moduleId={item.moduleId} settings={item.settings} />
+    </section>
   );
 }

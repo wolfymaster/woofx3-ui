@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { ItemSettings } from "@/components/modules/item-settings";
+import { ItemSettings, useSharedWidgetSettings } from "@/components/modules/item-settings";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { type MarketplaceMode, MarketplaceModeProvider } from "@/lib/marketplace-mode";
@@ -20,24 +21,33 @@ const installed = [
   row("Jokes", { category: "chat" }),
   row("Timed", { category: "chat", taxonomy: ["chat.timers"], settings }),
   row("Discord", { category: "platform", settings }),
+  row("Board", { category: "overlay", widgets: [{ id: "board" }], settings }),
   row("Broken", { category: "chat", settings }, "failed"),
 ];
 
-function shown(home: SettingsHome, newStore: boolean | undefined): string[] {
+function render(newStore: boolean | undefined, ui: ReactNode): ReactTestRenderer {
   const gateway = { modules: { useInstalled: () => installed } } as unknown as EngineGateway;
   const mode = { useNewStore: () => newStore } as unknown as MarketplaceMode;
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
       <EngineGatewayProvider gateway={gateway}>
-        <MarketplaceModeProvider mode={mode}>
-          <ItemSettings home={home} />
-        </MarketplaceModeProvider>
+        <MarketplaceModeProvider mode={mode}>{ui}</MarketplaceModeProvider>
       </EngineGatewayProvider>
     );
   });
-  return tree.root.findAllByType("button").map((button) => button.props["data-testid"]);
+  return tree;
 }
+
+function shown(home: SettingsHome, newStore: boolean | undefined): string[] {
+  const buttons = render(newStore, <ItemSettings home={home} />).root.findAllByType("button");
+  return buttons.map((button) => button.props["data-testid"]);
+}
+
+function Shared({ widget }: { widget: string | undefined }) {
+  return useSharedWidgetSettings(widget) === null ? "none" : "shared";
+}
+const shared = (widget: string | undefined, newStore = true) => render(newStore, <Shared widget={widget} />).toJSON();
 
 describe("ItemSettings", () => {
   test("offers the installed items that belong on the page and have settings", () => {
@@ -48,5 +58,20 @@ describe("ItemSettings", () => {
   test("adds nothing to today's pages, or while the flag loads", () => {
     expect(shown("commands", false)).toEqual([]);
     expect(shown("commands", undefined)).toEqual([]);
+  });
+});
+
+describe("useSharedWidgetSettings", () => {
+  test.each([
+    ["a widget whose module has settings", "Board:widget:board", "shared"],
+    ["a widget whose module keeps them on Platforms", "Discord:widget:feed", "none"],
+    ["a module whose name only starts the same", "Boards:widget:board", "none"],
+    ["no selection", undefined, "none"],
+  ])("%s", (_name, widget, expected) => {
+    expect(shared(widget)).toBe(expected);
+  });
+
+  test("adds nothing to today's editor", () => {
+    expect(shared("Board:widget:board", false)).toBe("none");
   });
 });
