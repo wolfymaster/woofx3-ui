@@ -156,9 +156,11 @@ const setDialog = (view: ReactTestRenderer, open: boolean) =>
   act(async () => byId(view, "dialog-root").props["data-change"](open));
 
 describe("what the engine supports", () => {
-  test("nothing shows while the answer loads or without API keys", async () => {
-    expect((await render(null)).toJSON()).toBeNull();
-    expect((await render(["clients.deviceLogin"])).toJSON()).toBeNull();
+  test("waits for the answer, and says so when the engine has no API keys", async () => {
+    expect(text(await render(null))).not.toContain("button-create-api-key");
+    const view = await render(["clients.deviceLogin"]);
+    expect(text(view)).toContain("API keys aren't available yet");
+    expect(has(view, "approve-sign-in")).toBe(false);
   });
 
   test("the code form needs device login", async () => {

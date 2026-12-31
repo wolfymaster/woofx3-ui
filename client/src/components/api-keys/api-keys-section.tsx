@@ -11,8 +11,8 @@ import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { ListItemSkeleton } from "@/components/common/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useEngineScope } from "@/engine/context";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useEngineGateway, useEngineScope } from "@/engine/context";
 import { useApiKeys } from "@/engine/hooks/use-api-keys";
 import { useEngineCapability } from "@/engine/hooks/use-engine-capabilities";
 import type { Fetched } from "@/engine/types";
@@ -21,20 +21,24 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { TRY_AGAIN } from "@/lib/copy";
 import { useLogger } from "@/lib/logger-context";
 
-/** The Integrations page's Advanced section: API keys, on an engine that has them. */
+/** The engine's API keys and the sign-in code approval, or why this engine has neither. */
 export function ApiKeysSection() {
   const { instanceId } = useEngineScope();
-  const supported = useEngineCapability(ENGINE_CAPABILITIES.clientsApiKeys);
-  if (!supported) {
-    return null;
+  const capabilities = useEngineGateway().session.useCapabilities();
+  if (capabilities === undefined) {
+    return <ListItemSkeleton count={2} />;
   }
-  return (
-    <details className="mt-6" data-testid="section-advanced">
-      <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Advanced</summary>
-      {/* Keyed so that nothing of one engine, a key just created above all, stays on screen for another. */}
-      <ApiKeysCard key={instanceId} />
-    </details>
-  );
+  if (!capabilities.includes(ENGINE_CAPABILITIES.clientsApiKeys)) {
+    return (
+      <EmptyState
+        icon={Key}
+        title="API keys aren't available yet"
+        description="Your engine doesn't support them. Update it to use API keys."
+      />
+    );
+  }
+  // Keyed so that nothing of one engine, a key just created above all, stays on screen for another.
+  return <ApiKeysCard key={instanceId} />;
 }
 
 function ApiKeysCard() {
@@ -59,12 +63,9 @@ function ApiKeysCard() {
   }
 
   return (
-    <Card className="mt-3">
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-        <div className="space-y-1.5">
-          <CardTitle className="text-lg">API keys</CardTitle>
-          <CardDescription>Let tools outside woofx3 use your engine.</CardDescription>
-        </div>
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+        <CardTitle className="text-lg">Your keys</CardTitle>
         <div className="flex gap-2">
           <Button
             variant="ghost"

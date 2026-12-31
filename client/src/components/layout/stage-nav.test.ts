@@ -8,6 +8,7 @@ import {
   type NavSection,
   navItemsFor,
   sectionsFor,
+  withApiKeys,
   withDynamicItems,
 } from "@/components/layout/nav-config";
 import {
@@ -66,6 +67,15 @@ describe("the stage layout's menu", () => {
     const setup = (isAdmin: boolean) => sectionsFor(STAGES, isAdmin)[0].children?.map((item) => item.id);
     expect(setup(true)).toContain("integrations");
     expect(setup(false)).not.toContain("integrations");
+  });
+
+  test("lists API keys under Admin, for admins with the flag only", () => {
+    const listed = (offered: boolean, isAdmin: boolean) =>
+      pages(withApiKeys(STAGE_LAYOUT_SECTIONS, offered), "external", isAdmin).includes("/admin/api-keys");
+    expect(listed(true, true)).toBe(true);
+    expect(listed(false, true)).toBe(false);
+    expect(listed(true, false)).toBe(false);
+    expect(stageLayoutSection("/admin/api-keys")?.id).toBe("admin");
   });
 
   test("keeps the entries of a group together", () => {

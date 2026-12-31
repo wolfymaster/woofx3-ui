@@ -2,18 +2,20 @@
 
 | Route | Component | Purpose |
 |---|---|---|
-| `/admin/integrations`, under **Advanced** | `client/src/components/api-keys/api-keys-section.tsx` | Create, list and revoke the engine's API keys, and approve a sign-in by its code |
+| `/admin/api-keys` | `client/src/pages/admin/api-keys.tsx` | Create, list and revoke the engine's API keys, and approve a sign-in by its code |
 
 An API key lets a tool outside the dashboard call an engine, limited to the scopes it was given. The engine owns the keys, their scopes and the sign-ins waiting for approval; the dashboard only asks. Everything goes through the `apiKeys` gateway namespace (`client/src/engine/hooks/use-api-keys.ts`): hosted, the actions in `convex/apiKeys.ts` relay to the engine; the direct gateway, for local mode, calls the engine itself.
 
 ## Who sees it
 
-The feature is behind the `admin.apiKeys` [feature flag](../patterns/feature-flags.md). `components/api-keys/api-keys-switch.tsx` picks the Advanced section: this one for viewers with the flag, otherwise (and while the flag loads) `api-keys-placeholder.tsx`, a card that does nothing yet and asks the engine nothing. The actions in `convex/apiKeys.ts` refuse a caller without the flag. Local mode has no flags and always shows the placeholder. With the `marketplace.newStore` flag on, `/admin/integrations` forwards to the Platforms page, so the section is not reachable there.
+The feature is behind the `admin.apiKeys` [feature flag](../patterns/feature-flags.md). With it:
 
-With the flag on:
+- Admin lists **API keys** in both menus and in quick actions (`withApiKeys` in `nav-config.ts` leaves it out otherwise), and `components/api-keys/api-keys-route.tsx` serves the page to admins.
+- Integrations shows a link to the page in place of its Advanced card (`api-keys-switch.tsx`).
+- The page says so when the engine does not advertise `clients.apiKeys`; the code form also needs `clients.deviceLogin`.
+- Every action in `convex/apiKeys.ts` requires the flag and the engine's `admin` role.
 
-- The section shows only when the engine advertises `clients.apiKeys`, and the code form only with `clients.deviceLogin`. An older engine shows neither.
-- Every action in `convex/apiKeys.ts` also requires the engine's `admin` role, as the page does.
+Without it, and while it loads, no key query runs: the route leads to `/admin`, no menu lists the page, and Integrations keeps `api-keys-placeholder.tsx`, a card that does nothing yet. Local mode has no flags and serves no such page.
 
 ## The key is shown once
 

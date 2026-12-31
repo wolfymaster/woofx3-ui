@@ -6,12 +6,14 @@ import {
   findActiveSection,
   flattenNavItems,
   isNavItemActive,
+  menuSections,
   type NavItem,
   navItemsFor,
   navItemsServed,
   STREAM_GROUPS,
   STREAM_ITEMS,
   withAlertGroupsItems,
+  withApiKeys,
   withDynamicItems,
   withResourceKindItems,
 } from "@/components/layout/nav-config";
@@ -227,5 +229,19 @@ describe("add-on entries", () => {
     expect(addOnNavItems(true).map((item) => item.id)).toEqual(["marketplace", "platforms"]);
     expect(streamIds(true)).toEqual(streamIds(false).map((id) => (id === "modules-settings" ? "platforms" : id)));
     expect(adminIds(true)).toEqual(adminIds(false).filter((id) => id !== "integrations"));
+  });
+});
+
+describe("the API keys page in the menu", () => {
+  const adminIds = (newStore: boolean, offered: boolean) =>
+    withApiKeys(menuSections(newStore), offered)
+      .find((section) => section.id === "admin")
+      ?.children?.map((item) => item.id) ?? [];
+
+  test("is listed only for a viewer with the flag, with or without the new store", () => {
+    for (const newStore of [false, true]) {
+      expect(adminIds(newStore, true)).toContain("api-keys");
+      expect(adminIds(newStore, false)).toEqual(adminIds(newStore, true).filter((id) => id !== "api-keys"));
+    }
   });
 });
