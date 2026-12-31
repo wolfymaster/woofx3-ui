@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { lazy, type ReactNode } from "react";
 import { Redirect, useLocation, useParams, useSearch } from "wouter";
+import { useWorkflow, useWorkflowRun } from "@/engine/hooks/use-workflows";
 import { useNewAlerts } from "@/hooks/use-new-alerts";
 import { alertBuilderPath, alertHistoryPath } from "@/lib/alert-editor-route";
 import { decodeRouteParam } from "@/lib/route-param";
@@ -12,6 +13,7 @@ const NewAlerts = lazy(() => import("@/pages/new-alerts"));
 const AlertBuilder = lazy(() => import("@/pages/alert-builder"));
 const AlertLook = lazy(() => import("@/pages/alert-look"));
 const AlertHistory = lazy(() => import("@/pages/alert-history"));
+const AlertRun = lazy(() => import("@/pages/alert-run"));
 const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
 const Workflows = lazy(() => import("@/pages/workflows"));
 
@@ -67,6 +69,24 @@ export function WorkflowRunSwitch() {
     return <WorkflowRun />;
   }
   return <Redirect to={alertHistoryPath(decodeRouteParam(params.id), decodeRouteParam(params.engineRunId))} replace />;
+}
+
+/**
+ * One recorded run, reached from an alert that played. The new screens show it on the alert's own
+ * line; a run of something else, such as a chat command, keeps the trace.
+ */
+export function AlertRunSwitch() {
+  const isNew = useNewAlerts();
+  const engineRunId = decodeRouteParam(useParams<{ engineRunId: string }>().engineRunId);
+  const run = useWorkflowRun(isNew ? engineRunId : null);
+  const alert = useWorkflow(run ? run.run.workflowId : null);
+  if (isNew === undefined || (isNew && (run === undefined || (run && alert === undefined)))) {
+    return <LoadingFlag />;
+  }
+  if (isNew && alert) {
+    return <Redirect to={alertHistoryPath(alert.engineWorkflowId, engineRunId)} replace />;
+  }
+  return <AlertRun />;
 }
 
 /**

@@ -64,7 +64,7 @@ function RunOnLine({
   const { loadedFor, loaders } = useLoadedNames(trees, catalog);
   const names = useThingNames(loadedFor(tree));
   const story = useMemo(() => storyOf(tree, catalog, names), [tree, catalog, names]);
-  const results = useMemo(() => resultsOf(detail.steps), [detail.steps]);
+  const results = useMemo(() => resultsOf(detail.steps, detail.alerts), [detail]);
   // Null until a stop is picked, so the one that failed is shown first even when it fails while this is open.
   const [picked, setPicked] = useState<string | null>(null);
 

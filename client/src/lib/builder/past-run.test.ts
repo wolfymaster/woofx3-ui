@@ -38,3 +38,17 @@ test("stops inside a condition are found too", () => {
   const line = [stop("if", { kind: "condition", yes: [stop("b")], no: [stop("c")] }), stop("d")];
   expect(allStops(line).map(({ nodeId }) => nodeId)).toEqual(["if", "b", "c", "d"]);
 });
+
+test("a step whose alert never played did not work", () => {
+  const at = (ms: number) => `2026-12-31T10:00:00.${String(ms).padStart(3, "0")}Z`;
+  const steps = [
+    { ...record("play", "completed"), startedAt: at(10) },
+    { ...record("say", "completed"), startedAt: at(80), stepIndex: 1 },
+  ];
+  const alert = { engineAlertId: "x", status: "failed", error: "no widget", engineCreatedAt: at(30) };
+  const results = resultsOf(steps, [alert]);
+  expect(toneOf(stop("play"), results)).toBe("failure");
+  expect(results.get("play")?.error).toBe("no widget");
+  expect(toneOf(stop("say"), results)).toBe("success");
+  expect(toneOf(stop("play"), resultsOf(steps, [{ ...alert, status: "completed" }]))).toBe("success");
+});

@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "./_generated/server";
 import { cleanupBatchSize, cleanupBatchSizeArg } from "./lib/cleanupBatch";
+import { isFailureStatus } from "./lib/engineAlertLifecycle";
 import { hasRecordedTriggerEvent } from "./lib/runTriggerEvent";
 import { getInstanceMembership } from "./lib/teamAccess";
 
@@ -160,6 +161,26 @@ const WORKFLOW_RUNS_MAX_LIMIT = 100;
  * itself is left to `runWithSteps`: it can be large, and a list only needs to
  * know whether there is one to replay.
  */
+/** The alerts of each listed run are read whole, payload included, so a long list reads only its first few. */
+const LISTED_RUN_ALERT_LIMIT = 5;
+
+/**
+ * An alert the run sent that never played. The run itself still completes: its step is done once
+ * the alert is on its way to the overlay.
+ */
+async function failedAlertOf(
+  ctx: QueryCtx,
+  instanceId: Id<"instances">,
+  engineRunId: string
+): Promise<{ error: string | undefined } | undefined> {
+  const alerts = await ctx.db
+    .query("engineAlerts")
+    .withIndex("by_instance_workflow", (q) => q.eq("instanceId", instanceId).eq("workflowId", engineRunId))
+    .take(LISTED_RUN_ALERT_LIMIT);
+  const failed = alerts.find((alert) => isFailureStatus(alert.status));
+  return failed && { error: failed.error };
+}
+
 export const listForWorkflow = query({
   args: {
     instanceId: v.id("instances"),
@@ -176,7 +197,8 @@ export const listForWorkflow = query({
       .withIndex("by_instance_workflow", (q) => q.eq("instanceId", instanceId).eq("workflowId", workflowId))
       .order("desc")
       .take(take);
-    return runs.map((run) => ({
+    const failedAlerts = await Promise.all(runs.map((run) => failedAlertOf(ctx, instanceId, run.engineRunId)));
+    return runs.map((run, index) => ({
       _id: run._id,
       engineRunId: run.engineRunId,
       status: run.status,
@@ -186,6 +208,7 @@ export const listForWorkflow = query({
       completedAt: run.completedAt,
       hasTriggerEvent: hasRecordedTriggerEvent(run.triggerEvent),
       dryRun: run.dryRun === true,
+      failedAlert: failedAlerts[index],
     }));
   },
 });
