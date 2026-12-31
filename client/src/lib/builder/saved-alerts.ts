@@ -1,0 +1,42 @@
+import { unescapeDollarKeys } from "@shared/dollar-keys";
+import type { WorkflowDefinition } from "@woofx3/api";
+import type { Workflow } from "@/engine/types";
+import type { WorkflowTree } from "@/lib/workflow-tree";
+import type { SavedAlert } from "./alert-list";
+import { openSaved } from "./saved";
+
+export interface ListedAlert extends SavedAlert {
+  isEnabled: boolean;
+}
+
+/** One the builder can't show in words, listed by its name so it can still be switched. */
+export interface UnreadableAlert {
+  id: string;
+  name: string;
+  reason: string;
+  isEnabled: boolean;
+}
+
+export interface SavedAlerts {
+  alerts: ListedAlert[];
+  unreadable: UnreadableAlert[];
+  /** What each alert does, for looking up the names it holds only the ids of. */
+  trees: WorkflowTree[];
+}
+
+/** Everything the engine has saved, read for the list. */
+export function savedAlerts(rows: readonly Workflow[]): SavedAlerts {
+  const alerts: ListedAlert[] = [];
+  const unreadable: UnreadableAlert[] = [];
+  for (const { engineWorkflowId: id, definition, isEnabled } of rows) {
+    const saved = unescapeDollarKeys(definition) as WorkflowDefinition;
+    const opened = openSaved(saved);
+    if (opened.editable) {
+      alerts.push({ id, tree: opened.tree, isEnabled });
+    } else {
+      unreadable.push({ id, name: saved?.name || "Unnamed alert", reason: opened.reason, isEnabled });
+    }
+  }
+  unreadable.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return { alerts, unreadable, trees: alerts.map(({ tree }) => tree) };
+}

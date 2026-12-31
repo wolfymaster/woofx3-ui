@@ -2,12 +2,13 @@ import { unescapeDollarKeys } from "@shared/dollar-keys";
 import type { WorkflowDefinition } from "@woofx3/api";
 import { Bell, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation, useParams } from "wouter";
+import { useLocation, useParams, useSearch } from "wouter";
 import { AlertBuilder } from "@/components/builder/alert-builder";
 import { EmptyState } from "@/components/common/empty-state";
 import { useEngineScope } from "@/engine/context";
 import { useRawWorkflowCatalog, useWorkflow } from "@/engine/hooks/use-workflows";
 import { useCollapsedSidebar } from "@/hooks/use-collapsed-sidebar";
+import { ALERT_TOPIC_PARAM } from "@/lib/alert-editor-route";
 import { builderCatalog } from "@/lib/builder/catalog";
 import { openSaved } from "@/lib/builder/saved";
 import { sessionStorageOrNull } from "@/lib/twitch-scope-banner";
@@ -19,6 +20,8 @@ export default function AlertBuilderPage() {
   const { instanceId } = useEngineScope();
   const rows = useRawWorkflowCatalog();
   const catalog = useMemo(() => (rows ? builderCatalog(rows) : null), [rows]);
+  const topicId = new URLSearchParams(useSearch()).get(ALERT_TOPIC_PARAM);
+  const topic = catalog?.layout.categories.find(({ id, kind }) => id === topicId && kind === "trigger");
   const saved = useWorkflow(workflowId);
   const storage = useMemo(sessionStorageOrNull, []);
   // An alert made here gets its own address while it stays open, so that must not open it again.
@@ -47,7 +50,7 @@ export default function AlertBuilderPage() {
     onCreated: setCreatedId,
   };
   if (isNew) {
-    return <AlertBuilder key="new" {...shared} opened={null} />;
+    return <AlertBuilder key="new" {...shared} opened={null} topic={topic?.id} />;
   }
   if (!saved || !opened?.editable) {
     return (

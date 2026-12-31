@@ -67,8 +67,13 @@ export type Asked = { title: string } & (
 
 export type Picking = Extract<Asked, { ask: "pick" }>;
 
-export function startSession(tree: WorkflowTree | null): Session {
-  return { tree, cursor: { at: "next" }, past: [] };
+/** `topic` is the category a new automation starts looking for its trigger in. */
+export function startSession(tree: WorkflowTree | null, topic?: CategoryId): Session {
+  const start: Moment = { tree, cursor: { at: "next" } };
+  if (topic === undefined) {
+    return { ...start, past: [] };
+  }
+  return { tree, cursor: { at: "browse", target: { pick: "trigger" }, category: topic, module: null }, past: [start] };
 }
 
 export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Asked {

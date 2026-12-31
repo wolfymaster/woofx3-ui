@@ -13,6 +13,10 @@ const KIND_ICONS: Record<Stop["kind"], string> = {
   other: "circle-dashed",
 };
 
+export function StopIcon({ stop, className }: { stop: Stop; className?: string }) {
+  return <BuilderIcon name={stop.icon ?? KIND_ICONS[stop.kind]} className={className} />;
+}
+
 const WIRE = "absolute border-border";
 
 interface Pressable {
@@ -101,7 +105,7 @@ function StopCell({ stop, hasBefore, hasAfter }: { stop: Stop; hasBefore: boolea
     >
       {wires}
       <span className={cn(face, "transition-colors", !isCurrent && "group-hover:border-foreground/30")}>
-        <BuilderIcon name={stop.icon ?? KIND_ICONS[stop.kind]} className="h-6 w-6" />
+        <StopIcon stop={stop} className="h-6 w-6" />
       </span>
       <span className={label}>{stop.label}</span>
     </button>
