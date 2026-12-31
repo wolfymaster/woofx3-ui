@@ -3,7 +3,7 @@ import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
-import { Route, Switch, useLocation, useSearch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import { AlertsSwitch } from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
@@ -15,6 +15,7 @@ import { AppFrame } from "@/components/layout/app-frame";
 import { USER_PAGE_PATH } from "@/components/layout/nav-config";
 import { OnboardingGuard } from "@/components/layout/onboarding-guard";
 import { SETUP_OVERVIEW_PATH } from "@/components/layout/stage-nav";
+import { storeRoutes } from "@/components/marketplace/store-routes";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { hostedEngineGateway, InstanceEngineScope } from "@/engine/boot/hosted";
@@ -39,18 +40,6 @@ import { hostedAdminAccess } from "@/lib/hosted-admin-access";
 import { hostedFeatureSource } from "@/lib/hosted-feature-source";
 import { hostedMarketplaceMode } from "@/lib/hosted-marketplace-mode";
 import { MarketplaceModeProvider } from "@/lib/marketplace-mode";
-import {
-  LEGACY_INSTALLED_MODULE_ROUTE,
-  LEGACY_INSTALLED_PATH,
-  LEGACY_MODULES_PATH,
-  LEGACY_MODULES_ROUTE,
-  legacyModulesRedirect,
-  MARKETPLACE_BROWSE_ROUTE,
-  MARKETPLACE_UPLOAD_PATH,
-  MODULE_SETTINGS_ROUTE,
-  MODULES_MODULE_ROUTE,
-  MODULES_PATH,
-} from "@/lib/marketplace-route";
 import { builtInKindRoutes } from "@/lib/resource-kind-route";
 import { STREAM_RECAP_ROUTE, STREAM_RECAPS_PATH } from "@/lib/stream-recap-route";
 import { WORKFLOW_RUN_ROUTE } from "@/lib/workflow-run-route";
@@ -60,7 +49,6 @@ import { convexClient as convex } from "./lib/convexClient";
 const AdminAppearance = lazy(() => import("@/pages/admin/appearance"));
 const AdminBackup = lazy(() => import("@/pages/admin/backup"));
 const AdminEngine = lazy(() => import("@/pages/admin/engine"));
-const AdminIntegrations = lazy(() => import("@/pages/admin/integrations"));
 const AdminStorage = lazy(() => import("@/pages/admin/storage"));
 const LibraryAlertEditor = lazy(() => import("@/pages/library-alert-editor"));
 const AlertRun = lazy(() => import("@/pages/alert-run"));
@@ -85,9 +73,6 @@ const FeedbackPost = lazy(() => import("@/pages/feedback-post"));
 const FeedbackEdit = lazy(() => import("@/pages/feedback-edit"));
 const Learning = lazy(() => import("@/pages/learning"));
 const Logs = lazy(() => import("@/pages/logs"));
-const MarketplaceSection = lazy(() => import("@/pages/marketplace-section"));
-const ModuleInstall = lazy(() => import("@/pages/module-install"));
-const Modules = lazy(() => import("@/pages/modules"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const Scenes = lazy(() => import("@/pages/scenes"));
 const Setup = lazy(() => import("@/pages/setup"));
@@ -195,11 +180,6 @@ function Redirect({ to }: { to: string }) {
 /** Setup's first page. Only the stage layout has a Setup, so without it the address leads to the dashboard. */
 function SetupOverviewSwitch() {
   return useStageLayout() ? <SetupOverview /> : <Redirect to="/" />;
-}
-
-/** An old `/modules` or `/marketplace/installed` path, forwarded into the Modules group (see `legacyModulesRedirect`). */
-function LegacyModulesRedirect({ params }: { params: { rest?: string } }) {
-  return <Redirect to={legacyModulesRedirect(params.rest, useSearch())} />;
 }
 
 /** An old `/stream/alerts/groups` path, forwarded to the Alert Groups pages (see `legacyAlertGroupsRedirect`). */
@@ -312,18 +292,8 @@ function AppRoutes() {
                     <Route path="/stream/workflows/:id/edit" component={Workflows} />
                     <Route path={WORKFLOW_RUN_ROUTE} component={WorkflowRun} />
 
-                    {/* Modules group of the Stream tab */}
-                    <Route path={MODULES_PATH} component={Modules} />
-                    <Route path={MODULE_SETTINGS_ROUTE} component={Modules} />
-                    <Route path={MODULES_MODULE_ROUTE} component={Modules} />
-                    <Route path={LEGACY_MODULES_PATH} component={LegacyModulesRedirect} />
-                    <Route path={LEGACY_MODULES_ROUTE} component={LegacyModulesRedirect} />
-
-                    {/* Marketplace section */}
-                    <Route path={MARKETPLACE_UPLOAD_PATH} component={ModuleInstall} />
-                    <Route path={LEGACY_INSTALLED_PATH} component={LegacyModulesRedirect} />
-                    <Route path={LEGACY_INSTALLED_MODULE_ROUTE} component={LegacyModulesRedirect} />
-                    <Route path={MARKETPLACE_BROWSE_ROUTE} component={MarketplaceSection} />
+                    {/* Marketplace, installed modules and connected services */}
+                    {storeRoutes}
 
                     {/* Help section */}
                     <Route path="/help">
@@ -343,11 +313,6 @@ function AppRoutes() {
                     <Route path="/admin/engine">
                       <AdminOnly>
                         <AdminEngine />
-                      </AdminOnly>
-                    </Route>
-                    <Route path="/admin/integrations">
-                      <AdminOnly>
-                        <AdminIntegrations />
                       </AdminOnly>
                     </Route>
                     <Route path="/admin/storage">

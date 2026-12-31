@@ -97,7 +97,7 @@ export function moduleSettingsPath(moduleId?: string): string {
 }
 
 /** `path` with `search` (with or without its `?`) appended when there is one. */
-function withSearch(path: string, search: string): string {
+export function withSearch(path: string, search: string): string {
   const query = search.startsWith("?") ? search.slice(1) : search;
   return query ? `${path}?${query}` : path;
 }

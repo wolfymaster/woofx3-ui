@@ -12,6 +12,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   Palette,
+  Plug,
   Puzzle,
   Radio,
   ScrollText,
@@ -28,6 +29,7 @@ import { ALERT_RUN_BASE } from "@/lib/alert-run-route";
 import { MODERATION_PATH } from "@/lib/chat-moderation-form";
 import { FEEDBACK_PATH } from "@/lib/feedback";
 import { MARKETPLACE_PATH, MODULE_SETTINGS_PATH, MODULES_PATH } from "@/lib/marketplace-route";
+import { INTEGRATIONS_PATH, PLATFORMS_PATH } from "@/lib/new-store-route";
 import { STREAM_OBJECT_ICONS } from "@/lib/stream-object-icons";
 import { STREAM_RECAPS_PATH } from "@/lib/stream-recap-route";
 
@@ -114,6 +116,32 @@ export const STREAM_GROUPS = {
   community: "Community",
 } as const;
 
+const MARKETPLACE_ITEM: NavItem = { id: "marketplace", label: "Marketplace", icon: Store, href: MARKETPLACE_PATH };
+
+const MODULE_SETTINGS_ITEM: NavItem = {
+  id: "modules-settings",
+  label: "Module Settings",
+  icon: Puzzle,
+  href: MODULE_SETTINGS_PATH,
+  owns: [MODULES_PATH],
+  group: STREAM_GROUPS.modules,
+};
+
+const INTEGRATIONS_ITEM: NavItem = { id: "integrations", label: "Integrations", icon: Key, href: INTEGRATIONS_PATH };
+
+const PLATFORMS_ITEM: NavItem = {
+  id: "platforms",
+  label: "Platforms",
+  icon: Plug,
+  href: PLATFORMS_PATH,
+  group: "Connect",
+};
+
+/** The menu entries for adding to woofx3 and connecting services, for a viewer with or without the new store. */
+export function addOnNavItems(newStore: boolean): NavItem[] {
+  return newStore ? [MARKETPLACE_ITEM, PLATFORMS_ITEM] : [MARKETPLACE_ITEM, MODULE_SETTINGS_ITEM, INTEGRATIONS_ITEM];
+}
+
 export const STREAM_ITEMS: NavItem[] = [
   {
     id: "alerts",
@@ -168,14 +196,7 @@ export const STREAM_ITEMS: NavItem[] = [
     href: "/stream/databases",
     group: STREAM_GROUPS.data,
   },
-  {
-    id: "modules-settings",
-    label: "Module Settings",
-    icon: Puzzle,
-    href: MODULE_SETTINGS_PATH,
-    owns: [MODULES_PATH],
-    group: STREAM_GROUPS.modules,
-  },
+  MODULE_SETTINGS_ITEM,
   {
     id: "supporters",
     label: "Supporters",
@@ -205,7 +226,7 @@ export const HELP_ITEMS: NavItem[] = [
 
 export const ADMIN_ITEMS: NavItem[] = [
   { id: "engine", label: "woofx3", icon: Server, href: "/admin/engine" },
-  { id: "integrations", label: "Integrations", icon: Key, href: "/admin/integrations" },
+  INTEGRATIONS_ITEM,
   { id: "storage", label: "Storage", icon: HardDrive, href: "/admin/storage", selfHostedOnly: true },
   { id: "backup", label: "Backup", icon: ArchiveRestore, href: "/admin/backup" },
   { id: "appearance", label: "Appearance", icon: Palette, href: "/admin/appearance" },
@@ -215,7 +236,7 @@ export const MAIN_NAV_SECTIONS: NavSection[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/" },
   // Lands on Alerts, like the /stream redirect in App.tsx.
   { id: "stream", label: "Stream", icon: Radio, href: "/stream/alerts", children: STREAM_ITEMS },
-  { id: "marketplace", label: "Marketplace", icon: Store, href: MARKETPLACE_PATH },
+  MARKETPLACE_ITEM,
   { id: "help", label: "Help", icon: CircleHelp, href: HELP_ITEMS[0].href, children: HELP_ITEMS },
 ];
 
@@ -305,9 +326,36 @@ export function withDynamicItems(items: NavItem[], dynamic: DynamicNavItems): Na
   return withResourceKindItems(withAlertGroupsItems(items, dynamic.alertGroups), dynamic.resourceKinds);
 }
 
-export function findActiveSection(location: string): NavSection | null {
-  const sections = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
-  return sections.find((section) => isSectionActive(section, location)) ?? null;
+/**
+ * `sections` as the new store has them: what it adds takes the place of Module
+ * Settings, and the other entries it replaces are left out (see `addOnNavItems`).
+ */
+function withNewStoreItems(sections: NavSection[]): NavSection[] {
+  const today = addOnNavItems(false);
+  const offered = addOnNavItems(true);
+  const added = offered.filter((item) => !today.includes(item));
+  const left = today.filter((item) => !offered.includes(item));
+  return sections.map((section) => ({
+    ...section,
+    children: section.children?.flatMap((item) => {
+      if (!left.includes(item)) {
+        return [item];
+      }
+      return item === MODULE_SETTINGS_ITEM ? added : [];
+    }),
+  }));
+}
+
+const TODAY_SECTIONS: NavSection[] = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+const NEW_STORE_SECTIONS = withNewStoreItems(TODAY_SECTIONS);
+
+/** Every section of the menu, for a viewer with or without the new store. */
+export function menuSections(newStore: boolean): NavSection[] {
+  return newStore ? NEW_STORE_SECTIONS : TODAY_SECTIONS;
+}
+
+export function findActiveSection(location: string, newStore: boolean): NavSection | null {
+  return menuSections(newStore).find((section) => isSectionActive(section, location)) ?? null;
 }
 
 /**

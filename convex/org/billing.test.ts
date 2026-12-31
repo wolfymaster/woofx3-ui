@@ -4,9 +4,11 @@ import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { hashCompanionToken } from "../lib/companionCodes";
 import { newBackend } from "../lib/convexTest.testing";
+import { orgSeatLimit } from "../lib/entitlementAccess";
 import { insertProjection } from "../lib/orgBilling.testing";
 import { upsertPlan } from "../lib/plans";
 import { PLAN_SEEDS } from "../seeds/plans";
+import { billingFor } from "./billing";
 
 // Who may do what while an org is suspended, through the public functions
 // that do it. Each row runs against an active org, a suspended one and one
@@ -367,5 +369,36 @@ describe("a suspended org", () => {
     expect(
       await outcome(as(t, memberId).mutation(api.dashboardLayouts.addPanel, { instanceId, layoutId: "l" }))
     ).not.toBe("org_suspended");
+  });
+});
+
+describe("the plan of an org that is suspended", () => {
+  async function selfHostedOrg(t: Backend, projection: Partial<Doc<"orgBilling">>) {
+    const { accountId, instanceId } = await seed(t, "no projection");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(instanceId, { hosting: "external" });
+      await insertProjection(ctx, accountId, projection);
+    });
+    return t.run(async (ctx) => ({
+      plan: (await billingFor(ctx, accountId))?.summary.plan,
+      seats: await orgSeatLimit(ctx, accountId),
+    }));
+  }
+
+  test.each(["no_payment_method", "subscription_canceled", "provider_ended"] as const)(
+    "%s leaves it on no plan, so a self-hosted org has no seat limit either",
+    async (reason) => {
+      expect(await selfHostedOrg(newBackend(), { standing: "suspended", reason })).toEqual({ plan: null, seats: null });
+    }
+  );
+
+  test.each(["payment_failed", "operator"] as const)("%s keeps it", async (reason) => {
+    expect((await selfHostedOrg(newBackend(), { standing: "suspended", reason })).plan).toBe("starter");
+  });
+
+  test("a trial with no payment method yet keeps its plan", async () => {
+    expect((await selfHostedOrg(newBackend(), { standing: "trialing", tier: "basic", trialEndsAt: 2 })).plan).toBe(
+      "basic"
+    );
   });
 });

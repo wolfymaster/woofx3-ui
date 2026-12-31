@@ -4,6 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useMemo } from "react";
 import { LocalEndpointPanel } from "@/components/modules/local-endpoint-panel";
 import { ModuleWebhookEndpoints } from "@/components/modules/module-webhook-endpoints";
+import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { useInstance } from "@/hooks/use-instance";
 import { useModuleOAuthReturn } from "@/hooks/use-module-oauth-return";
 import type { MarketplaceMode, ModuleSettingSources, SettingSource } from "@/lib/marketplace-mode";
@@ -100,7 +101,15 @@ function useHostedPurchaseReturnEngine(checkoutId: string | null): boolean {
   return !isLoading && target === null;
 }
 
+/** The one flag for the new store and every link, menu entry and panel that leads to it. */
+const NEW_STORE_FLAG = "marketplace.newStore";
+
+function useHostedNewStore(): boolean | undefined {
+  return useFeatureFlag(NEW_STORE_FLAG);
+}
+
 export const hostedMarketplaceMode: MarketplaceMode = {
+  useNewStore: useHostedNewStore,
   purchases: true,
   uploads: true,
   ModuleSettingsExtras: HostedModuleSettingsExtras,

@@ -29,7 +29,9 @@ import { isUnsettled, visibleModules } from "../engine-modules";
 import { formatAgo } from "../format-ago";
 import { useOrganization } from "../organization-context";
 import { ENGINES_PATH } from "../portal-pages";
+import { RemoveEngineCard } from "../remove-engine-card";
 import { RenameDialog } from "../rename-dialog";
+import { RetrySetupButton } from "../retry-setup-button";
 import { useEngineUpgrade } from "../use-engine-upgrade";
 
 /** A search box only helps once the list is long enough to scan by eye no longer. */
@@ -436,6 +438,7 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
                 testId={`button-rename-engine-${engine.instanceId}`}
               />
             ) : null}
+            {engine.canOpen && engine.status === "failed" ? <RetrySetupButton instanceId={engine.instanceId} /> : null}
             {engine.canOpen ? (
               <Button asChild onClick={launch} data-testid="button-launch-engine">
                 <Link href="/">Launch dashboard</Link>
@@ -499,6 +502,7 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
         <Modules instanceId={engine.instanceId} />
         <Integrations instanceId={engine.instanceId} />
       </div>
+      {organization.can.deleteEngine ? <RemoveEngineCard engine={engine} /> : null}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import type { InstanceRole } from "./lib/instanceRoles";
 import { deleteInstanceAndEngine } from "./lib/instanceTeardown";
 import { type MarketplaceAccess, marketplaceAccessFor } from "./lib/marketplaceAccess";
 import { deleteUserPage } from "./lib/userPages";
+import { assertPlanCanceled } from "./org/engineRemoval";
 import { grantNewEngineMembers } from "./org/membership";
 import { can, requireAction, requireActionFor, requireActionInAction, viewerRoles } from "./org/policy";
 import { markFirstRun } from "./provisioningInternal";
@@ -224,6 +225,7 @@ export const deleteInstance = action({
   args: { instanceId: v.id("instances") },
   handler: async (ctx, args) => {
     await requireActionInAction(ctx, { engine: args.instanceId }, "deleteEngine");
+    await assertPlanCanceled(ctx, args.instanceId);
 
     const instance = await ctx.runQuery(internal.instances.getInternal, { instanceId: args.instanceId });
     if (!instance) throw new Error("Instance not found");

@@ -30,3 +30,17 @@ export const ensureMyAccount = mutation({
     return (await ensureOwnAccount(ctx, userId))._id;
   },
 });
+
+/** Makes the account of someone who runs woofx3 themselves: no plan, trial or engine, and remembered as their choice. */
+export const registerSelfHosted = mutation({
+  args: {},
+  handler: async (ctx): Promise<null> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Not authenticated");
+    }
+    const account = await ensureOwnAccount(ctx, userId);
+    await ctx.db.patch(account._id, { selfHosted: true });
+    return null;
+  },
+});
