@@ -1,4 +1,4 @@
-import { bareKind, parseKindRef, SCHEDULE_KIND, WOOFX3_MODULE } from "@shared/resource-kinds";
+import { bareKind, parseKindRef, WOOFX3_MODULE } from "@shared/resource-kinds";
 import { numberSettingsProblem } from "@shared/resource-settings";
 import { Boxes, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -136,8 +136,7 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
     );
   }
 
-  // Timed messages repeat like a schedule but are not one, so they have no row in the list.
-  const itemSettings = kind === SCHEDULE_KIND && <ItemSettings home="schedules" className="p-3" />;
+  const itemSettings = view.itemSettings && <ItemSettings home={view.itemSettings} className="p-3" />;
 
   if (kindDefinition === null) {
     return (

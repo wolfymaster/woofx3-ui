@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { localMarketplaceMode } from "@/desktop/local-marketplace-mode";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
-import type { EngineScope, ManifestSettingField } from "@/engine/types";
+import type { EngineScope, InstanceId, ManifestSettingField } from "@/engine/types";
 import { type MarketplaceMode, MarketplaceModeProvider } from "@/lib/marketplace-mode";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,28 +23,34 @@ const { ModuleSettingsSections } = await import("@/components/modules/module-det
 
 const saved: Array<[string, string]> = [];
 let refuse = false;
-const read = async () => [{ key: "announce", value: "false" }];
+const stored = (key: string, value: string) => ({ id: key, moduleId: "m", key, value, valueType: "string" });
+const read = async () => [stored("announce", "false")];
 const write = async (_moduleId: string, key: string, value: string) => {
   if (refuse) {
     throw new Error("The engine said no.");
   }
   saved.push([key, value]);
+  return stored(key, value);
 };
 
-const gateway = {
-  modules: { useSettingsRequest: () => read, useUpdateSettingRequest: () => write },
-} as unknown as EngineGateway;
+const modules: Pick<EngineGateway["modules"], "useSettingsRequest" | "useUpdateSettingRequest"> = {
+  useSettingsRequest: () => read,
+  useUpdateSettingRequest: () => write,
+};
+const gateway = { modules } as EngineGateway;
 
-const scope = { instanceId: "i1" } as unknown as EngineScope;
+const instanceId = "i1" as InstanceId;
+const scope: EngineScope = { instanceId, optimisticInstanceId: instanceId, isInstanceLoading: false };
 
 const field = { id: "announce", label: "Announce", description: "", type: "toggle", required: false };
 
 async function open(newStore: boolean, settings: ManifestSettingField[] = [field]): Promise<ReactTestRenderer> {
-  const mode = {
+  const mode: MarketplaceMode = {
+    ...localMarketplaceMode,
     useNewStore: () => newStore,
     ModuleSettingsExtras: null,
     useSettingSources: () => ({ sources: new Map(), revision: null, returnToCompanion: async () => {} }),
-  } as unknown as MarketplaceMode;
+  };
   let tree!: ReactTestRenderer;
   await act(async () => {
     tree = create(

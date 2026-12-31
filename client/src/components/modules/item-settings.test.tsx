@@ -2,18 +2,29 @@ import { describe, expect, test } from "bun:test";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { ItemSettings, useSharedWidgetSettings } from "@/components/modules/item-settings";
+import { localMarketplaceMode } from "@/desktop/local-marketplace-mode";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
+import type { InstalledModule, ModuleId } from "@/engine/types";
 import { type MarketplaceMode, MarketplaceModeProvider } from "@/lib/marketplace-mode";
 import type { SettingsHome } from "@/lib/settings-home";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const settings = [{ id: "a", label: "A", type: "text" }];
-const row = (name: string, manifest: object, status = "installed") => ({
+const row = (
+  name: string,
+  manifest: Record<string, unknown>,
+  status: InstalledModule["status"] = "installed"
+): InstalledModule => ({
+  id: name as ModuleId,
   name,
+  description: "",
+  version: "1",
+  tags: [],
   moduleKey: `${name}:1:a`,
   status,
+  provenance: null,
   manifest,
 });
 const installed = [
@@ -26,8 +37,9 @@ const installed = [
 ];
 
 function render(newStore: boolean | undefined, ui: ReactNode): ReactTestRenderer {
-  const gateway = { modules: { useInstalled: () => installed } } as unknown as EngineGateway;
-  const mode = { useNewStore: () => newStore } as unknown as MarketplaceMode;
+  const modules: Pick<EngineGateway["modules"], "useInstalled"> = { useInstalled: () => installed };
+  const gateway = { modules } as EngineGateway;
+  const mode: MarketplaceMode = { ...localMarketplaceMode, useNewStore: () => newStore };
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
