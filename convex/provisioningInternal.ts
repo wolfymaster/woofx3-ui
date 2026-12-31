@@ -731,8 +731,10 @@ export const applyCallbackEvent = internalMutation({
 
       case "engine.deleted": {
         // The instance row stays: it still owns the account's scenes, workflows
-        // and members. Removing it is the account owner's decision.
+        // and members. Removing it is the account owner's decision. Its credentials
+        // were the deleted engine's: without them it can be set up again.
         await deleteHeldSlugs(ctx, row.instanceId);
+        await ctx.db.patch(row.instanceId, { clientId: undefined, clientSecret: undefined, webhookSecret: undefined });
         await ctx.db.patch(row._id, { status: "deleted", error: undefined, updatedAt: Date.now() });
         return { handled: true, duplicate: false };
       }

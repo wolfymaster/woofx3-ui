@@ -95,6 +95,20 @@ describe("renaming a managed engine", () => {
     expect((await provisioningOf(f))?.slug).toBe("wolfy");
   });
 
+  test("an engine's credentials go with it, so its instance can get a new engine", async () => {
+    const f = await fixture();
+    await f.t.run((ctx) => ctx.db.patch(f.instanceId, { clientId: "client", clientSecret: "secret" }));
+    await f.t.mutation(internal.provisioningInternal.applyCallbackEvent, {
+      eventId: "deleted-1",
+      eventType: "engine.deleted",
+      maintenanceEngineId: "eng_1",
+    });
+    const instance = await f.t.run((ctx) => ctx.db.get(f.instanceId));
+    expect(instance).not.toBeNull();
+    expect(instance?.clientId).toBeUndefined();
+    expect(instance?.clientSecret).toBeUndefined();
+  });
+
   test("an old name is released with the engine, so the next engine does not answer to it", async () => {
     const f = await fixture();
     await f.owner.action(api.provisioning.renameManagedEngine, { instanceId: f.instanceId, slug: "new-name" });
