@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
+import { engineOpening } from "./access";
 import type { SubscriptionSummary } from "./lib/entitlements";
 import type { EngineRole, OrgRole } from "./lib/organization";
 import type { ProjectedDiscount } from "./lib/orgBilling";
@@ -25,8 +26,10 @@ export interface OrgEngine {
   hosting: "managed" | "external";
   /** A managed engine's provisioning status; null for a self-hosted one. */
   status: ProvisioningStatus | null;
-  /** Whether the caller is on the engine, so "Open dashboard" works for them. */
+  /** Whether the caller is on the engine. */
   canOpen: boolean;
+  /** Whether the dashboard has the engine to show: it is registered, or woofx3 is still building it. */
+  opens: boolean;
   /** When the engine last called Convex; null before it ever has. */
   lastEngineActivityAt: number | null;
   /** The streaming channel linked to the engine, if any. */
@@ -67,6 +70,7 @@ function capabilities(role: OrgRole): OrgCapabilities {
 
 async function orgEngines(ctx: QueryCtx, org: OrgContext, userId: Id<"users">, all: boolean) {
   const engines: OrgEngine[] = [];
+  const now = Date.now();
   for (const instance of org.instances) {
     const membership = await ctx.db
       .query("instanceMembers")
@@ -92,6 +96,7 @@ async function orgEngines(ctx: QueryCtx, org: OrgContext, userId: Id<"users">, a
       hosting: managed ? "managed" : "external",
       status: provisioning?.status ?? null,
       canOpen: membership !== null,
+      opens: (await engineOpening(ctx, instance, now)) !== null,
       lastEngineActivityAt: instance.lastEngineActivityAt ?? null,
       linkedChannel: links[0] === undefined ? null : { platform: links[0].platform, name: links[0].platformUsername },
       linkNeedsReconnect: links.some((link) => link.authFailedAt !== undefined),

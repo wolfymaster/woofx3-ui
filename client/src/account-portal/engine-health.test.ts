@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { engineHealth } from "./engine-health";
 
-const hosted = { hosting: "managed", status: "registered" } as const;
+const hosted = { hosting: "managed", status: "registered", opens: true } as const;
 
 describe("engineHealth", () => {
   test("a registered engine with nothing wrong is healthy", () => {
@@ -43,7 +43,7 @@ describe("engineHealth", () => {
 
   test("a self-hosted engine that never reported is not connected", () => {
     const health = engineHealth({
-      engine: { hosting: "external", status: null },
+      engine: { hosting: "external", status: null, opens: true },
       linkNeedsReconnect: false,
       lastEngineActivityAt: null,
     });
@@ -52,11 +52,20 @@ describe("engineHealth", () => {
 
   test("a self-hosted engine that has reported is healthy", () => {
     const health = engineHealth({
-      engine: { hosting: "external", status: null },
+      engine: { hosting: "external", status: null, opens: true },
       linkNeedsReconnect: false,
       lastEngineActivityAt: 5,
     });
     expect(health.label).toBe("Healthy");
+  });
+
+  test("a self-hosted engine that reported before but lost its connection is not healthy", () => {
+    const health = engineHealth({
+      engine: { hosting: "external", status: null, opens: false },
+      linkNeedsReconnect: false,
+      lastEngineActivityAt: 5,
+    });
+    expect([health.label, health.tone]).toEqual(["Not connected", "warning"]);
   });
 
   test("a link the platform refused needs attention", () => {
