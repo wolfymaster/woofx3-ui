@@ -7,7 +7,6 @@ import {
   onboardingRoute,
   ownServerPath,
   SELF_HOSTED_ONBOARDING_PATH,
-  setupWithoutEnginePath,
 } from "./onboarding-route";
 
 const none: OnboardingFacts = {
@@ -101,22 +100,26 @@ describe("enginesForOnboarding", () => {
 
 describe("noEnginePath", () => {
   test.each([
-    { name: "a plain or self-hosted user goes to their account", owns: false, portal: true, path: "/account" },
-    { name: "an owner who began hosted goes on with it", owns: true, portal: true, path: "/auth/onboarding" },
-    { name: "the desktop app, with no account portal, onboards", owns: false, portal: false, path: "/auth/onboarding" },
-  ])("$name", ({ owns, portal, path }) => {
-    expect(noEnginePath({ startedHosted: owns, hasAccountPortal: portal })).toBe(path);
-  });
-});
-
-describe("setupWithoutEnginePath", () => {
-  test.each([
-    { name: "waits for the answer", owns: null, portal: true, path: null },
-    { name: "a plain or self-hosted user goes to their account", owns: false, portal: true, path: "/account" },
-    { name: "an owner without an engine onboards", owns: true, portal: true, path: "/auth/onboarding" },
-    { name: "the desktop app onboards", owns: false, portal: false, path: "/auth/onboarding" },
-  ])("$name", ({ owns, portal, path }) => {
-    expect(setupWithoutEnginePath({ startedHosted: owns, hasAccountPortal: portal })).toBe(path);
+    {
+      name: "someone here for an engine onboards",
+      landing: "onboarding" as const,
+      portal: true,
+      path: "/auth/onboarding",
+    },
+    {
+      name: "someone who belongs in their account goes there",
+      landing: "account" as const,
+      portal: true,
+      path: "/account",
+    },
+    {
+      name: "the desktop app has no account portal",
+      landing: "account" as const,
+      portal: false,
+      path: "/auth/onboarding",
+    },
+  ])("$name", ({ landing, portal, path }) => {
+    expect(noEnginePath({ landing, hasAccountPortal: portal })).toBe(path);
   });
 });
 

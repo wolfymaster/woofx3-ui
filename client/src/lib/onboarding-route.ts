@@ -80,29 +80,10 @@ export function enginesForOnboarding<T extends { ownedByMe: boolean }>(
 export const ACCOUNT_PATH = "/account";
 
 /**
- * Where the dashboard sends a signed-in user it has no engine to open for. An
- * owner who began with a hosted engine goes back to onboarding. A plain user,
- * such as a sponsor, and an owner who registered self-hosted are not pushed
- * towards a plan: they go to their account, which offers an engine. The
- * desktop app has no account portal, so it always onboards.
+ * Where the dashboard and /setup send a signed-in user they have no engine to
+ * open for: the server's answer (`access.entry`). The desktop app has no
+ * account portal, so it always onboards.
  */
-export function noEnginePath(facts: { startedHosted: boolean; hasAccountPortal: boolean }): string {
-  if (facts.startedHosted || !facts.hasAccountPortal) {
-    return "/auth/onboarding";
-  }
-  return ACCOUNT_PATH;
-}
-
-/**
- * Where /setup goes when there is no engine to set up. `startedHosted` is null until the server has answered,
- * and then nothing moves yet.
- */
-export function setupWithoutEnginePath(facts: {
-  startedHosted: boolean | null;
-  hasAccountPortal: boolean;
-}): string | null {
-  if (facts.startedHosted === null) {
-    return null;
-  }
-  return noEnginePath({ startedHosted: facts.startedHosted, hasAccountPortal: facts.hasAccountPortal });
+export function noEnginePath(facts: { landing: "onboarding" | "account"; hasAccountPortal: boolean }): string {
+  return facts.landing === "account" && facts.hasAccountPortal ? ACCOUNT_PATH : "/auth/onboarding";
 }

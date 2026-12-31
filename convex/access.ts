@@ -7,7 +7,7 @@ import { engineBuildStalled } from "./lib/firstRun";
 import type { LifecycleReason } from "./lib/organization";
 import { getInstanceMembership } from "./lib/teamAccess";
 import { billingFor, suspensionOf } from "./org/billing";
-import { ownedAccountOf } from "./org/membership";
+import { membershipsOfBatch, ownedAccountOf } from "./org/membership";
 import { orgCan, orgRoleOf } from "./org/policy";
 
 // Bounds the read of a user's engine memberships; a user is on a handful.
@@ -16,7 +16,7 @@ const MAX_ORG_ENGINES = 50;
 
 /**
  * Where the dashboard sends a signed-in user. The dashboard needs an engine:
- * a user with no registered engine is sent to create one, and a hosted engine
+ * a user with no registered engine is sent to where they get one (`landing`), and a hosted engine
  * whose org is suspended is locked to a page that says so. A managed engine
  * that is still being built is enterable too, with `starting` telling the
  * dashboard to show the shell and a waiting state instead of engine panels.
@@ -26,8 +26,7 @@ export type DashboardEntry =
   | {
       kind: "createEngine";
       accountId: Id<"accounts"> | null;
-      /** The user's organization has billing or a hosted engine, so onboarding has something to go on with. */
-      startedHosted: boolean;
+      landing: "onboarding" | "account";
     }
   | {
       kind: "suspended";
@@ -112,15 +111,27 @@ async function enterableEnginesOf(ctx: QueryCtx, userId: Id<"users">, now: numbe
   return enterable;
 }
 
-async function startedHosted(ctx: QueryCtx, accountId: Id<"accounts">): Promise<boolean> {
-  if ((await billingFor(ctx, accountId)) !== null) {
-    return true;
+/**
+ * Someone with no engine is here to get one, so they onboard. The exceptions
+ * have a reason to be in their account: they run woofx3 themselves, or they
+ * belong to an organization someone else owns.
+ */
+async function landingWithoutEngine(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  owned: Doc<"accounts"> | null
+): Promise<"onboarding" | "account"> {
+  if (owned === null) {
+    return (await membershipsOfBatch(ctx, userId, 1)).length === 0 ? "onboarding" : "account";
+  }
+  if (owned.selfHosted) {
+    return "account";
   }
   const instances = await ctx.db
     .query("instances")
-    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .withIndex("by_account", (q) => q.eq("accountId", owned._id))
     .take(MAX_ORG_ENGINES);
-  return instances.some((instance) => instance.hosting === "managed");
+  return instances.some((instance) => instance.hosting === "external") ? "account" : "onboarding";
 }
 
 /**
@@ -181,7 +192,7 @@ export const entry = query({
       return {
         kind: "createEngine",
         accountId: owned?._id ?? null,
-        startedHosted: owned !== null && (await startedHosted(ctx, owned._id)),
+        landing: await landingWithoutEngine(ctx, userId, owned),
       };
     }
     return (

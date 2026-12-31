@@ -29,7 +29,7 @@ export function RegisterSelfHostedLink({ href }: { href: string }) {
 export function SelfHostedStep() {
   const logger = useLogger();
   const [, navigate] = useLocation();
-  const ensureMyAccount = useMutation(api.accounts.ensureMyAccount);
+  const registerSelfHosted = useMutation(api.accounts.registerSelfHosted);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -37,7 +37,7 @@ export function SelfHostedStep() {
     setBusy(true);
     setFailed(false);
     try {
-      await ensureMyAccount({});
+      await registerSelfHosted({});
       navigate(ACCOUNT_PATH, { replace: true });
     } catch (error) {
       logger.error("Could not register a self-hosted account", { error });

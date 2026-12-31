@@ -47,7 +47,7 @@ describe("a signed-in user with no engine", () => {
     expect(await asUser.query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId: null,
-      startedHosted: false,
+      landing: "onboarding",
     });
     expect(await asUser.query(api.instances.listForCurrentUser, {})).toEqual([]);
     expect(await asUser.query(api.provisioning.isAvailable, {})).toEqual({ available: true });
@@ -62,14 +62,14 @@ describe("a signed-in user with no engine", () => {
     const t = newBackend();
     const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Self-hoster" }));
     const asUser = t.withIdentity({ subject: `${userId}|session` });
-    const accountId = await asUser.mutation(api.accounts.ensureMyAccount, {});
+    await asUser.mutation(api.accounts.registerSelfHosted, {});
+    const [organization] = await asUser.query(api.organizations.mine, {});
+    expect(organization).toMatchObject({ engines: [], subscription: null });
     expect(await asUser.query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
-      accountId,
-      startedHosted: false,
+      accountId: organization?.accountId,
+      landing: "account",
     });
-    const [organization] = await asUser.query(api.organizations.mine, {});
-    expect(organization).toMatchObject({ accountId, engines: [], subscription: null });
     expect(await t.run((ctx) => ctx.db.query("orgBilling").collect())).toEqual([]);
     expect(await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())).toEqual([]);
   });
