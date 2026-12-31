@@ -2,6 +2,7 @@ import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { Category } from "@woofx3/placement";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
+import { AlertGroupsButton } from "@/components/alerts/alert-groups-button";
 import { DeleteAlertButton } from "@/components/alerts/delete-alert-button";
 import {
   AlertDialog,
@@ -242,6 +243,7 @@ export function AlertBuilder({
             />
             {stored && (
               <>
+                <AlertGroupsButton engineWorkflowId={stored.engineWorkflowId} />
                 <Button variant="ghost" asChild data-testid="builder-history">
                   <Link href={alertHistoryPath(stored.engineWorkflowId)}>History</Link>
                 </Button>

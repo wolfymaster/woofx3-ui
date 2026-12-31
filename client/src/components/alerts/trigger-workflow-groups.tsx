@@ -71,7 +71,7 @@ function GroupPicker({ workflows }: { workflows: readonly Workflow[] }) {
       await (join ? addMembers : removeMembers)(engineGroupId, workflowIds);
     } catch (err: unknown) {
       toast({
-        title: join ? "Couldn't add the trigger to the group" : "Couldn't take the trigger out of the group",
+        title: join ? "Couldn't add it to the group" : "Couldn't take it out of the group",
         description: err instanceof Error ? err.message : undefined,
         variant: "destructive",
       });
