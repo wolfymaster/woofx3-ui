@@ -77,10 +77,18 @@ export function BuilderView({ session, catalog, names, isWorthAsking = NEVER, on
               />
               <StopLine
                 story={story}
-                current={asked.ask === "pick" ? null : asked.nodeId}
+                current={currentStop(asked)}
                 onStop={(nodeId) => onChange(openStop(session, nodeId))}
               />
             </div>
+          )}
+          {session.cursor.at === "next" && session.cursor.removed && (
+            <output className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+              Removed.
+              <Button variant="outline" size="sm" onClick={back} data-testid="builder-undo">
+                Undo
+              </Button>
+            </output>
           )}
           <Question
             key={`${session.past.length} ${isSearching}`}
@@ -123,6 +131,21 @@ export function BuilderView({ session, catalog, names, isWorthAsking = NEVER, on
   );
 }
 
+/** The stop on the line that the question is about. */
+function currentStop(asked: Asked): string | null {
+  if (asked.ask !== "pick") {
+    return asked.nodeId;
+  }
+  switch (asked.target.pick) {
+    case "trigger":
+      return null;
+    case "action":
+      return asked.target.replaces ?? null;
+    case "wait":
+      return asked.target.nodeId;
+  }
+}
+
 /** The words of the sentence that the question is about. */
 function askedSetting(asked: Asked): { nodeId: string; fieldId: string } | null {
   switch (asked.ask) {
@@ -144,9 +167,11 @@ function Question({ title, children }: { title: string; children: ReactNode }) {
     if (!heading.current?.parentElement?.contains(document.activeElement)) {
       heading.current?.focus({ preventScroll: true });
     }
+    // A long alert leaves the question below the edge of the screen.
+    heading.current?.parentElement?.scrollIntoView({ block: "nearest" });
   }, []);
   return (
-    <section>
+    <section className="scroll-mb-24">
       <h2 ref={heading} tabIndex={-1} className="mb-3.5 text-xl font-semibold tracking-tight outline-none">
         {title}
       </h2>

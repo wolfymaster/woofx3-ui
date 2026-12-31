@@ -299,3 +299,29 @@ describe("conditions and waits", () => {
     expect(sentence(renderer)).toContain("do trick 1. Otherwise, do trick 2.");
   });
 });
+
+describe("changing steps", () => {
+  test("removes a step and brings it back", () => {
+    const { trigger, steps } = doing("trick-1");
+    const renderer = show(undefined, { trigger, steps: [...steps, ...doing("trick-2").steps] });
+    press(byTestId(renderer, "stop-trick-1"));
+    press(byTestId(renderer, "answer-remove"));
+    expect(sentence(renderer)).toBe("When someone arrives with any friends, do trick 2.");
+    press(byTestId(renderer, "builder-undo"));
+    expect(sentence(renderer)).toBe("When someone arrives with any friends, do trick 1, then do trick 2.");
+  });
+
+  test("waits first, where a step is picked", () => {
+    const renderer = show(undefined, arrives);
+    press(byTestId(renderer, "change-wait"));
+    expect(title(renderer)).toBe("Wait for what?");
+  });
+
+  test("offers nothing but an action in place of one", () => {
+    const renderer = show(undefined, doing("trick-1"));
+    press(byTestId(renderer, "stop-trick-1"));
+    press(byTestId(renderer, "answer-replace"));
+    expect(title(renderer)).toBe("What should happen?");
+    expect(renderer.root.findAllByProps({ "data-testid": "change-wait" })).toHaveLength(0);
+  });
+});
