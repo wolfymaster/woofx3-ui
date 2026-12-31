@@ -126,6 +126,9 @@
                 "type": "null"
               }
             ]
+          },
+          "selfHostedEngineCount": {
+            "type": "integer"
           }
         },
         "required": [
@@ -135,6 +138,7 @@
           "memberCount",
           "plan",
           "managedEngineCount",
+          "selfHostedEngineCount",
           "createdAt"
         ],
         "type": "object"
@@ -977,6 +981,9 @@
               "null"
             ]
           },
+          "connected": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "number"
           },
@@ -1014,6 +1021,7 @@
           "hosting",
           "createdAt",
           "lastEngineActivityAt",
+          "connected",
           "companionHostname",
           "marketplaceDevAccess"
         ],
@@ -2171,6 +2179,18 @@
             }
           },
           {
+            "in": "query",
+            "name": "selfHosted",
+            "required": false,
+            "schema": {
+              "description": "Only accounts with a self-hosted engine.",
+              "enum": [
+                "true"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Woofx3-Actor",
             "required": true,
@@ -2237,7 +2257,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Accounts with owner, member count, plan and managed engine count; `q` searches the name."
+        "summary": "Accounts with owner, member count, plan and engine counts; `q` searches the name. With `selfHosted=true`, only accounts with a self-hosted engine; an account with several can then appear on more than one page."
       }
     },
     "/api/ops/accounts/{accountId}": {
