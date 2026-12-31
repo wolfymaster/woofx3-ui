@@ -99,9 +99,8 @@ export const reserveManagedInstance = internalMutation({
   handler: async (ctx, { accountId, userId, slug, newRegistrationToken, newCreateRequestId }) => {
     const { account } = await requireActionFor(ctx, userId, { org: accountId }, "createEngine");
 
-    const { instanceId, created } = await findOrCreateManagedInstance(ctx, account);
-    // Only a new instance is another engine; reusing an unfinished one is a retry.
-    if (created) {
+    const { instanceId, anotherEngine } = await findOrCreateManagedInstance(ctx, account);
+    if (anotherEngine) {
       await assertManagedEngineRoom(ctx, accountId, instanceId);
     }
     await startTrialIfNew(ctx, accountId);
@@ -193,8 +192,8 @@ export const prepareNewEngine = internalMutation({
   handler: async (ctx, { accountId, userId, name }): Promise<{ instanceId: Id<"instances">; building: boolean }> => {
     const { account } = await requireActionFor(ctx, userId, { org: accountId }, "createEngine");
     await assertNotSuspended(ctx, accountId);
-    const { instanceId, created } = await findOrCreateManagedInstance(ctx, account);
-    if (created) {
+    const { instanceId, created, anotherEngine } = await findOrCreateManagedInstance(ctx, account);
+    if (anotherEngine) {
       await assertManagedEngineRoom(ctx, accountId, instanceId);
     }
     const provisioning = await ctx.db
@@ -250,17 +249,25 @@ export async function startTrialIfNew(ctx: MutationCtx, accountId: Id<"accounts"
   await ctx.scheduler.runAfter(0, internal.billingCommands.ensureBilling, { accountId });
 }
 
+/**
+ * `anotherEngine` is whether building on the instance adds an engine to the org, which its plan has to have room for:
+ * a new instance does, and so does one whose engine was deleted. Reusing an unfinished one is a retry.
+ */
 export async function findOrCreateManagedInstance(
   ctx: MutationCtx,
   account: Doc<"accounts">
-): Promise<{ instanceId: Id<"instances">; created: boolean }> {
+): Promise<{ instanceId: Id<"instances">; created: boolean; anotherEngine: boolean }> {
   const instances = await ctx.db
     .query("instances")
     .withIndex("by_account", (q) => q.eq("accountId", account._id))
     .take(50);
   const reusable = instances.find((instance) => instance.hosting === "managed" && !instance.clientId);
   if (reusable) {
-    return { instanceId: reusable._id, created: false };
+    const provisioning = await ctx.db
+      .query("engineProvisioning")
+      .withIndex("by_instance", (q) => q.eq("instanceId", reusable._id))
+      .first();
+    return { instanceId: reusable._id, created: false, anotherEngine: provisioning?.status === "deleted" };
   }
 
   // A managed engine has no URL until the maintenance API publishes one, so
@@ -273,7 +280,7 @@ export async function findOrCreateManagedInstance(
     createdAt: Date.now(),
   });
   await grantNewEngineMembers(ctx, instanceId);
-  return { instanceId, created: true };
+  return { instanceId, created: true, anotherEngine: true };
 }
 
 /**
