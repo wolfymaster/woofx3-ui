@@ -32,6 +32,14 @@ export function newAlertPath(topicId: string): string {
   return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: topicId })}`;
 }
 
+/** The times an alert has played, and one of them on its own. */
+export const ALERT_HISTORY_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId/history/:engineRunId?`;
+
+export function alertHistoryPath(engineWorkflowId: string, engineRunId?: string): string {
+  const run = engineRunId === undefined ? "" : `/${encodeURIComponent(engineRunId)}`;
+  return `${alertBuilderPath(engineWorkflowId)}/history${run}`;
+}
+
 /**
  * The alert editor on what one step of an alert shows. It changes the builder's unsaved copy,
  * so it is only reached from there.

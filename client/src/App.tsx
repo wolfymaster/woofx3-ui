@@ -4,7 +4,14 @@ import { useConvexAuth } from "convex/react";
 import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
 import { Route, Switch, useLocation, useSearch } from "wouter";
-import { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch } from "@/components/alerts/alerts-switch";
+import {
+  AlertBuilderSwitch,
+  AlertHistorySwitch,
+  AlertLookSwitch,
+  AlertsSwitch,
+  WorkflowRunSwitch,
+  WorkflowsSwitch,
+} from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
 import { SessionHint } from "@/components/auth/session-hint";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -18,7 +25,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { hostedEngineGateway, InstanceEngineScope } from "@/engine/boot/hosted";
 import { EngineGatewayProvider } from "@/engine/context";
 import { AdminAccessProvider } from "@/lib/admin-access";
-import { ALERT_BUILDER_ROUTE, ALERT_LIBRARY_EDITOR_ROUTE, ALERT_LOOK_ROUTE } from "@/lib/alert-editor-route";
+import {
+  ALERT_BUILDER_ROUTE,
+  ALERT_HISTORY_ROUTE,
+  ALERT_LIBRARY_EDITOR_ROUTE,
+  ALERT_LOOK_ROUTE,
+} from "@/lib/alert-editor-route";
 import { ALERT_GROUPS_PATH, LEGACY_ALERT_GROUPS_PATH, legacyAlertGroupsRedirect } from "@/lib/alert-groups-route";
 import { ALERT_RUN_ROUTE } from "@/lib/alert-run-route";
 import { MODERATION_PATH } from "@/lib/chat-moderation-form";
@@ -95,8 +107,6 @@ const Team = lazy(() => import("@/pages/team"));
 const TeamInvite = lazy(() => import("@/pages/team-invite"));
 const ProfileSettings = lazy(() => import("@/pages/settings/profile"));
 const UserPage = lazy(() => import("@/pages/user-page"));
-const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
-const Workflows = lazy(() => import("@/pages/workflows"));
 
 // In the desktop app, signing in makes the computer the instance's companion.
 // IS_DESKTOP is a build constant, so the web build carries none of it.
@@ -277,6 +287,7 @@ function AppRoutes() {
                     <Route path={`${LEGACY_ALERT_GROUPS_PATH}/*`} component={LegacyAlertGroupsRedirect} />
                     <Route path="/stream/alerts" component={AlertsSwitch} />
                     <Route path="/stream/alerts/*" component={AlertsSwitch} />
+                    <Route path={ALERT_HISTORY_ROUTE} component={AlertHistorySwitch} />
                     <Route path={ALERT_BUILDER_ROUTE} component={AlertBuilderSwitch} />
                     <Route path={ALERT_LOOK_ROUTE} component={AlertLookSwitch} />
                     <Route path={ALERT_LIBRARY_EDITOR_ROUTE} component={LibraryAlertEditor} />
@@ -309,11 +320,11 @@ function AppRoutes() {
                     <Route path="/stream/supporters" component={Supporters} />
                     <Route path={USER_PAGE_PATH} component={UserPage} />
                     <Route path="/stream/assets" component={Assets} />
-                    <Route path="/stream/workflows" component={Workflows} />
-                    <Route path="/stream/workflows/new" component={Workflows} />
-                    <Route path="/stream/workflows/:id" component={Workflows} />
-                    <Route path="/stream/workflows/:id/edit" component={Workflows} />
-                    <Route path={WORKFLOW_RUN_ROUTE} component={WorkflowRun} />
+                    <Route path="/stream/workflows" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/new" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/:id" component={WorkflowsSwitch} />
+                    <Route path="/stream/workflows/:id/edit" component={WorkflowsSwitch} />
+                    <Route path={WORKFLOW_RUN_ROUTE} component={WorkflowRunSwitch} />
 
                     {/* Modules group of the Stream tab */}
                     <Route path={MODULES_PATH} component={Modules} />

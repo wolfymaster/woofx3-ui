@@ -1,7 +1,7 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { Category } from "@woofx3/placement";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { DeleteAlertButton } from "@/components/alerts/delete-alert-button";
 import {
   AlertDialog,
@@ -24,7 +24,7 @@ import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useThingNames } from "@/hooks/use-thing-names";
 import { useToast } from "@/hooks/use-toast";
 import { useUnloadWarning } from "@/hooks/use-unload-warning";
-import { alertBuilderPath, alertLookPath } from "@/lib/alert-editor-route";
+import { alertBuilderPath, alertHistoryPath, alertLookPath } from "@/lib/alert-editor-route";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft, readDraft, resumeSession } from "@/lib/builder/draft-store";
 import {
@@ -241,14 +241,19 @@ export function AlertBuilder({
               onTurnOn={turnOn}
             />
             {stored && (
-              <DeleteAlertButton
-                engineWorkflowId={stored.engineWorkflowId}
-                name={sentenceOf(stored.tree, catalog, names)}
-                onDeleted={() => {
-                  storage?.removeItem(key);
-                  navigate(ALERTS_PATH);
-                }}
-              />
+              <>
+                <Button variant="ghost" asChild data-testid="builder-history">
+                  <Link href={alertHistoryPath(stored.engineWorkflowId)}>History</Link>
+                </Button>
+                <DeleteAlertButton
+                  engineWorkflowId={stored.engineWorkflowId}
+                  name={sentenceOf(stored.tree, catalog, names)}
+                  onDeleted={() => {
+                    storage?.removeItem(key);
+                    navigate(ALERTS_PATH);
+                  }}
+                />
+              </>
             )}
           </>
         }

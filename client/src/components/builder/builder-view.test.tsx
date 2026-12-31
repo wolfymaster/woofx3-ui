@@ -75,7 +75,7 @@ afterAll(() => {
 });
 
 /** As much of an element as the components reach for. */
-const NODE = { focus: () => undefined, closest: () => null, parentElement: null };
+const NODE = { focus: () => undefined, closest: () => null, querySelector: () => null, parentElement: null };
 
 /** What the questions read from the engine, for an instance with nothing set up. */
 const engine = {
