@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { builderCatalog } from "./catalog";
 import { type DraftStorage, draftKey, keepDraft, readDraft, resumeSession } from "./draft-store";
 import { openStop, startSession } from "./session";
+import { actionRow, triggerRow } from "./test-rows";
 
 function memory(): DraftStorage {
   const held = new Map<string, string>();
@@ -14,6 +16,7 @@ const tree = {
   trigger: { type: "trigger" as const, id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
   steps: [],
 };
+const catalog = builderCatalog({ triggers: [triggerRow("arrives")], actions: [actionRow("wave")] });
 const KEY = draftKey("one", "alert");
 
 describe("drafts", () => {
@@ -23,7 +26,16 @@ describe("drafts", () => {
     keepDraft(storage, KEY, { tree, cursor: session.cursor, revision: 4 });
     const draft = readDraft(storage, KEY);
     expect(draft?.revision).toBe(4);
-    expect(draft && resumeSession(draft)).toEqual({ tree, cursor: { at: "stop", nodeId: "trigger" }, past: [] });
+    expect(draft && resumeSession(draft, catalog)).toEqual({
+      tree,
+      cursor: { at: "stop", nodeId: "trigger" },
+      past: [],
+    });
+  });
+
+  test("pick up at the next question when an app took their place with it", () => {
+    const cursor = { at: "setting", nodeId: "trigger", fieldId: "gone" } as const;
+    expect(resumeSession({ tree, cursor }, catalog)).toEqual({ tree, cursor: { at: "next" }, past: [] });
   });
 
   test("are kept apart by engine and by alert", () => {
