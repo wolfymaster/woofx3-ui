@@ -222,3 +222,19 @@ test("alerts that stopped working come first, say why, and appear once", () => {
   expect(listed(page).at(-1)).toBe("ok");
   expect(byId(page, "alert-delete-")).toHaveLength(2);
 });
+
+test("what one trigger starts is one entry: the person's own first, then what apps added", () => {
+  const fromApp = { ...saved("a-app", "raided"), projectionKey: "acme:workflow:raid" };
+  const { page } = show([fromApp, saved("mine", "raided"), saved("other", "live")]);
+  const [entry, ...more] = byId(page, "alert-trigger-row");
+  expect(more).toEqual([]);
+  expect(words(entry)).toBe("Someone raidscheer loudlyAlso runs, from your appscheer loudly");
+  expect(listed(page)).toEqual(["mine", "a-app", "other"]);
+  expect(byId(page, "alert-switch-")).toHaveLength(3);
+});
+
+test("the same trigger with other checks is another entry", () => {
+  const { page } = show([rewarded("a"), saved("b", "spent")]);
+  expect(byId(page, "alert-trigger-row")).toEqual([]);
+  expect(listed(page)).toHaveLength(2);
+});

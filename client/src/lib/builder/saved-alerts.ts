@@ -8,6 +8,10 @@ import { openSaved } from "./saved";
 
 export interface ListedAlert extends SavedAlert {
   isEnabled: boolean;
+  /** An installed app added it, so it stays apart from what the person made. */
+  isFromApp: boolean;
+  /** The alert groups it is in. */
+  groupIds: readonly string[];
 }
 
 /** One the builder can't show in words, listed by its name so it can still be switched. */
@@ -29,7 +33,7 @@ export interface SavedAlerts {
 export function savedAlerts(rows: readonly Workflow[], catalog: BuilderCatalog): SavedAlerts {
   const alerts: ListedAlert[] = [];
   const unreadable: UnreadableAlert[] = [];
-  for (const { engineWorkflowId: id, definition, isEnabled } of rows) {
+  for (const { engineWorkflowId: id, definition, isEnabled, projectionKey, groupIds } of rows) {
     const saved = unescapeDollarKeys(definition) as WorkflowDefinition;
     const { trigger } = saved ?? {};
     if (trigger?.type === "event" && isInternal(trigger, catalog)) {
@@ -37,7 +41,7 @@ export function savedAlerts(rows: readonly Workflow[], catalog: BuilderCatalog):
     }
     const opened = openSaved(saved);
     if (opened.editable) {
-      alerts.push({ id, tree: opened.tree, isEnabled });
+      alerts.push({ id, tree: opened.tree, isEnabled, isFromApp: projectionKey !== undefined, groupIds });
     } else {
       unreadable.push({ id, name: saved?.name || "Unnamed alert", reason: opened.reason, isEnabled });
     }

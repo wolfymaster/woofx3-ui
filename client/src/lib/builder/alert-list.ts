@@ -62,7 +62,7 @@ export function alertSections<A extends SavedAlert>(
     const item = triggerItem(alert.tree.trigger, catalog);
     const id = item?.group.group ?? "";
     const section = sections.get(id) ?? { id, title: item?.group.label ?? "", icon: item?.group.icon, rows: [] };
-    section.rows.push(alertRow(alert, catalog, item, namesOf(alert)));
+    section.rows.push(alertRow(alert, catalog, namesOf(alert)));
     sections.set(id, section);
   }
   const reading = catalog.shelves.filter(({ kind }) => kind === "trigger").map(({ group }) => group);
@@ -112,12 +112,8 @@ function plain(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "");
 }
 
-function alertRow<A extends SavedAlert>(
-  alert: A,
-  catalog: BuilderCatalog,
-  item: BuilderItem | undefined,
-  names: ThingNames
-): AlertRow<A> {
+export function alertRow<A extends SavedAlert>(alert: A, catalog: BuilderCatalog, names: ThingNames): AlertRow<A> {
+  const item = triggerItem(alert.tree.trigger, catalog);
   const story = storyOf(alert.tree, catalog, names);
   const settings = story.trigger.parts.filter((part) => part.kind === "field" && part.state === "value");
   const { onlyIf } = story.trigger;

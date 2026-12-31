@@ -12,9 +12,10 @@ import { ALERT_TOPIC_PARAM, alertBuilderPath, newAlertPath } from "@/lib/alert-e
 import { type AlertSection, alertSections, findAlerts } from "@/lib/builder/alert-list";
 import { whyBroken } from "@/lib/builder/broken-alerts";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
+import { byTrigger } from "@/lib/builder/same-trigger";
 import { type ListedAlert, savedAlerts } from "@/lib/builder/saved-alerts";
 import { cn } from "@/lib/utils";
-import { AlertListRow, UnreadableAlertRow } from "./alert-row";
+import { AlertListRow, AlertTriggerRow, UnreadableAlertRow } from "./alert-row";
 import { ALERTS_PATH, AlertsTabs } from "./alerts-tabs";
 
 /** Up to this many alerts are read at a glance, so topics to narrow them down only appear above it. */
@@ -100,9 +101,9 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
       <div className="flex flex-col gap-8">
         {shown.map((section) => (
           <Group key={section.id} title={section.title} icon={section.icon}>
-            {section.rows.map((row) => (
-              <AlertListRow key={row.alert.id} row={row} />
-            ))}
+            {byTrigger(section.rows).map(({ key, rows }) =>
+              rows.length === 1 ? <AlertListRow key={key} row={rows[0]} /> : <AlertTriggerRow key={key} rows={rows} />
+            )}
           </Group>
         ))}
         {shownUnreadable.length > 0 && (
