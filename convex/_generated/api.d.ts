@@ -19,6 +19,7 @@ import type * as adBreaks from "../adBreaks.js";
 import type * as alertActions from "../alertActions.js";
 import type * as alertCompositionActions from "../alertCompositionActions.js";
 import type * as alertCompositions from "../alertCompositions.js";
+import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as awakeHours from "../awakeHours.js";
 import type * as billingBanner from "../billingBanner.js";
@@ -371,6 +372,7 @@ declare const fullApi: ApiFromModules<{
   alertActions: typeof alertActions;
   alertCompositionActions: typeof alertCompositionActions;
   alertCompositions: typeof alertCompositions;
+  apiKeys: typeof apiKeys;
   auth: typeof auth;
   awakeHours: typeof awakeHours;
   billingBanner: typeof billingBanner;
