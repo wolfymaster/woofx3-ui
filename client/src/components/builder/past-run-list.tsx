@@ -12,7 +12,7 @@ import { type Tone, toneFor } from "@/lib/workflow-run-timeline";
 const OUTCOMES: Record<Tone, string> = {
   running: "Still going",
   success: "Worked",
-  failure: "Didn't finish",
+  failure: "Didn't work",
   neutral: "Didn't run",
 };
 
@@ -31,7 +31,8 @@ export function PastRunList({
   return (
     <ul className="-mx-3">
       {runs.map((run) => {
-        const tone = toneFor(run.status);
+        const tone = run.failedAlert ? "failure" : toneFor(run.status);
+        const error = run.error ?? run.failedAlert?.error;
         const { icon: Icon, color, spin } = TONE_STYLE[tone];
         return (
           <li key={run.engineRunId}>
@@ -46,9 +47,9 @@ export function PastRunList({
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium leading-snug">{OUTCOMES[tone]}</span>
-                {run.error && (
+                {error && (
                   <span className="block truncate text-sm text-muted-foreground">
-                    {describeAlertFailure(run.error)?.title ?? run.error}
+                    {describeAlertFailure(error)?.title ?? error}
                   </span>
                 )}
               </span>

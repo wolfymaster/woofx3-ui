@@ -8,6 +8,7 @@ import {
   AlertBuilderSwitch,
   AlertHistorySwitch,
   AlertLookSwitch,
+  AlertRunSwitch,
   AlertsSwitch,
   WorkflowRunSwitch,
   WorkflowsSwitch,
@@ -72,7 +73,6 @@ const AdminEngine = lazy(() => import("@/pages/admin/engine"));
 const AdminIntegrations = lazy(() => import("@/pages/admin/integrations"));
 const AdminStorage = lazy(() => import("@/pages/admin/storage"));
 const LibraryAlertEditor = lazy(() => import("@/pages/library-alert-editor"));
-const AlertRun = lazy(() => import("@/pages/alert-run"));
 const AlertGroups = lazy(() => import("@/pages/alert-groups"));
 const Assets = lazy(() => import("@/pages/assets"));
 const AcceptInvite = lazy(() => import("@/pages/auth/accept-invite"));
@@ -291,7 +291,7 @@ function AppRoutes() {
                     <Route path={ALERT_BUILDER_ROUTE} component={AlertBuilderSwitch} />
                     <Route path={ALERT_LOOK_ROUTE} component={AlertLookSwitch} />
                     <Route path={ALERT_LIBRARY_EDITOR_ROUTE} component={LibraryAlertEditor} />
-                    <Route path={ALERT_RUN_ROUTE} component={AlertRun} />
+                    <Route path={ALERT_RUN_ROUTE} component={AlertRunSwitch} />
                     {/* Order matters: the fixed segments must be matched before :engineCommandId. */}
                     <Route path={COMMAND_GROUP_NEW_ROUTE} component={CommandGroupEditor} />
                     <Route path={COMMAND_GROUP_EDITOR_ROUTE} component={CommandGroupEditor} />
