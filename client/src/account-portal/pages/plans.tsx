@@ -10,9 +10,9 @@ import { useSearch } from "wouter";
 import { BillingSummary, type BillingSummaryItem } from "@/billing/billing-summary";
 import { describeDiscount, formatDay, formatPrice, planName } from "@/billing/format";
 import { billedInterval, isSoldYearly, PLAN_DETAILS, planMove } from "@/billing/plan-details";
-import { ProviderRedirectButton, useProviderRedirect } from "@/billing/provider-redirect";
+import { useProviderRedirect } from "@/billing/provider-redirect";
 import { StatusBanner } from "@/billing/status-banner";
-import { useOwnBillingSettings, useOwnCheckout } from "@/billing/use-own-checkout";
+import { useOwnCheckout } from "@/billing/use-own-checkout";
 import { type PlanPrices, usePlanPrices } from "@/billing/use-plan-prices";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -74,7 +74,7 @@ function UpgradeOptions({
 }: PlanPrices & { view: BillingView; onChange: (target: PlanChangeTarget) => void }) {
   const { organization } = useOrganization();
   const startCheckout = useAction(api.billingCommands.startCheckout);
-  const openPortal = useAction(api.billingCommands.openPortal);
+  const paymentMethodSession = useAction(api.billingCommands.paymentMethodSession);
   const previewPromotionCode = useAction(api.billingCommands.previewPromotionCode);
   const current = currentTarget(view);
   const [interval, setInterval] = useState<BillingInterval>(current?.interval ?? "month");
@@ -145,9 +145,9 @@ function UpgradeOptions({
         return target;
       } catch (error) {
         const action = checkoutRefusalAction(error);
-        if (action === "open_portal") {
+        if (action === "update_payment_method") {
           toast({ title: "Update your payment method", description: actionErrorMessage(error) });
-          return openPortal({ accountId: organization.accountId });
+          return paymentMethodSession({ accountId: organization.accountId });
         }
         if (action === "contact_support") {
           toast({ title: "Account paused", description: actionErrorMessage(error), variant: "destructive" });
@@ -293,9 +293,7 @@ function ActivePlan({
   checkoutNotice: React.ReactNode;
   onCanceled: () => void;
 }) {
-  const ownSettings = useOwnBillingSettings();
   const { organization } = useOrganization();
-  const openPortal = useAction(api.billingCommands.openPortal);
   const subscription =
     view.kind === "exempt" || view.kind === "provider_managed" || view.kind === "choose_plan"
       ? view.subscription
@@ -338,17 +336,8 @@ function ActivePlan({
         {items.length > 0 ? <BillingSummary items={items} /> : null}
         {notice ? <StatusBanner tone="warning">{notice}</StatusBanner> : null}
         {plan !== null ? <PlanHighlights items={PLAN_DETAILS[plan].highlights} /> : null}
-        {view.kind === "provider_managed" && ownSettings ? (
+        {view.kind === "provider_managed" ? (
           <PlanEnding onCanceled={onCanceled} paidUntil={view.subscription.nextBillingAt} />
-        ) : null}
-        {view.kind === "provider_managed" && !ownSettings ? (
-          <div className="flex justify-center">
-            <ProviderRedirectButton
-              label="Manage billing"
-              testId="button-manage-billing"
-              open={() => openPortal({ accountId: organization.accountId })}
-            />
-          </div>
         ) : null}
       </CardContent>
     </Card>

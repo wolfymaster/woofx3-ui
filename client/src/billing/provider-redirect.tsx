@@ -6,8 +6,8 @@ import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
 
 /**
- * Sends the browser to a provider page: checkout, the customer portal, or a
- * payment-method setup session. `open` answers null when there is nothing to
+ * Sends the browser to a provider page: checkout or a payment-method setup
+ * session. `open` answers null when there is nothing to
  * open, and the button stays put.
  */
 export function useProviderRedirect() {
