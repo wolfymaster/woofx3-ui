@@ -135,7 +135,7 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
   } else if (needsEngine) {
     content = null;
   } else if (entry?.kind === "suspended") {
-    content = <SuspendedEngine entry={entry} />;
+    content = <SuspendedEngine entry={entry} onOpen={setInstance} />;
   } else if (entry?.kind === "engine" && entry.starting) {
     content = <StartingDashboard />;
   } else if (needsTwitch) {

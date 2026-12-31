@@ -52,6 +52,9 @@ export async function loadOrgContext(
     billing,
     entitlements,
     instances,
-    seats: { used: members.length, limit: isSeated(billing, instances) ? seatLimitOf(entitlements) : null },
+    seats: {
+      used: members.length,
+      limit: (await isSeated(ctx, accountId, billing, instances)) ? seatLimitOf(entitlements) : null,
+    },
   };
 }
