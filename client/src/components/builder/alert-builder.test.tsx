@@ -1,0 +1,245 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import type { ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
+import { EngineGatewayProvider } from "@/engine/context";
+import type { EngineGateway } from "@/engine/gateway";
+import { EngineScopeProvider } from "@/engine/scope";
+import type { EngineScope, WorkflowSaveOutcome } from "@/engine/types";
+import { builderCatalog } from "@/lib/builder/catalog";
+import { type DraftStorage, draftKey, keepDraft } from "@/lib/builder/draft-store";
+import type { StoredAlert } from "@/lib/builder/save";
+import { startSession } from "@/lib/builder/session";
+import { actionRow, triggerRow } from "@/lib/builder/test-rows";
+import { treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// A dialog draws itself elsewhere in the page, which these tests don't have. bun's mock.module is
+// process-wide, so the real module goes back in afterAll.
+const real = { ...(await import("@/components/ui/alert-dialog")) };
+const Plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+mock.module("@/components/ui/alert-dialog", () => ({
+  ...real,
+  AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? <div>{children}</div> : null),
+  AlertDialogContent: Plain,
+  AlertDialogTitle: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
+  AlertDialogDescription: Plain,
+  AlertDialogCancel: Plain,
+  AlertDialogAction: (props: { onClick: () => void }) => <button type="button" {...props} />,
+}));
+const windowBefore = Object.getOwnPropertyDescriptor(globalThis, "window");
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  writable: true,
+  value: { addEventListener: () => undefined, removeEventListener: () => undefined, clearTimeout, setTimeout },
+});
+afterAll(() => {
+  mock.module("@/components/ui/alert-dialog", () => real);
+  if (windowBefore) {
+    Object.defineProperty(globalThis, "window", windowBefore);
+  } else {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
+const { AlertBuilder } = await import("./alert-builder");
+
+const catalog = builderCatalog({
+  triggers: [triggerRow("arrives", { sentence: "someone arrives" })],
+  actions: [actionRow("wave", { sentence: "wave" }), actionRow("bow", { sentence: "bow" })],
+});
+const doing = (...actions: string[]): WorkflowTree => ({
+  trigger: { type: "trigger", id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
+  steps: actions.map((action) => ({ type: "action", id: action, action, ref: action, parameters: {} })),
+});
+const NODE = { focus: () => undefined, closest: () => null, parentElement: null };
+
+function memory(): DraftStorage & { held: Map<string, string> } {
+  const held = new Map<string, string>();
+  return {
+    held,
+    getItem: (key) => held.get(key) ?? null,
+    setItem: (key, value) => void held.set(key, value),
+    removeItem: (key) => void held.delete(key),
+  };
+}
+
+interface Setup {
+  opened?: StoredAlert | null;
+  isOn?: boolean;
+  /** Unsaved changes from before. */
+  unsaved?: WorkflowTree;
+  update?: (id: string, definition: unknown, revision?: number) => Promise<WorkflowSaveOutcome>;
+}
+
+function show({ opened = null, isOn = false, unsaved, update }: Setup) {
+  const calls: unknown[][] = [];
+  const storage = memory();
+  const key = draftKey("one", opened?.engineWorkflowId ?? null);
+  if (unsaved) {
+    keepDraft(storage, key, startSession(unsaved), opened?.revision);
+  }
+  const engine = {
+    workflows: {
+      useCreateRequest: () => (definition: unknown) => {
+        calls.push(["create", definition]);
+        return Promise.resolve({ engineWorkflowId: "w1" });
+      },
+      useUpdateRequest: () => (id: string, definition: unknown, revision?: number) => {
+        calls.push(["update", id, revision]);
+        return update
+          ? update(id, definition, revision)
+          : Promise.resolve({ conflict: false as const, engineWorkflowId: id, revision: (revision ?? 0) + 1 });
+      },
+      useSetEnabledRequest: () => (id: string, isEnabled: boolean) => {
+        calls.push(["enable", id, isEnabled]);
+        return Promise.resolve({ isEnabled });
+      },
+    },
+    moduleResources: { useInstances: () => [] },
+    scenes: { useScenes: () => [], useAlertWidgetNames: () => [] },
+  } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
+  const location = memoryLocation({ path: "/stream/alert-builder", record: true });
+  let renderer: ReactTestRenderer | undefined;
+  act(() => {
+    renderer = create(
+      <Router hook={location.hook}>
+        <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
+          <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
+            <AlertBuilder
+              instanceId="one"
+              catalog={catalog}
+              opened={opened}
+              isOn={isOn}
+              savedRevision={opened?.revision}
+              storage={storage}
+              onCreated={(id) => calls.push(["created", id])}
+            />
+          </EngineScopeProvider>
+        </EngineGatewayProvider>
+      </Router>,
+      { createNodeMock: () => NODE }
+    );
+  });
+  if (!renderer) {
+    throw new Error("nothing rendered");
+  }
+  return { page: renderer, calls, held: storage.held, key, visited: location.history };
+}
+
+const words = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : words(child))).join("");
+const all = (page: ReactTestRenderer, id: string) =>
+  page.root.findAll((node) => typeof node.type === "string" && node.props["data-testid"] === id);
+const said = (page: ReactTestRenderer) => all(page, "builder-sentence").map(words)[0];
+const canPress = (page: ReactTestRenderer, id: string) => all(page, id).some((button) => !button.props.disabled);
+async function press(page: ReactTestRenderer, id: string) {
+  if (!canPress(page, id)) {
+    throw new Error(`"${id}" can't be pressed`);
+  }
+  await act(async () => all(page, id)[0].props.onClick());
+}
+const saved = (tree = doing("wave")): StoredAlert => ({ engineWorkflowId: "w1", name: "Wave", tree, revision: 3 });
+const kinds = (calls: unknown[][]) => calls.map(([kind]) => kind);
+
+describe("a new alert", () => {
+  test("is saved and turned on in one press", async () => {
+    const { page, calls, held, visited } = show({ unsaved: doing("wave") });
+    await press(page, "builder-turn-on");
+    expect(kinds(calls)).toEqual(["create", "created", "enable"]);
+    expect(calls[0][1]).toMatchObject({ name: "When someone arrives, wave." });
+    expect(visited.at(-1)).toBe("/stream/alerts");
+    expect(held.size).toBe(0);
+  });
+
+  test("can be saved and kept off", async () => {
+    const { page, calls, visited } = show({ unsaved: doing("wave") });
+    await press(page, "builder-save");
+    expect(kinds(calls)).toEqual(["create", "created"]);
+    expect(visited.at(-1)).toBe("/stream/alert-builder/w1");
+    expect(all(page, "builder-status").map(words)).toEqual(["All changes saved"]);
+  });
+
+  test("offers no saving before it does something", () => {
+    const { page } = show({ unsaved: doing() });
+    expect(all(page, "builder-save")).toHaveLength(0);
+    expect(all(page, "builder-turn-on")).toHaveLength(0);
+  });
+});
+
+describe("a saved alert", () => {
+  test("that is on is only saved when asked, and stays on", async () => {
+    const { page, calls, held } = show({ opened: saved(), isOn: true, unsaved: doing("wave", "bow") });
+    expect(calls).toEqual([]);
+    expect(all(page, "builder-turn-on")).toHaveLength(0);
+    await press(page, "builder-save");
+    expect(calls).toEqual([["update", "w1", 3]]);
+    expect(held.size).toBe(0);
+    expect(canPress(page, "builder-save")).toBe(false);
+  });
+
+  test("can't be saved half made while it is on", () => {
+    const { page } = show({ opened: saved(), isOn: true, unsaved: doing() });
+    expect(all(page, "builder-status").map(words)).toEqual(["Can't save yet. Answer the question first."]);
+    expect(canPress(page, "builder-save")).toBe(false);
+  });
+
+  test("keeps changes in the tab until they are saved or dropped", async () => {
+    const { page, held, key } = show({ opened: saved(), unsaved: doing("bow") });
+    expect(said(page)).toBe("When someone arrives, bow.");
+    expect([...held.keys()]).toEqual([key]);
+    await press(page, "builder-start-over");
+    expect(said(page)).toBe("When someone arrives, wave.");
+    expect(held.size).toBe(0);
+  });
+
+  test("asks before leaving with changes", async () => {
+    const { page, held, visited } = show({ opened: saved(), unsaved: doing("bow") });
+    await press(page, "builder-leave");
+    expect(visited).toHaveLength(1);
+    await press(page, "builder-discard");
+    expect(visited.at(-1)).toBe("/stream/alerts");
+    expect(held.size).toBe(0);
+  });
+
+  test("shows why it was refused, at the stop it is about, and keeps the work", async () => {
+    const update = () => Promise.reject(new Error("tasks[1].parameters: no such place"));
+    const { page, held } = show({ opened: saved(), unsaved: doing("wave", "bow"), update });
+    await press(page, "builder-save");
+    expect(all(page, "builder-problem").map(words)).toEqual(["This can't be saved: no such place"]);
+    expect(words(page.root.findByType("h2"))).toBe("What do you want to change?");
+    expect(said(page)).toBe("When someone arrives, wave, then bow.");
+    expect(held.size).toBe(1);
+  });
+});
+
+describe("an alert someone else saved meanwhile", () => {
+  const theirs = { ...treeToDefinition(doing("bow")), id: "w1", name: "Theirs" };
+  const meanwhile = (_id: string, _definition: unknown, revision?: number) =>
+    Promise.resolve<WorkflowSaveOutcome>(
+      revision === 8
+        ? { conflict: false, engineWorkflowId: "w1", revision: 9 }
+        : { conflict: true, definition: theirs, revision: 8 }
+    );
+
+  test("is not replaced until that is chosen", async () => {
+    const { page, calls } = show({ opened: saved(), unsaved: doing("wave", "bow"), update: meanwhile });
+    await press(page, "builder-save");
+    expect(said(page)).toBe("When someone arrives, wave, then bow.");
+    await press(page, "conflict-mine");
+    expect(calls).toEqual([
+      ["update", "w1", 3],
+      ["update", "w1", 8],
+    ]);
+    expect(all(page, "builder-status").map(words)).toEqual(["All changes saved"]);
+  });
+
+  test("can be taken over instead", async () => {
+    const { page, held } = show({ opened: saved(), unsaved: doing("wave", "bow"), update: meanwhile });
+    await press(page, "builder-save");
+    await press(page, "conflict-theirs");
+    expect(said(page)).toBe("When someone arrives, bow.");
+    expect(held.size).toBe(0);
+  });
+});

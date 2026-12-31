@@ -1,0 +1,300 @@
+import type { ConfigField } from "@woofx3/api/ui-schema";
+import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { useAlertWidgetNames } from "@/engine/hooks/use-scenes";
+import {
+  useCreateWorkflowRequest,
+  useSetWorkflowEnabledRequest,
+  useUpdateWorkflowRequest,
+} from "@/engine/hooks/use-workflows";
+import { useDiscardGuard } from "@/hooks/use-discard-guard";
+import { useThingNames } from "@/hooks/use-thing-names";
+import { useToast } from "@/hooks/use-toast";
+import { useUnloadWarning } from "@/hooks/use-unload-warning";
+import { alertBuilderPath } from "@/lib/alert-editor-route";
+import type { BuilderCatalog } from "@/lib/builder/catalog";
+import { type DraftStorage, draftKey, keepDraft, readDraft, resumeSession } from "@/lib/builder/draft-store";
+import {
+  nameFor,
+  readinessOf,
+  type SaveOutcome,
+  type SaveProblem,
+  type StoredAlert,
+  saveAlert,
+} from "@/lib/builder/save";
+import { sentenceOf } from "@/lib/builder/sentence";
+import { openStop, type Session, startSession } from "@/lib/builder/session";
+import type { FlowSavePhase } from "@/lib/flow-save";
+import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
+import { BuilderView } from "./builder-view";
+import { LoadedNames, useLoadedNames } from "./loaded-names";
+import { SaveControls } from "./save-controls";
+
+const ALERTS_PATH = "/stream/alerts";
+
+type Conflict = Extract<SaveOutcome, { kind: "conflict" }>;
+
+interface AlertBuilderProps {
+  instanceId: string;
+  catalog: BuilderCatalog;
+  /** The alert as it was when the page opened; null for a new one. */
+  opened: StoredAlert | null;
+  /** Whether it is on now, which can change while the page is open. */
+  isOn: boolean;
+  /** The revision the engine has now. A new alert's first one is only known from here. */
+  savedRevision: number | undefined;
+  /** Where unsaved changes are kept; null when the browser allows none. */
+  storage: DraftStorage | null;
+  /** Called with a new alert's id before the address changes to it. */
+  onCreated: (engineWorkflowId: string) => void;
+}
+
+/** One alert being made or changed, from opening it to saving it. */
+export function AlertBuilder({
+  instanceId,
+  catalog,
+  opened,
+  isOn,
+  savedRevision,
+  storage,
+  onCreated,
+}: AlertBuilderProps) {
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const create = useCreateWorkflowRequest();
+  const update = useUpdateWorkflowRequest();
+  const setEnabled = useSetWorkflowEnabledRequest();
+  const { loaded, onLoaded } = useLoadedNames();
+  const names = useThingNames(loaded);
+  // With one alert box there is nothing to choose, so where an alert plays is only asked once there are more.
+  const hasAlertBoxes = (useAlertWidgetNames()?.length ?? 0) > 1;
+
+  const [stored, setStored] = useState(opened);
+  const key = draftKey(instanceId, stored?.engineWorkflowId ?? null);
+  const [draft] = useState(() => storage && readDraft(storage, key));
+  const [isResumed, setIsResumed] = useState(draft !== null);
+  // The revision the changes on screen were made from, which a save has to name.
+  const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
+  const [session, setSession] = useState(() => (draft ? resumeSession(draft) : startSession(opened?.tree ?? null)));
+  const [phase, setPhase] = useState<FlowSavePhase>("idle");
+  const [problem, setProblem] = useState<SaveProblem | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+
+  const { tree } = session;
+  const changed = tree !== null && !jsonEqual(tree, stored?.tree);
+  const { leaveTo, isAsking, discard, keepEditing } = useDiscardGuard(changed);
+  useUnloadWarning(changed);
+  useEffect(() => {
+    if (!storage) {
+      return;
+    }
+    if (changed) {
+      keepDraft(storage, key, session, revision);
+    } else {
+      storage.removeItem(key);
+    }
+  }, [storage, key, changed, session, revision]);
+
+  const change = (next: Session) => {
+    setSession(next);
+    setIsResumed(false);
+    if (next.tree !== tree) {
+      setProblem(null);
+    }
+  };
+  const startOver = (from: WorkflowTree | null, at: number | undefined) => {
+    setSession(startSession(from));
+    setRevision(at);
+    setIsResumed(false);
+    setProblem(null);
+    setConflict(null);
+  };
+
+  /** The alert's id once it is saved; undefined when it wasn't, which the page then says. */
+  const save = async (madeFrom = revision ?? savedRevision): Promise<string | undefined> => {
+    if (tree === null) {
+      return undefined;
+    }
+    setPhase("saving");
+    setConflict(null);
+    const name = nameFor(
+      sentenceOf(tree, catalog, names),
+      stored && { name: stored.name, said: sentenceOf(stored.tree, catalog, names) }
+    );
+    const outcome = await saveAlert(tree, name, stored && { ...stored, revision: madeFrom }, { create, update });
+    if (outcome.kind === "conflict") {
+      setPhase("idle");
+      setConflict(outcome);
+      return undefined;
+    }
+    if (outcome.kind === "failed") {
+      setPhase("failed");
+      setProblem(outcome.problem);
+      const { nodeId } = outcome.problem;
+      if (nodeId !== null) {
+        setSession(openStop(session, nodeId));
+      }
+      return undefined;
+    }
+    setPhase("idle");
+    setProblem(null);
+    setStored(outcome.stored);
+    setRevision(outcome.stored.revision);
+    const { engineWorkflowId } = outcome.stored;
+    if (outcome.isCreated) {
+      storage?.removeItem(key);
+      onCreated(engineWorkflowId);
+      navigate(alertBuilderPath(engineWorkflowId), { replace: true });
+    }
+    return engineWorkflowId;
+  };
+
+  const turnOn = async () => {
+    const engineWorkflowId = changed || stored === null ? await save() : stored.engineWorkflowId;
+    if (engineWorkflowId === undefined) {
+      return;
+    }
+    setPhase("saving");
+    try {
+      await setEnabled(engineWorkflowId, true);
+    } catch {
+      setPhase("idle");
+      setProblem({ text: "It's saved, but couldn't be turned on. Try again.", nodeId: null });
+      return;
+    }
+    toast({ title: "Your alert is on" });
+    navigate(ALERTS_PATH);
+  };
+
+  return (
+    <>
+      {tree && <LoadedNames tree={tree} catalog={catalog} onLoaded={onLoaded} />}
+      <BuilderView
+        session={session}
+        catalog={catalog}
+        names={names}
+        isWorthAsking={(field: ConfigField) => hasAlertBoxes && field.source?.kind === "alertWidgets"}
+        onChange={change}
+        onLeave={() =>
+          leaveTo(() => {
+            storage?.removeItem(key);
+            navigate(ALERTS_PATH);
+          })
+        }
+        controls={
+          <SaveControls
+            isSaved={stored !== null}
+            isOn={isOn}
+            changed={changed}
+            readiness={readinessOf(tree, catalog)}
+            phase={phase}
+            onSave={() => save()}
+            onTurnOn={turnOn}
+          />
+        }
+        notice={
+          <>
+            {isResumed && changed && (
+              <output className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                Picked up where you left off.
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => startOver(stored?.tree ?? null, stored?.revision)}
+                  data-testid="builder-start-over"
+                >
+                  {stored ? "Drop these changes" : "Start over"}
+                </Button>
+              </output>
+            )}
+            {problem && (
+              <p className="mb-4 text-sm text-destructive" role="alert" data-testid="builder-problem">
+                {problem.text}
+              </p>
+            )}
+          </>
+        }
+      />
+      <AlertDialog open={isAsking} onOpenChange={(open) => (open ? undefined : keepEditing())}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {stored
+                ? "The alert stays as it was before these changes."
+                : "This alert isn't saved yet, so it will be gone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={discard} data-testid="builder-discard">
+              Leave without saving
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <ConflictDialog
+        conflict={conflict}
+        onKeepMine={(theirRevision) => save(theirRevision)}
+        onTakeTheirs={(theirs, theirRevision) => {
+          setStored((mine) => mine && { ...mine, tree: theirs, revision: theirRevision });
+          startOver(theirs, theirRevision);
+        }}
+        onClose={() => setConflict(null)}
+      />
+    </>
+  );
+}
+
+/** Someone else saved the alert first. Neither version is dropped until a person says which. */
+function ConflictDialog({
+  conflict,
+  onKeepMine,
+  onTakeTheirs,
+  onClose,
+}: {
+  conflict: Conflict | null;
+  onKeepMine: (revision: number | undefined) => void;
+  onTakeTheirs: (tree: WorkflowTree, revision: number | undefined) => void;
+  onClose: () => void;
+}) {
+  const theirs = conflict?.theirs;
+  return (
+    <AlertDialog open={conflict !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>This alert was changed somewhere else</AlertDialogTitle>
+          <AlertDialogDescription>
+            Someone saved it after you opened it. Your changes aren't saved yet. Which version do you want?
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          {theirs?.editable && (
+            <Button
+              variant="outline"
+              onClick={() => onTakeTheirs(theirs.tree, conflict?.revision)}
+              data-testid="conflict-theirs"
+            >
+              Use the other version
+            </Button>
+          )}
+          <Button onClick={() => onKeepMine(conflict?.revision)} data-testid="conflict-mine">
+            Save mine instead
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

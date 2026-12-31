@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useUnloadWarning } from "@/hooks/use-unload-warning";
 import type { CatalogActionRow } from "@/hooks/use-workflow-catalog";
 import type { FlowSavePhase } from "@/lib/flow-save";
 import { missingSettingsProblem } from "@/lib/step-summary";
@@ -43,14 +44,7 @@ export function useFlowSave(
   );
   const problem = useMemo(() => (tree === null ? null : check(tree.steps)), [tree, check]);
 
-  useEffect(() => {
-    if (!changed) {
-      return;
-    }
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [changed]);
+  useUnloadWarning(changed);
 
   const commit = useCallback(
     async (next: WorkflowTree): Promise<boolean> => {
