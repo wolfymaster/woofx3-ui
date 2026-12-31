@@ -120,7 +120,7 @@ describe("deleting the last hosted engine of an org with a plan", () => {
 
   test("is refused while billing cannot be asked", async () => {
     const { owner, instanceId, exists } = await seed();
-    expect(await refusalOf(owner.action(api.instances.deleteInstance, { instanceId }))).not.toBeNull();
+    expect(await refusalOf(owner.action(api.instances.deleteInstance, { instanceId }))).toBe("unexpected_response");
     expect(await exists(instanceId)).toBe(true);
   });
 
