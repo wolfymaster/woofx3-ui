@@ -101,7 +101,27 @@ describe("access.entry", () => {
     expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId,
+      landing: "onboarding",
     });
+  });
+
+  test("someone with no engine onboards, unless they run woofx3 themselves or belong to another organization", async () => {
+    const t = newBackend();
+    const { ownerId, modId, accountId } = await seed(t);
+    const landing = async (userId: Id<"users">) => {
+      const entry = await as(t, userId).query(api.access.entry, { selectedInstanceId: null });
+      return entry?.kind === "createEngine" ? entry.landing : null;
+    };
+    const newcomer = await t.run((ctx) => ctx.db.insert("users", { email: "new@example.com" }));
+    expect(await landing(newcomer)).toBe("onboarding");
+    // An organization with nothing in it is what an unpaid checkout leaves.
+    expect(await landing(ownerId)).toBe("onboarding");
+    expect(await landing(modId)).toBe("account");
+
+    await t.run((ctx) =>
+      ctx.db.insert("instances", { accountId, name: "Mine", url: "http://own", hosting: "external", createdAt: 1 })
+    );
+    expect(await landing(ownerId)).toBe("account");
   });
 
   test("a managed engine still being built is an engine to enter, with starting set", async () => {
@@ -125,6 +145,7 @@ describe("access.entry", () => {
     expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId,
+      landing: "onboarding",
     });
   });
 
@@ -135,6 +156,7 @@ describe("access.entry", () => {
     expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toEqual({
       kind: "createEngine",
       accountId,
+      landing: "onboarding",
     });
   });
 
@@ -183,6 +205,7 @@ describe("access.entry", () => {
     expect(await mod.query(api.access.entry, { selectedInstanceId: engine })).toEqual({
       kind: "createEngine",
       accountId: null,
+      landing: "account",
     });
   });
 
