@@ -3,12 +3,13 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AdvancedDisclosure } from "@/components/alerts/advanced-disclosure";
 import { InlineGroupPicker, TriggerGroupChips } from "@/components/alerts/trigger-workflow-groups";
+import { NeedsModuleBadge } from "@/components/modules/needs-module-badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { NotRunningBadge } from "@/components/workflows/not-running-badge";
 import { useResourceLabels } from "@/engine/hooks/use-module-resources";
 import { useSetWorkflowEnabledRequest } from "@/engine/hooks/use-workflows";
-import type { Workflow } from "@/engine/types";
+import type { WaitingModule, Workflow } from "@/engine/types";
 import { useToast } from "@/hooks/use-toast";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import { useNotRunningWorkflows } from "@/hooks/use-workflow-health";
@@ -24,6 +25,10 @@ import { stepSummary } from "@/lib/step-summary";
 import { cn } from "@/lib/utils";
 import { resolveCatalogAction } from "@/lib/workflow-node-label";
 import { definitionToTree } from "@/lib/workflow-tree";
+
+function uniqueModules(modules: readonly WaitingModule[]): WaitingModule[] {
+  return [...new Map(modules.map((module) => [module.moduleId, module])).values()];
+}
 
 /** The titles of a workflow's top-level steps, as a closed card lists them. */
 function useStepTitles(trigger: EventTrigger | undefined): string[] {
@@ -44,7 +49,12 @@ function useStepTitles(trigger: EventTrigger | undefined): string[] {
   }, [trigger, catalogActions, resourceLabels]);
 }
 
-/** Switches workflows on or off, saying which couldn't be. */
+/** Waiting for a removed module, so it can't be switched on. */
+function isWaiting(trigger: EventTrigger): boolean {
+  return trigger.row.waitingFor.length > 0;
+}
+
+/** Switches workflows on or off, leaving out what waits for a removed module and saying which couldn't be. */
 function useSwitchWorkflows() {
   const { toast } = useToast();
   const setEnabled = useSetWorkflowEnabledRequest();
@@ -52,7 +62,9 @@ function useSwitchWorkflows() {
   async function switchWorkflows(triggers: readonly EventTrigger[], isEnabled: boolean) {
     setIsSwitching(true);
     const results = await Promise.allSettled(
-      triggers.map((trigger) => setEnabled(trigger.row.engineWorkflowId, isEnabled))
+      triggers
+        .filter((trigger) => !isWaiting(trigger))
+        .map((trigger) => setEnabled(trigger.row.engineWorkflowId, isEnabled))
     );
     setIsSwitching(false);
     const failure = results.find((result) => result.status === "rejected");
@@ -105,6 +117,8 @@ export function TriggerGroupCard({
   const { switchWorkflows, isSwitching } = useSwitchWorkflows();
 
   const anyOn = group.members.some((member) => member.row.isEnabled);
+  const allWaiting = group.members.every(isWaiting);
+  const waitingFor = uniqueModules(group.members.flatMap((member) => member.row.waitingFor));
   const summary =
     stepTitles.length === 0 && parts.modules.length === 0
       ? "Your steps are paused"
@@ -154,6 +168,7 @@ export function TriggerGroupCard({
               {!anyOn && (
                 <span className="shrink-0 rounded-full bg-muted px-2 py-px text-xs text-foreground/80">Paused</span>
               )}
+              <NeedsModuleBadge waitingFor={waitingFor} />
               <TriggerGroupChips workflows={group.members.map((member) => member.row)} />
               {unhealthy && (
                 <span className="relative z-10 shrink-0">
@@ -166,7 +181,7 @@ export function TriggerGroupCard({
           <div className="relative z-10 flex h-11 w-14 shrink-0 items-center justify-center">
             <Switch
               checked={anyOn}
-              disabled={isSwitching}
+              disabled={isSwitching || allWaiting}
               onCheckedChange={() => void switchWorkflows(group.members, !anyOn)}
               aria-label="Trigger on"
               data-testid={`trigger-enabled-${firstId}`}
@@ -182,13 +197,14 @@ export function TriggerGroupCard({
               <span className={cn("text-[13px] font-medium", !anyOn && "text-muted-foreground")}>
                 {anyOn ? "Trigger on" : "Trigger paused"}
               </span>
+              <NeedsModuleBadge waitingFor={waitingFor} />
               {unhealthy && <NotRunningBadge health={unhealthy} />}
             </span>
             <div className="flex shrink-0 items-center gap-2">
               <div className="flex h-11 w-14 items-center justify-center">
                 <Switch
                   checked={anyOn}
-                  disabled={isSwitching}
+                  disabled={isSwitching || allWaiting}
                   onCheckedChange={() => void switchWorkflows(group.members, !anyOn)}
                   aria-label="Trigger on"
                   data-testid={`trigger-enabled-${firstId}`}
@@ -251,14 +267,18 @@ function PausedSteps({ trigger }: { trigger: EventTrigger }) {
         <span className="text-[13px] font-medium">Paused</span>
         <span className="truncate text-[13px]">{titles.join(", ")}</span>
       </div>
-      <Button
-        variant="outline"
-        className="h-11 shrink-0 sm:h-9"
-        disabled={isSwitching}
-        onClick={() => void switchWorkflows([trigger], true)}
-      >
-        Resume
-      </Button>
+      {isWaiting(trigger) ? (
+        <NeedsModuleBadge waitingFor={trigger.row.waitingFor} />
+      ) : (
+        <Button
+          variant="outline"
+          className="h-11 shrink-0 sm:h-9"
+          disabled={isSwitching}
+          onClick={() => void switchWorkflows([trigger], true)}
+        >
+          Resume
+        </Button>
+      )}
     </div>
   );
 }
@@ -310,12 +330,13 @@ function ModuleRow({ module }: { module: EventTrigger }) {
     >
       <span className={cn("flex min-w-0 items-center gap-2 text-sm", !row.isEnabled && "text-muted-foreground")}>
         <span className="truncate">{name}</span>
+        <NeedsModuleBadge waitingFor={row.waitingFor} />
         {health && <NotRunningBadge health={health} />}
       </span>
       <div className="flex h-11 w-14 shrink-0 items-center justify-center">
         <Switch
           checked={row.isEnabled}
-          disabled={isSwitching}
+          disabled={isSwitching || isWaiting(module)}
           onCheckedChange={() => void switchWorkflows([module], !row.isEnabled)}
           aria-label={`${name} on`}
           data-testid={`trigger-enabled-${row.engineWorkflowId}`}

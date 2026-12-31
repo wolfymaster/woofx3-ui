@@ -161,6 +161,7 @@ import type * as lib_marketplaceLicense from "../lib/marketplaceLicense.js";
 import type * as lib_moduleArchive from "../lib/moduleArchive.js";
 import type * as lib_moduleDisplayName from "../lib/moduleDisplayName.js";
 import type * as lib_moduleKey from "../lib/moduleKey.js";
+import type * as lib_moduleRemovalFields from "../lib/moduleRemovalFields.js";
 import type * as lib_moduleRowMerge from "../lib/moduleRowMerge.js";
 import type * as lib_notifications from "../lib/notifications.js";
 import type * as lib_oauthCallback from "../lib/oauthCallback.js";
@@ -515,6 +516,7 @@ declare const fullApi: ApiFromModules<{
   "lib/moduleArchive": typeof lib_moduleArchive;
   "lib/moduleDisplayName": typeof lib_moduleDisplayName;
   "lib/moduleKey": typeof lib_moduleKey;
+  "lib/moduleRemovalFields": typeof lib_moduleRemovalFields;
   "lib/moduleRowMerge": typeof lib_moduleRowMerge;
   "lib/notifications": typeof lib_notifications;
   "lib/oauthCallback": typeof lib_oauthCallback;

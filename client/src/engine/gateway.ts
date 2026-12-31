@@ -96,9 +96,12 @@ import type {
   ModuleFileContent,
   ModuleFileListing,
   ModuleId,
+  ModuleItemVersion,
   ModuleLicenseLookup,
   ModuleOAuthConnect,
   ModuleOAuthFinish,
+  ModuleRemovalAnswers,
+  ModuleRemovalPlan,
   ModuleResourceInstance,
   ModuleResourceInstanceChanges,
   ModuleSettingValue,
@@ -508,9 +511,17 @@ export interface ModulesGateway {
   useFileRequest(): (moduleId: string, path: string) => Promise<ModuleFileContent>;
   /**
    * Asks the engine to uninstall; resolves with the key its outcome is
-   * reported under (`transientEvents`), not when the module is gone.
+   * reported under (`transientEvents`), not when the module is gone. Sending
+   * `answers` needs an engine with the `modules.removal` capability, as do the
+   * three requests below.
    */
-  useUninstallRequest(): (moduleId: ModuleId) => Promise<{ moduleKey: string }>;
+  useUninstallRequest(): (moduleId: ModuleId, answers?: ModuleRemovalAnswers) => Promise<{ moduleKey: string }>;
+  /** What removing the module would do, and what the streamer has to decide first. */
+  useRemovalPlanRequest(): (moduleId: ModuleId) => Promise<ModuleRemovalPlan>;
+  /** The module's items of which the streamer's own version is used. */
+  useItemVersionsRequest(): (moduleId: ModuleId) => Promise<ModuleItemVersion[]>;
+  /** Replaces the streamer's version of an item with the module's. */
+  useSwapItemVersionRequest(): (moduleId: ModuleId, item: Pick<ModuleItemVersion, "type" | "id">) => Promise<null>;
   /** Asks the engine whether an uninstall whose outcome never arrived took effect, and settles the mirror. */
   useReconcileUninstallRequest(): (moduleId: ModuleId, correlationKey: string) => Promise<{ stillInstalled: boolean }>;
   /** The engine's workflows, by id and name. */

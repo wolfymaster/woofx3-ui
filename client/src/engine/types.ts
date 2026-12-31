@@ -9,7 +9,7 @@ import type { ListingType } from "@shared/marketplace-catalog";
 export type { ModuleFileListing } from "@shared/module-files";
 export type { ModuleCommandConflict } from "@woofx3/api/webhooks";
 
-import type { ModuleCommandDecision, SceneEditorSession, WidgetThemes } from "@woofx3/api";
+import type { ModuleCommandDecision, SceneEditorSession, WaitingModule, WidgetThemes } from "@woofx3/api";
 import type { ModerationActionRecord, ModerationConfig } from "@woofx3/api/moderation-config";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 
@@ -25,12 +25,16 @@ export type {
   EventLogSettings,
   ModuleCommandDecision,
   ModuleFileContent,
+  ModuleItemVersion,
+  ModuleRemovalAnswers,
+  ModuleRemovalPlan,
   ObsStatus,
   SceneRepairResult,
   StorageConfig,
   StreamEventFrame,
   UploadGrant,
   ViewerFact,
+  WaitingModule,
   WidgetThemes,
 } from "@woofx3/api";
 
@@ -417,6 +421,8 @@ export interface ChatCommand {
   steps?: unknown[];
   /** Why the engine could not give the command its workflow. */
   workflowError?: string;
+  /** The removed modules it needs. Not empty: it is off and cannot be switched on. */
+  waitingFor: WaitingModule[];
   /** `{variable}` placeholders read from the text after the command word; absent reads as "". */
   argumentPattern?: string;
   /** Seconds; 0 never throttles. */
@@ -835,6 +841,8 @@ export interface Workflow {
   engineWorkflowId: string;
   definition: unknown;
   isEnabled: boolean;
+  /** The removed modules it needs. Not empty: it is off and cannot be switched on. */
+  waitingFor: WaitingModule[];
   /** Counts changes to the steps and trigger; absent until an engine that counts them reports it. */
   revision?: number;
   /** The builder's nodes and edges. */

@@ -130,10 +130,20 @@ The platform modules offered while an account is set up (Twitch, OBS, Spotify, T
 
 Same correlated-async pattern as install:
 
-1. The dialog calls `api.moduleEngine.requestModuleUninstall({ instanceId, moduleId })`, which returns the `moduleKey` to watch.
-2. `requestModuleUninstall` emits an immediate `progress` transient event, then RPCs `rpc.uninstallModule(module.name, { moduleKey })` on the engine.
+1. The dialog calls `api.moduleEngine.requestModuleUninstall({ instanceId, moduleId, answers? })`, which returns the `moduleKey` to watch.
+2. `requestModuleUninstall` emits an immediate `progress` transient event, then RPCs `rpc.uninstallModule(moduleKey, answers)` on the engine.
 3. The engine uninstalls in the background and POSTs `module.deleted` or `module.delete_failed`. The webhook processor cascade-deletes the repository row, storage blob, and trigger/action definitions (on success), or emits an `error` transient carrying the engine's conflict list (on failure).
-4. The dialog watches the transient event and closes on success / displays the conflict list on failure. A 60 s engine-response timeout guards against the engine never responding.
+4. The dialog watches the transient event and closes on success / displays the conflict list on failure. A 60 s engine-response timeout guards against the engine never responding. Both windows below share this (`client/src/hooks/use-module-uninstall.ts`).
+
+### Asking what to keep
+
+With the `modules.keepOrRemove` [feature flag](../patterns/feature-flags.md) on and an engine that has the `modules.removal` capability, `UninstallModuleDialog` shows `RemoveModuleDialog` instead of the conflict list. It asks the engine for a plan (`planModuleRemoval`) and lists every automation and command the streamer changed or built on the module, each with a choice. The wording and the defaults are in `client/src/lib/module-removal.ts`: nothing is deleted unless the streamer picks **Remove**, and an item that works without the module's steps keeps running without them. Overlays are only named, since they always stay. The saved-data box starts empty. A module another installed module needs cannot be removed, so that plan has no questions.
+
+The answers go with the uninstall request. The engine keeps an item that needs the module, switched off, and sends it with `waitingFor`. Every list with a switch shows **Needs <module>** (`NeedsModuleBadge`) and disables the switch, because the engine refuses to turn such an item on. Installing the module again clears `waitingFor`.
+
+After a reinstall, or an update over an edited item, the streamer's version runs. The module's page lists those items (`ModuleItemVersions`) and can put the module's own version back.
+
+### The conflict list
 
 The conflict list shows one row for each thing still using the module (`usageRows` in `client/src/lib/uninstall-conflicts.ts`, rows in `components/modules/uninstall-usage-row.tsx`). Where the dialog can clear a row, the row has its own button:
 

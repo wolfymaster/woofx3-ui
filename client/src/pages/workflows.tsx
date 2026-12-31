@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageIntro } from "@/components/common/page-intro";
 import { SaveBar } from "@/components/common/save-bar";
 import { PageHeader } from "@/components/layout/page-header";
+import { NeedsModuleBadge } from "@/components/modules/needs-module-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -333,7 +334,8 @@ function WorkflowListScreen() {
                                   e.stopPropagation();
                                   void handleToggleEnabled(workflow);
                                 }}
-                                className="text-muted-foreground hover:text-foreground transition-colors"
+                                disabled={workflow.waitingFor.length > 0}
+                                className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
                                 aria-label={workflow.isEnabled ? "Disable workflow" : "Enable workflow"}
                               >
                                 {togglingId === workflow.engineWorkflowId ? (
@@ -350,6 +352,7 @@ function WorkflowListScreen() {
                             </TooltipContent>
                           </Tooltip>
                           {health && <NotRunningBadge health={health} />}
+                          <NeedsModuleBadge waitingFor={workflow.waitingFor} />
                         </div>
                       </TableCell>
                       <TableCell className="px-2 md:px-4">
@@ -647,6 +650,7 @@ function WorkflowEditorScreen({ engineWorkflowId }: { engineWorkflowId: string }
             {workflow.isEnabled ? "Enabled" : "Disabled"}
           </Badge>
           {notRunningHealth && <NotRunningBadge health={notRunningHealth} />}
+          <NeedsModuleBadge waitingFor={workflow.waitingFor} />
         </div>
 
         <div className="flex items-center gap-2">

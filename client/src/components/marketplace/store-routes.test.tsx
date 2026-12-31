@@ -38,6 +38,7 @@ const { storeRoutes } = await import("@/components/marketplace/store-routes");
 function modeWith(newStore: boolean | undefined, oauth: ReturnType<MarketplaceMode["useOAuthReturn"]>[0] = null) {
   return {
     useNewStore: () => newStore,
+    useKeepOrRemove: () => false,
     useOAuthReturn: () => [oauth, () => {}],
   } as unknown as MarketplaceMode;
 }

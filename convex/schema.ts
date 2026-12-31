@@ -9,6 +9,7 @@ import { limitValuesValidator } from "./lib/entitlements";
 import { featureFlagRulesValidator, featureFlagStateValidator } from "./lib/featureFlags";
 import { feedbackKindValidator, feedbackStatusValidator } from "./lib/feedback";
 import { hostedStorageOverrideValidator } from "./lib/hostedStorage";
+import { waitingForField } from "./lib/moduleRemovalFields";
 import { notificationAudienceValidator } from "./lib/notifications";
 import { billingIntervalValidator, engineRoleValidator, orgRoleValidator, planTierValidator } from "./lib/organization";
 import { orgBillingFields } from "./lib/orgBilling";
@@ -589,6 +590,8 @@ export default defineSchema({
     // conversion on upgrade, or a link to a workflow that no longer exists);
     // absent when it has one or never needed one.
     workflowError: v.optional(v.string()),
+    // The removed modules it needs, which keep it switched off.
+    waitingFor: waitingForField,
     // "{variable}" placeholders parsed out of user input after the command
     // word, e.g. "{songTitle}" — extracted values are merged into the
     // function's invoke payload (or usable in a "text" response). Empty
@@ -1291,6 +1294,8 @@ export default defineSchema({
     projectionKey: v.optional(v.string()),
     definition: v.any(),
     isEnabled: v.boolean(),
+    // The removed modules it needs, which keep it switched off.
+    waitingFor: waitingForField,
     // Counts changes to the steps and trigger on the engine; see upsertFromWebhook.
     revision: v.optional(v.number()),
     nodes: v.optional(v.array(v.any())),

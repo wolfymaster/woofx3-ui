@@ -1,10 +1,14 @@
 "use node";
 
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { KEEP_OR_REMOVE_FLAG } from "@shared/feature-flags";
+import type { ModuleItemVersion, ModuleRemovalPlan } from "@woofx3/api";
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
-import { action, internalAction } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { type ActionCtx, action, internalAction } from "./_generated/server";
 import { createEngineRpcSession, type EngineApi, engineApiUrl } from "./lib/engineInstanceUrl";
+import { moduleItemField, removalAnswersField } from "./lib/moduleRemovalFields";
 import { OUTBOUND_ARCHIVE_TIMEOUT_MS } from "./lib/outboundTimeouts";
 
 /**
@@ -91,6 +95,84 @@ export const listEngineModules = action({
 });
 
 /**
+ * The installed module and a session with its engine, for a member of the
+ * instance. Throws for anyone else and for a module that is not on it.
+ */
+async function moduleOnEngine(ctx: ActionCtx, instanceId: Id<"instances">, moduleId: Id<"moduleRepository">) {
+  const userId = await getAuthUserId(ctx);
+  if (!userId) {
+    throw new Error("Not authenticated");
+  }
+  const bundle = await ctx.runQuery(internal.workflowCatalogContext.catalogContextForUser, { instanceId, userId });
+  if (!bundle) {
+    throw new Error("Not authorized or instance not found");
+  }
+  if (!bundle.clientId || !bundle.clientSecret) {
+    throw new Error("Instance is not registered with the engine");
+  }
+  const module = await ctx.runQuery(api.moduleRepository.get, { moduleId });
+  if (!module || module.instanceId !== instanceId) {
+    throw new Error("Module not found");
+  }
+  return {
+    module,
+    url: bundle.url,
+    rpc: createEngineRpcSession<LocalEngineApi>(bundle.url, bundle.clientId, bundle.clientSecret),
+  };
+}
+
+/** `moduleOnEngine` for the requests behind the keep-or-remove flag, with the key the engine knows the module by. */
+async function moduleForRemoval(ctx: ActionCtx, instanceId: Id<"instances">, moduleId: Id<"moduleRepository">) {
+  const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
+  const flags = await ctx.runQuery(api.featureFlags.forViewer, { instanceId });
+  if (!flags[KEEP_OR_REMOVE_FLAG]) {
+    throw new Error("This feature isn't available yet");
+  }
+  if (!module.moduleKey) {
+    throw new Error("woofx3 has no install key for this module");
+  }
+  return { moduleKey: module.moduleKey, url, rpc };
+}
+
+export const planModuleRemoval = action({
+  args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository") },
+  handler: async (ctx, { instanceId, moduleId }): Promise<ModuleRemovalPlan> => {
+    const { moduleKey, url, rpc } = await moduleForRemoval(ctx, instanceId, moduleId);
+    try {
+      return await rpc.planModuleRemoval(moduleKey);
+    } catch (err) {
+      throw toFriendlyEngineError(err, url);
+    }
+  },
+});
+
+export const listModuleItemVersions = action({
+  args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository") },
+  handler: async (ctx, { instanceId, moduleId }): Promise<ModuleItemVersion[]> => {
+    const { moduleKey, url, rpc } = await moduleForRemoval(ctx, instanceId, moduleId);
+    try {
+      return await rpc.listModuleItemVersions(moduleKey);
+    } catch (err) {
+      throw toFriendlyEngineError(err, url);
+    }
+  },
+});
+
+/** The replaced item arrives through its own `updated` event. */
+export const swapModuleItemVersion = action({
+  args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository"), item: moduleItemField },
+  handler: async (ctx, { instanceId, moduleId, item }): Promise<null> => {
+    const { moduleKey, url, rpc } = await moduleForRemoval(ctx, instanceId, moduleId);
+    try {
+      await rpc.swapModuleItemVersion(moduleKey, item);
+    } catch (err) {
+      throw toFriendlyEngineError(err, url);
+    }
+    return null;
+  },
+});
+
+/**
  * Request an async uninstall of a module from the engine.
  *
  * Fires-and-forgets an RPC to the engine; the engine performs the uninstall in the
@@ -99,25 +181,14 @@ export const listEngineModules = action({
  * progress, success, or a conflict-list failure.
  */
 export const requestModuleUninstall = action({
-  args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository") },
-  handler: async (ctx, { instanceId, moduleId }): Promise<{ moduleKey: string }> => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new Error("Not authenticated");
-    }
-
-    const bundle = await ctx.runQuery(internal.workflowCatalogContext.catalogContextForUser, { instanceId, userId });
-    if (!bundle) {
-      throw new Error("Not authorized or instance not found");
-    }
-    if (!bundle.clientId || !bundle.clientSecret) {
-      throw new Error("Instance is not registered with the engine");
-    }
-
-    const module = await ctx.runQuery(api.moduleRepository.get, { moduleId });
-    if (!module || module.instanceId !== instanceId) {
-      throw new Error("Module not found");
-    }
+  args: {
+    instanceId: v.id("instances"),
+    moduleId: v.id("moduleRepository"),
+    // Absent from the window that does not ask what to keep.
+    answers: v.optional(removalAnswersField),
+  },
+  handler: async (ctx, { instanceId, moduleId, answers }): Promise<{ moduleKey: string }> => {
+    const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
 
     const moduleKey = module.moduleKey ?? `${module.name}:${module.version}:manual-${Date.now()}`;
 
@@ -131,8 +202,7 @@ export const requestModuleUninstall = action({
     });
 
     try {
-      const rpc = createEngineRpcSession<LocalEngineApi>(bundle.url, bundle.clientId, bundle.clientSecret);
-      await rpc.uninstallModule(moduleKey);
+      await rpc.uninstallModule(moduleKey, answers);
       return { moduleKey };
     } catch (err) {
       if (isModuleNotFoundOnEngine(err)) {
@@ -148,7 +218,7 @@ export const requestModuleUninstall = action({
         return { moduleKey };
       }
 
-      const friendly = toFriendlyEngineError(err, bundle.url);
+      const friendly = toFriendlyEngineError(err, url);
       await ctx.runMutation(internal.transientEvents.emit, {
         instanceId,
         correlationKey: moduleKey,

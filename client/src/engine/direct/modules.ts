@@ -22,7 +22,10 @@ import type {
   ModuleDetail,
   ModuleFileContent,
   ModuleId,
+  ModuleItemVersion,
   ModuleLicenseLookup,
+  ModuleRemovalAnswers,
+  ModuleRemovalPlan,
   ModuleSettingValue,
   ModuleStorageUsage,
 } from "@/engine/types";
@@ -168,13 +171,37 @@ export function directModulesGateway(runtime: DirectRuntime): ModulesGateway {
     return await runtime.call("getModuleFile", (api) => api.getModuleFile(summary.moduleId, path));
   };
 
-  const uninstall = async (moduleId: ModuleId): Promise<{ moduleKey: string }> => {
+  const installedKey = async (moduleId: ModuleId): Promise<string> => {
     const summary = await installedModule(fromModuleId(moduleId));
     if (summary === undefined) {
       throw new Error("The module is not installed.");
     }
-    await runtime.call("uninstallModule", (api) => api.uninstallModule(summary.moduleKey));
-    return { moduleKey: summary.moduleKey };
+    return summary.moduleKey;
+  };
+
+  const uninstall = async (moduleId: ModuleId, answers?: ModuleRemovalAnswers): Promise<{ moduleKey: string }> => {
+    const moduleKey = await installedKey(moduleId);
+    await runtime.call("uninstallModule", (api) => api.uninstallModule(moduleKey, answers));
+    return { moduleKey };
+  };
+
+  const removalPlan = async (moduleId: ModuleId): Promise<ModuleRemovalPlan> => {
+    const moduleKey = await installedKey(moduleId);
+    return await runtime.call("planModuleRemoval", (api) => api.planModuleRemoval(moduleKey));
+  };
+
+  const itemVersions = async (moduleId: ModuleId): Promise<ModuleItemVersion[]> => {
+    const moduleKey = await installedKey(moduleId);
+    return await runtime.call("listModuleItemVersions", (api) => api.listModuleItemVersions(moduleKey));
+  };
+
+  const swapItemVersion = async (
+    moduleId: ModuleId,
+    { type, id }: Pick<ModuleItemVersion, "type" | "id">
+  ): Promise<null> => {
+    const moduleKey = await installedKey(moduleId);
+    await runtime.call("swapModuleItemVersion", (api) => api.swapModuleItemVersion(moduleKey, { type, id }));
+    return null;
   };
 
   const reconcileUninstall = async (moduleId: ModuleId): Promise<{ stillInstalled: boolean }> => {
@@ -253,6 +280,9 @@ export function directModulesGateway(runtime: DirectRuntime): ModulesGateway {
     useFilesRequest: () => useEngineRequest(files),
     useFileRequest: () => useEngineRequest(file),
     useUninstallRequest: () => useEngineRequest(uninstall),
+    useRemovalPlanRequest: () => useEngineRequest(removalPlan),
+    useItemVersionsRequest: () => useEngineRequest(itemVersions),
+    useSwapItemVersionRequest: () => useEngineRequest(swapItemVersion),
     useReconcileUninstallRequest: () => useEngineRequest(reconcileUninstall),
     useWorkflowsRequest: () => useEngineRequest(workflows),
     useLicensedInstallRequest: () => useEngineRequest(licensedInstall),

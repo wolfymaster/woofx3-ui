@@ -17,6 +17,7 @@ import { syncTriggerValidator } from "./lib/engineSync/trigger";
 import { resolveProvenance } from "./lib/marketplaceInstallIdentity";
 import { recordedProvenance } from "./lib/marketplaceInstallRecords";
 import { findModuleRow, loadModuleIdsByBareKey } from "./lib/moduleKey";
+import { waitingForField } from "./lib/moduleRemovalFields";
 import { foldReplacedModuleRows } from "./lib/moduleRowMerge";
 import { deleteSceneAndChildren } from "./lib/sceneCascade";
 import { getInstanceMembership } from "./lib/teamAccess";
@@ -52,6 +53,7 @@ export const reconcileCommands = internalMutation({
         groupIds: v.array(v.string()),
         usernames: v.array(v.string()),
         argumentPattern: v.string(),
+        waitingFor: waitingForField,
       })
     ),
   },
@@ -85,6 +87,7 @@ export const reconcileCommands = internalMutation({
         groupIds: snap.groupIds,
         usernames: snap.usernames,
         argumentPattern: snap.argumentPattern,
+        waitingFor: snap.waitingFor,
         updatedAt: now,
       };
       if (found) {
@@ -241,6 +244,7 @@ export const reconcileWorkflows = internalMutation({
         definition: v.any(),
         isEnabled: v.boolean(),
         groupIds: v.optional(v.array(v.string())),
+        waitingFor: waitingForField,
       })
     ),
   },
@@ -259,6 +263,7 @@ export const reconcileWorkflows = internalMutation({
         await ctx.db.patch(existing._id, {
           definition: u.definition,
           isEnabled: u.isEnabled,
+          waitingFor: u.waitingFor,
           ...(u.groupIds === undefined ? {} : { groupIds: u.groupIds }),
           updatedAt: now,
         });
@@ -269,6 +274,7 @@ export const reconcileWorkflows = internalMutation({
           definition: u.definition,
           isEnabled: u.isEnabled,
           groupIds: u.groupIds,
+          waitingFor: u.waitingFor,
           createdAt: now,
           updatedAt: now,
         });

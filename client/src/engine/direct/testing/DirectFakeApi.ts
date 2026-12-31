@@ -23,6 +23,10 @@ import type {
   MarketplaceInstallResult,
   ModuleFileContent,
   ModuleFileList,
+  ModuleItemType,
+  ModuleItemVersion,
+  ModuleRemovalAnswers,
+  ModuleRemovalPlan,
   ModuleSetting,
   ModuleSettingsResponse,
   PaginatedStreamSessions,
@@ -168,6 +172,9 @@ type DirectFakeSurface = Pick<
   | "listModuleFiles"
   | "getModuleFile"
   | "uninstallModule"
+  | "planModuleRemoval"
+  | "listModuleItemVersions"
+  | "swapModuleItemVersion"
   | "getTwitchLink"
   | "getPlatformAccess"
   | TwitchFakeMethod
@@ -938,9 +945,23 @@ export class DirectFakeApi extends FakeApi implements DirectFakeSurface {
     return { path, size: 1, kind: "text", content: `${moduleId}/${path}` };
   }
 
-  async uninstallModule(moduleKey: string): Promise<UninstallModuleResponse> {
-    this.state.record("uninstallModule", moduleKey);
+  async uninstallModule(moduleKey: string, answers?: ModuleRemovalAnswers): Promise<UninstallModuleResponse> {
+    this.state.record("uninstallModule", moduleKey, answers);
     return { requested: true };
+  }
+
+  async planModuleRemoval(moduleKey: string): Promise<ModuleRemovalPlan> {
+    this.state.record("planModuleRemoval", moduleKey);
+    return { items: [], untouched: 1, overlays: [], instances: [], hasSavedValues: false, usedByModules: [] };
+  }
+
+  async listModuleItemVersions(moduleKey: string): Promise<ModuleItemVersion[]> {
+    this.state.record("listModuleItemVersions", moduleKey);
+    return [{ type: "workflow", id: "w1", name: "Big tip", manifestId: "big_tip", canSwap: true }];
+  }
+
+  async swapModuleItemVersion(moduleKey: string, item: { type: ModuleItemType; id: string }): Promise<void> {
+    this.state.record("swapModuleItemVersion", moduleKey, item);
   }
 
   async deleteTwitchToken(): Promise<{ ok: true }> {
