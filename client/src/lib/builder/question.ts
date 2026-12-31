@@ -21,7 +21,7 @@ import { collectStepIds, ENGINE_SOURCES, generateStepId } from "@/lib/workflow-v
 import type { BuilderCatalog, BuilderItem } from "./catalog";
 import { eventSettings, savedFilters, unansweredFilters } from "./event-settings";
 import { usesLostDetail } from "./scope";
-import { actionFields, isBlankCheck, itemOfAction } from "./tree-reading";
+import { actionFields, isBlankCheck, itemOfAction, type Place } from "./tree-reading";
 
 /**
  * What the builder asks next, worked out from the tree alone.
@@ -31,12 +31,6 @@ import { actionFields, isBlankCheck, itemOfAction } from "./tree-reading";
  * check nobody has answered is held as a condition without a value, which is how a
  * draft tells it from "any", which holds no condition.
  */
-
-/** Where a step goes: at `index` in the top list, or in one branch of a condition. */
-export interface Place {
-  path: BranchPath;
-  index: number;
-}
 
 export type Question =
   /** What starts it? */

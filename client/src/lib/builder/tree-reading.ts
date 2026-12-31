@@ -1,10 +1,11 @@
 import type { ConditionConfig } from "@woofx3/api";
 import { type ConfigField, isFieldVisible } from "@woofx3/api/ui-schema";
 import { isValuelessOperator } from "@/lib/condition-builder";
+import { expressionReferences } from "@/lib/expression-text";
 import { parseConfigFields } from "@/lib/parse-config-fields";
 import type { EventWaitConfig } from "@/lib/wait-config";
 import { resolveCatalogAction } from "@/lib/workflow-node-label";
-import type { ActionNode } from "@/lib/workflow-tree";
+import type { ActionNode, BranchPath, StepNode, WorkflowTree } from "@/lib/workflow-tree";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
 
 /** A check nobody has finished: it names nothing to look at, or nothing to compare it with. */
@@ -23,6 +24,46 @@ export function actionFields(step: ActionNode, catalog: BuilderCatalog): ConfigF
   return parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields).filter(
     (field) => field.type !== "button" && isFieldVisible(field, step.parameters)
   );
+}
+
+/** Where a step goes: at `index` in the top list, or in one branch of a condition. */
+export interface Place {
+  path: BranchPath;
+  index: number;
+}
+
+/** Every list of steps in the tree with where it is: the top one, then each branch. */
+export function stepLists(steps: StepNode[], path: BranchPath = null): { path: BranchPath; steps: StepNode[] }[] {
+  const inside = steps.flatMap((step) =>
+    step.type === "condition"
+      ? [
+          ...stepLists(step.thenBranch, { parentId: step.id, branch: "thenBranch" }),
+          ...stepLists(step.elseBranch, { parentId: step.id, branch: "elseBranch" }),
+        ]
+      : []
+  );
+  return [{ path, steps }, ...inside];
+}
+
+export function placeOf(tree: WorkflowTree, stepId: string): Place {
+  for (const { path, steps } of stepLists(tree.steps)) {
+    const index = steps.findIndex((step) => step.id === stepId);
+    if (index >= 0) {
+      return { path, index };
+    }
+  }
+  throw new Error(`there is no step "${stepId}"`);
+}
+
+/** Every path a value reads, such as `trigger.data.name`, however deep in it the text is. */
+export function referencesOf(value: unknown): string[] {
+  if (typeof value === "string") {
+    // An asset's address is a path, not an expression, and its folders are nothing a step hands on.
+    return [...value.matchAll(/\$\{(?!woofx3_asset_url:)([^{}]+)\}/g)].flatMap(([, expression]) =>
+      expressionReferences(expression)
+    );
+  }
+  return typeof value === "object" && value !== null ? Object.values(value).flatMap(referencesOf) : [];
 }
 
 /** A wait for an event with these conditions. One without any holds no list, as the forms save it. */

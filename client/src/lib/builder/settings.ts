@@ -23,6 +23,7 @@ import {
 } from "@/lib/workflow-tree";
 import type { BuilderCatalog } from "./catalog";
 import { eventSettings, savedFilters } from "./event-settings";
+import { dropUnusedLookups } from "./lookups";
 import { actionFields, withConditions } from "./tree-reading";
 
 /** One setting of the trigger or a step, with what it holds now. */
@@ -85,7 +86,7 @@ export function answerSetting(
     throw new Error(`${nodeId}: "${fieldId}" cannot be answered with ${JSON.stringify(answer)}`);
   }
   const next = answerAction(step, fieldId, answer.value, catalog);
-  return { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) };
+  return dropUnusedLookups(tree, { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) }, catalog);
 }
 
 function waitedRow(event: string, catalog: BuilderCatalog): EventRow {
@@ -93,13 +94,19 @@ function waitedRow(event: string, catalog: BuilderCatalog): EventRow {
 }
 
 /** The tree with one of a condition's checks changed. */
-export function answerCheck(tree: WorkflowTree, nodeId: string, index: number, check: ConditionConfig): WorkflowTree {
+export function answerCheck(
+  tree: WorkflowTree,
+  nodeId: string,
+  index: number,
+  check: ConditionConfig,
+  catalog: BuilderCatalog
+): WorkflowTree {
   const step = stepOf(tree, nodeId);
   if (step.type !== "condition" || step.conditions[index] === undefined) {
     throw new Error(`${nodeId} has no check ${index}`);
   }
   const next = { ...step, conditions: step.conditions.with(index, check) };
-  return { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) };
+  return dropUnusedLookups(tree, { ...tree, steps: updateStepInTree(tree.steps, nodeId, () => next) }, catalog);
 }
 
 /** Settings that depended on this one and no longer apply go with the change, as the engine expects. */

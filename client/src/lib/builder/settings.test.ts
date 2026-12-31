@@ -166,7 +166,7 @@ describe("a step's settings", () => {
     expect(() => answerSetting(tree, "say", "nope", { value: 1 }, catalog)).toThrow('no setting "nope"');
     expect(() => answerSetting(tree, "gone", "message", { value: 1 }, catalog)).toThrow('no step "gone"');
     expect(() => answerSetting(tree, "say", "message", { any: true }, catalog)).toThrow();
-    expect(() => answerCheck(tree, "say", 0, { field: "", operator: "eq" })).toThrow();
+    expect(() => answerCheck(tree, "say", 0, { field: "", operator: "eq" }, catalog)).toThrow();
   });
 });
 
@@ -182,6 +182,7 @@ describe("a detail that is gone", () => {
     ["the platform", "trigger.platform"],
     ["an earlier step", "first.id"],
     ["a calculation", "round(trigger.data.viewers, 2)"],
+    ["the address of an image", "woofx3_asset_url:user/cat.svg"],
   ])("does not ask again about %s", (_, path) => {
     expect(asks(`Hi ${ref(path)}`, raid(say({ message: "x" }, "first")))).toBe("more");
   });
@@ -205,11 +206,17 @@ describe("a detail that is gone", () => {
     expect(nextQuestion(answered(raid(check)), catalog).ask).toBe("more");
     const swapped = startWith(raid(check), trigger("follow"));
     expect(nextQuestion(swapped, catalog)).toEqual({ ask: "check", nodeId: "if", index: 0 });
-    const fixed = answerCheck(swapped, "if", 0, {
-      field: ref("trigger.data.user.name"),
-      operator: "eq",
-      value: "cat",
-    });
+    const fixed = answerCheck(
+      swapped,
+      "if",
+      0,
+      {
+        field: ref("trigger.data.user.name"),
+        operator: "eq",
+        value: "cat",
+      },
+      catalog
+    );
     expect(nextQuestion(fixed, catalog).ask).toBe("more");
   });
 });
