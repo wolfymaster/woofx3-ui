@@ -17,8 +17,8 @@ import { treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// A dialog draws itself elsewhere in the page, which these tests don't have. bun's mock.module is
-// process-wide, so the real module goes back in afterAll.
+// Dialogs and tabs reach for the page itself, which these tests don't have. bun's mock.module is
+// process-wide, so the real modules go back in afterAll.
 const real = { ...(await import("@/components/ui/alert-dialog")) };
 const Plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
 mock.module("@/components/ui/alert-dialog", () => ({
@@ -32,6 +32,13 @@ mock.module("@/components/ui/alert-dialog", () => ({
     <button type="button" {...props} onClick={() => onClick({ preventDefault: () => undefined })} />
   ),
 }));
+const realTabs = { ...(await import("@/components/ui/tabs")) };
+mock.module("@/components/ui/tabs", () => ({
+  Tabs: Plain,
+  TabsList: Plain,
+  TabsTrigger: Plain,
+  TabsContent: Plain,
+}));
 const windowBefore = Object.getOwnPropertyDescriptor(globalThis, "window");
 Object.defineProperty(globalThis, "window", {
   configurable: true,
@@ -40,6 +47,7 @@ Object.defineProperty(globalThis, "window", {
 });
 afterAll(() => {
   mock.module("@/components/ui/alert-dialog", () => real);
+  mock.module("@/components/ui/tabs", () => realTabs);
   if (windowBefore) {
     Object.defineProperty(globalThis, "window", windowBefore);
   } else {
@@ -63,6 +71,10 @@ const doing = (...actions: string[]): WorkflowTree => ({
   trigger: { type: "trigger", id: "trigger", event: "acme.arrives", ref: "arrives", conditions: [] },
   steps: actions.map((action) => ({ type: "action", id: action, action, ref: action, parameters: {} })),
 });
+// The same ones each time, as the engine's own hooks give them.
+const NONE: never[] = [];
+const refresh = () => Promise.resolve({ count: 0 });
+const noInfo = () => Promise.resolve(null);
 const NODE = { focus: () => undefined, closest: () => null, querySelector: () => null, parentElement: null };
 
 function memory(): DraftStorage & { held: Map<string, string> } {
@@ -94,6 +106,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     session: { useCapabilities: () => [] },
     workflows: {
       useWorkflow: () => null,
+      useWorkflows: () => NONE,
       useCreateRequest: () => (definition: unknown) => {
         calls.push(["create", definition]);
         return Promise.resolve({ engineWorkflowId: "w1" });
@@ -125,6 +138,9 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     moduleResources: { useInstances: () => [], useKindInstances: () => [], useKind: () => null },
     scenes: { useScenes: () => [], useAlertWidgetNames: () => [] },
     commands: { useCommands: () => [] },
+    status: { useEngineInfoRequest: () => noInfo },
+    modules: { useInstalled: () => NONE },
+    alertLibrary: { useAlerts: () => NONE, useRefreshRequest: () => refresh },
   } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
   const location = memoryLocation({ path: "/stream/alert-builder", record: true });
   let renderer: ReactTestRenderer | undefined;
@@ -290,5 +306,17 @@ describe("the alert editor", () => {
     expect(visited.at(-1)).toBe("/stream/alert-look/show/look/w1");
     const kept = JSON.parse(held.get(key) ?? "null");
     expect(kept).toMatchObject({ isAway: true, revision: 3, tree: { steps: [{ id: "show" }] } });
+  });
+
+  test("is not needed when a ready-made design will do", async () => {
+    const { page } = show({ opened: saved(), unsaved: doing("show") });
+    await act(async () => undefined);
+    const [design] = page.root.findAll(
+      (node) => node.type === "button" && String(node.props["data-testid"]).startsWith("design-")
+    );
+    await act(async () => design.props.onClick());
+    expect(all(page, "answer-other-look")).toHaveLength(1);
+    await press(page, "answer-keep-look");
+    expect(canPress(page, "builder-save")).toBe(true);
   });
 });

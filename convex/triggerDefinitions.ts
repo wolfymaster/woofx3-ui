@@ -16,7 +16,6 @@ export const upsert = internalMutation({
     slug: v.string(),
     name: v.string(),
     description: v.string(),
-    category: v.string(),
     color: v.string(),
     icon: v.string(),
     event: v.optional(v.string()),

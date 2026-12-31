@@ -1,7 +1,6 @@
 import type { ConditionOperator } from "@woofx3/api";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import { useRef, useState } from "react";
-import { AlertLayoutPreview } from "@/components/alerts/alert-layout-preview";
 import { ConfigurationForm, type FieldDescriptor } from "@/components/common/configuration-form";
 import { configFieldRenderers } from "@/components/common/field-renderers";
 import { Button } from "@/components/ui/button";
@@ -27,6 +26,7 @@ import { operatorChoices } from "@/lib/condition-builder";
 import type { WorkflowTree } from "@/lib/workflow-tree";
 import { AnswerForm } from "./answer-form";
 import { DetailChips } from "./detail-chips";
+import { LookQuestion } from "./look-question";
 import { AnswerTiles, type ShownAnswer } from "./pick-question";
 
 interface SettingQuestionProps {
@@ -58,7 +58,17 @@ export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay, onLook
     onAnswer(answerSetting(found.tree, nodeId, field.id, { value: found.ref }, catalog));
   };
   if (field.type === "layout") {
-    return <LookQuestion value={value} onLook={onLook} onKeep={() => answer({ value })} />;
+    return (
+      <LookQuestion
+        value={value}
+        tree={tree}
+        stepId={nodeId}
+        catalog={catalog}
+        onLook={onLook}
+        onKeep={() => answer({ value })}
+        onPick={(layout) => onStay(answerSetting(tree, nodeId, field.id, { value: layout }, catalog))}
+      />
+    );
   }
   const chips = use === "replace" && (
     <DetailChips
@@ -109,33 +119,6 @@ export function SettingQuestion({ asked, tree, catalog, onAnswer, onStay, onLook
           {without.label}
         </Button>
       )}
-    </div>
-  );
-}
-
-/** What an alert looks like is made in the alert editor. Here it is only shown. */
-function LookQuestion({ value, onLook, onKeep }: { value: unknown; onLook: () => void; onKeep: () => void }) {
-  if (isEmptySetting(value)) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <p className="max-w-2xl text-muted-foreground">You make it in the alert editor, then come back here.</p>
-        <Button size="lg" onClick={onLook} data-testid="answer-look">
-          Open the alert editor
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-wrap items-end gap-4">
-      <AlertLayoutPreview layout={value} className="w-72" />
-      <div className="flex flex-wrap gap-2">
-        <Button size="lg" onClick={onKeep} data-testid="answer-keep-look">
-          Use this
-        </Button>
-        <Button size="lg" variant="outline" onClick={onLook} data-testid="answer-look">
-          Change it in the alert editor
-        </Button>
-      </div>
     </div>
   );
 }

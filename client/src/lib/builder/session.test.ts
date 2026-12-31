@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { CATEGORIES, type Category, type CategoryId } from "@woofx3/placement";
+import type { ShelfId } from "@woofx3/placement";
 import type { WorkflowTree } from "@/lib/workflow-tree";
-import { builderCatalog, type Layout } from "./catalog";
+import { builderCatalog } from "./catalog";
 import { addCondition, addWait } from "./question";
 import { sentenceOf, storyOf, tell, withOpening } from "./sentence";
 import {
@@ -9,10 +9,10 @@ import {
   askedOf,
   carryOn,
   goBack,
-  openCategory,
   openingOf,
   openModule,
   openSetting,
+  openShelf,
   openStop,
   openSubject,
   pickItem,
@@ -21,7 +21,7 @@ import {
   startSession,
 } from "./session";
 import { answerCheck } from "./settings";
-import { actionRow, triggerRow } from "./test-rows";
+import { actionRow, OTHER_CONTRACT, triggerRow } from "./test-rows";
 import { WAIT_SETTINGS } from "./waits";
 
 const catalog = builderCatalog({
@@ -54,17 +54,17 @@ function picking(session: Session): Picking {
   return asked;
 }
 
-/** Answers with the first category, app and entry until something is picked. */
+/** Answers with the first shelf, app and entry until something is picked. */
 function pick(start: Session, name: string): Session {
   let session = start;
   for (let step = 0; step < 6; step++) {
     const asked = picking(session);
-    const item = asked.answers.items.find((candidate) => candidate.row.id === name);
+    const item = asked.answers.sections.flatMap(({ items }) => items).find((candidate) => candidate.row.id === name);
     if (item) {
       return pickItem(session, asked, item, catalog);
     }
-    const [category] = asked.answers.categories;
-    session = category ? openCategory(session, asked, category) : openModule(session, asked, asked.answers.modules[0]);
+    const [shelf] = asked.answers.shelves;
+    session = shelf ? openShelf(session, asked, shelf) : openModule(session, asked, asked.answers.modules[0]);
   }
   throw new Error(`"${name}" was never offered`);
 }
@@ -78,12 +78,14 @@ describe("askedOf", () => {
     expect(askedOf(pick(triggered, "wave"), catalog)).toMatchObject({ ask: "stop", nodeId: "wave", isFinished: true });
   });
 
-  test("asks each category's own question on the way in", () => {
+  test("asks which app, then what happens there", () => {
     const start = startSession(null);
-    const [category] = picking(start).answers.categories;
-    const inside = openCategory(start, picking(start), category);
-    expect(picking(inside).title).toBe(category.question);
-    expect(picking(inside).answers.modules.map((module) => module.name)).toEqual(["Acme"]);
+    const [shelf] = picking(start).answers.shelves;
+    const inside = openShelf(start, picking(start), shelf);
+    expect(picking(inside).title).toBe("Which app?");
+    const [acme] = picking(inside).answers.modules;
+    expect(acme.name).toBe("Acme");
+    expect(picking(openModule(inside, picking(inside), acme)).title).toBe("What happens?");
   });
 
   test("asks for a setting the new step needs", () => {
@@ -112,19 +114,33 @@ describe("askedOf", () => {
     expect(askedOf(carryOn(looking, "trigger"), catalog)).toMatchObject({ ask: "setting", nodeId: "say" });
   });
 
+  test("asks what it is about first where there is more than fits", () => {
+    const topics = ["follow.received", "stream", "bits.cheered"];
+    const triggers = topics.flatMap((topic) => [1, 2, 3].map((n) => triggerRow(`${topic} ${n}`, { category: topic })));
+    const crowded = builderCatalog({ triggers, actions: [] });
+    let session = startSession(null);
+    const titles: string[] = [];
+    for (let asked = askedOf(session, crowded) as Picking; ; asked = askedOf(session, crowded) as Picking) {
+      titles.push(asked.title);
+      const { shelves, modules } = asked.answers;
+      if (shelves.length + modules.length === 0) {
+        break;
+      }
+      session = shelves.length > 0 ? openShelf(session, asked, shelves[0]) : openModule(session, asked, modules[0]);
+    }
+    expect(titles).toEqual(["What starts it?", "Which app?", "What is it about?", "What happens?"]);
+  });
+
   test("follows a layout it has never seen", () => {
-    const top = { ...(CATEGORIES.find((category) => category.byModule) as Category), byModule: false };
-    const layout: Layout = {
-      categories: [{ ...top, id: "made-up" as Category["id"], parent: null, kind: "trigger", question: "Well?" }],
-      place: (entries) => entries.map((entry) => ({ entry, kind: entry.kind, places: ["made-up" as Category["id"]] })),
-      limit: 8,
-    };
-    const other = builderCatalog(catalog.rows, layout);
+    const other = builderCatalog(
+      { triggers: [triggerRow("arrives", { builtIn: true })], actions: [] },
+      [],
+      OTHER_CONTRACT
+    );
     const start = startSession(null);
     const asked = askedOf(start, other) as Picking;
-    const inside = askedOf(openCategory(start, asked, asked.answers.categories[0]), other) as Picking;
-    expect(inside.title).toBe("Well?");
-    expect(inside.answers.items.map((item) => item.label)).toEqual(["arrives"]);
+    const inside = askedOf(openShelf(start, asked, asked.answers.shelves[0]), other) as Picking;
+    expect(inside.answers.sections.flatMap(({ items }) => items).map((item) => item.label)).toEqual(["arrives"]);
   });
 });
 
@@ -147,7 +163,8 @@ describe("goBack", () => {
 });
 
 describe("searchItems", () => {
-  const found = (text: string) => searchItems(catalog, { pick: "action", place: { path: null, index: 0 } }, text);
+  const asked = picking(pick(startSession(null), "arrives"));
+  const found = (text: string) => searchItems(catalog, asked, text);
 
   test("finds by name, description or app, only among what is being picked", () => {
     expect(found("wave").map((item) => item.label)).toEqual(["wave"]);
@@ -155,6 +172,12 @@ describe("searchItems", () => {
     expect(found("acme")).toHaveLength(2);
     expect(found("arrives")).toEqual([]);
     expect(found("  ")).toEqual([]);
+  });
+
+  test("stays inside an app once one is chosen", () => {
+    const [app] = catalog.items.map((item) => item.module);
+    expect(searchItems(catalog, { ...asked, app }, "wave")).toHaveLength(1);
+    expect(searchItems(catalog, { ...asked, app: { id: "other", name: "Other" } }, "wave")).toEqual([]);
   });
 });
 
@@ -180,10 +203,10 @@ describe("withOpening", () => {
     expect(said(pick(triggered, "wave"))).toBe("When someone arrives, wave.");
   });
 
-  test("says what the category is about while choosing in it", () => {
+  test("says what the shelf is about while choosing in it", () => {
     const start = startSession(null);
-    const [category] = picking(start).answers.categories;
-    expect(said(openCategory(start, picking(start), category))).toBe(`When ${category.phrase}…`);
+    const [shelf] = picking(start).answers.shelves;
+    expect(said(openShelf(start, picking(start), shelf))).toBe(`When ${shelf.phrase}…`);
   });
 
   test("puts the gap between the steps around it, and inside a condition", () => {
@@ -239,8 +262,8 @@ test("asks for a check by what it looks at, then by what it compares with", () =
   expect(askedOf(openSubject(startSession(looked), "condition", 0), catalog).ask).toBe("subject");
 });
 
-test("a new automation can start in one category, with everything one step back", () => {
-  const session = startSession(null, "raids" as CategoryId);
-  expect(session.cursor).toMatchObject({ at: "browse", category: "raids" });
+test("a new automation can start on one shelf, with everything one step back", () => {
+  const session = startSession(null, "raids" as ShelfId);
+  expect(session.cursor).toMatchObject({ at: "browse", shelf: "raids" });
   expect(goBack(session)).toMatchObject({ tree: null, cursor: { at: "next" } });
 });

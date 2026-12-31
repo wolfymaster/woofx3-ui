@@ -42,8 +42,9 @@ const REWARD = {
 };
 const catalog = builderCatalog({
   triggers: [
-    triggerRow("raided", { name: "Someone raids", topic: "raid.received", builtIn: true }),
-    triggerRow("live", { name: "You go live", topic: "stream", builtIn: true }),
+    triggerRow("raided", { name: "Someone raids", category: "raid.received", builtIn: true }),
+    triggerRow("tick", { internal: true, builtIn: true }),
+    triggerRow("live", { name: "You go live", category: "stream", builtIn: true }),
     triggerRow("spent", {
       canonicalRef: "acme:trigger:spent",
       sentence: "Someone redeems {reward}",
@@ -164,6 +165,16 @@ test("an alert that can't be opened is still listed, with why, and can be switch
   expect(words(byId(page, "alert-row-timed")[0])).toContain("set times");
   expect(byId(page, "alert-open-")).toEqual([]);
   expect(byId(page, "alert-switch-timed")).toHaveLength(1);
+});
+
+test("an alert that belongs to a feature that runs by itself is not listed", () => {
+  const { page } = show([
+    saved("w1", "raided"),
+    saved("inner", "tick"),
+    { ...timed, definition: { ...timed.definition, trigger: { type: "event", event: "acme.tick" } } },
+  ]);
+  expect(listed(page)).toEqual(["w1"]);
+  expect(byId(show([saved("inner", "tick")]).page, "answer-").length).toBeGreaterThan(1);
 });
 
 test("topics appear above six alerts, and only the ones in use", () => {

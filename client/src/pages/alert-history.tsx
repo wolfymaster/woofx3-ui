@@ -6,9 +6,9 @@ import { Link, useParams } from "wouter";
 import { PastRun } from "@/components/builder/past-run";
 import { PastRunList } from "@/components/builder/past-run-list";
 import { Button } from "@/components/ui/button";
-import { useRawWorkflowCatalog, useWorkflow, useWorkflowRuns } from "@/engine/hooks/use-workflows";
+import { useWorkflow, useWorkflowRuns } from "@/engine/hooks/use-workflows";
+import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
 import { alertBuilderPath, alertHistoryPath } from "@/lib/alert-editor-route";
-import { builderCatalog } from "@/lib/builder/catalog";
 import { openSaved } from "@/lib/builder/saved";
 import { decodeRouteParam } from "@/lib/route-param";
 
@@ -58,8 +58,7 @@ function TimesPlayed({ workflowId }: { workflowId: string }) {
 
 function OneTime({ workflowId, engineRunId }: { workflowId: string; engineRunId: string }) {
   const saved = useWorkflow(workflowId);
-  const rows = useRawWorkflowCatalog();
-  const catalog = useMemo(() => (rows ? builderCatalog(rows) : null), [rows]);
+  const catalog = useBuilderCatalog();
   const definition = saved?.definition;
   const opened = useMemo(
     () => (definition === undefined ? null : openSaved(unescapeDollarKeys(definition) as WorkflowDefinition)),

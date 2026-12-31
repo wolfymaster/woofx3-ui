@@ -5,11 +5,11 @@ import { AlertList } from "@/components/alerts/alert-list";
 import { ALERTS_ACTIVITY_PATH, AlertsTabs } from "@/components/alerts/alerts-tabs";
 import { AlertsDashboard } from "@/components/alerts/dashboard/alerts-dashboard";
 import { PageHeader } from "@/components/layout/page-header";
-import { useRawWorkflowCatalog, useWorkflows } from "@/engine/hooks/use-workflows";
+import { useWorkflows } from "@/engine/hooks/use-workflows";
+import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
 import { useNotRunningWorkflows, useWorkflowHealthResyncOnMount } from "@/hooks/use-workflow-health";
 import { buildAlertTree, flattenAlertTree } from "@/lib/alert-groups";
-import { builderCatalog } from "@/lib/builder/catalog";
 
 export default function NewAlerts() {
   const [location] = useLocation();
@@ -26,8 +26,7 @@ function MyAlerts() {
   useWorkflowHealthResyncOnMount();
   const rows = useWorkflows();
   const { byId: refused } = useNotRunningWorkflows();
-  const catalogRows = useRawWorkflowCatalog();
-  const catalog = useMemo(() => (catalogRows ? builderCatalog(catalogRows) : null), [catalogRows]);
+  const catalog = useBuilderCatalog();
   if (rows === undefined || catalog === null) {
     return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading your alerts" />;
   }

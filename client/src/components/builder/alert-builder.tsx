@@ -1,5 +1,5 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
-import type { Category } from "@woofx3/placement";
+import type { Shelf } from "@woofx3/placement";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { AlertGroupsButton } from "@/components/alerts/alert-groups-button";
@@ -61,7 +61,7 @@ interface AlertBuilderProps {
   /** Where unsaved changes are kept; null when the browser allows none. */
   storage: DraftStorage | null;
   /** Where a new alert starts looking for its trigger, when it was picked before coming here. */
-  topic?: Category["id"];
+  startOn?: Shelf["id"];
   /** Called with a new alert's id before the address changes to it. */
   onCreated: (engineWorkflowId: string) => void;
 }
@@ -74,7 +74,7 @@ export function AlertBuilder({
   isOn,
   savedRevision,
   storage,
-  topic,
+  startOn,
   onCreated,
 }: AlertBuilderProps) {
   const [, navigate] = useLocation();
@@ -93,7 +93,7 @@ export function AlertBuilder({
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
   const [session, setSession] = useState(() =>
-    draft ? resumeSession(draft) : startSession(opened?.tree ?? null, topic)
+    draft ? resumeSession(draft) : startSession(opened?.tree ?? null, startOn)
   );
   const [phase, setPhase] = useState<FlowSavePhase>("idle");
   const [problem, setProblem] = useState<SaveProblem | null>(null);

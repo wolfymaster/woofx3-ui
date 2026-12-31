@@ -16,7 +16,6 @@ describe("actionDefinitionRow", () => {
     expect(row).toMatchObject({
       slug: "woofx3:action:alert",
       name: "Alert",
-      category: "General",
       color: "#888888",
       icon: "ArrowRight",
       moduleId: "module-1",
