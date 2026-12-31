@@ -41,6 +41,22 @@ To seed a preview by hand, e.g. after clearing a table in the dashboard, use the
 CONVEX_DEPLOY_KEY=<preview deploy key> bunx convex run --preview-name pr-<n> seeds/preview:default
 ```
 
+### The test account
+
+Every preview and staging can have one password account ready to sign in, so nobody registers for each. Set two secrets in the `preview` and in the `staging` GitHub Environment (never in `production`):
+
+| Name | Purpose |
+|------|---------|
+| `SEED_ACCOUNT_EMAIL` | The account's email address |
+| `SEED_ACCOUNT_PASSWORD` | Its password, at least 8 characters |
+
+`scripts/seed-test-account.sh` copies them to the Convex deployment and runs `convex/seeds/testAccount.ts`, on every preview push and every staging deploy. The account is made the way a sign-up makes one, with the address already verified and no bot check. It is a new account and nothing more: it still goes through onboarding for a plan and an engine.
+
+- The seed refuses any deployment whose `SITE_URL` is not below `woofx3.com`, whatever else is set, so it cannot run in production.
+- An account that exists keeps its password. After changing the secret, new previews have the new password; on staging, reset it from the sign-in page or delete the user first.
+- When another user holds the address, verified, the seed leaves it alone and answers `email_in_use`: a new password account would sign in as that user. A Twitch user whose address is not verified is no obstacle, and stays a separate user.
+- Both secrets unset skips the seed. These sites are on the public internet, so anyone who guesses the password is in.
+
 ## Setup without Twitch
 
 A preview can be onboarded with a password account, so automated tests can get through setup without signing in to Twitch. The workflow sets `PREVIEW_DEPLOYMENT=true` on the preview deployment (`convex/lib/previewDeployment.ts`), and with it setup changes in these ways:
