@@ -46,6 +46,7 @@ import type { ModuleResourceInstance } from "@/engine/types";
 import { useFireTestEvent } from "@/hooks/use-fire-test-event";
 import { useAimedResourceActionRunner, useResourceActionRunner } from "@/hooks/use-resource-action";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { alertBuilderPath } from "@/lib/alert-editor-route";
 import { buildAlertTree, flattenAlertTree } from "@/lib/alert-groups";
 import { commandEditorPath, commandGroupEditorPath } from "@/lib/command-editor-route";
 import { dynamicLucideIcon } from "@/lib/dynamic-lucide-icon";
@@ -94,9 +95,10 @@ const RECENT_RECAPS = 10;
 
 /**
  * Everything on the instance a user might look for by name, each with its own actions.
+ * With `hasNewAlerts`, what someone automated is called an alert and opens in the builder.
  * Queries only run while the palette is open, since this hook lives in its content.
  */
-export function useItemCommands(instance: Doc<"instances"> | null): PaletteCommand[] {
+export function useItemCommands(instance: Doc<"instances"> | null, hasNewAlerts: boolean): PaletteCommand[] {
   const instanceId = instance?._id;
   const { instanceId: engineInstanceId } = useEngineScope();
 
@@ -137,15 +139,16 @@ export function useItemCommands(instance: Doc<"instances"> | null): PaletteComma
 
   const result: PaletteCommand[] = [];
 
+  const saved = hasNewAlerts ? { noun: "alert", group: "Alerts" } : { noun: "workflow", group: "Workflows" };
   for (const row of workflows ?? []) {
-    const base = `/stream/workflows/${row.engineWorkflowId}`;
+    const base = hasNewAlerts ? alertBuilderPath(row.engineWorkflowId) : `/stream/workflows/${row.engineWorkflowId}`;
     const item: PaletteCommand = {
       id: `workflow:${row.engineWorkflowId}`,
       title: workflowName(row),
       kind: "item",
-      group: "Workflows",
+      group: saved.group,
       subtitle: workflowDescription(row),
-      keywords: ["workflow"],
+      keywords: [saved.noun],
       meta: row.isEnabled ? undefined : "Disabled",
       icon: Workflow,
       action: { type: "navigate", href: base },
@@ -153,13 +156,18 @@ export function useItemCommands(instance: Doc<"instances"> | null): PaletteComma
     };
     const enabled = row.isEnabled;
     item.children = [
-      childOf(item, {
-        id: "edit",
-        title: "Edit in builder",
-        kind: "action",
-        icon: Pencil,
-        action: { type: "navigate", href: `${base}/edit` },
-      }),
+      // An alert opens in its builder already.
+      ...(hasNewAlerts
+        ? []
+        : [
+            childOf(item, {
+              id: "edit",
+              title: "Edit in builder",
+              kind: "action",
+              icon: Pencil,
+              action: { type: "navigate", href: `${base}/edit` },
+            }),
+          ]),
       childOf(item, {
         id: "runs",
         title: "View runs",
@@ -170,7 +178,7 @@ export function useItemCommands(instance: Doc<"instances"> | null): PaletteComma
       }),
       childOf(item, {
         id: "toggle",
-        title: enabled ? "Disable workflow" : "Enable workflow",
+        title: `${enabled ? "Disable" : "Enable"} ${saved.noun}`,
         kind: "action",
         keywords: [enabled ? "turn off" : "turn on"],
         icon: enabled ? PowerOff : Power,

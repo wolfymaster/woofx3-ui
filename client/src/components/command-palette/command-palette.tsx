@@ -16,6 +16,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useInstance } from "@/hooks/use-instance";
 import { useIsInstanceAdmin } from "@/hooks/use-instance-role";
+import { useNewAlerts } from "@/hooks/use-new-alerts";
 import { useResourceKindNavItems } from "@/hooks/use-resource-kind-nav-items";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -109,11 +110,12 @@ function PaletteContent({ onClose }: { onClose: () => void }) {
   const resourceKindItems = useResourceKindNavItems();
   const teamData = useQuery(api.engineMembers.listForEngine, instance?._id ? { instanceId: instance._id } : "skip");
   const canInviteTeammates = teamInviteAccess(teamData) === "allowed";
+  const hasNewAlerts = useNewAlerts() ?? false;
   const navigation = useMemo(
-    () => navigationCommands(hosting, isAdmin, resourceKindItems, canInviteTeammates),
-    [hosting, isAdmin, resourceKindItems, canInviteTeammates]
+    () => navigationCommands(hosting, isAdmin, resourceKindItems, canInviteTeammates, hasNewAlerts),
+    [hosting, isAdmin, resourceKindItems, canInviteTeammates, hasNewAlerts]
   );
-  const items = useItemCommands(instance);
+  const items = useItemCommands(instance, hasNewAlerts);
   const actions = useActionCommands(instance, instances, setInstance);
 
   // Rebuilt each render: the sources return fresh lists whenever their data moves, and a

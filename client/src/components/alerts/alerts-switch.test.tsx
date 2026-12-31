@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
 import { type ComponentType, Suspense } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { memoryLocation } from "wouter/memory-location";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,6 +17,7 @@ const real = {
   newAlerts: { ...(await import("@/pages/new-alerts")) },
   builder: { ...(await import("@/pages/alert-builder")) },
   look: { ...(await import("@/pages/alert-look")) },
+  workflows: { ...(await import("@/pages/workflows")) },
   wouter: { ...(await import("wouter")) },
 };
 
@@ -28,6 +30,7 @@ mock.module("@/pages/alerts", () => ({ default: () => "current page" }));
 mock.module("@/pages/new-alerts", () => ({ default: () => "new page" }));
 mock.module("@/pages/alert-builder", () => ({ default: () => "builder" }));
 mock.module("@/pages/alert-look", () => ({ default: () => "alert editor" }));
+mock.module("@/pages/workflows", () => ({ default: () => "workflows page" }));
 mock.module("wouter", () => ({ ...real.wouter, Redirect: ({ to }: { to: string }) => `sent to ${to}` }));
 
 afterAll(() => {
@@ -37,10 +40,13 @@ afterAll(() => {
   mock.module("@/pages/new-alerts", () => real.newAlerts);
   mock.module("@/pages/alert-builder", () => real.builder);
   mock.module("@/pages/alert-look", () => real.look);
+  mock.module("@/pages/workflows", () => real.workflows);
   mock.module("wouter", () => real.wouter);
 });
 
-const { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch } = await import("@/components/alerts/alerts-switch");
+const { AlertBuilderSwitch, AlertLookSwitch, AlertsSwitch, WorkflowsSwitch } = await import(
+  "@/components/alerts/alerts-switch"
+);
 
 function ui(Page: ComponentType) {
   return (
@@ -103,4 +109,31 @@ describe("AlertBuilderSwitch", () => {
 test("the alert editor the builder opens needs the flag too", async () => {
   expect(text(await show({ "alerts.newBuilder": true }, undefined, AlertLookSwitch))).toBe('"alert editor"');
   expect(text(await show({}, undefined, AlertLookSwitch))).toBe('"sent to /stream/alerts"');
+});
+
+describe("WorkflowsSwitch", () => {
+  const { Route, Router } = real.wouter;
+  const at = (path: string, search = "") => {
+    const { hook } = memoryLocation({ path });
+    return () => (
+      <Router hook={hook} searchHook={() => search}>
+        <Route path="/stream/workflows/:id?/:edit?" component={WorkflowsSwitch} />
+      </Router>
+    );
+  };
+  const on = { "alerts.newBuilder": true };
+
+  test.each([
+    ["/stream/workflows", '"sent to /stream/alerts"'],
+    ["/stream/workflows/new", '"sent to /stream/alert-builder"'],
+    ["/stream/workflows/w1", '"sent to /stream/alert-builder/w1"'],
+    ["/stream/workflows/w1/edit", '"sent to /stream/alert-builder/w1"'],
+  ])("%s leads to the new screens with the flag, and nowhere without it", async (path, sent) => {
+    expect(text(await show(on, undefined, at(path)))).toBe(sent);
+    expect(text(await show({}, undefined, at(path)))).toBe('"workflows page"');
+  });
+
+  test("past runs keep opening where they are shown", async () => {
+    expect(text(await show(on, undefined, at("/stream/workflows/w1", "tab=runs")))).toBe('"workflows page"');
+  });
 });
