@@ -33,12 +33,12 @@ import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft, readDraft, resumeSession } from "@/lib/builder/draft-store";
 import { type RunsWith, runsWith } from "@/lib/builder/same-trigger";
 import {
-  nameFor,
   readinessOf,
   type SaveOutcome,
   type SaveProblem,
   type StoredAlert,
   saveAlert,
+  wordsFor,
 } from "@/lib/builder/save";
 import { savedAlerts } from "@/lib/builder/saved-alerts";
 import { sentenceOf } from "@/lib/builder/sentence";
@@ -98,7 +98,7 @@ export function AlertBuilder({
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
   const [session, setSession] = useState(() =>
-    draft ? resumeSession(draft) : startSession(opened?.tree ?? null, startOn)
+    draft ? resumeSession(draft, catalog) : startSession(opened?.tree ?? null, startOn)
   );
   const [phase, setPhase] = useState<FlowSavePhase>("idle");
   const [problem, setProblem] = useState<SaveProblem | null>(null);
@@ -145,6 +145,12 @@ export function AlertBuilder({
     }
   }, [storage, key, changed, session, revision, logger]);
 
+  // Creating an alert doesn't say its revision, so it is the first one seen after that. A later one may be
+  // someone else's change, which a save must not pass off as the one it was made from.
+  if (stored !== null && revision === undefined && savedRevision !== undefined) {
+    setRevision(savedRevision);
+  }
+
   const change = (next: Session) => {
     setSession(next);
     setIsResumed(false);
@@ -161,17 +167,14 @@ export function AlertBuilder({
   };
 
   /** The alert's id once it is saved; undefined when it wasn't, which the page then says. */
-  const save = async (madeFrom = revision ?? savedRevision): Promise<string | undefined> => {
+  const save = async (madeFrom = revision): Promise<string | undefined> => {
     if (tree === null) {
       return undefined;
     }
     setPhase("saving");
     setConflict(null);
-    const name = nameFor(
-      sentenceOf(tree, catalog, names),
-      stored && { name: stored.name, said: sentenceOf(stored.tree, catalog, names) }
-    );
-    const outcome = await saveAlert(tree, name, stored && { ...stored, revision: madeFrom }, { create, update });
+    const words = wordsFor(sentenceOf(tree, catalog, names), stored);
+    const outcome = await saveAlert(tree, words, stored && { ...stored, revision: madeFrom }, { create, update });
     if (outcome.kind === "conflict") {
       setPhase("idle");
       setConflict(outcome);

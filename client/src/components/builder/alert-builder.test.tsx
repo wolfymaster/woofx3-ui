@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -161,6 +161,22 @@ function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }
     alertLibrary: { useAlerts: () => NONE, useRefreshRequest: () => refresh },
   } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
   const location = memoryLocation({ path: "/stream/alert-builder", record: true });
+  let revise: (revision: number) => void = () => undefined;
+  function Page() {
+    const [savedRevision, setSavedRevision] = useState(opened?.revision);
+    revise = setSavedRevision;
+    return (
+      <AlertBuilder
+        instanceId="one"
+        catalog={catalog}
+        opened={opened}
+        isOn={isOn}
+        savedRevision={savedRevision}
+        storage={storage}
+        onCreated={(id) => calls.push(["created", id])}
+      />
+    );
+  }
   let renderer: ReactTestRenderer | undefined;
   act(() => {
     renderer = create(
@@ -168,15 +184,7 @@ function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }
         <Router hook={location.hook}>
           <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
             <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
-              <AlertBuilder
-                instanceId="one"
-                catalog={catalog}
-                opened={opened}
-                isOn={isOn}
-                savedRevision={opened?.revision}
-                storage={storage}
-                onCreated={(id) => calls.push(["created", id])}
-              />
+              <Page />
             </EngineScopeProvider>
           </EngineGatewayProvider>
         </Router>
@@ -187,7 +195,15 @@ function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }
   if (!renderer) {
     throw new Error("nothing rendered");
   }
-  return { page: renderer, calls, held: storage.held, key, visited: location.history };
+  return {
+    page: renderer,
+    calls,
+    held: storage.held,
+    key,
+    visited: location.history,
+    /** The engine tells the page a revision. */
+    tell: (revision: number) => act(() => revise(revision)),
+  };
 }
 
 const words = (node: ReactTestInstance): string =>
@@ -349,6 +365,14 @@ describe("an alert someone else saved meanwhile", () => {
       ["update", "w1", 8],
     ]);
     expect(all(page, "builder-status").map(words)).toEqual(["All changes saved"]);
+  });
+
+  test("is not replaced when this page never heard its first revision from a save", async () => {
+    const { page, calls, tell } = show({ opened: { ...saved(), revision: undefined }, unsaved: doing("bow") });
+    tell(5);
+    tell(6);
+    await press(page, "builder-save");
+    expect(calls).toEqual([["update", "w1", 5]]);
   });
 
   test("can be taken over instead", async () => {
