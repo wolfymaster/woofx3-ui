@@ -26,6 +26,7 @@ export const forViewer = query({
     for (const row of rows) {
       answers[row.key] = isFlagOn(row, subject);
     }
+    answers["alerts.newBuilder"] = true;
     return answers;
   },
 });
