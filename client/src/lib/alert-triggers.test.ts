@@ -18,6 +18,7 @@ import {
   triggerSummary,
   unownedConditionPhrases,
   withFieldConditions,
+  withoutApps,
 } from "@/lib/alert-triggers";
 import { resourceActions } from "@/lib/resource-actions";
 import type { ActionPreset, ConfigField, TriggerPreset } from "@/lib/workflow-presets";
@@ -352,6 +353,15 @@ describe("triggerParts", () => {
     expect(ids(parts.apart)).toEqual(["stuck"]);
     expect(ids(parts.modules)).toEqual(["theirs"]);
     expect(moduleStepsName(parts.modules[0])).toBe("Hype Board: count cheers");
+  });
+
+  test("an app's workflow without its mark is edited like the person's own", () => {
+    const [unmarked] = groupEventTriggers(
+      eventTriggers(withoutApps([{ ...module("theirs", "hype/Count", 0), isEnabled: true }]), "bits.cheered")
+    );
+    const parts = triggerParts(unmarked);
+    expect(parts.steps?.row.engineWorkflowId).toBe("theirs");
+    expect(parts.modules).toEqual([]);
   });
 });
 

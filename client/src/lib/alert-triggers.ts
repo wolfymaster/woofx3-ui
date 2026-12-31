@@ -108,6 +108,14 @@ export function moduleStepsName(trigger: EventTrigger): string {
   return name.slice(name.indexOf("/") + 1) || name;
 }
 
+/**
+ * Workflows without the mark of the app that added them. The Alerts page without the builder
+ * edits those like the person's own, and has no other place to change them.
+ */
+export function withoutApps(workflows: readonly Workflow[]): Workflow[] {
+  return workflows.map(({ projectionKey: _app, ...workflow }) => workflow);
+}
+
 /** A trigger's workflows by the part each plays on its card. */
 export interface TriggerParts {
   /** The streamer's switched-on workflow whose steps the card edits. */
