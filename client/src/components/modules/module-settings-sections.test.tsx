@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { localMarketplaceMode } from "@/desktop/local-marketplace-mode";
 import { EngineGatewayProvider } from "@/engine/context";
@@ -44,6 +44,17 @@ const scope: EngineScope = { instanceId, optimisticInstanceId: instanceId, isIns
 
 const field = { id: "announce", label: "Announce", description: "", type: "toggle", required: false };
 
+// A saved setting clears its "Saved" note on a timer, which must not redraw the form during a later file's tests.
+let mounted: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => {
+    for (const tree of mounted) {
+      tree.unmount();
+    }
+  });
+  mounted = [];
+});
+
 async function open(newStore: boolean, settings: ManifestSettingField[] = [field]): Promise<ReactTestRenderer> {
   const mode: MarketplaceMode = {
     ...localMarketplaceMode,
@@ -63,6 +74,7 @@ async function open(newStore: boolean, settings: ManifestSettingField[] = [field
       </EngineGatewayProvider>
     );
   });
+  mounted.push(tree);
   return tree;
 }
 
