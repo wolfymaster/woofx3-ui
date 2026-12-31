@@ -176,20 +176,24 @@ export function useItemCommands(instance: Doc<"instances"> | null, hasNewAlerts:
         icon: History,
         action: { type: "navigate", href: workflowRunsPath(row.engineWorkflowId) },
       }),
-      childOf(item, {
-        id: "toggle",
-        title: `${enabled ? "Disable" : "Enable"} ${saved.noun}`,
-        kind: "action",
-        keywords: [enabled ? "turn off" : "turn on"],
-        icon: enabled ? PowerOff : Power,
-        action: {
-          type: "run",
-          run: async () => {
-            await setWorkflowEnabled(row.engineWorkflowId, !enabled);
-            return `${item.title} ${enabled ? "disabled" : "enabled"}`;
-          },
-        },
-      }),
+      ...(row.waitingFor.length > 0
+        ? []
+        : [
+            childOf(item, {
+              id: "toggle",
+              title: `${enabled ? "Disable" : "Enable"} ${saved.noun}`,
+              kind: "action",
+              keywords: [enabled ? "turn off" : "turn on"],
+              icon: enabled ? PowerOff : Power,
+              action: {
+                type: "run",
+                run: async () => {
+                  await setWorkflowEnabled(row.engineWorkflowId, !enabled);
+                  return `${item.title} ${enabled ? "disabled" : "enabled"}`;
+                },
+              },
+            }),
+          ]),
     ];
     result.push(item);
   }
@@ -208,30 +212,34 @@ export function useItemCommands(instance: Doc<"instances"> | null, hasNewAlerts:
       isOpenAt: isAtOrBelow(href),
     };
     item.children = [
-      childOf(item, {
-        id: "toggle",
-        title: cmd.enabled ? "Disable command" : "Enable command",
-        kind: "action",
-        keywords: [cmd.enabled ? "turn off" : "turn on"],
-        icon: cmd.enabled ? PowerOff : Power,
-        action: {
-          type: "run",
-          run: async () => {
-            await updateCommand({
-              engineCommandId: cmd.engineCommandId,
-              command: cmd.command,
-              cooldown: cmd.cooldown,
-              priority: cmd.priority,
-              enabled: !cmd.enabled,
-              visibility: cmd.visibility,
-              groupIds: cmd.groupIds,
-              usernames: cmd.usernames,
-              argumentPattern: cmd.argumentPattern ?? "",
-            });
-            return `${item.title} ${cmd.enabled ? "disabled" : "enabled"}`;
-          },
-        },
-      }),
+      ...(cmd.waitingFor.length > 0
+        ? []
+        : [
+            childOf(item, {
+              id: "toggle",
+              title: cmd.enabled ? "Disable command" : "Enable command",
+              kind: "action",
+              keywords: [cmd.enabled ? "turn off" : "turn on"],
+              icon: cmd.enabled ? PowerOff : Power,
+              action: {
+                type: "run",
+                run: async () => {
+                  await updateCommand({
+                    engineCommandId: cmd.engineCommandId,
+                    command: cmd.command,
+                    cooldown: cmd.cooldown,
+                    priority: cmd.priority,
+                    enabled: !cmd.enabled,
+                    visibility: cmd.visibility,
+                    groupIds: cmd.groupIds,
+                    usernames: cmd.usernames,
+                    argumentPattern: cmd.argumentPattern ?? "",
+                  });
+                  return `${item.title} ${cmd.enabled ? "disabled" : "enabled"}`;
+                },
+              },
+            }),
+          ]),
     ];
     result.push(item);
   }
