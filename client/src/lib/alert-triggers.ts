@@ -109,8 +109,8 @@ export function moduleStepsName(trigger: EventTrigger): string {
 }
 
 /**
- * Workflows without the mark of the app that added them. The Alerts page without the builder
- * edits those like the person's own, and has no other place to change them.
+ * Workflows without the mark of the app that added them. The screens without the
+ * builder edit those like the person's own, and have no other place to change them.
  */
 export function withoutApps(workflows: readonly Workflow[]): Workflow[] {
   return workflows.map(({ projectionKey: _app, ...workflow }) => workflow);

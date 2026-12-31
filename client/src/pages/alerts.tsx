@@ -22,7 +22,7 @@ import {
   pruneUnusedAlerts,
   subtreePresets,
 } from "@/lib/alert-groups";
-import { eventTriggers, groupEventTriggers, withoutApps } from "@/lib/alert-triggers";
+import { eventTriggers, groupEventTriggers } from "@/lib/alert-triggers";
 import { decodeSegment, subPathSegments } from "@/lib/route-subpath";
 import { $hideUnusedAlerts } from "@/lib/stores";
 import { taxonomyLabel } from "@/lib/taxonomy";
@@ -39,8 +39,7 @@ const BASE_PATH = "/stream/alerts";
 export default function Alerts() {
   const [location, navigate] = useLocation();
   const { triggerPresets, loading: catalogLoading } = useWorkflowCatalog();
-  const saved = useWorkflows();
-  const workflows = useMemo(() => saved && withoutApps(saved), [saved]);
+  const workflows = useWorkflows();
 
   // The trigger stays selected while the sheet closes, so its contents don't blank
   // out mid-animation.
