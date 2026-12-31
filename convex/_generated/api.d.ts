@@ -310,6 +310,7 @@ import type * as sceneWidgets from "../sceneWidgets.js";
 import type * as scenes from "../scenes.js";
 import type * as seeds_plans from "../seeds/plans.js";
 import type * as seeds_preview from "../seeds/preview.js";
+import type * as seeds_testAccount from "../seeds/testAccount.js";
 import type * as setup from "../setup.js";
 import type * as setupApply from "../setupApply.js";
 import type * as setupImports from "../setupImports.js";
@@ -662,6 +663,7 @@ declare const fullApi: ApiFromModules<{
   scenes: typeof scenes;
   "seeds/plans": typeof seeds_plans;
   "seeds/preview": typeof seeds_preview;
+  "seeds/testAccount": typeof seeds_testAccount;
   setup: typeof setup;
   setupApply: typeof setupApply;
   setupImports: typeof setupImports;
