@@ -14,8 +14,8 @@ const GOAL_REACHED_EVENT = "goal.reached";
 
 /** A woofx3 counter: its number and goals, stepped and set through the counter's own actions. */
 export const counterView: KindView = {
-  description:
-    "Numbers your stream keeps: deaths, wins, hugs given. Change them here, from a chat command, or from any workflow.",
+  description: (automation) =>
+    `Numbers your stream keeps: deaths, wins, hugs given. Change them here, from a chat command, or from ${automation}.`,
   icon: Tally5,
   railValue: (props) => formatCount(counterValue(props.value, props.settings)),
   detail: (props) => <CounterPanel {...props} />,
@@ -28,7 +28,7 @@ function formatCount(value: number): string {
 
 /** The counter's number and what can be done to it, through the counter's own actions. */
 function CounterPanel(props: ResourceDetailProps) {
-  const { instance, settings } = props;
+  const { instance, settings, hasNewAlerts } = props;
   const { run, pending } = useResourceAction(props);
   const [setTo, setSetTo] = useState("");
 
@@ -103,9 +103,11 @@ function CounterPanel(props: ResourceDetailProps) {
         </Button>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground">
-        To change it from chat or a workflow, add the Increment counter action and choose {instance.displayName}.
-      </p>
+      {!hasNewAlerts && (
+        <p className="text-center text-xs text-muted-foreground">
+          To change it from chat or a workflow, add the Increment counter action and choose {instance.displayName}.
+        </p>
+      )}
     </Card>
   );
 }

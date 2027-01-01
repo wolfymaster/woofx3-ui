@@ -42,10 +42,10 @@ interface Held {
   step: MacroActionStep | null;
 }
 
-/** A press says nothing a setting could use, so it has an event no installed trigger covers. */
+/** A press says nothing a setting could use, so it has an event no installed trigger covers, named for the sentence it starts. */
 function pressed(step: MacroActionStep | null): WorkflowTree {
   return {
-    trigger: { type: "trigger", id: "trigger", event: "macro", conditions: [] },
+    trigger: { type: "trigger", id: "trigger", event: "a press", conditions: [] },
     steps: step === null ? [] : [macroStepNode(step)],
   };
 }

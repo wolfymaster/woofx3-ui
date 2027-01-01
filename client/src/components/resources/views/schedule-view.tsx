@@ -16,7 +16,7 @@ import { STREAM_OBJECT_ICONS } from "@/lib/stream-object-icons";
 
 /** A woofx3 schedule: when it runs next, started and stopped through the schedule's own actions. */
 export const scheduleView: KindView = {
-  description:
+  description: () =>
     "Things that happen on a clock: a chat message every 15 minutes, a reminder every hour. Add what it should do under Schedule runs below, then start it.",
   icon: STREAM_OBJECT_ICONS.schedules,
   railValue: (props) => <ScheduleCountdown {...props} />,

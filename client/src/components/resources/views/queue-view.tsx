@@ -16,8 +16,8 @@ import {
 
 /** A woofx3 queue: its entries in order, worked through with the queue's own actions. */
 export const queueView: KindView = {
-  description:
-    "Lines your viewers join: games with viewers, song requests, shoutouts. Work through them here, from a chat command, or from any workflow.",
+  description: (automation) =>
+    `Lines your viewers join: games with viewers, song requests, shoutouts. Work through them here, from a chat command, or from ${automation}.`,
   icon: ListOrdered,
   railValue: ({ value }) => queueEntries(value).length.toLocaleString(),
   detail: (props) => <QueuePanel {...props} />,
