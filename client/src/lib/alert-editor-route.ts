@@ -17,11 +17,18 @@ export function libraryAlertEditorPath(engineCompositionId: string): string {
 export const ALERT_BUILDER_BASE = "/stream/alert-builder";
 export const ALERT_BUILDER_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId?`;
 
-/** The builder on a saved alert, or on a new one. */
-export function alertBuilderPath(engineWorkflowId: string | null): string {
-  return engineWorkflowId === null
-    ? ALERT_BUILDER_BASE
-    : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
+/** Names what the builder was opened from, in its address: the id of a timer, a counter and so on. */
+export const ALERT_FROM_PARAM = "from";
+
+/** The builder on a saved alert, or on a new one. `openedFrom` is where leaving it goes, when that is not the Alerts page. */
+export function alertBuilderPath(engineWorkflowId: string | null, openedFrom?: string): string {
+  const path =
+    engineWorkflowId === null ? ALERT_BUILDER_BASE : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
+  return path + fromSearch(openedFrom);
+}
+
+function fromSearch(openedFrom: string | undefined): string {
+  return openedFrom === undefined ? "" : `?${new URLSearchParams({ [ALERT_FROM_PARAM]: openedFrom })}`;
 }
 
 /** Names the topic a new alert starts in, in the builder's address. */
@@ -47,7 +54,12 @@ export function alertHistoryPath(engineWorkflowId: string, engineRunId?: string)
 export const ALERT_LOOK_BASE = "/stream/alert-look";
 export const ALERT_LOOK_ROUTE = `${ALERT_LOOK_BASE}/:stepId/:fieldId/:workflowId?`;
 
-export function alertLookPath(engineWorkflowId: string | null, stepId: string, fieldId: string): string {
+export function alertLookPath(
+  engineWorkflowId: string | null,
+  stepId: string,
+  fieldId: string,
+  openedFrom?: string
+): string {
   const alert = engineWorkflowId === null ? [] : [engineWorkflowId];
-  return [ALERT_LOOK_BASE, ...[stepId, fieldId, ...alert].map(encodeURIComponent)].join("/");
+  return [ALERT_LOOK_BASE, ...[stepId, fieldId, ...alert].map(encodeURIComponent)].join("/") + fromSearch(openedFrom);
 }

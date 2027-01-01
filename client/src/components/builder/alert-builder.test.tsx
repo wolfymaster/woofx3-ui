@@ -65,6 +65,7 @@ afterAll(() => {
   }
 });
 const { AlertBuilder } = await import("./alert-builder");
+type OpenedFrom = import("./alert-builder").OpenedFrom;
 
 const catalog = builderCatalog({
   triggers: [triggerRow("arrives", { sentence: "someone arrives" })],
@@ -110,13 +111,14 @@ interface Setup {
   workflows?: Workflow[];
   /** Unsaved changes from before. */
   unsaved?: WorkflowTree;
+  openedFrom?: OpenedFrom;
   update?: (id: string, definition: unknown, revision?: number) => Promise<WorkflowSaveOutcome>;
 }
 
-function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }: Setup) {
+function show({ opened = null, isOn = false, workflows = NONE, unsaved, openedFrom, update }: Setup) {
   const calls: unknown[][] = [];
   const storage = memory();
-  const key = draftKey("one", opened?.engineWorkflowId ?? null);
+  const key = draftKey("one", opened?.engineWorkflowId ?? null, openedFrom?.id);
   if (unsaved) {
     keepDraft(storage, key, { tree: unsaved, cursor: { at: "next" }, revision: opened?.revision });
   }
@@ -173,6 +175,7 @@ function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }
         isOn={isOn}
         savedRevision={savedRevision}
         storage={storage}
+        openedFrom={openedFrom}
         onCreated={(id) => calls.push(["created", id])}
       />
     );
@@ -287,6 +290,36 @@ describe("a new alert", () => {
     const { page } = show({ unsaved: doing() });
     expect(all(page, "builder-save")).toHaveLength(0);
     expect(all(page, "builder-turn-on")).toHaveLength(0);
+  });
+});
+
+describe("opened from another page", () => {
+  const mug: OpenedFrom = {
+    id: "acme:mug:blue",
+    returnTo: { path: "/stream/mugs/blue", label: "Blue mug" },
+    beginning: { trigger: { ref: "arrives", settings: {} } },
+  };
+
+  test("begins with what was chosen there, and leaving at once goes back without asking", async () => {
+    const { page, held, visited } = show({ openedFrom: mug });
+    expect(said(page)).toContain("When someone arrives");
+    expect(words(all(page, "builder-leave")[0])).toBe("Blue mug");
+    expect(held.size).toBe(0);
+    await press(page, "builder-leave");
+    expect(visited.at(-1)).toBe("/stream/mugs/blue");
+  });
+
+  test("keeps its way back in the address once it is saved", async () => {
+    const { page, visited } = show({ openedFrom: mug, unsaved: doing("wave") });
+    await press(page, "builder-save");
+    expect(visited.at(-1)).toBe("/stream/alert-builder/w1?from=acme%3Amug%3Ablue");
+  });
+
+  test("starting over begins with the same thing again", async () => {
+    const { page } = show({ openedFrom: mug, unsaved: doing("wave") });
+    await press(page, "builder-start-over");
+    expect(said(page)).toContain("When someone arrives");
+    expect(said(page)).not.toContain("wave");
   });
 });
 

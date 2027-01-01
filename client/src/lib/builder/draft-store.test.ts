@@ -20,6 +20,13 @@ const catalog = builderCatalog({ triggers: [triggerRow("arrives")], actions: [ac
 const KEY = draftKey("one", "alert");
 
 describe("drafts", () => {
+  test("of something new are kept apart by where it was started, and one that is saved has only one", () => {
+    const keys = [draftKey("one", null), draftKey("one", null, "blue"), draftKey("one", null, "red")];
+    expect(new Set(keys).size).toBe(3);
+    expect(draftKey("one", null)).toBe("alert-draft.one.new");
+    expect(draftKey("one", "alert", "blue")).toBe(draftKey("one", "alert"));
+  });
+
   test("pick up at the same question, from the same revision", () => {
     const storage = memory();
     const session = openStop(startSession(tree), "trigger");

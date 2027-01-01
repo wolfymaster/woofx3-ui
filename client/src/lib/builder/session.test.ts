@@ -7,6 +7,7 @@ import { sentenceOf, storyOf, tell, withOpening } from "./sentence";
 import {
   type Asked,
   askedOf,
+  beginWith,
   carryOn,
   goBack,
   openingOf,
@@ -68,6 +69,68 @@ function pick(start: Session, name: string): Session {
   }
   throw new Error(`"${name}" was never offered`);
 }
+
+describe("beginWith", () => {
+  const withMugs = builderCatalog({
+    triggers: [
+      triggerRow("arrives", { sentence: "someone arrives" }),
+      triggerRow("emptied", {
+        sentence: "{mug} is empty",
+        configFields: [
+          { id: "mug", label: "Which mug", type: "resource_ref", resourceKind: "mug", eventPath: "mug" },
+          { id: "by", label: "Who", type: "text", eventPath: "by" },
+        ],
+      }),
+    ],
+    actions: [
+      actionRow("wave", { sentence: "wave" }),
+      actionRow("fill", {
+        sentence: "fill {mug} with {drink}",
+        configFields: [
+          { id: "mug", label: "Which mug", type: "resource_ref", resourceKind: "mug", required: true },
+          { id: "drink", label: "With what", type: "text", required: true },
+        ],
+      }),
+    ],
+  });
+  const BLUE = "acme:mug:blue";
+  const pickFirst = (session: Session, ref: string): Session => {
+    const asked = askedOf(session, withMugs);
+    const item = withMugs.items.find(({ row }) => row.canonicalRef === ref);
+    if (asked.ask !== "pick" || !item) {
+      throw new Error(`"${ref}" can't be picked while "${asked.ask}" is asked`);
+    }
+    return pickItem(session, asked, item, withMugs);
+  };
+
+  test("a trigger chosen elsewhere is there with its settings, and only what is left is asked", () => {
+    const session = beginWith({ trigger: { ref: "emptied", settings: { mug: BLUE } } }, withMugs);
+    expect(session.tree?.trigger.conditions).toMatchObject([{ operator: "eq", value: BLUE }]);
+    expect(askedOf(session, withMugs)).toMatchObject({ ask: "pick", title: "What should happen?" });
+    expect(goBack(session)).toBeUndefined();
+  });
+
+  test("an action chosen elsewhere waits for its trigger, then asks for what it still needs", () => {
+    const start = beginWith({ action: { ref: "fill", settings: { mug: BLUE } } }, withMugs);
+    expect(askedOf(start, withMugs)).toMatchObject({ ask: "pick", title: "What starts it?" });
+    const triggered = pickFirst(start, "arrives");
+    expect(triggered.tree?.steps).toMatchObject([{ ref: "fill", parameters: { mug: BLUE } }]);
+    expect(askedOf(triggered, withMugs)).toMatchObject({ ask: "setting", setting: { field: { id: "drink" } } });
+  });
+
+  test("going back to pick another trigger still brings the action, once", () => {
+    const start = beginWith({ action: { ref: "fill", settings: { mug: BLUE } } }, withMugs);
+    const back = goBack(pickFirst(start, "arrives"));
+    expect(back?.tree).toBeNull();
+    expect(back && pickFirst(back, "arrives").tree?.steps).toHaveLength(1);
+  });
+
+  test("something no longer installed leaves an ordinary start", () => {
+    const gone = { ref: "gone", settings: {} };
+    expect(beginWith({ trigger: gone }, withMugs)).toEqual(startSession(null));
+    expect(pickFirst(beginWith({ action: gone }, withMugs), "arrives").tree?.steps).toEqual([]);
+  });
+});
 
 describe("askedOf", () => {
   test("starts with what starts it, then what should happen, then nothing", () => {
