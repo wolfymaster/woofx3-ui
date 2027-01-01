@@ -80,6 +80,7 @@ jobs:
             shared/common/typescript/cloudevents
             shared/common/contracts/eventrules
             shared/common/contracts/placement
+            shared/common/contracts/placement
           sparse-checkout-cone-mode: true
 
       - uses: oven-sh/setup-bun@v2
