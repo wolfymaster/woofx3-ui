@@ -51,11 +51,12 @@ function show(path: string, engine: object, instances: object[] | undefined = KI
     moduleResources: { useKinds: () => KINDS, useInstances: () => instances },
     ...engine,
   } as unknown as EngineGateway;
-  const { hook, history, searchHook } = memoryLocation({ path, record: true });
+  const [address, search = ""] = path.split("?");
+  const { hook, history } = memoryLocation({ path: address, record: true });
   let page: ReactTestRenderer | undefined;
   act(() => {
     page = create(
-      <Router hook={hook} searchHook={searchHook}>
+      <Router hook={hook} searchHook={() => search}>
         <EngineGatewayProvider gateway={gateway}>
           <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
             <Route path={ALERT_BUILDER_ROUTE} component={AlertBuilderPage} />
@@ -71,6 +72,15 @@ function show(path: string, engine: object, instances: object[] | undefined = KI
   }
   return { page, history };
 }
+
+test("a new alert stays open as it was when saving gives it an address", async () => {
+  const { page, history } = show(alertBuilderPath(null), {
+    workflows: { useCatalog: () => CATALOG, useWorkflow: () => undefined },
+  });
+  await act(async () => page.root.findByType("button").props.onClick());
+  expect(history.at(-1)).toBe(alertBuilderPath("w1"));
+  expect(page.root.findByType("button").children).toEqual(["1"]);
+});
 
 test("opened from a made-up kind's page, it begins with what was chosen and goes back there", () => {
   const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "mug" };
@@ -92,13 +102,4 @@ test("opened from a made-up kind's page, it begins with what was chosen and goes
   // One deleted since has no page to go back to.
   show(newAlertAboutPath(mug.canonicalId, "emptied"), engine, []);
   expect(given).toBeUndefined();
-});
-
-test("a new alert stays open as it was when saving gives it an address", async () => {
-  const { page, history } = show(alertBuilderPath(null), {
-    workflows: { useCatalog: () => CATALOG, useWorkflow: () => undefined },
-  });
-  await act(async () => page.root.findByType("button").props.onClick());
-  expect(history.at(-1)).toBe(alertBuilderPath("w1"));
-  expect(page.root.findByType("button").children).toEqual(["1"]);
 });

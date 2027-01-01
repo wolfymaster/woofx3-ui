@@ -19,6 +19,7 @@ const real = {
   newAlerts: { ...(await import("@/pages/new-alerts")) },
   builder: { ...(await import("@/pages/alert-builder")) },
   look: { ...(await import("@/pages/alert-look")) },
+  resourceKind: { ...(await import("@/pages/resource-kind")) },
   workflows: { ...(await import("@/pages/workflows")) },
   run: { ...(await import("@/pages/workflow-run")) },
   alertRun: { ...(await import("@/pages/alert-run")) },
@@ -34,6 +35,9 @@ mock.module("@/pages/alerts", () => ({ default: () => "current page" }));
 mock.module("@/pages/new-alerts", () => ({ default: () => "new page" }));
 mock.module("@/pages/alert-builder", () => ({ default: () => "builder" }));
 mock.module("@/pages/alert-look", () => ({ default: () => "alert editor" }));
+mock.module("@/pages/resource-kind", () => ({
+  default: ({ hasNewAlerts }: { hasNewAlerts?: boolean }) => (hasNewAlerts ? "alert rows" : "trigger editors"),
+}));
 mock.module("@/pages/workflows", () => ({ default: () => "workflows page" }));
 mock.module("@/pages/workflow-run", () => ({ default: () => "run page" }));
 mock.module("@/pages/alert-run", () => ({ default: () => "trace page" }));
@@ -46,14 +50,22 @@ afterAll(() => {
   mock.module("@/pages/new-alerts", () => real.newAlerts);
   mock.module("@/pages/alert-builder", () => real.builder);
   mock.module("@/pages/alert-look", () => real.look);
+  mock.module("@/pages/resource-kind", () => real.resourceKind);
   mock.module("@/pages/workflows", () => real.workflows);
   mock.module("@/pages/workflow-run", () => real.run);
   mock.module("@/pages/alert-run", () => real.alertRun);
   mock.module("wouter", () => real.wouter);
 });
 
-const { AlertBuilderSwitch, AlertLookSwitch, AlertRunSwitch, AlertsSwitch, WorkflowRunSwitch, WorkflowsSwitch } =
-  await import("@/components/alerts/alerts-switch");
+const {
+  AlertBuilderSwitch,
+  AlertLookSwitch,
+  AlertRunSwitch,
+  AlertsSwitch,
+  ResourceKindSwitch,
+  WorkflowRunSwitch,
+  WorkflowsSwitch,
+} = await import("@/components/alerts/alerts-switch");
 
 function ui(Page: ComponentType) {
   return (
@@ -116,6 +128,13 @@ describe("AlertBuilderSwitch", () => {
 test("the alert editor the builder opens needs the flag too", async () => {
   expect(text(await show({ "alerts.newBuilder": true }, undefined, AlertLookSwitch))).toBe('"alert editor"');
   expect(text(await show({}, undefined, AlertLookSwitch))).toBe('"sent to /stream/alerts"');
+});
+
+test("a resource page shows alerts as rows only with the flag", async () => {
+  const mugs = () => <ResourceKindSwitch moduleName="acme" kind="mug" />;
+  expect(text(await show({ "alerts.newBuilder": true }, undefined, mugs))).toBe('"alert rows"');
+  expect(text(await show({}, undefined, mugs))).toBe('"trigger editors"');
+  expect(text(await show(undefined, undefined, mugs))).toContain("animate-spin");
 });
 
 describe("WorkflowsSwitch", () => {
