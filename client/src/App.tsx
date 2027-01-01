@@ -10,6 +10,7 @@ import {
   AlertLookSwitch,
   AlertRunSwitch,
   AlertsSwitch,
+  CommandEditorSwitch,
   ResourceKindSwitch,
   WorkflowRunSwitch,
   WorkflowsSwitch,
@@ -83,7 +84,6 @@ const Onboarding = lazy(() => import("@/pages/auth/onboarding"));
 const Register = lazy(() => import("@/pages/auth/register"));
 const TwitchCallback = lazy(() => import("@/pages/auth/twitch-callback"));
 const TwitchDesktopSignIn = lazy(() => import("@/pages/auth/twitch-desktop"));
-const CommandEditor = lazy(() => import("@/pages/command-editor"));
 const CommandGroupEditor = lazy(() => import("@/pages/command-group-editor"));
 const Commands = lazy(() => import("@/pages/commands"));
 const Moderation = lazy(() => import("@/pages/moderation"));
@@ -296,8 +296,8 @@ function AppRoutes() {
                     <Route path={COMMAND_GROUP_NEW_ROUTE} component={CommandGroupEditor} />
                     <Route path={COMMAND_GROUP_EDITOR_ROUTE} component={CommandGroupEditor} />
                     <Route path={COMMAND_GROUPS_PATH} component={Commands} />
-                    <Route path={COMMAND_NEW_ROUTE} component={CommandEditor} />
-                    <Route path={COMMAND_EDITOR_ROUTE} component={CommandEditor} />
+                    <Route path={COMMAND_NEW_ROUTE} component={CommandEditorSwitch} />
+                    <Route path={COMMAND_EDITOR_ROUTE} component={CommandEditorSwitch} />
                     <Route path="/stream/commands" component={Commands} />
                     <Route path={MODERATION_PATH} component={Moderation} />
                     {builtInKindRoutes().flatMap(({ moduleName, kind, path }) =>

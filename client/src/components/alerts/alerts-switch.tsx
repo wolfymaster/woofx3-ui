@@ -15,6 +15,7 @@ const AlertLook = lazy(() => import("@/pages/alert-look"));
 const AlertHistory = lazy(() => import("@/pages/alert-history"));
 const AlertRun = lazy(() => import("@/pages/alert-run"));
 const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
+const CommandEditor = lazy(() => import("@/pages/command-editor"));
 const ResourceKind = lazy(() => import("@/pages/resource-kind"));
 const Workflows = lazy(() => import("@/pages/workflows"));
 
@@ -35,6 +36,12 @@ export function AlertsSwitch() {
 export function ResourceKindSwitch(props: { moduleName: string; kind: string }) {
   const isNew = useNewAlerts();
   return isNew === undefined ? <LoadingFlag /> : <ResourceKind {...props} hasNewAlerts={isNew} />;
+}
+
+/** One chat command, whose steps are made in the builder where the viewer has it. */
+export function CommandEditorSwitch() {
+  const isNew = useNewAlerts();
+  return isNew === undefined ? <LoadingFlag /> : <CommandEditor hasNewAlerts={isNew} />;
 }
 
 /** The builder, for a viewer who has the new Alerts page. */

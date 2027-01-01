@@ -1,4 +1,5 @@
 import { type CommandFlow, commandFlow } from "@/lib/command-steps";
+import type { StepNode } from "@/lib/workflow-tree";
 
 export type CommandVisibility = "public" | "restricted";
 
@@ -75,6 +76,12 @@ export function clearCommandDraft(key: string): void {
 
 export function isCommandDraftDirty(draft: CommandDraft | undefined): boolean {
   return draft !== undefined && JSON.stringify(draft.value) !== draft.baseline;
+}
+
+/** The steps the draft was opened with, which are the ones the engine has. */
+export function storedCommandSteps(draft: CommandDraft): readonly StepNode[] {
+  const { flow } = JSON.parse(draft.baseline) as CommandEditorState;
+  return flow.editable ? flow.tree.steps : [];
 }
 
 /** Applies `update` to the draft's value, leaving its baseline where it was. */

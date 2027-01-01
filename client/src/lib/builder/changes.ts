@@ -109,10 +109,13 @@ export function fits(session: Session, nodeId: string): Change[] {
 export function stopChanges(session: Session, nodeId: string, catalog: BuilderCatalog): Change[] {
   const tree = treeOf(session);
   if (nodeId === tree.trigger.id) {
-    return [
-      { id: "replace", label: "Start with something else", icon: "replace", next: openReplacement(session, null) },
-      addAfter(session, { path: null, index: 0 }),
-    ];
+    const after = addAfter(session, { path: null, index: 0 });
+    return session.startIsFixed
+      ? [after]
+      : [
+          { id: "replace", label: "Start with something else", icon: "replace", next: openReplacement(session, null) },
+          after,
+        ];
   }
   const step = stepOf(tree, nodeId);
   const place = placeOf(tree, nodeId);

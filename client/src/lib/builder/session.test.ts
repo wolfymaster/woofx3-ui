@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ShelfId } from "@woofx3/placement";
 import type { WorkflowTree } from "@/lib/workflow-tree";
 import { builderCatalog } from "./catalog";
+import { stopChanges } from "./changes";
 import { addCondition, addWait } from "./question";
 import { sentenceOf, storyOf, tell, withOpening } from "./sentence";
 import {
@@ -12,6 +13,7 @@ import {
   goBack,
   openingOf,
   openModule,
+  openReplacement,
   openSetting,
   openShelf,
   openStop,
@@ -19,6 +21,7 @@ import {
   pickItem,
   type Session,
   searchItems,
+  startFixed,
   startSession,
 } from "./session";
 import { answerCheck } from "./settings";
@@ -136,6 +139,25 @@ describe("beginWith", () => {
     expect(beginWith({ trigger: { ref: "emptied", settings } }, withMugs).tree?.trigger.ref).toBe("emptied");
     const triggered = pickFirst(beginWith({ action: { ref: "fill", settings } }, withMugs), "arrives");
     expect(askedOf(triggered, withMugs)).toMatchObject({ ask: "setting", setting: { field: { id: "mug" } } });
+  });
+});
+
+describe("startFixed", () => {
+  const fixed = pick(startSession(null), "arrives").tree;
+  if (!fixed) {
+    throw new Error("nothing starts it");
+  }
+
+  test("a new one opens on its start, and one that was saved on its next question", () => {
+    expect(askedOf(startFixed(fixed, "start"), catalog)).toMatchObject({ ask: "stop", title: "What starts it?" });
+    expect(askedOf(startFixed(fixed, "next"), catalog)).toMatchObject({ ask: "pick", title: "What should happen?" });
+  });
+
+  test("its start is never swapped, however far in", () => {
+    const further = pick(startFixed(fixed, "next"), "wave");
+    expect(stopChanges(further, "trigger", catalog).map(({ id }) => id)).not.toContain("replace");
+    expect(stopChanges(pick(startSession(fixed), "wave"), "trigger", catalog).map(({ id }) => id)).toContain("replace");
+    expect(() => openReplacement(further, null)).toThrow("can't be replaced");
   });
 });
 
