@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { api } from "./_generated/api";
 import { newBackend } from "./lib/convexTest.testing";
 
-test("refuses everything behind keep-or-remove while the flag is off", async () => {
+async function backendWithModule(credentials: { clientId?: string; clientSecret?: string } = {}) {
   const t = newBackend();
   const { args, userId } = await t.run(async (ctx) => {
     const userId = await ctx.db.insert("users", { name: "Owner" });
@@ -13,6 +13,7 @@ test("refuses everything behind keep-or-remove while the flag is off", async () 
       url: "https://engine.example",
       hosting: "managed",
       createdAt: 1,
+      ...credentials,
     });
     await ctx.db.insert("instanceMembers", { instanceId, userId, role: "owner" });
     const moduleId = await ctx.db.insert("moduleRepository", {
@@ -25,7 +26,11 @@ test("refuses everything behind keep-or-remove while the flag is off", async () 
     });
     return { userId, args: { instanceId, moduleId } };
   });
-  const as = t.withIdentity({ subject: `${userId}|session` });
+  return { args, as: t.withIdentity({ subject: `${userId}|session` }) };
+}
+
+test("refuses everything behind keep-or-remove while the flag is off", async () => {
+  const { args, as } = await backendWithModule();
   const answers = { decisions: [], deleteSavedData: false };
 
   const refusal = "This feature isn't available yet";
@@ -33,4 +38,20 @@ test("refuses everything behind keep-or-remove while the flag is off", async () 
   await expect(as.action(api.moduleEngine.listModuleItemVersions, args)).rejects.toThrow(refusal);
   await expect(as.action(api.moduleEngine.requestModuleUninstall, { ...args, answers })).rejects.toThrow(refusal);
   await expect(as.action(api.moduleEngine.requestModuleUninstall, args)).rejects.toThrow("not registered");
+});
+
+test("sends the uninstall to the engine", async () => {
+  const { args, as } = await backendWithModule({ clientId: "client", clientSecret: "secret" });
+  const sent: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    sent.push(String(init?.body));
+    return new Response("", { status: 503 });
+  }, realFetch);
+  try {
+    await expect(as.action(api.moduleEngine.requestModuleUninstall, args)).rejects.toThrow();
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  expect(sent.join()).toContain("uninstallModule");
 });
