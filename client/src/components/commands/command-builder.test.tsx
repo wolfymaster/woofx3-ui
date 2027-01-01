@@ -123,9 +123,23 @@ test("a step picked here goes out with the command's other steps", () => {
 test.each([
   ["without steps", [], {}, true],
   ["finished", ["wave"], {}, true],
-  ["with a setting still open", ["say"], {}, false],
+  ["with a setting still open, when only the command changed", ["say"], {}, true],
   ["unchanged", ["wave"], { changed: false }, false],
   ["unchanged, when its steps couldn't be set up", ["wave"], { changed: false, canRetry: true }, true],
 ])("saving one %s", (_, actions, more, expected) => {
   expect(canSave(show(actions, more).page)).toBe(expected);
+});
+
+test("a step left half answered here can't be saved", () => {
+  const { page } = show([]);
+  const press = (id: string) =>
+    act(() =>
+      page.root
+        .findAll((node) => node.type === "button" && String(node.props["data-testid"]).startsWith(id))[0]
+        .props.onClick()
+    );
+  press("answer-");
+  press("answer-");
+  press("answer-say");
+  expect(canSave(page)).toBe(false);
 });

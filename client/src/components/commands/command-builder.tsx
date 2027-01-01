@@ -12,7 +12,7 @@ import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { readinessOf } from "@/lib/builder/save";
 import { type Session, startFixed } from "@/lib/builder/session";
 import { withCommandStart } from "@/lib/command-start";
-import type { WorkflowTree } from "@/lib/workflow-tree";
+import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
 
 interface CommandBuilderProps {
   catalog: BuilderCatalog;
@@ -59,8 +59,10 @@ export function CommandBuilder({
   const { loadedFor, loaders } = useLoadedNames(trees, catalog);
   const names = useThingNames(loadedFor(tree));
   const hasAlertBoxes = (useAlertWidgetNames()?.length ?? 0) > 1;
-  // A command can be kept without steps, but not with one that is half answered: it would run like that.
-  const isOpen = tree.steps.length > 0 && readinessOf(tree, catalog) !== "finished";
+  const [stored] = useState(opened.steps);
+  // A command can be kept without steps, but not with one left half answered here: it would run like that.
+  // One stored that way already does, so its other settings can still be saved.
+  const isOpen = tree.steps.length > 0 && !jsonEqual(tree.steps, stored) && readinessOf(tree, catalog) !== "finished";
 
   const change = (next: Session) => {
     setSession(next);
