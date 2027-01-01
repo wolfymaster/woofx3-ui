@@ -18,6 +18,7 @@ import { useInstalledModules, useModuleDetailRequest } from "@/engine/hooks/use-
 import type { InstalledModule, ModuleDetail } from "@/engine/types";
 import { useMarketplaceListing } from "@/hooks/use-marketplace";
 import { useModuleInstall } from "@/hooks/use-module-install";
+import { comesWithWoofx3 } from "@/lib/library-groups";
 import { useLogger } from "@/lib/logger-context";
 import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { MARKETPLACE_PATH, MARKETPLACE_UPLOAD_PATH } from "@/lib/marketplace-route";
@@ -88,12 +89,6 @@ export function InstalledModuleDetail({ moduleId: routeModuleId, home, pathFor }
     const byId = installedModules.find((m) => m.id === routeModuleId);
     if (byId) {
       setSelectedModule({ source: "installed", module: byId });
-      return;
-    }
-
-    const byKey = installedModules.find((m) => m.moduleKey?.startsWith(routeModuleId + ":"));
-    if (byKey) {
-      setSelectedModule({ source: "marketplace", marketplaceId: routeModuleId });
       return;
     }
 
@@ -278,7 +273,8 @@ export function InstalledModuleDetail({ moduleId: routeModuleId, home, pathFor }
 
   // A module that ships with the engine cannot be uninstalled, so it offers no Remove.
   const shownModule = selectedModule?.source === "installed" ? selectedModule.module : installedModuleForMarketplace;
-  const removableModule = shownModule && shownModule.provenance !== "builtIn" ? shownModule : null;
+  const builtIn = newStore ? shownModule && comesWithWoofx3(shownModule) : shownModule?.provenance === "builtIn";
+  const removableModule = shownModule && !builtIn ? shownModule : null;
   const licensedModule =
     shownModule?.marketplaceListingId && meta?.identifier
       ? { moduleId: meta.identifier, listingId: shownModule.marketplaceListingId }

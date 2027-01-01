@@ -1,10 +1,17 @@
+import { WOOFX3_MODULE } from "@shared/resource-kinds";
 import type { InstalledModule } from "@/engine/types";
+import { bareModuleKey } from "@/lib/module-key";
 
 export interface LibraryGroup {
   id: "installed" | "uploads" | "builtIn";
   title: string;
   note?: string;
   modules: InstalledModule[];
+}
+
+/** The engine's own module, which a hosted woofx3 does not record as built in. Nothing that ships with the engine can be removed. */
+export function comesWithWoofx3(module: InstalledModule): boolean {
+  return module.provenance === "builtIn" || bareModuleKey(module.moduleKey) === WOOFX3_MODULE;
 }
 
 /**
@@ -21,7 +28,7 @@ export function libraryGroups(modules: readonly InstalledModule[], query: string
     {
       id: "installed",
       title: "Installed",
-      modules: shown.filter(({ provenance }) => provenance !== "uploaded" && provenance !== "builtIn"),
+      modules: shown.filter((module) => module.provenance !== "uploaded" && !comesWithWoofx3(module)),
     },
     {
       id: "uploads",
@@ -32,7 +39,7 @@ export function libraryGroups(modules: readonly InstalledModule[], query: string
     {
       id: "builtIn",
       title: "Comes with woofx3",
-      modules: shown.filter(({ provenance }) => provenance === "builtIn"),
+      modules: shown.filter(comesWithWoofx3),
     },
   ];
 }

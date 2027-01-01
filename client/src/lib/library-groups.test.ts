@@ -22,6 +22,7 @@ const modules = [
   module("Old one", null),
   module("Mine", "uploaded"),
   module("Twitch", "builtIn"),
+  { ...module("woofx3", null), moduleKey: "woofx3:0.49.0:e01d172" },
   module("Broken", "marketplace", "failed"),
 ];
 const names = (query: string) =>
@@ -32,7 +33,7 @@ describe("libraryGroups", () => {
     expect(names("")).toEqual({
       installed: ["Hype Board", "Old one", "Spotify"],
       uploads: ["Mine"],
-      builtIn: ["Twitch"],
+      builtIn: ["Twitch", "woofx3"],
     });
   });
 
