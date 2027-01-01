@@ -40,11 +40,23 @@ interface UpdateCheck {
 /** By lookup key, shared by everything that shows updates so each item is asked about once. */
 const $updateChecks = map<Record<string, UpdateCheck>>({});
 
+/** Has the matching checks asked again. Each keeps its answer until the new one is in. */
+function askAgain(matches: (result: UpdateCheck["result"]) => boolean) {
+  for (const [key, check] of Object.entries($updateChecks.get())) {
+    if (matches(check.result)) {
+      $updateChecks.setKey(key, { ...check, askedAt: 0 });
+    }
+  }
+}
+
 /** The installed items the marketplace has a newer version of, and how many could not be checked. */
 export function useAvailableUpdates(modules: readonly InstalledModule[] | undefined) {
   const requestDetail = useModuleDetailRequest();
   const checks = useStore($updateChecks);
   const listed = (modules ?? []).filter((module) => module.status === "installed" && module.marketplaceListingId);
+
+  // Only on opening: asking again whenever a check fails would never stop while the marketplace is down.
+  useEffect(() => askAgain((result) => result === "failed"), []);
 
   // shortcut: one detail request per installed item, fine for tens of them; ask for all at once when the API can.
   useEffect(() => {
@@ -110,6 +122,11 @@ export function useLibraryUpdates(
   useEffect(() => {
     const settled = settleRunning(queue, step, error);
     if (settled !== null) {
+      // What it was approved with may be out of date, which can be why it was not updated.
+      const ended = queue.find(({ status }) => status === "updating")?.listingId;
+      if (settled.some(({ listingId, status }) => listingId === ended && status !== "updated")) {
+        askAgain((result) => typeof result === "object" && result?.listingId === ended);
+      }
       setQueue(settled);
       return;
     }

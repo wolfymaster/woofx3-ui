@@ -79,8 +79,12 @@ async function render(ids: string[], answer: Answer = refuse) {
   const unused = async () => {
     throw new Error("an update never pays");
   };
+  const asked: string[] = [];
   const requests = {
-    detail: detailOf,
+    detail: (id: string) => {
+      asked.push(id);
+      return detailOf(id);
+    },
     acquire: async () => ({ status: "licensed" as const, licenseKey: "key" }),
     send: (install: LicensedInstall) => {
       sent.push(install);
@@ -128,6 +132,7 @@ async function render(ids: string[], answer: Answer = refuse) {
   return {
     latest,
     unmount,
+    asked,
     sentIds: () => sent.map(({ listingId }) => listingId),
     sent,
     statuses: () => latest().queue.map(({ listingId, status }) => `${listingId} ${status}`),
@@ -158,12 +163,16 @@ describe("useLibraryUpdates", () => {
   });
 
   test("goes on after a failure, and sends what was approved without asking again", async () => {
-    const { latest, sent, sentIds, statuses } = await render(["a", "b", "c"]);
+    const { latest, asked, sent, sentIds, statuses } = await render(["a", "b", "c"]);
+    asked.length = 0;
     await act(async () => latest().updateAll(latest().updates));
     expect(sentIds()).toEqual(["a", "b", "c"]);
     expect(sent[1].approvedPermissions).toEqual(["chat.send"]);
     expect(statuses()).toEqual(["a failed", "b failed", "c failed"]);
     expect(latest().running).toBe(false);
+    // Each is looked up afresh, for what its newest version asks for.
+    expect(asked).toEqual(["a", "b", "c"]);
+    expect(latest().updates).toHaveLength(3);
   });
 
   test("asks when the engine finds more to approve, and goes on when that is refused", async () => {

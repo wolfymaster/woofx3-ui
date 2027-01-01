@@ -47,3 +47,35 @@ test("the Library link counts the updates, and asks about each item once however
   expect(await show()).toBe("1");
   expect(asked).toEqual(["bar-old", "bar-current"]);
 });
+
+test("a check that failed is asked again the next time the bar opens, and not before", async () => {
+  let asked = 0;
+  const modules = [installed("bar-down")];
+  const detail = async () => {
+    asked += 1;
+    if (asked === 1) {
+      throw new Error("unreachable");
+    }
+    return { latestVersion: "1.1.0" };
+  };
+  const gateway = {
+    modules: { useInstalled: () => modules, useDetailRequest: () => detail },
+  } as unknown as EngineGateway;
+  const open = () =>
+    act(async () =>
+      create(
+        <EngineGatewayProvider gateway={gateway}>
+          <Router hook={memoryLocation({ path: "/marketplace" }).hook}>
+            <StoreTopBar />
+          </Router>
+        </EngineGatewayProvider>
+      )
+    );
+  const first = await open();
+  expect(asked).toBe(1);
+  act(() => first.unmount());
+  const second = await open();
+  expect(asked).toBe(2);
+  expect(second.root.findAllByProps({ "data-testid": "badge-updates" })).not.toEqual([]);
+  act(() => second.unmount());
+});
