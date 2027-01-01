@@ -28,6 +28,7 @@ import {
   typedMacroLabel,
 } from "@/lib/macro-pad";
 import { cn } from "@/lib/utils";
+import { MacroActionBuilder } from "./macro-action-builder";
 import { MacroActionStepEditor, useMacroActionSentence } from "./macro-action-step";
 import { MacroColorPicker } from "./macro-color-picker";
 import { MacroIconPicker } from "./macro-icon-picker";
@@ -55,6 +56,8 @@ interface MacroConfigModalProps {
   behaviorLocked: boolean;
   /** Shown under the form for a saved macro, such as its remote trigger; null for none. */
   remoteTriggerSection: ReactNode;
+  /** Whether this viewer has the new alert screens, whose questions then set up an action. */
+  hasNewAlerts: boolean;
   /** Ids are assigned by the server, so an edit is identified by `macro`, not by the payload. */
   onSave: (input: MacroInput) => void;
 }
@@ -67,6 +70,7 @@ export function MacroConfigModal({
   commands,
   behaviorLocked,
   remoteTriggerSection,
+  hasNewAlerts,
   onSave,
 }: MacroConfigModalProps) {
   // What the streamer typed as the label; null while a run-action button's label
@@ -180,6 +184,7 @@ export function MacroConfigModal({
     [type, message, commandText, httpUrl, httpBody, parsedHeaders, actionStep]
   );
 
+  const automationName = hasNewAlerts ? "Alert" : "Workflow";
   const selectedCommand = commands.find((option) => option.command === command);
   // A button can outlive the command it runs; keep that name selectable so
   // opening the editor does not silently blank it.
@@ -293,7 +298,7 @@ export function MacroConfigModal({
               >
                 <TabsTrigger value="send-message">Send Message</TabsTrigger>
                 <TabsTrigger value="chat-command">Chat Command</TabsTrigger>
-                <TabsTrigger value="trigger-workflow">Workflow</TabsTrigger>
+                <TabsTrigger value="trigger-workflow">{automationName}</TabsTrigger>
                 <TabsTrigger value="run-action">Action</TabsTrigger>
                 {type === "http-request" && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
               </TabsList>
@@ -357,10 +362,10 @@ export function MacroConfigModal({
 
               <TabsContent value="trigger-workflow" className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="workflow-select">Workflow</Label>
+                  <Label htmlFor="workflow-select">{automationName}</Label>
                   <Select value={workflowId} onValueChange={setWorkflowId}>
                     <SelectTrigger id="workflow-select">
-                      <SelectValue placeholder="Select a workflow" />
+                      <SelectValue placeholder={hasNewAlerts ? "Select an alert" : "Select a workflow"} />
                     </SelectTrigger>
                     <SelectContent>
                       {workflows.map((workflow) => (
@@ -374,14 +379,18 @@ export function MacroConfigModal({
               </TabsContent>
 
               <TabsContent value="run-action" className="space-y-4 mt-4">
-                <MacroActionStepEditor
-                  value={actionStep}
-                  onChange={setActionStep}
-                  actionPresets={actionPresets}
-                  catalogActions={catalogActions}
-                  catalogLoading={catalogLoading}
-                  sentence={actionSentence.sentence}
-                />
+                {hasNewAlerts ? (
+                  <MacroActionBuilder value={actionStep} onChange={setActionStep} sentence={actionSentence.sentence} />
+                ) : (
+                  <MacroActionStepEditor
+                    value={actionStep}
+                    onChange={setActionStep}
+                    actionPresets={actionPresets}
+                    catalogActions={catalogActions}
+                    catalogLoading={catalogLoading}
+                    sentence={actionSentence.sentence}
+                  />
+                )}
               </TabsContent>
 
               <TabsContent value="http-request" className="space-y-4 mt-4">

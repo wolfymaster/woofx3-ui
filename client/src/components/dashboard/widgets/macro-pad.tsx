@@ -174,11 +174,12 @@ interface MacroPadProps {
    * render, so it must be the same function for the pad's whole life.
    */
   useRemoteTriggers: () => MacroPadRemoteTriggers;
+  hasNewAlerts?: boolean;
 }
 
 // Nothing about the pad comes from the per-user widget config: it is shared
 // per instance and kept behind the gateway.
-export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
+export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadProps) {
   const logger = useLogger();
   const { instanceId } = useEngineScope();
   const [isEditMode, setIsEditMode] = useState(false);
@@ -397,7 +398,7 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
           <EmptyState
             icon={Zap}
             title="No macros yet"
-            description="One-click buttons for chat, commands, workflows and more."
+            description={`One-click buttons for chat, commands, ${hasNewAlerts ? "alerts" : "workflows"} and more.`}
             action={{ label: "Add Macro", onClick: handleAddMacro }}
             className="h-full py-6"
           />
@@ -439,6 +440,7 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
       </div>
 
       <MacroConfigModal
+        hasNewAlerts={hasNewAlerts}
         open={configModalOpen}
         onOpenChange={setConfigModalOpen}
         macro={editingMacro}
