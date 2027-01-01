@@ -292,7 +292,7 @@ export function AlertBuilder({
               <>
                 <AlertGroupsButton engineWorkflowId={stored.engineWorkflowId} />
                 <Button variant="ghost" asChild data-testid="builder-history">
-                  <Link href={alertHistoryPath(stored.engineWorkflowId)}>History</Link>
+                  <Link href={alertHistoryPath(stored.engineWorkflowId, undefined, openedFrom?.id)}>History</Link>
                 </Button>
                 <DeleteAlertButton
                   engineWorkflowId={stored.engineWorkflowId}
@@ -309,8 +309,10 @@ export function AlertBuilder({
         beside={
           beside.length > 0 && (
             <div className="-mx-3 max-w-2xl" data-testid="builder-beside">
-              {alsoYours.length > 0 && <AlertParts rows={alsoYours} title="Also yours" />}
-              {fromApps.length > 0 && <AlertParts rows={fromApps} title="Also runs, from your apps" />}
+              {alsoYours.length > 0 && <AlertParts rows={alsoYours} title="Also yours" openedFrom={openedFrom?.id} />}
+              {fromApps.length > 0 && (
+                <AlertParts rows={fromApps} title="Also runs, from your apps" openedFrom={openedFrom?.id} />
+              )}
             </div>
           )
         }
@@ -330,7 +332,7 @@ export function AlertBuilder({
                 </span>
                 <Button variant="outline" size="sm" asChild>
                   <Link
-                    href={alertBuilderPath(joins.id)}
+                    href={alertBuilderPath(joins.id, openedFrom?.id)}
                     onClick={() => {
                       // With nothing to do in it yet, there is nothing to come back for.
                       if (stored === null && tree.steps.length === 0) {

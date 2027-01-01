@@ -109,16 +109,17 @@ export function beginWith(beginning: Beginning, catalog: BuilderCatalog): Sessio
   return { ...start, tree: withSettings(tree, tree.trigger.id, settings, catalog) };
 }
 
+/** Leaves out settings that are no longer declared, as after an update, so that what replaced them is asked. */
 function withSettings(
   tree: WorkflowTree,
   nodeId: string,
   settings: Choice["settings"],
   catalog: BuilderCatalog
 ): WorkflowTree {
-  return Object.entries(settings).reduce(
-    (next, [fieldId, value]) => answerSetting(next, nodeId, fieldId, { value }, catalog),
-    tree
-  );
+  return Object.entries(settings).reduce((next, [fieldId, value]) => {
+    const isDeclared = settingsOf(next, nodeId, catalog).some(({ field }) => field.id === fieldId);
+    return isDeclared ? answerSetting(next, nodeId, fieldId, { value }, catalog) : next;
+  }, tree);
 }
 
 /** Adds the action that was waiting for a trigger. Settings it still needs are asked for like any other's. */

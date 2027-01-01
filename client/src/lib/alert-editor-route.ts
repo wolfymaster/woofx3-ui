@@ -45,9 +45,9 @@ export function newAlertPath(topicId: string): string {
 /** The times an alert has played, and one of them on its own. */
 export const ALERT_HISTORY_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId/history/:engineRunId?`;
 
-export function alertHistoryPath(engineWorkflowId: string, engineRunId?: string): string {
+export function alertHistoryPath(engineWorkflowId: string, engineRunId?: string, openedFrom?: string): string {
   const run = engineRunId === undefined ? "" : `/${encodeURIComponent(engineRunId)}`;
-  return `${alertBuilderPath(engineWorkflowId)}/history${run}`;
+  return `${alertBuilderPath(engineWorkflowId)}/history${run}${fromSearch(openedFrom)}`;
 }
 
 /**

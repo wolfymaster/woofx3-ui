@@ -78,10 +78,13 @@ export function AlertParts({
   rows,
   title,
   saysWhen = false,
+  openedFrom,
 }: {
   rows: readonly AlertRow<ListedAlert>[];
   title?: string;
   saysWhen?: boolean;
+  /** What the builder showing these was opened from, which opening one of them keeps. */
+  openedFrom?: string;
 }) {
   return (
     <section>
@@ -94,7 +97,7 @@ export function AlertParts({
             data-testid={`alert-row-${id}`}
           >
             <Link
-              href={alertBuilderPath(id)}
+              href={alertBuilderPath(id, openedFrom)}
               aria-label={sentence}
               className={cn(
                 "min-w-0 flex-1 rounded-sm after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring",

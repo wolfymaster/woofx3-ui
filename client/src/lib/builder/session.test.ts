@@ -130,6 +130,13 @@ describe("beginWith", () => {
     expect(beginWith({ trigger: gone }, withMugs)).toEqual(startSession(null));
     expect(pickFirst(beginWith({ action: gone }, withMugs), "arrives").tree?.steps).toEqual([]);
   });
+
+  test("a setting no longer declared is asked for instead", () => {
+    const settings = { cup: BLUE };
+    expect(beginWith({ trigger: { ref: "emptied", settings } }, withMugs).tree?.trigger.ref).toBe("emptied");
+    const triggered = pickFirst(beginWith({ action: { ref: "fill", settings } }, withMugs), "arrives");
+    expect(askedOf(triggered, withMugs)).toMatchObject({ ask: "setting", setting: { field: { id: "mug" } } });
+  });
 });
 
 describe("askedOf", () => {

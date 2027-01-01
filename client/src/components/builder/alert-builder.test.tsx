@@ -315,6 +315,17 @@ describe("opened from another page", () => {
     expect(visited.at(-1)).toBe("/stream/alert-builder/w1?from=acme%3Amug%3Ablue");
   });
 
+  test("keeps its way back when it goes on in the alert that is there already", () => {
+    const { page } = show({ openedFrom: mug, workflows: [kept("w9", "bow")] });
+    expect(all(page, "builder-open-joins")[0].props.href).toBe("/stream/alert-builder/w9?from=acme%3Amug%3Ablue");
+  });
+
+  test("keeps its way back through the history", () => {
+    const { page } = show({ openedFrom: mug, opened: saved() });
+    const [history] = page.root.findAll((node) => node.type === "a" && String(node.props.href).includes("/history"));
+    expect(history.props.href).toBe("/stream/alert-builder/w1/history?from=acme%3Amug%3Ablue");
+  });
+
   test("starting over begins with the same thing again", async () => {
     const { page } = show({ openedFrom: mug, unsaved: doing("wave") });
     await press(page, "builder-start-over");
