@@ -1,4 +1,6 @@
 import { installedListing } from "@convex/lib/marketplaceInstallIdentity";
+import { useStore } from "@nanostores/react";
+import { map } from "nanostores";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moduleRouteId } from "@/components/modules/installed-module-rail";
 import { useModuleDetailRequest } from "@/engine/hooks/use-modules";
@@ -26,19 +28,22 @@ export function newAccess({ permissionSets }: AvailableUpdate) {
 /** An installed version is looked up once: it only gets a new key by being updated. */
 const lookupKey = (module: InstalledModule) => `${module.id}@${module.version}`;
 
-/**
- * The installed items the marketplace has a newer version of, and a run that
- * updates several of them one after another. Leaving the page drops what is
- * still waiting; the engine finishes the one it has started.
- */
-export function useLibraryUpdates(
-  modules: readonly InstalledModule[] | undefined,
-  onUpdated: (moduleKey: string) => void
-) {
+/** A tab can stay open for days, so an answer is asked for again after this long. */
+const CHECK_TTL_MS = 60 * 60 * 1000;
+
+interface UpdateCheck {
+  askedAt: number;
+  /** Undefined while asking, null for no update, "failed" when it could not be read. */
+  result: AvailableUpdate | null | "failed" | undefined;
+}
+
+/** By lookup key, shared by everything that shows updates so each item is asked about once. */
+const $updateChecks = map<Record<string, UpdateCheck>>({});
+
+/** The installed items the marketplace has a newer version of, and how many could not be checked. */
+export function useAvailableUpdates(modules: readonly InstalledModule[] | undefined) {
   const requestDetail = useModuleDetailRequest();
-  /** By lookup key: the update, null for none, or "failed" when it could not be read. */
-  const [found, setFound] = useState<ReadonlyMap<string, AvailableUpdate | null | "failed">>(new Map());
-  const asked = useRef(new Set<string>());
+  const checks = useStore($updateChecks);
   const listed = (modules ?? []).filter((module) => module.status === "installed" && module.marketplaceListingId);
 
   // shortcut: one detail request per installed item, fine for tens of them; ask for all at once when the API can.
@@ -46,11 +51,13 @@ export function useLibraryUpdates(
     for (const module of listed) {
       const key = lookupKey(module);
       const listingId = installedListing(module)?.listingId;
-      if (asked.current.has(key) || listingId === undefined) {
+      const last = $updateChecks.get()[key];
+      if (listingId === undefined || (last && Date.now() - last.askedAt < CHECK_TTL_MS)) {
         continue;
       }
-      asked.current.add(key);
-      const record = (result: AvailableUpdate | null | "failed") => setFound((all) => new Map(all).set(key, result));
+      const askedAt = Date.now();
+      const record = (result: UpdateCheck["result"]) => $updateChecks.setKey(key, { askedAt, result });
+      record(last?.result);
       requestDetail(module.id).then(
         (detail) => {
           const { latestVersion } = detail;
@@ -77,9 +84,23 @@ export function useLibraryUpdates(
     }
   });
 
-  const results = listed.map((module) => found.get(lookupKey(module)));
-  const updates = results.filter((result) => result !== undefined && result !== null && result !== "failed");
+  const results = listed.map((module) => checks[lookupKey(module)]?.result);
+  return {
+    updates: results.filter((result) => result !== undefined && result !== null && result !== "failed"),
+    unchecked: results.filter((result) => result === "failed").length,
+  };
+}
 
+/**
+ * The available updates, and a run that installs several of them one after
+ * another. Leaving the page drops what is still waiting; the engine finishes
+ * the one it has started.
+ */
+export function useLibraryUpdates(
+  modules: readonly InstalledModule[] | undefined,
+  onUpdated: (moduleKey: string) => void
+) {
+  const { updates, unchecked } = useAvailableUpdates(modules);
   const install = useModuleInstall(onUpdated);
   const { request, error } = install;
   const { step } = install.licensed;
@@ -114,7 +135,7 @@ export function useLibraryUpdates(
 
   return {
     updates,
-    unchecked: results.filter((result) => result === "failed").length,
+    unchecked,
     queue,
     running: queueRunning(queue),
     updateAll,

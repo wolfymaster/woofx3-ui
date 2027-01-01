@@ -13,8 +13,10 @@ let modulesMounts = 0;
 // or later test files in the same run see this fake. The pages stay mocked: they load the
 // code editor's worker, which only the browser build can resolve, so no test can import them.
 const realRole = { ...(await import("@/hooks/use-instance-role")) };
+const realTopBar = { ...(await import("@/components/marketplace/store-top-bar")) };
 
 mock.module("@/hooks/use-instance-role", () => ({ ...realRole, useIsInstanceAdmin: () => isAdmin }));
+mock.module("@/components/marketplace/store-top-bar", () => ({ StoreTopBar: () => null }));
 mock.module("@/pages/marketplace-section", () => ({ default: () => "today: store" }));
 mock.module("@/pages/module-install", () => ({ default: () => "today: upload" }));
 mock.module("@/pages/modules", () => ({
@@ -33,6 +35,7 @@ mock.module("@/pages/admin/integrations", () => ({ default: () => "today: integr
 
 afterAll(() => {
   mock.module("@/hooks/use-instance-role", () => realRole);
+  mock.module("@/components/marketplace/store-top-bar", () => realTopBar);
 });
 
 // Loaded up front, so the lazy pages resolve within the first render's act.
