@@ -51,3 +51,11 @@ export function beginningAbout(
   const choice = { ref, settings: { [field.id]: instance.canonicalId } };
   return item.type === "trigger" ? { trigger: choice } : { action: choice };
 }
+
+/** Whether anything in a stored alert is the instance's id, for one that can't be read any closer. */
+export function mentions(stored: unknown, canonicalId: string): boolean {
+  if (typeof stored !== "object" || stored === null) {
+    return stored === canonicalId;
+  }
+  return Object.values(stored).some((value) => mentions(value, canonicalId));
+}

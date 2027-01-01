@@ -20,10 +20,12 @@ import { alertRow } from "@/lib/builder/alert-list";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type ListedAlert, savedAlerts } from "@/lib/builder/saved-alerts";
 import { resourceActions } from "@/lib/resource-actions";
-import { beginningAbout, resourceAlerts } from "@/lib/resource-alerts";
+import { beginningAbout, mentions, resourceAlerts } from "@/lib/resource-alerts";
 import { resourceName } from "@/lib/resource-instance";
 import { resourceTriggers } from "@/lib/resource-triggers";
 import type { TriggerPreset } from "@/lib/workflow-presets";
+
+const ALERTS_PATH = "/stream/alerts";
 
 interface ResourceAlertRowsProps {
   kind: string;
@@ -42,24 +44,40 @@ export function ResourceAlertRows({ kind, instance, triggerDetail }: ResourceAle
   const { triggerPresets, actionPresets, loading } = useWorkflowCatalog();
   const actions = useMemo(() => resourceActions(actionPresets, kind), [actionPresets, kind]);
   const triggers = useMemo(() => resourceTriggers(triggerPresets, kind), [triggerPresets, kind]);
-  const { startedBy, changing } = useMemo(
-    () =>
-      workflows && catalog
-        ? resourceAlerts(savedAlerts(workflows, catalog).alerts, actions, instance.canonicalId)
-        : { startedBy: [], changing: [] },
-    [workflows, catalog, actions, instance.canonicalId]
-  );
+  const { startedBy, changing, unreadable } = useMemo(() => {
+    if (!workflows || !catalog) {
+      return { startedBy: [], changing: [], unreadable: 0 };
+    }
+    const saved = savedAlerts(workflows, catalog);
+    const unread = new Set(saved.unreadable.map(({ id }) => id));
+    return {
+      ...resourceAlerts(saved.alerts, actions, instance.canonicalId),
+      unreadable: workflows.filter(
+        ({ engineWorkflowId, definition }) => unread.has(engineWorkflowId) && mentions(definition, instance.canonicalId)
+      ).length,
+    };
+  }, [workflows, catalog, actions, instance.canonicalId]);
 
   if (loading || catalog === null || workflows === undefined) {
     return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />;
   }
   const label = resourceName(instance);
+  // Which of the two lists one belongs in can't be told, so neither is then said to be empty.
+  const isComplete = unreadable === 0;
   return (
     <>
+      {!isComplete && (
+        <p className="pt-4 text-sm text-muted-foreground" data-testid="resource-unreadable">
+          {unreadable === 1 ? "1 alert uses" : `${unreadable} alerts use`} {label} but can't be shown here.{" "}
+          <Link href={ALERTS_PATH} className="underline underline-offset-4 hover:text-foreground">
+            See Alerts
+          </Link>
+        </p>
+      )}
       {actions.length > 0 && (
         <Rows
           title={`What changes ${label}`}
-          empty="Nothing changes it yet."
+          empty={isComplete ? "Nothing changes it yet." : null}
           alerts={changing}
           addLabel="Add a change"
           choices={actions}
@@ -71,7 +89,7 @@ export function ResourceAlertRows({ kind, instance, triggerDetail }: ResourceAle
       {triggers.length > 0 && (
         <Rows
           title={`What ${label} sets off`}
-          empty="It doesn't set anything off yet."
+          empty={isComplete ? "It doesn't set anything off yet." : null}
           alerts={startedBy}
           addLabel="Add something"
           choices={triggers}
@@ -88,7 +106,7 @@ export function ResourceAlertRows({ kind, instance, triggerDetail }: ResourceAle
 
 interface RowsProps {
   title: string;
-  empty: string;
+  empty: string | null;
   alerts: readonly ListedAlert[];
   addLabel: string;
   /** What a new alert can begin with. */
@@ -131,7 +149,7 @@ function Rows({ title, empty, alerts, addLabel, choices, instance, catalog, test
       </div>
       {children}
       {alerts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+        empty && <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className="-mx-3">
           {alerts.map((alert) => (

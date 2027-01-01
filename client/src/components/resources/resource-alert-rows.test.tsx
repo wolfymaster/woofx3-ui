@@ -72,11 +72,11 @@ const WORKFLOWS = [
 const NONE: never[] = [];
 const INSTANCES = [mug];
 
-function show(kind: string) {
+function show(kind: string, workflows: readonly Workflow[] = WORKFLOWS) {
   const gateway = {
     workflows: {
       useCatalog: () => CATALOG,
-      useWorkflows: () => WORKFLOWS,
+      useWorkflows: () => workflows,
       useSetEnabledRequest: () => async () => undefined,
     },
     moduleResources: { useKinds: () => NONE, useInstances: () => INSTANCES },
@@ -125,4 +125,26 @@ test("a made-up kind shows what changes it and what it sets off, each with its w
 
 test("a kind nothing refers to shows neither list", () => {
   expect(show("acme:lamp").findAllByType("section")).toEqual([]);
+});
+
+test("one that can't be read is pointed to, and no list is then called empty", () => {
+  // Two steps under one id, which the builder refuses.
+  const unread = (id: string, mug: string): Workflow => {
+    const workflow = saved(id, { event: "acme.arrives" }, "fill", { which: mug });
+    const { tasks } = workflow.definition as { tasks: object[] };
+    return { ...workflow, definition: { ...(workflow.definition as object), tasks: [...tasks, ...tasks] } };
+  };
+  const words = (root: ReactTestInstance) =>
+    JSON.stringify(
+      root
+        .findAll((node) => node.type === "p")
+        .map((node) => node.children.filter((child) => typeof child === "string").join(""))
+    );
+  const empty = words(show("acme:mug", []));
+  expect(empty).toContain("Nothing changes it yet.");
+  const other = words(show("acme:mug", [unread("w9", "acme:mug:red")]));
+  expect(other).toBe(empty);
+  const own = words(show("acme:mug", [unread("w9", MUG)]));
+  expect(own).toContain("1 alert uses Blue mug but can't be shown here.");
+  expect(own).not.toContain("yet");
 });
