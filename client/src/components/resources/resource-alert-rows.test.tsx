@@ -81,12 +81,12 @@ function show(kind: string) {
     },
     moduleResources: { useKinds: () => NONE, useInstances: () => INSTANCES },
     scenes: { useScenes: () => NONE },
-  } as unknown as EngineGateway;
+  } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
   let page: ReactTestRenderer | undefined;
   act(() => {
     page = create(
       <Router hook={memoryLocation({ path: "/" }).hook}>
-        <EngineGatewayProvider gateway={gateway}>
+        <EngineGatewayProvider gateway={gateway as unknown as EngineGateway}>
           <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
             <ResourceAlertRows kind={kind} instance={{ ...mug, kind }} triggerDetail={({ name }) => `about: ${name}`} />
           </EngineScopeProvider>
