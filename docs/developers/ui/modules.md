@@ -139,7 +139,7 @@ Same correlated-async pattern as install:
 
 With the `modules.keepOrRemove` [feature flag](../patterns/feature-flags.md) on and an engine that has the `modules.removal` capability, `UninstallModuleDialog` shows `RemoveModuleDialog` instead of the conflict list. It asks the engine for a plan (`planModuleRemoval`) and lists every automation and command the streamer changed or built on the module, each with a choice. The wording and the defaults are in `client/src/lib/module-removal.ts`: nothing is deleted unless the streamer picks **Remove**, and an item that works without the module's steps keeps running without them. Overlays are only named, since they always stay. The saved-data box starts empty. A module another installed module needs cannot be removed, so that plan has no questions.
 
-The answers go with the uninstall request. The engine keeps an item that needs the module, switched off, and sends it with `waitingFor`. Every list with a switch shows **Needs <module>** (`NeedsModuleBadge`) and disables the switch, because the engine refuses to turn such an item on. Installing the module again clears `waitingFor`.
+The answers go with the uninstall request. The engine keeps an item that needs the module, switched off, and sends it with `waitingFor`. Every list with a switch shows **Needs**, with the module's name, (`NeedsModuleBadge`) and disables the switch, because the engine refuses to turn such an item on. Installing the module again clears `waitingFor`.
 
 After a reinstall, or an update over an edited item, the streamer's version runs. The module's page lists those items (`ModuleItemVersions`) and can put the module's own version back.
 

@@ -95,8 +95,9 @@ export const listEngineModules = action({
 });
 
 /**
- * The installed module and a session with its engine, for a member of the
+ * The installed module and how to reach its engine, for a member of the
  * instance. Throws for anyone else and for a module that is not on it.
+ * `connect` is called at the call itself: a session closes at the next await.
  */
 async function moduleOnEngine(ctx: ActionCtx, instanceId: Id<"instances">, moduleId: Id<"moduleRepository">) {
   const userId = await getAuthUserId(ctx);
@@ -107,7 +108,8 @@ async function moduleOnEngine(ctx: ActionCtx, instanceId: Id<"instances">, modul
   if (!bundle) {
     throw new Error("Not authorized or instance not found");
   }
-  if (!bundle.clientId || !bundle.clientSecret) {
+  const { clientId, clientSecret } = bundle;
+  if (!clientId || !clientSecret) {
     throw new Error("Instance is not registered with the engine");
   }
   const module = await ctx.runQuery(api.moduleRepository.get, { moduleId });
@@ -117,7 +119,7 @@ async function moduleOnEngine(ctx: ActionCtx, instanceId: Id<"instances">, modul
   return {
     module,
     url: bundle.url,
-    rpc: createEngineRpcSession<LocalEngineApi>(bundle.url, bundle.clientId, bundle.clientSecret),
+    connect: () => createEngineRpcSession<LocalEngineApi>(bundle.url, clientId, clientSecret),
   };
 }
 
@@ -131,19 +133,19 @@ async function requireKeepOrRemove(ctx: ActionCtx, instanceId: Id<"instances">) 
 /** `moduleOnEngine` for the requests behind the keep-or-remove flag, with the key the engine knows the module by. */
 async function moduleForRemoval(ctx: ActionCtx, instanceId: Id<"instances">, moduleId: Id<"moduleRepository">) {
   await requireKeepOrRemove(ctx, instanceId);
-  const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
+  const { module, url, connect } = await moduleOnEngine(ctx, instanceId, moduleId);
   if (!module.moduleKey) {
     throw new Error("woofx3 has no install key for this module");
   }
-  return { moduleKey: module.moduleKey, url, rpc };
+  return { moduleKey: module.moduleKey, url, connect };
 }
 
 export const planModuleRemoval = action({
   args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository") },
   handler: async (ctx, { instanceId, moduleId }): Promise<ModuleRemovalPlan> => {
-    const { moduleKey, url, rpc } = await moduleForRemoval(ctx, instanceId, moduleId);
+    const { moduleKey, url, connect } = await moduleForRemoval(ctx, instanceId, moduleId);
     try {
-      return await rpc.planModuleRemoval(moduleKey);
+      return await connect().planModuleRemoval(moduleKey);
     } catch (err) {
       throw toFriendlyEngineError(err, url);
     }
@@ -153,9 +155,9 @@ export const planModuleRemoval = action({
 export const listModuleItemVersions = action({
   args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository") },
   handler: async (ctx, { instanceId, moduleId }): Promise<ModuleItemVersion[]> => {
-    const { moduleKey, url, rpc } = await moduleForRemoval(ctx, instanceId, moduleId);
+    const { moduleKey, url, connect } = await moduleForRemoval(ctx, instanceId, moduleId);
     try {
-      return await rpc.listModuleItemVersions(moduleKey);
+      return await connect().listModuleItemVersions(moduleKey);
     } catch (err) {
       throw toFriendlyEngineError(err, url);
     }
@@ -166,9 +168,9 @@ export const listModuleItemVersions = action({
 export const swapModuleItemVersion = action({
   args: { instanceId: v.id("instances"), moduleId: v.id("moduleRepository"), item: moduleItemField },
   handler: async (ctx, { instanceId, moduleId, item }): Promise<null> => {
-    const { moduleKey, url, rpc } = await moduleForRemoval(ctx, instanceId, moduleId);
+    const { moduleKey, url, connect } = await moduleForRemoval(ctx, instanceId, moduleId);
     try {
-      await rpc.swapModuleItemVersion(moduleKey, item);
+      await connect().swapModuleItemVersion(moduleKey, item);
     } catch (err) {
       throw toFriendlyEngineError(err, url);
     }
@@ -195,7 +197,7 @@ export const requestModuleUninstall = action({
     if (answers !== undefined) {
       await requireKeepOrRemove(ctx, instanceId);
     }
-    const { module, url, rpc } = await moduleOnEngine(ctx, instanceId, moduleId);
+    const { module, url, connect } = await moduleOnEngine(ctx, instanceId, moduleId);
 
     const moduleKey = module.moduleKey ?? `${module.name}:${module.version}:manual-${Date.now()}`;
 
@@ -209,7 +211,7 @@ export const requestModuleUninstall = action({
     });
 
     try {
-      await rpc.uninstallModule(moduleKey, answers);
+      await connect().uninstallModule(moduleKey, answers);
       return { moduleKey };
     } catch (err) {
       if (isModuleNotFoundOnEngine(err)) {
