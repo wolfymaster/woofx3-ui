@@ -43,6 +43,7 @@ import {
   clearCommandDraft,
   isCommandDraftDirty,
   NEW_COMMAND_KEY,
+  storedCommandSteps,
   updateCommandDraft,
 } from "@/lib/command-drafts";
 import { COMMAND_LIST_PATH } from "@/lib/command-editor-route";
@@ -102,6 +103,7 @@ export default function CommandEditor({ hasNewAlerts = false }: { hasNewAlerts?:
   const existing = commandsRaw?.find((doc) => doc.engineCommandId === engineCommandId);
   const draft = useOpenCommandDraft(draftKey, existing);
   const form = draft?.value;
+  const storedSteps = useMemo(() => (draft ? storedCommandSteps(draft) : []), [draft]);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -309,6 +311,7 @@ export default function CommandEditor({ hasNewAlerts = false }: { hasNewAlerts?:
           catalog={builderCatalog}
           isNew={isNew}
           tree={form.flow.tree}
+          storedSteps={storedSteps}
           input={form.command}
           settings={
             <div className="flex max-w-2xl flex-col gap-6">

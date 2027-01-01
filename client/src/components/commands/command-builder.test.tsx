@@ -74,6 +74,7 @@ function show(actions: string[], more: Partial<Parameters<typeof CommandBuilder>
             catalog={catalog}
             isNew={false}
             tree={flow.tree}
+            storedSteps={flow.tree.steps}
             input="hug"
             settings="the command's settings"
             problem={null}
@@ -128,6 +129,10 @@ test.each([
   ["unchanged, when its steps couldn't be set up", ["wave"], { changed: false, canRetry: true }, true],
 ])("saving one %s", (_, actions, more, expected) => {
   expect(canSave(show(actions, more).page)).toBe(expected);
+});
+
+test("a step left half answered in an unsaved copy can't be saved when that is opened again", () => {
+  expect(canSave(show(["say"], { storedSteps: [] }).page)).toBe(false);
 });
 
 test("a step left half answered here can't be saved", () => {

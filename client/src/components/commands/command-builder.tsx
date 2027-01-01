@@ -12,13 +12,15 @@ import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { readinessOf } from "@/lib/builder/save";
 import { type Session, startFixed } from "@/lib/builder/session";
 import { withCommandStart } from "@/lib/command-start";
-import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
+import { jsonEqual, type StepNode, type WorkflowTree } from "@/lib/workflow-tree";
 
 interface CommandBuilderProps {
   catalog: BuilderCatalog;
   isNew: boolean;
   /** The command's steps when it was opened. Changes to them go out through `onSteps`. */
   tree: WorkflowTree;
+  /** The steps the engine has, which an unsaved copy opened as `tree` can differ from. */
+  storedSteps: readonly StepNode[];
   /** The command as its field holds it: the word, then its inputs. */
   input: string;
   /** The command's own settings, shown where its start is changed. */
@@ -39,6 +41,7 @@ export function CommandBuilder({
   catalog: installed,
   isNew,
   tree: opened,
+  storedSteps,
   input,
   settings,
   problem,
@@ -59,10 +62,10 @@ export function CommandBuilder({
   const { loadedFor, loaders } = useLoadedNames(trees, catalog);
   const names = useThingNames(loadedFor(tree));
   const hasAlertBoxes = (useAlertWidgetNames()?.length ?? 0) > 1;
-  const [stored] = useState(opened.steps);
   // A command can be kept without steps, but not with one left half answered here: it would run like that.
   // One stored that way already does, so its other settings can still be saved.
-  const isOpen = tree.steps.length > 0 && !jsonEqual(tree.steps, stored) && readinessOf(tree, catalog) !== "finished";
+  const isOpen =
+    tree.steps.length > 0 && !jsonEqual(tree.steps, storedSteps) && readinessOf(tree, catalog) !== "finished";
 
   const change = (next: Session) => {
     setSession(next);
