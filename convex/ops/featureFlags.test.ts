@@ -11,7 +11,8 @@ const flag = {
   key: "scenes.newToolbar",
   description: "The new scene toolbar",
   owner: "ops@woofx3.tv",
-  removeBy: "2026-12-31",
+  // Far off: a flag past this date reads as overdue.
+  removeBy: "2999-12-31",
   state: "rules" as const,
   rules: { percent: 10 },
 };

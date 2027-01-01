@@ -25,6 +25,10 @@ mock.module("@/pages/modules", () => ({
     return "today: modules";
   },
 }));
+mock.module("@/pages/marketplace-library", () => ({
+  default: ({ item }: { item?: string }) => `new: library, ${item ?? "no item"}`,
+}));
+mock.module("@/pages/platforms", () => ({ default: () => "new: platforms" }));
 mock.module("@/pages/admin/integrations", () => ({ default: () => "today: integrations" }));
 
 afterAll(() => {
@@ -32,7 +36,7 @@ afterAll(() => {
 });
 
 // Loaded up front, so the lazy pages resolve within the first render's act.
-await Promise.all([import("@/pages/new-marketplace"), import("@/pages/platforms")]);
+await import("@/pages/new-marketplace");
 const { storeRoutes } = await import("@/components/marketplace/store-routes");
 
 function modeWith(newStore: boolean | undefined, oauth: ReturnType<MarketplaceMode["useOAuthReturn"]>[0] = null) {
@@ -150,26 +154,26 @@ describe("with the new store on", () => {
     ["/marketplace/search?q=hat", "/marketplace/search?q=hat", "Search results"],
     ["/marketplace/listing/counter?checkout=c1", "/marketplace/listing/counter?checkout=c1", "This item's page"],
     ["/marketplace/author/wolfy", "/marketplace/author/wolfy", "This creator's items"],
-    ["/marketplace/upload", "/marketplace/upload", "upload your own"],
-    ["/marketplace/library", "/marketplace/library", "What you own"],
-    ["/marketplace/library/woofx3_obs", "/marketplace/library/woofx3_obs", "This item's settings"],
+    ["/marketplace/upload", "/marketplace/upload", "today: upload"],
+    ["/marketplace/library", "/marketplace/library", "new: library, no item"],
+    ["/marketplace/library/woofx3_obs", "/marketplace/library/woofx3_obs", "new: library, woofx3_obs"],
     ["/marketplace/nowhere", "/marketplace", "The new store front"],
-    ["/marketplace/installed", "/marketplace/library", "What you own"],
-    ["/marketplace/installed/woofx3_obs", "/marketplace/library/woofx3_obs", "This item's settings"],
+    ["/marketplace/installed", "/marketplace/library", "new: library, no item"],
+    ["/marketplace/installed/woofx3_obs", "/marketplace/library/woofx3_obs", "new: library, woofx3_obs"],
     [
       "/modules?integration=spotify&oauth_code=c",
       "/marketplace/library?integration=spotify&oauth_code=c",
-      "What you own",
+      "new: library, no item",
     ],
-    ["/modules/installed", "/marketplace/library", "What you own"],
-    ["/modules/install", "/marketplace/upload", "upload your own"],
-    ["/modules/a%2Fb", "/marketplace/library/a%2Fb", "This item's settings"],
-    ["/stream/modules", "/marketplace/library", "What you own"],
-    ["/stream/modules/woofx3_obs", "/marketplace/library/woofx3_obs", "This item's settings"],
-    ["/stream/module-settings", "/marketplace/library", "What you own"],
-    ["/stream/module-settings/woofx3_obs?ref=a", "/marketplace/library/woofx3_obs?ref=a", "This item's settings"],
-    ["/stream/platforms", "/stream/platforms", "Your platforms"],
-    ["/admin/integrations?ref=a", "/stream/platforms?ref=a", "Your platforms"],
+    ["/modules/installed", "/marketplace/library", "new: library, no item"],
+    ["/modules/install", "/marketplace/upload", "today: upload"],
+    ["/modules/a%2Fb", "/marketplace/library/a%2Fb", "new: library, a/b"],
+    ["/stream/modules", "/marketplace/library", "new: library, no item"],
+    ["/stream/modules/woofx3_obs", "/marketplace/library/woofx3_obs", "new: library, woofx3_obs"],
+    ["/stream/module-settings", "/marketplace/library", "new: library, no item"],
+    ["/stream/module-settings/woofx3_obs?ref=a", "/marketplace/library/woofx3_obs?ref=a", "new: library, woofx3_obs"],
+    ["/stream/platforms", "/stream/platforms", "new: platforms"],
+    ["/admin/integrations?ref=a", "/stream/platforms?ref=a", "new: platforms"],
   ])("%s lands on %s", async (from, address, page) => {
     const shown = await open(from, modeWith(true));
     expect(shown.address()).toBe(address);
@@ -178,11 +182,11 @@ describe("with the new store on", () => {
 
   test("members can open Platforms", async () => {
     isAdmin = false;
-    expect((await open("/admin/integrations", modeWith(true))).text()).toContain("Your platforms");
+    expect((await open("/admin/integrations", modeWith(true))).text()).toContain("new: platforms");
   });
 
   test("an account connect that returns here reports how it went", async () => {
-    const shown = await open("/modules", modeWith(true, { status: "connected", label: "Spotify" }));
+    const shown = await open("/marketplace", modeWith(true, { status: "connected", label: "Spotify" }));
     expect(shown.text()).toContain("Spotify connected successfully.");
   });
 });

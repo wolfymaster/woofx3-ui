@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { StoreTopBar } from "@/components/marketplace/store-top-bar";
 import { ModuleOAuthResultBanner } from "@/components/modules/module-oauth-result";
 import { useMarketplaceMode } from "@/lib/marketplace-mode";
 
@@ -19,10 +20,13 @@ interface NewStorePageProps {
 export function NewStorePage({ title, icon, emptyTitle, emptyDescription }: NewStorePageProps) {
   const [oauthResult, dismissOauthResult] = useMarketplaceMode().useOAuthReturn();
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-6 sm:px-6">
-      <PageHeader title={title} description="You're trying out the new Marketplace." />
-      {oauthResult && <ModuleOAuthResultBanner result={oauthResult} onDismiss={dismissOauthResult} />}
-      <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
-    </div>
+    <>
+      <StoreTopBar />
+      <div className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-6 sm:px-6">
+        <PageHeader title={title} description="You're trying out the new Marketplace." />
+        {oauthResult && <ModuleOAuthResultBanner result={oauthResult} onDismiss={dismissOauthResult} />}
+        <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
+      </div>
+    </>
   );
 }

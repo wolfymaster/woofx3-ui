@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { newBackend } from "./lib/convexTest.testing";
+import { turnFlagOn } from "./lib/featureFlags.testing";
+import { SELF_HOSTED_FALLBACK_FLAG } from "./lib/selfHostedFallback";
 
 type Backend = ReturnType<typeof newBackend>;
 type Hosting = "managed" | "external";
@@ -26,11 +28,13 @@ async function addEngine(
     createdAt = 1,
     registered = true,
     provisioning,
+    lastEngineActivityAt,
   }: {
     hosting?: Hosting;
     createdAt?: number;
     registered?: boolean;
     provisioning?: Doc<"engineProvisioning">["status"];
+    lastEngineActivityAt?: number;
   } = {}
 ): Promise<Id<"instances">> {
   return t.run(async (ctx) => {
@@ -40,6 +44,7 @@ async function addEngine(
       url: "https://e.example",
       hosting,
       createdAt,
+      lastEngineActivityAt,
       ...(registered ? { clientId: `client-${createdAt}` } : {}),
     });
     for (const userId of members) {
@@ -183,6 +188,119 @@ describe("access.entry", () => {
     });
   });
 
+  describe("a hosted engine that registered and is gone or going", () => {
+    test.each([
+      { status: "deleted", landing: "onboarding" },
+      { status: "deprovisioning", landing: "account" },
+    ] as const)("$status: does not open, and setup does not take it for working", async ({ status, landing }) => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const gone = await addEngine(t, accountId, [ownerId], { provisioning: status });
+      const owner = as(t, ownerId);
+      expect(await owner.query(api.access.entry, { selectedInstanceId: gone })).toEqual({
+        kind: "createEngine",
+        accountId,
+        landing,
+      });
+      expect(await owner.query(api.setup.status, { instanceId: gone })).toMatchObject({
+        engineRegistered: false,
+        usernameNeeded: status === "deleted",
+      });
+      const [organization] = await owner.query(api.organizations.mine, {});
+      expect(organization?.engines).toMatchObject([{ opens: false, status }]);
+    });
+
+    test("does not stand in the way of reconnecting a self-hosted one", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const gone = await addEngine(t, accountId, [ownerId], { createdAt: 2, provisioning: "deleted" });
+      const own = await addEngine(t, accountId, [ownerId], {
+        hosting: "external",
+        registered: false,
+        lastEngineActivityAt: 5,
+      });
+      expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: gone })).toEqual({
+        kind: "reconnect",
+        instanceId: own,
+      });
+    });
+
+    test("the migration drops only a deleted one's credentials", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const gone = await addEngine(t, accountId, [ownerId], { provisioning: "deleted" });
+      const works = await addEngine(t, accountId, [ownerId], { createdAt: 2, provisioning: "registered" });
+      await t.mutation(internal.migrations.index.run, {
+        fn: "migrations/deletedEngineCredentials:clearDeletedEngineCredentials",
+      });
+      const clientIdOf = (id: Id<"instances">) => t.run(async (ctx) => (await ctx.db.get(id))?.clientId);
+      expect(await clientIdOf(gone)).toBeNull();
+      expect(await clientIdOf(works)).toBe("client-2");
+    });
+  });
+
+  describe("a self-hosted engine that lost its connection", () => {
+    const lost = { hosting: "external", registered: false, lastEngineActivityAt: 5 } as const;
+
+    test("is the owner's to reconnect, not a failed hosted engine's setup", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const own = await addEngine(t, accountId, [ownerId], lost);
+      const failed = await addEngine(t, accountId, [ownerId], {
+        createdAt: 2,
+        registered: false,
+        provisioning: "failed",
+      });
+      for (const selectedInstanceId of [own, failed, null]) {
+        expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId })).toEqual({
+          kind: "reconnect",
+          instanceId: own,
+        });
+      }
+    });
+
+    test("the selected one is reconnected when there are several", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      const older = await addEngine(t, accountId, [ownerId], lost);
+      const newer = await addEngine(t, accountId, [ownerId], { ...lost, createdAt: 2 });
+      const owner = as(t, ownerId);
+      expect(await owner.query(api.access.entry, { selectedInstanceId: older })).toMatchObject({ instanceId: older });
+      expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({ instanceId: newer });
+    });
+
+    test("does not hold back an engine that opens", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      await addEngine(t, accountId, [ownerId], lost);
+      const hosted = await addEngine(t, accountId, [ownerId], { provisioning: "registered" });
+      expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+        kind: "engine",
+        instanceId: hosted,
+      });
+    });
+
+    test("an invited moderator is not asked to reconnect it", async () => {
+      const t = newBackend();
+      const { ownerId, modId, accountId } = await seed(t);
+      const own = await addEngine(t, accountId, [ownerId, modId], lost);
+      expect(await as(t, modId).query(api.access.entry, { selectedInstanceId: own })).toEqual({
+        kind: "createEngine",
+        accountId: null,
+        landing: "account",
+      });
+    });
+
+    test("one that never reported is still first setup's", async () => {
+      const t = newBackend();
+      const { ownerId, accountId } = await seed(t);
+      await addEngine(t, accountId, [ownerId], { hosting: "external", registered: false });
+      expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+        kind: "createEngine",
+      });
+    });
+  });
+
   test("someone removed from their only engine, owning no org, creates an engine with none", async () => {
     const t = newBackend();
     const { ownerId, modId, accountId } = await seed(t);
@@ -260,6 +378,7 @@ describe("access.entry", () => {
       exempt: false,
       canManageBilling: true,
       ownerName: "Wolfy",
+      openInstead: null,
     });
     expect(await as(t, modId).query(api.access.entry, { selectedInstanceId: engine })).toMatchObject({
       kind: "suspended",
@@ -292,8 +411,91 @@ describe("access.entry", () => {
     });
   });
 
+  test("with both kinds in a suspended org, the self-hosted engine opens first and the paused one offers it", async () => {
+    const t = newBackend();
+    await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
+    const { ownerId, accountId } = await seed(t);
+    const own = await addEngine(t, accountId, [ownerId], { hosting: "external" });
+    const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
+    const owner = as(t, ownerId);
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({ instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+      kind: "engine",
+      instanceId: own,
+    });
+    expect(await owner.query(api.access.entry, { selectedInstanceId: hosted })).toMatchObject({
+      kind: "suspended",
+      instanceId: hosted,
+      openInstead: { instanceId: own },
+    });
+  });
+
+  test("with the fallback flag off, a paused default still opens to its lock and offers nothing", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seed(t);
+    await addEngine(t, accountId, [ownerId], { hosting: "external" });
+    const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
+    const owner = as(t, ownerId);
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await owner.query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+      kind: "suspended",
+      instanceId: hosted,
+      openInstead: null,
+    });
+    expect(await owner.query(api.access.signInEngine, { lastUsedId: null })).toEqual({ instanceId: hosted });
+  });
+
   test("signed out, there is no entry", async () => {
     const t = newBackend();
     expect(await t.query(api.access.entry, { selectedInstanceId: null })).toBeNull();
+  });
+});
+
+describe("access.signInEngine", () => {
+  async function bothKinds() {
+    const t = newBackend();
+    await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
+    const { ownerId, accountId } = await seed(t);
+    const own = await addEngine(t, accountId, [ownerId], { hosting: "external" });
+    const hosted = await addEngine(t, accountId, [ownerId], { createdAt: 2 });
+    const owner = as(t, ownerId);
+    const opens = async (lastUsedId: Id<"instances"> | null) =>
+      (await owner.query(api.access.signInEngine, { lastUsedId }))?.instanceId;
+    return { t, accountId, own, hosted, owner, opens };
+  }
+
+  test("is the default while it works, whatever was used last", async () => {
+    const { own, hosted, owner, opens } = await bothKinds();
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    expect(await opens(own)).toBe(hosted);
+  });
+
+  test("is the working engine when the default is paused", async () => {
+    const { t, accountId, own, hosted, owner, opens } = await bothKinds();
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await opens(hosted)).toBe(own);
+    expect(await opens(own)).toBe(own);
+  });
+
+  test("with no default, is the one used last unless it is paused", async () => {
+    const { t, accountId, own, hosted, opens } = await bothKinds();
+    expect(await opens(hosted)).toBe(hosted);
+    await suspend(t, accountId);
+    expect(await opens(hosted)).toBe(own);
+  });
+
+  test("leaves a paused default alone when nothing else works", async () => {
+    const t = newBackend();
+    await turnFlagOn(t, SELF_HOSTED_FALLBACK_FLAG);
+    const { ownerId, accountId } = await seed(t);
+    const hosted = await addEngine(t, accountId, [ownerId]);
+    const owner = as(t, ownerId);
+    await owner.mutation(api.userSettings.setDefaultEngine, { instanceId: hosted });
+    await suspend(t, accountId);
+    expect(await owner.query(api.access.signInEngine, { lastUsedId: hosted })).toEqual({ instanceId: hosted });
   });
 });

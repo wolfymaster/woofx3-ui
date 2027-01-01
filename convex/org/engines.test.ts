@@ -40,6 +40,7 @@ async function seedOrg(t: Backend, seed: Seed) {
     }
     for (let n = 0; n < (seed.deleted ?? 0); n += 1) {
       const instanceId = await engine("managed", 100 + n);
+      await ctx.db.patch(instanceId, { clientId: undefined });
       await ctx.db.insert("engineProvisioning", {
         instanceId,
         accountId,
@@ -129,6 +130,13 @@ describe("the managed engine limit", () => {
     const t = newBackend();
     const org = await seedOrg(t, { managed: 0, selfHosted: 2, deleted: 2 });
     expect((await prepare(t, org)).building).toBe(false);
+  });
+
+  test("an engine built where a deleted one was still needs room", async () => {
+    const t = newBackend();
+    const org = await seedOrg(t, { managed: 1, deleted: 1 });
+    await expect(prepare(t, org)).rejects.toMatchObject(refused(1, 1));
+    await expect(reserve(t, org)).rejects.toMatchObject(refused(1, 1));
   });
 
   test("an org already over its limit is refused another but keeps what it has", async () => {

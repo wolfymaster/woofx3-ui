@@ -18,6 +18,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { ItemSettings } from "@/components/modules/item-settings";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -165,6 +166,8 @@ export default function Commands() {
         title="Chat Commands"
         description="Chat commands your viewers can use, and who is allowed to use them."
       />
+
+      <ItemSettings home="commands" className="mb-6" />
 
       <nav className="mb-6 flex w-fit items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground">
         <TabLink href={COMMAND_LIST_PATH} isActive={!showingGroups} testId="tab-commands">

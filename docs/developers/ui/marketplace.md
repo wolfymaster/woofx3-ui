@@ -9,7 +9,7 @@ The storefront, listing and author pages render inside one route (`client/src/pa
 
 ## Two stores
 
-A new store is being built behind the `marketplace.newStore` [feature flag](../patterns/feature-flags.md). Its pages are empty so far. Viewers without the flag get today's store, which the rest of this page describes.
+A new store is being built behind the `marketplace.newStore` [feature flag](../patterns/feature-flags.md). Platforms is built; its other pages are empty so far. Viewers without the flag get today's store, which the rest of this page describes.
 
 - **Reading the flag.** `MarketplaceMode.useNewStore()` is the only reader: the hosted mode asks the flag, and local mode, which has no account, answers no. While it loads, a page shows a spinner and the menu shows today's entries.
 - **Choosing a page.** `client/src/components/marketplace/store-routes.tsx` lists every address that differs, each wrapped in a `StoreSwitch`. Pages do not ask themselves.
@@ -24,6 +24,10 @@ A new store is being built behind the `marketplace.newStore` [feature flag](../p
 | `/modules`, `/marketplace/installed`, `/stream/modules`, `/stream/module-settings`, and an item below them | As described in [Modules](./modules.md) | Library, or that item in it |
 | `/stream/platforms` | `/admin/integrations` | New page, open to members too |
 | `/admin/integrations` | Today's page | `/stream/platforms` |
+
+**Platforms** (`pages/platforms.tsx`) has a card per installed platform: its connection as the status bar reports it, a button per `oauth[]` integration, and, once opened, its webhook addresses and settings. Installing a platform adds its card. `settingsHome()` in `client/src/lib/settings-home.ts` decides from a manifest's `taxonomy`, else its `category`, where an installed item's settings belong; `platform` means this page. Chat items are edited from Commands and timed messages from Schedules, through `ItemSettings`, which opens the same form in a side sheet. An overlay's are in the scene editor's inspector, under "Shared by every copy". With the flag on, `toggle` settings are switches that save at once.
+
+**Library** (`pages/marketplace-library.tsx`) lists what is installed by where it came from (`lib/library-groups.ts`) beside `InstalledModuleDetail`, the item view Module Settings also uses. An item whose settings belong on Platforms, Commands or Schedules links there; any other, overlays included, shows its form. `StoreTopBar` is on every page of the new store and leads to it.
 
 Every redirect keeps the query string, so an account connect that starts in one store and returns to the other still finishes.
 

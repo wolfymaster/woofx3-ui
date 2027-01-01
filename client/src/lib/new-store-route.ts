@@ -8,9 +8,16 @@ import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
  */
 
 export const STORE_CATEGORY_ROUTE = `${MARKETPLACE_PATH}/category/:category`;
+/** The category platforms are installed from. */
+export const STORE_INTEGRATIONS_PATH = `${MARKETPLACE_PATH}/category/integrations`;
 export const STORE_SEARCH_PATH = `${MARKETPLACE_PATH}/search`;
 export const LIBRARY_PATH = `${MARKETPLACE_PATH}/library`;
 export const LIBRARY_ITEM_ROUTE = `${LIBRARY_PATH}/:item`;
+
+export function libraryItemPath(item: string): string {
+  return `${LIBRARY_PATH}/${encodeURIComponent(item)}`;
+}
+
 export const PLATFORMS_PATH = "/stream/platforms";
 export const INTEGRATIONS_PATH = "/admin/integrations";
 
