@@ -1,4 +1,5 @@
 import { COUNTER_KIND, DATABASE_KIND, FORM_KIND, QUEUE_KIND, SCHEDULE_KIND, TIMER_KIND } from "@shared/resource-kinds";
+import type { ModuleResourceInstance } from "@/engine/types";
 
 /** Where a kind other than the built-in ones lives: `<base>/<module>/<kind>`. */
 export const RESOURCE_KINDS_BASE = "/stream/resources";
@@ -35,6 +36,13 @@ export function resourceKindPath(moduleName: string, kind: string): string {
     BUILT_IN_KIND_PATHS[`${moduleName}:${kind}`] ??
     `${RESOURCE_KINDS_BASE}/${encodeURIComponent(moduleName)}/${encodeURIComponent(kind)}`
   );
+}
+
+/** One instance's own page. */
+export function resourceInstancePath(
+  instance: Pick<ModuleResourceInstance, "moduleName" | "kind" | "resourceInstanceId">
+): string {
+  return `${resourceKindPath(instance.moduleName, instance.kind)}/${encodeURIComponent(instance.resourceInstanceId)}`;
 }
 
 /**

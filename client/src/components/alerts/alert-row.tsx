@@ -15,15 +15,17 @@ interface AlertListRowProps {
   row: AlertRow<ListedAlert>;
   /** Why it stopped working. It can then be deleted from here, since repairing it may not be possible. */
   problem?: string;
+  /** The id of what the page showing this is about, when that isn't the Alerts page. The builder goes back there. */
+  openedFrom?: string;
 }
 
 /** One alert on one line: what starts it, the first things it does, and its switch. All of it opens the alert. */
-export function AlertListRow({ row, problem }: AlertListRowProps) {
+export function AlertListRow({ row, problem, openedFrom }: AlertListRowProps) {
   const { id, isEnabled } = row.alert;
   return (
     <Row id={id} isEnabled={isEnabled} name={row.sentence} canDelete={problem !== undefined}>
       <Link
-        href={alertBuilderPath(id)}
+        href={alertBuilderPath(id, openedFrom)}
         aria-label={row.sentence}
         className="min-w-0 rounded-sm after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
         data-testid={`alert-open-${id}`}

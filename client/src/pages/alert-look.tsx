@@ -5,7 +5,7 @@ import { AlertLookEditor } from "@/components/builder/alert-look-editor";
 import { useEngineScope } from "@/engine/context";
 import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
 import { useCollapsedSidebar } from "@/hooks/use-collapsed-sidebar";
-import { ALERT_FROM_PARAM, alertBuilderPath } from "@/lib/alert-editor-route";
+import { ALERT_FROM_PARAM, ALERT_WITH_PARAM, alertBuilderPath } from "@/lib/alert-editor-route";
 import { draftKey, keepDraft, readDraft } from "@/lib/builder/draft-store";
 import { useLogger } from "@/lib/logger-context";
 import { sessionStorageOrNull } from "@/lib/twitch-scope-banner";
@@ -16,13 +16,15 @@ export default function AlertLookPage() {
   useCollapsedSidebar();
   const [, navigate] = useLocation();
   const { stepId, fieldId, workflowId = null } = useParams<{ stepId: string; fieldId: string; workflowId?: string }>();
-  const openedFrom = new URLSearchParams(useSearch()).get(ALERT_FROM_PARAM) ?? undefined;
+  const search = new URLSearchParams(useSearch());
+  const openedFrom = search.get(ALERT_FROM_PARAM) ?? undefined;
+  const ref = search.get(ALERT_WITH_PARAM) ?? undefined;
   const { instanceId } = useEngineScope();
   const catalog = useBuilderCatalog();
   const storage = useMemo(sessionStorageOrNull, []);
   const logger = useLogger();
   const [noRoom, setNoRoom] = useState(false);
-  const key = instanceId === null ? null : draftKey(instanceId, workflowId, openedFrom);
+  const key = instanceId === null ? null : draftKey(instanceId, workflowId, openedFrom, ref);
   const draft = useMemo(() => (storage && key !== null ? readDraft(storage, key) : null), [storage, key]);
 
   if (catalog === null || key === null) {
@@ -32,7 +34,7 @@ export default function AlertLookPage() {
       </div>
     );
   }
-  const builder = alertBuilderPath(workflowId, openedFrom);
+  const builder = alertBuilderPath(workflowId, openedFrom, ref);
   if (storage === null || draft === null || findStepInTree(draft.tree.steps, stepId)?.type !== "action") {
     // Opened from a bookmark or in another tab: there is no unsaved copy here to change.
     return <Redirect to={builder} replace />;

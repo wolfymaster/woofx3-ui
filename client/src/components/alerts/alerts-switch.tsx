@@ -15,6 +15,7 @@ const AlertLook = lazy(() => import("@/pages/alert-look"));
 const AlertHistory = lazy(() => import("@/pages/alert-history"));
 const AlertRun = lazy(() => import("@/pages/alert-run"));
 const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
+const ResourceKind = lazy(() => import("@/pages/resource-kind"));
 const Workflows = lazy(() => import("@/pages/workflows"));
 
 /**
@@ -28,6 +29,12 @@ export function AlertsSwitch() {
   }
   // stylegate:ignore ANY-VRB-004 reason="both pages exist only while the feature flag rolls out"
   return isNew ? <NewAlerts /> : <Alerts />;
+}
+
+/** The page of one kind of timer, counter and so on, whose alerts show as the Alerts page's do. */
+export function ResourceKindSwitch(props: { moduleName: string; kind: string }) {
+  const isNew = useNewAlerts();
+  return isNew === undefined ? <LoadingFlag /> : <ResourceKind {...props} hasNewAlerts={isNew} />;
 }
 
 /** The builder, for a viewer who has the new Alerts page. */

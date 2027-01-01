@@ -42,7 +42,7 @@ import {
 } from "@/lib/builder/save";
 import { savedAlerts } from "@/lib/builder/saved-alerts";
 import { sentenceOf } from "@/lib/builder/sentence";
-import { type Beginning, beginWith, openStop, type Session, startSession } from "@/lib/builder/session";
+import { type Beginning, beginningRef, beginWith, openStop, type Session, startSession } from "@/lib/builder/session";
 import type { FlowSavePhase } from "@/lib/flow-save";
 import { useLogger } from "@/lib/logger-context";
 import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
@@ -109,7 +109,8 @@ export function AlertBuilder({
     openedFrom?.beginning ? beginWith(openedFrom.beginning, catalog) : startSession(null, shelf);
   /** What a new alert began with. Leaving it as it was given loses nothing. */
   const [given] = useState(() => (opened ? null : startNew().tree));
-  const key = draftKey(instanceId, stored?.engineWorkflowId ?? null, openedFrom?.id);
+  const beganWith = openedFrom?.beginning && beginningRef(openedFrom.beginning);
+  const key = draftKey(instanceId, stored?.engineWorkflowId ?? null, openedFrom?.id, beganWith);
   const [draft] = useState(() => storage && readDraft(storage, key));
   const [isResumed, setIsResumed] = useState(draft !== null && !draft.isAway);
   // The revision the changes on screen were made from, which a save has to name.
@@ -237,7 +238,7 @@ export function AlertBuilder({
       });
       return;
     }
-    navigate(alertLookPath(stored?.engineWorkflowId ?? null, nodeId, fieldId, openedFrom?.id));
+    navigate(alertLookPath(stored?.engineWorkflowId ?? null, nodeId, fieldId, openedFrom?.id, beganWith));
   };
 
   const turnOn = async () => {

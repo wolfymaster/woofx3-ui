@@ -112,15 +112,28 @@ interface Setup {
   /** Unsaved changes from before. */
   unsaved?: WorkflowTree;
   openedFrom?: OpenedFrom;
+  /** With other unsaved work in it. */
+  storage?: ReturnType<typeof memory>;
   update?: (id: string, definition: unknown, revision?: number) => Promise<WorkflowSaveOutcome>;
 }
 
-function show({ opened = null, isOn = false, workflows = NONE, unsaved, openedFrom, update }: Setup) {
+function show({
+  opened = null,
+  isOn = false,
+  workflows = NONE,
+  unsaved,
+  openedFrom,
+  storage = memory(),
+  update,
+}: Setup) {
   const calls: unknown[][] = [];
-  const storage = memory();
-  const key = draftKey("one", opened?.engineWorkflowId ?? null, openedFrom?.id);
+  const key = draftKey("one", opened?.engineWorkflowId ?? null, openedFrom?.id, openedFrom && "arrives");
   if (unsaved) {
-    keepDraft(storage, key, { tree: unsaved, cursor: { at: "next" }, revision: opened?.revision });
+    keepDraft(storage, key, {
+      tree: unsaved,
+      cursor: { at: "next" },
+      revision: opened?.revision,
+    });
   }
   const engine = {
     session: { useCapabilities: () => [] },
@@ -324,6 +337,15 @@ describe("opened from another page", () => {
     const { page } = show({ openedFrom: mug, opened: saved() });
     const [history] = page.root.findAll((node) => node.type === "a" && String(node.props.href).includes("/history"));
     expect(history.props.href).toBe("/stream/alert-builder/w1/history?from=acme%3Amug%3Ablue");
+  });
+
+  test("unsaved work that began with something else is kept, and doesn't open instead", () => {
+    const storage = memory();
+    const other = draftKey("one", null, mug.id, "leaves");
+    keepDraft(storage, other, { tree: doing("wave"), cursor: { at: "next" } });
+    const { page } = show({ openedFrom: mug, storage });
+    expect(said(page)).not.toContain("wave");
+    expect([...storage.held.keys()]).toEqual([other]);
   });
 
   test("starting over begins with the same thing again", async () => {

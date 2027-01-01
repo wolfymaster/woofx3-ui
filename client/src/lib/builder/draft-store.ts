@@ -22,10 +22,10 @@ const PREFIX = "alert-draft";
 
 /**
  * `alertId` is null for an alert that was never saved. One of those is kept apart by what it was
- * `openedFrom`, so that work started on one page never turns up on another.
+ * `openedFrom` and what it began with, so that neither another page nor another choice there brings it up.
  */
-export function draftKey(instanceId: string, alertId: string | null, openedFrom?: string): string {
-  const unsaved = openedFrom === undefined ? "new" : `new.${openedFrom}`;
+export function draftKey(instanceId: string, alertId: string | null, openedFrom?: string, ref?: string): string {
+  const unsaved = ["new", openedFrom, ref].filter((part) => part !== undefined).join(".");
   return `${PREFIX}.${instanceId}.${alertId ?? unsaved}`;
 }
 
