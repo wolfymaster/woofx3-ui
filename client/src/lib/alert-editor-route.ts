@@ -20,7 +20,10 @@ export const ALERT_BUILDER_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId?`;
 /** Names what the builder was opened from, in its address: the id of a timer, a counter and so on. */
 export const ALERT_FROM_PARAM = "from";
 
-/** The builder on a saved alert, or on a new one. `openedFrom` is where leaving it goes, when that is not the Alerts page. */
+/**
+ * The builder on a saved alert, or on a new one. `openedFrom` names what it was opened from, when
+ * that is not the Alerts page.
+ */
 export function alertBuilderPath(engineWorkflowId: string | null, openedFrom?: string): string {
   const path =
     engineWorkflowId === null ? ALERT_BUILDER_BASE : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
