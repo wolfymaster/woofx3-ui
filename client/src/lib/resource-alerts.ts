@@ -36,13 +36,14 @@ export function resourceAlerts<A extends { tree: WorkflowTree }>(
  * its kind. Undefined when there is none by that reference, as when its app was removed.
  */
 export function beginningAbout(
-  instance: Pick<ModuleResourceInstance, "canonicalId" | "kind">,
+  instance: Pick<ModuleResourceInstance, "canonicalId" | "moduleName" | "kind">,
   ref: string,
   catalog: BuilderCatalog
 ): Beginning | undefined {
   const item = catalog.items.find(({ row }) => row.canonicalRef === ref);
+  const kind = `${instance.moduleName}:${instance.kind}`;
   const field = parseConfigFields(item?.row.configFields).find(
-    (candidate) => candidate.type === "resource_ref" && resourceKindMatches(candidate.resourceKind, instance.kind)
+    (candidate) => candidate.type === "resource_ref" && resourceKindMatches(candidate.resourceKind, kind)
   );
   if (!item || !field) {
     return undefined;

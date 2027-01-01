@@ -83,7 +83,7 @@ test("a new alert stays open as it was when saving gives it an address", async (
 });
 
 test("opened from a made-up kind's page, it begins with what was chosen and goes back there", () => {
-  const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "mug" };
+  const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "acme:mug" };
   const catalog = { triggers: [triggerRow("emptied", { configFields: [which] })], actions: [] };
   const mug = {
     canonicalId: "acme:mug:blue",

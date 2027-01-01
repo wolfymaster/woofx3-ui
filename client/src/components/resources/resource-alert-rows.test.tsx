@@ -37,7 +37,7 @@ const mug = {
   resourceInstanceId: "blue",
   displayName: "Blue mug",
 } as ModuleResourceInstance;
-const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "mug", eventPath: "mug" };
+const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "acme:mug", eventPath: "mug" };
 const CATALOG = {
   triggers: [
     triggerRow("emptied", { name: "A mug is empty", sentence: "{which} is empty", configFields: [which] }),
@@ -88,7 +88,7 @@ function show(kind: string) {
       <Router hook={memoryLocation({ path: "/" }).hook}>
         <EngineGatewayProvider gateway={gateway as unknown as EngineGateway}>
           <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
-            <ResourceAlertRows kind={kind} instance={{ ...mug, kind }} triggerDetail={({ name }) => `about: ${name}`} />
+            <ResourceAlertRows kind={kind} instance={mug} triggerDetail={({ name }) => `about: ${name}`} />
           </EngineScopeProvider>
         </EngineGatewayProvider>
       </Router>
@@ -106,7 +106,7 @@ const linksIn = (root: ReactTestInstance, testId: string) =>
     .map((node) => node.props.href);
 
 test("a made-up kind shows what changes it and what it sets off, each with its way to add one", () => {
-  const root = show("mug");
+  const root = show("acme:mug");
   const from = "from=acme%3Amug%3Ablue";
   expect(linksIn(root, "resource-changed-by")).toEqual([
     `/stream/alert-builder?${from}&with=fill`,
@@ -124,5 +124,5 @@ test("a made-up kind shows what changes it and what it sets off, each with its w
 });
 
 test("a kind nothing refers to shows neither list", () => {
-  expect(show("lamp").findAllByType("section")).toEqual([]);
+  expect(show("acme:lamp").findAllByType("section")).toEqual([]);
 });

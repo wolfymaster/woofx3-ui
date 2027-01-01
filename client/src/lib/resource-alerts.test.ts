@@ -73,12 +73,12 @@ describe("resourceAlerts", () => {
 });
 
 describe("beginningAbout", () => {
-  const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "mug" };
+  const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "acme:mug" };
   const catalog = builderCatalog({
     triggers: [triggerRow("emptied", { configFields: [which] }), triggerRow("arrives")],
     actions: [actionRow("fill", { configFields: [which] })],
   });
-  const mug = { canonicalId: MUG, kind: "mug" };
+  const mug = { canonicalId: MUG, moduleName: "acme", kind: "mug" };
 
   test.each([
     ["a trigger", "emptied", { trigger: { ref: "emptied", settings: { which: MUG } } }],

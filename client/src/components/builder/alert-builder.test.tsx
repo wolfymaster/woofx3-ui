@@ -112,15 +112,30 @@ interface Setup {
   /** Unsaved changes from before. */
   unsaved?: WorkflowTree;
   openedFrom?: OpenedFrom;
+  /** What the unsaved changes began with. */
+  beganWith?: string;
   update?: (id: string, definition: unknown, revision?: number) => Promise<WorkflowSaveOutcome>;
 }
 
-function show({ opened = null, isOn = false, workflows = NONE, unsaved, openedFrom, update }: Setup) {
+function show({
+  opened = null,
+  isOn = false,
+  workflows = NONE,
+  unsaved,
+  openedFrom,
+  beganWith = "arrives",
+  update,
+}: Setup) {
   const calls: unknown[][] = [];
   const storage = memory();
   const key = draftKey("one", opened?.engineWorkflowId ?? null, openedFrom?.id);
   if (unsaved) {
-    keepDraft(storage, key, { tree: unsaved, cursor: { at: "next" }, revision: opened?.revision });
+    keepDraft(storage, key, {
+      tree: unsaved,
+      cursor: { at: "next" },
+      revision: opened?.revision,
+      beganWith,
+    });
   }
   const engine = {
     session: { useCapabilities: () => [] },
@@ -324,6 +339,14 @@ describe("opened from another page", () => {
     const { page } = show({ openedFrom: mug, opened: saved() });
     const [history] = page.root.findAll((node) => node.type === "a" && String(node.props.href).includes("/history"));
     expect(history.props.href).toBe("/stream/alert-builder/w1/history?from=acme%3Amug%3Ablue");
+  });
+
+  test("what was just chosen opens, instead of unsaved work that began with something else", () => {
+    const older = show({ openedFrom: mug, unsaved: doing("wave"), beganWith: "leaves" });
+    expect(said(older.page)).not.toContain("wave");
+    // Back from the alert editor, whose address doesn't say what it began with.
+    const back = show({ openedFrom: { ...mug, beginning: undefined }, unsaved: doing("wave"), beganWith: "leaves" });
+    expect(said(back.page)).toContain("wave");
   });
 
   test("starting over begins with the same thing again", async () => {

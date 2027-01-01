@@ -42,7 +42,7 @@ import {
 } from "@/lib/builder/save";
 import { savedAlerts } from "@/lib/builder/saved-alerts";
 import { sentenceOf } from "@/lib/builder/sentence";
-import { type Beginning, beginWith, openStop, type Session, startSession } from "@/lib/builder/session";
+import { type Beginning, beginningRef, beginWith, openStop, type Session, startSession } from "@/lib/builder/session";
 import type { FlowSavePhase } from "@/lib/flow-save";
 import { useLogger } from "@/lib/logger-context";
 import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
@@ -110,7 +110,13 @@ export function AlertBuilder({
   /** What a new alert began with. Leaving it as it was given loses nothing. */
   const [given] = useState(() => (opened ? null : startNew().tree));
   const key = draftKey(instanceId, stored?.engineWorkflowId ?? null, openedFrom?.id);
-  const [draft] = useState(() => storage && readDraft(storage, key));
+  const chosen = openedFrom?.beginning && beginningRef(openedFrom.beginning);
+  const [draft] = useState(() => {
+    const kept = storage && readDraft(storage, key);
+    // Something else was chosen since, and that is what has to open.
+    return kept && chosen !== undefined && kept.beganWith !== chosen ? null : kept;
+  });
+  const beganWith = chosen ?? draft?.beganWith;
   const [isResumed, setIsResumed] = useState(draft !== null && !draft.isAway);
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
@@ -152,7 +158,7 @@ export function AlertBuilder({
     }
     if (changed && session.tree !== null) {
       try {
-        keepDraft(storage, key, { tree: session.tree, cursor: session.cursor, revision });
+        keepDraft(storage, key, { tree: session.tree, cursor: session.cursor, revision, beganWith });
       } catch (error) {
         // The changes are still on screen, and closing the tab asks first.
         logger.warn("Couldn't keep unsaved changes to an alert", { error });
@@ -160,7 +166,7 @@ export function AlertBuilder({
     } else {
       storage.removeItem(key);
     }
-  }, [storage, key, changed, session, revision, logger]);
+  }, [storage, key, changed, session, revision, beganWith, logger]);
 
   // Creating an alert doesn't say its revision, so it is the first one seen after that. A later one may be
   // someone else's change, which a save must not pass off as the one it was made from.
@@ -228,7 +234,7 @@ export function AlertBuilder({
       if (!storage) {
         throw new Error("this site may not store data");
       }
-      keepDraft(storage, key, { tree, cursor: session.cursor, revision, isAway: true });
+      keepDraft(storage, key, { tree, cursor: session.cursor, revision, beganWith, isAway: true });
     } catch (error) {
       logger.warn("Couldn't keep an alert for the alert editor", { error });
       setProblem({

@@ -14,6 +14,8 @@ export interface Draft {
   revision?: number;
   /** Left on purpose, to come straight back, so returning to it is no surprise. */
   isAway?: true;
+  /** What it began with, by its catalog reference, when that was chosen before the builder opened. */
+  beganWith?: string;
 }
 
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

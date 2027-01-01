@@ -94,6 +94,10 @@ export function startSession(tree: WorkflowTree | null, startOn?: ShelfId): Sess
   return { tree, cursor: { at: "browse", target: { pick: "trigger" }, shelf: startOn, module: null }, past: [start] };
 }
 
+export function beginningRef(beginning: Beginning): string {
+  return "trigger" in beginning ? beginning.trigger.ref : beginning.action.ref;
+}
+
 /** A new automation that begins with something chosen elsewhere. What is no longer installed is left out. */
 export function beginWith(beginning: Beginning, catalog: BuilderCatalog): Session {
   const start = startSession(null);
