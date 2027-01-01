@@ -29,6 +29,8 @@ A new store is being built behind the `marketplace.newStore` [feature flag](../p
 
 **Library** (`pages/marketplace-library.tsx`) lists what is installed by where it came from (`lib/library-groups.ts`) beside `InstalledModuleDetail`, the item view Module Settings also uses. An item whose settings belong on Platforms, Commands or Schedules links there; any other, overlays included, shows its form. `StoreTopBar` is on every page of the new store and leads to it.
 
+**Updates** at the top of the Library (`useLibraryUpdates`) compares each installed version with its listing's latest. "Update all" asks once for everything the new versions newly want, then runs them one at a time through `useModuleInstall`. A failure stays on its row and the rest go on. Leaving the page starts nothing more.
+
 Every redirect keeps the query string, so an account connect that starts in one store and returns to the other still finishes.
 
 ## Where the catalog lives

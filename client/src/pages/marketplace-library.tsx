@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { ListDetail } from "@/components/layout/list-detail";
 import { LIST_RAIL } from "@/components/layout/sidebar-rail";
+import { LibraryUpdates } from "@/components/marketplace/library-updates";
 import { StoreTopBar } from "@/components/marketplace/store-top-bar";
 import { InstalledModuleDetail } from "@/components/modules/installed-module-detail";
 import { InstalledModuleList, moduleRouteId } from "@/components/modules/installed-module-rail";
@@ -12,6 +13,7 @@ import { useInstalledModules } from "@/engine/hooks/use-modules";
 import { libraryGroups } from "@/lib/library-groups";
 import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { MARKETPLACE_UPLOAD_PATH } from "@/lib/marketplace-route";
+import { bareModuleKey } from "@/lib/module-key";
 import { LIBRARY_PATH, libraryItemPath } from "@/lib/new-store-route";
 import { cn } from "@/lib/utils";
 
@@ -19,11 +21,18 @@ import { cn } from "@/lib/utils";
 export default function MarketplaceLibrary({ item }: { item?: string }) {
   const { uploads } = useMarketplaceMode();
   const [query, setQuery] = useState("");
+  /** The item view reads its details once, so updating the open item opens it afresh. */
+  const [openings, setOpenings] = useState(0);
   const modules = useInstalledModules();
   const groups = libraryGroups(modules ?? [], query);
   const everything = libraryGroups(modules ?? [], "");
   const first = everything.find((group) => group.modules.length > 0)?.modules[0];
   const selectedId = item ?? (first && moduleRouteId(first));
+  const reopen = (moduleKey: string) => {
+    if (bareModuleKey(moduleKey) === selectedId) {
+      setOpenings((count) => count + 1);
+    }
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -47,6 +56,7 @@ export default function MarketplaceLibrary({ item }: { item?: string }) {
                   />
                 </div>
               </div>
+              <LibraryUpdates modules={modules} onUpdated={reopen} />
               {groups.map(({ id, title, note, modules: members }) => {
                 const upload = id === "uploads" && uploads;
                 if (members.length === 0 && !(upload && query === "")) {
@@ -73,7 +83,9 @@ export default function MarketplaceLibrary({ item }: { item?: string }) {
               )}
             </nav>
           }
-          detail={<InstalledModuleDetail moduleId={selectedId} home={LIBRARY_PATH} pathFor={libraryItemPath} />}
+          detail={
+            <InstalledModuleDetail key={openings} moduleId={selectedId} home={LIBRARY_PATH} pathFor={libraryItemPath} />
+          }
         />
       </div>
     </div>
