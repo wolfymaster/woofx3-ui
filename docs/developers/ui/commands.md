@@ -61,6 +61,8 @@ A schedule is not stored on the command. It is an ordinary workflow on the `sche
 
 `command.run` skips the permission check chat applies, so a scheduled run happens whoever may use the command, and it has no chatter or arguments. An engine without the action shows the card with a note instead of the controls.
 
+Where the new alert builder is on, `components/commands/command-builder.tsx` takes the flow's place. The command is described to the builder as what starts it (`lib/command-start.ts`), which gives it its sentence and offers what was typed to the steps, and `startFixed` keeps it from being swapped for another start. Its word, inputs, cooldown, permissions and schedule open from that first stop. Drafts and saving are the same either way. A command can be saved without steps, but not with one that is half answered. The local app has no flags and keeps the flow.
+
 ## The alert editor
 
 A step's alert content opens in the `layout` field's dialog (`components/scenes/alert-layout-field.tsx`), from the workflow builder, a command, an alert trigger and anywhere else a module declares a `layout` field, through `configFieldRenderers` in `components/workflows/trigger-config-form.tsx`. The dialog edits a copy of the step's layout: its own Cancel and Done, with Done handing back the edited layout (or nothing when nothing changed). Keys reach the editor from the stage itself there, since the page-wide shortcut listener leaves keys inside a dialog to the dialog.

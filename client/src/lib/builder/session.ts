@@ -30,6 +30,8 @@ export interface Session {
   past: readonly Moment[];
   /** An action chosen before anything starts it. It goes in as soon as a trigger is picked. */
   thenDo?: Choice;
+  /** What starts it belongs to something else, such as a saved thing that always starts the same way. */
+  startIsFixed?: boolean;
 }
 
 type Moment = Pick<Session, "tree" | "cursor">;
@@ -98,6 +100,12 @@ export function beginningRef(beginning: Beginning): string {
   return "trigger" in beginning ? beginning.trigger.ref : beginning.action.ref;
 }
 
+/** The steps of something whose start is its own. Opening `at` the start is for one that still has to be filled in. */
+export function startFixed(tree: WorkflowTree, at: "start" | "next"): Session {
+  const session: Session = { ...startSession(tree), startIsFixed: true };
+  return at === "start" ? { ...session, cursor: { at: "stop", nodeId: tree.trigger.id } } : session;
+}
+
 /** A new automation that begins with something chosen elsewhere. What is no longer installed is left out. */
 export function beginWith(beginning: Beginning, catalog: BuilderCatalog): Session {
   const start = startSession(null);
@@ -136,7 +144,7 @@ function withWaiting(tree: WorkflowTree, { ref, settings }: Choice, catalog: Bui
   return withSettings(added.tree, added.stepId, settings, catalog);
 }
 
-export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Asked {
+export function askedOf({ tree, cursor, startIsFixed }: Session, catalog: BuilderCatalog): Asked {
   if (cursor.at === "browse") {
     return pickQuestion(cursor.target, cursor.shelf, cursor.module, catalog);
   }
@@ -144,8 +152,11 @@ export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Ask
     return pickQuestion({ pick: "trigger" }, null, null, catalog);
   }
   switch (cursor.at) {
-    case "stop":
-      return { ask: "stop", nodeId: cursor.nodeId, isFinished: false, title: "What do you want to change?" };
+    case "stop": {
+      const title =
+        startIsFixed && cursor.nodeId === tree.trigger.id ? "What starts it?" : "What do you want to change?";
+      return { ask: "stop", nodeId: cursor.nodeId, isFinished: false, title };
+    }
     case "setting":
       return settingQuestion(tree, cursor.nodeId, cursor.fieldId, catalog);
     case "fit":
@@ -393,6 +404,9 @@ export function openPlace(session: Session, tree: WorkflowTree, place: Place): S
 
 /** Picks something else for a step, or for what starts it all when `step` is null. */
 export function openReplacement(session: Session, step: (Place & { stepId: string }) | null): Session {
+  if (step === null && session.startIsFixed) {
+    throw new Error("what starts this can't be replaced");
+  }
   const target: Target = step
     ? { pick: "action", place: { path: step.path, index: step.index }, replaces: step.stepId }
     : { pick: "trigger" };

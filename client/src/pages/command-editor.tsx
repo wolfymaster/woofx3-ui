@@ -4,7 +4,9 @@ import { ConvexError } from "convex/values";
 import { Loader2, MessageSquare } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useLocation, useParams } from "wouter";
+import { CommandBuilder } from "@/components/commands/command-builder";
 import { CommandScheduleCard } from "@/components/commands/command-schedule-card";
+import { CommandSettings } from "@/components/commands/command-settings";
 import { CommandWhenCard } from "@/components/commands/command-when-card";
 import { EmptyState } from "@/components/common/empty-state";
 import { SaveBar } from "@/components/common/save-bar";
@@ -30,6 +32,7 @@ import {
   useUpdateChatCommandRequest,
 } from "@/engine/hooks/use-chat-commands";
 import { useResourceInstances } from "@/engine/hooks/use-module-resources";
+import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
 import { useOpenCommandDraft } from "@/hooks/use-command-draft";
 import { useCommandSchedule } from "@/hooks/use-command-schedule";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +55,8 @@ import { useLogger } from "@/lib/logger-context";
 import { storedExpressionProblem } from "@/lib/variable-display";
 import type { WorkflowTree } from "@/lib/workflow-tree";
 
+const SETUP_PROBLEM = "This command's steps couldn't be set up. Save the command to try again.";
+
 /**
  * One chat command, on its own route.
  *
@@ -64,8 +69,11 @@ import type { WorkflowTree } from "@/lib/workflow-tree";
  * Edits collect in the command's draft (lib/command-drafts.ts) rather than being saved as
  * each step closes, as the workflow editor does: the command and its steps are one save,
  * so Save writes both, and Cancel and Back drop the draft, asking first when it has changed.
+ *
+ * With the new alert screens (`hasNewAlerts`) the steps are made in the alert builder instead,
+ * with the command as the start that can't be swapped for another.
  */
-export default function CommandEditor() {
+export default function CommandEditor({ hasNewAlerts = false }: { hasNewAlerts?: boolean }) {
   const params = useParams<{ engineCommandId?: string }>();
   const engineCommandId = params.engineCommandId ? decodeParam(params.engineCommandId) : undefined;
   const isNew = engineCommandId === undefined;
@@ -75,6 +83,8 @@ export default function CommandEditor() {
   const logger = useLogger();
   const { instanceId, isInstanceLoading: instanceLoading } = useEngineScope();
   const { catalogTriggers, catalogActions, actionPresets, loading: catalogLoading } = useWorkflowCatalog();
+
+  const builderCatalog = useBuilderCatalog();
 
   const commandsRaw = useChatCommands();
   const groupsRaw = useChatCommandGroups();
@@ -236,7 +246,13 @@ export default function CommandEditor() {
     }
   }
 
-  if (instanceLoading || catalogLoading || commandsRaw === undefined || groupsRaw === undefined) {
+  if (
+    instanceLoading ||
+    catalogLoading ||
+    (hasNewAlerts && builderCatalog === null) ||
+    commandsRaw === undefined ||
+    groupsRaw === undefined
+  ) {
     return (
       <div className="flex h-full items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -254,6 +270,62 @@ export default function CommandEditor() {
           action={{ label: "Back to commands", onClick: () => navigate(COMMAND_LIST_PATH) }}
         />
       </div>
+    );
+  }
+
+  const scheduleCard = (
+    <CommandScheduleCard
+      schedules={schedule.schedules}
+      choice={scheduleChoice}
+      onChange={setScheduleEdit}
+      unavailable={schedule.unavailable}
+      problem={scheduleProblemShown ? scheduleProblem : null}
+    />
+  );
+  const leaveDialog = (
+    <AlertDialog open={confirmingLeave} onOpenChange={setConfirmingLeave}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Discard your changes to this command?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {isNew
+              ? "The command is not created, and nothing is kept."
+              : "The command goes back to how it was when you opened it."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          <AlertDialogAction onClick={discardAndLeave}>Discard changes</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
+  if (hasNewAlerts && builderCatalog !== null && form.flow.editable) {
+    return (
+      <>
+        <CommandBuilder
+          key={draftKey}
+          catalog={builderCatalog}
+          isNew={isNew}
+          tree={form.flow.tree}
+          input={form.command}
+          settings={
+            <div className="flex max-w-2xl flex-col gap-6">
+              <CommandSettings value={form} groups={groups} onChange={edit} />
+              {scheduleCard}
+            </div>
+          }
+          problem={formError ?? (existing?.workflowError ? SETUP_PROBLEM : null)}
+          changed={isDirty}
+          canRetry={existing?.workflowError !== undefined}
+          saving={saving}
+          onSteps={editSteps}
+          onSave={handleSave}
+          onLeave={leave}
+        />
+        {leaveDialog}
+      </>
     );
   }
 
@@ -305,7 +377,7 @@ export default function CommandEditor() {
               className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
               data-testid="text-command-workflow-error"
             >
-              This command's steps couldn't be set up. Save the command to try again.
+              {SETUP_PROBLEM}
             </div>
           )}
 
@@ -332,13 +404,7 @@ export default function CommandEditor() {
             Steps run in order each time someone uses the command. Type {"{"} in a text box to insert the chatter's
             name, what they typed, or a result from an earlier step.
           </p>
-          <CommandScheduleCard
-            schedules={schedule.schedules}
-            choice={scheduleChoice}
-            onChange={setScheduleEdit}
-            unavailable={schedule.unavailable}
-            problem={scheduleProblemShown ? scheduleProblem : null}
-          />
+          {scheduleCard}
         </div>
         <SaveBar
           onSave={handleSave}
@@ -349,22 +415,7 @@ export default function CommandEditor() {
         />
       </div>
 
-      <AlertDialog open={confirmingLeave} onOpenChange={setConfirmingLeave}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard your changes to this command?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {isNew
-                ? "The command is not created, and nothing is kept."
-                : "The command goes back to how it was when you opened it."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={discardAndLeave}>Discard changes</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {leaveDialog}
     </div>
   );
 }

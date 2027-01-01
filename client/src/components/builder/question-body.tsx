@@ -1,4 +1,5 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
+import type { ReactNode } from "react";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { additions, fits, preparations, stopChanges } from "@/lib/builder/changes";
 import type { Stop, ThingNames } from "@/lib/builder/sentence";
@@ -34,6 +35,7 @@ interface QuestionBodyProps {
   isWorthAsking: (field: ConfigField) => boolean;
   onChange: (next: Session) => void;
   onLook: (nodeId: string, fieldId: string) => void;
+  startSettings?: ReactNode;
 }
 
 /** The answers to the question on screen. */
@@ -47,6 +49,7 @@ export function QuestionBody({
   isWorthAsking,
   onChange,
   onLook,
+  startSettings,
 }: QuestionBodyProps) {
   const { tree } = session;
   if (asked.ask === "pick") {
@@ -134,6 +137,7 @@ export function QuestionBody({
           {stop && (
             <StopPanel label={stop.label} settings={stopSettings(tree, stop, catalog, names)} onSetting={change} />
           )}
+          {nodeId === tree.trigger.id && startSettings}
           <ChangeTiles changes={changes} onChange={onChange} />
         </div>
       );

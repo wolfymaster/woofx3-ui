@@ -30,6 +30,8 @@ interface BuilderViewProps {
   onLeave: () => void;
   /** What leaving goes back to. */
   leaveLabel?: string;
+  /** The settings of a start that is not picked here, shown when its stop is open. */
+  startSettings?: ReactNode;
   /** Saving and turning on, at the end of the top bar. */
   controls?: ReactNode;
   /** What else starts at the same moment, under the alert itself. */
@@ -53,6 +55,7 @@ export function BuilderView({
   onLook,
   onLeave,
   leaveLabel = "Alerts",
+  startSettings,
   controls,
   beside,
   notice,
@@ -129,6 +132,7 @@ export function BuilderView({
               isWorthAsking={isWorthAsking}
               onChange={onChange}
               onLook={onLook}
+              startSettings={startSettings}
             />
           </Question>
           <div className="flex min-h-14 items-center justify-between pt-3">
