@@ -129,6 +129,10 @@ interface ModuleDetailPanelProps {
   credits?: ListingCredit[];
   /** An installed marketplace module, whose license key the rail offers. */
   license?: ModuleLicenseLookup;
+  /** Shown on the Settings tab in place of the form, for an item whose settings are changed on another page. */
+  settingsElsewhere?: React.ReactNode;
+  /** On a phone, puts the details below the open tab instead of beside it. */
+  stackOnPhone?: boolean;
 }
 
 type TopTab = "details" | "definitions" | "files" | "settings" | "resources";
@@ -172,6 +176,8 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
     latestLocalEndpoints,
     credits = [],
     license,
+    settingsElsewhere,
+    stackOnPhone,
   } = props;
 
   const [pickedTab, setTopTab] = useState<TopTab | null>(null);
@@ -217,7 +223,13 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
       </div>
 
       <div className="px-6 border-b shrink-0">
-        <div className="flex gap-6">
+        <div
+          className={cn(
+            "flex gap-6",
+            stackOnPhone &&
+              "max-md:overflow-x-auto max-md:whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          )}
+        >
           {module.isInstalled && (
             <TopTabButton active={topTab === "settings"} onClick={() => setTopTab("settings")}>
               SETTINGS
@@ -245,8 +257,15 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex gap-6 px-6 py-4 overflow-hidden">
-          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <div
+          className={cn(
+            "flex-1 min-h-0 flex gap-6 px-6 py-4 overflow-hidden",
+            stackOnPhone && "max-md:flex-col max-md:overflow-y-auto"
+          )}
+        >
+          <div
+            className={cn("flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden", stackOnPhone && "max-md:flex-none")}
+          >
             {topTab === "details" ? (
               <DetailsTab
                 module={module}
@@ -266,11 +285,13 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
             ) : topTab === "files" ? (
               <ModuleFilesTab files={moduleFiles} />
             ) : topTab === "settings" ? (
-              <ModuleSettingsSections
-                moduleId={module.identifier ?? ""}
-                manifestSettings={manifestSettings ?? []}
-                className="flex-1 min-h-0 overflow-hidden"
-              />
+              (settingsElsewhere ?? (
+                <ModuleSettingsSections
+                  moduleId={module.identifier ?? ""}
+                  manifestSettings={manifestSettings ?? []}
+                  className="flex-1 min-h-0 overflow-hidden"
+                />
+              ))
             ) : (
               <ManageResourcesTab
                 moduleDbId={moduleDbId}
@@ -279,7 +300,7 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
               />
             )}
           </div>
-          <div className="w-56 shrink-0 space-y-4 overflow-y-auto">
+          <div className={cn("w-56 shrink-0 space-y-4 overflow-y-auto", stackOnPhone && "max-md:w-full")}>
             <CreditsCard credits={credits} listingName={module.name} compact />
             <ModuleMetaRail module={module} />
             {license && <ModuleLicenseKey moduleId={license.moduleId} listingId={license.listingId} />}
