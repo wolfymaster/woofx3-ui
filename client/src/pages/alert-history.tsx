@@ -2,13 +2,13 @@ import { unescapeDollarKeys } from "@shared/dollar-keys";
 import type { WorkflowDefinition } from "@woofx3/api";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useMemo } from "react";
-import { Link, useParams } from "wouter";
+import { Link, useParams, useSearch } from "wouter";
 import { PastRun } from "@/components/builder/past-run";
 import { PastRunList } from "@/components/builder/past-run-list";
 import { Button } from "@/components/ui/button";
 import { useWorkflow, useWorkflowRuns } from "@/engine/hooks/use-workflows";
 import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
-import { alertBuilderPath, alertHistoryPath } from "@/lib/alert-editor-route";
+import { ALERT_FROM_PARAM, alertBuilderPath, alertHistoryPath } from "@/lib/alert-editor-route";
 import { openSaved } from "@/lib/builder/saved";
 import { decodeRouteParam } from "@/lib/route-param";
 
@@ -19,10 +19,11 @@ export default function AlertHistoryPage() {
   const params = useParams<{ workflowId: string; engineRunId?: string }>();
   const workflowId = decodeRouteParam(params.workflowId);
   const engineRunId = params.engineRunId === undefined ? null : decodeRouteParam(params.engineRunId);
+  const openedFrom = new URLSearchParams(useSearch()).get(ALERT_FROM_PARAM) ?? undefined;
   const back =
     engineRunId === null
-      ? { href: alertBuilderPath(workflowId), label: "Alert" }
-      : { href: alertHistoryPath(workflowId), label: "History" };
+      ? { href: alertBuilderPath(workflowId, openedFrom), label: "Alert" }
+      : { href: alertHistoryPath(workflowId, undefined, openedFrom), label: "History" };
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-[51px] shrink-0 items-center border-b py-1.5 pl-2 pr-3 sm:pr-4">
@@ -36,7 +37,7 @@ export default function AlertHistoryPage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1160px] px-4 py-8 sm:px-8">
           {engineRunId === null ? (
-            <TimesPlayed workflowId={workflowId} />
+            <TimesPlayed workflowId={workflowId} openedFrom={openedFrom} />
           ) : (
             <OneTime key={engineRunId} workflowId={workflowId} engineRunId={engineRunId} />
           )}
@@ -46,12 +47,16 @@ export default function AlertHistoryPage() {
   );
 }
 
-function TimesPlayed({ workflowId }: { workflowId: string }) {
+function TimesPlayed({ workflowId, openedFrom }: { workflowId: string; openedFrom?: string }) {
   const runs = useWorkflowRuns(workflowId, HISTORY_LIMIT);
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-4 text-2xl font-semibold tracking-tight">History</h1>
-      {runs === undefined ? <Loading /> : <PastRunList engineWorkflowId={workflowId} runs={runs} />}
+      {runs === undefined ? (
+        <Loading />
+      ) : (
+        <PastRunList engineWorkflowId={workflowId} runs={runs} openedFrom={openedFrom} />
+      )}
     </div>
   );
 }

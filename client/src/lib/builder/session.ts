@@ -14,7 +14,7 @@ import { removeStep } from "./lookups";
 import { addActionAt, nextQuestion, startWith } from "./question";
 import { type Detail, detailsBefore } from "./scope";
 import type { Opening } from "./sentence";
-import { type Setting, settingsOf, stepOf } from "./settings";
+import { answerSetting, type Setting, settingsOf, stepOf } from "./settings";
 import type { Place } from "./tree-reading";
 import { WAIT_SETTINGS, waitCatalog, waitForEvent } from "./waits";
 
@@ -28,9 +28,20 @@ export interface Session {
   cursor: Cursor;
   /** Newest last. "Back" returns to these, so it also undoes what the last answer changed. */
   past: readonly Moment[];
+  /** An action chosen before anything starts it. It goes in as soon as a trigger is picked. */
+  thenDo?: Choice;
 }
 
-type Moment = Omit<Session, "past">;
+type Moment = Pick<Session, "tree" | "cursor">;
+
+/** A trigger or an action chosen before the builder opens, by its catalog reference, with the settings already known. */
+export interface Choice {
+  ref: string;
+  settings: Readonly<Record<string, unknown>>;
+}
+
+/** What a new automation begins with when another page opens the builder. */
+export type Beginning = { trigger: Choice } | { action: Choice };
 
 /** What is being picked from the shelves, and where it goes. */
 export type Target =
@@ -81,6 +92,44 @@ export function startSession(tree: WorkflowTree | null, startOn?: ShelfId): Sess
     return { ...start, past: [] };
   }
   return { tree, cursor: { at: "browse", target: { pick: "trigger" }, shelf: startOn, module: null }, past: [start] };
+}
+
+/** A new automation that begins with something chosen elsewhere. What is no longer installed is left out. */
+export function beginWith(beginning: Beginning, catalog: BuilderCatalog): Session {
+  const start = startSession(null);
+  if ("action" in beginning) {
+    return { ...start, thenDo: beginning.action };
+  }
+  const { ref, settings } = beginning.trigger;
+  const item = catalog.items.find((candidate) => candidate.type === "trigger" && candidate.row.canonicalRef === ref);
+  if (item?.type !== "trigger") {
+    return start;
+  }
+  const tree = startWith(null, item);
+  return { ...start, tree: withSettings(tree, tree.trigger.id, settings, catalog) };
+}
+
+/** Leaves out settings that are no longer declared, as after an update, so that what replaced them is asked. */
+function withSettings(
+  tree: WorkflowTree,
+  nodeId: string,
+  settings: Choice["settings"],
+  catalog: BuilderCatalog
+): WorkflowTree {
+  return Object.entries(settings).reduce((next, [fieldId, value]) => {
+    const isDeclared = settingsOf(next, nodeId, catalog).some(({ field }) => field.id === fieldId);
+    return isDeclared ? answerSetting(next, nodeId, fieldId, { value }, catalog) : next;
+  }, tree);
+}
+
+/** Adds the action that was waiting for a trigger. Settings it still needs are asked for like any other's. */
+function withWaiting(tree: WorkflowTree, { ref, settings }: Choice, catalog: BuilderCatalog): WorkflowTree {
+  const item = catalog.items.find((candidate) => candidate.type === "action" && candidate.row.canonicalRef === ref);
+  if (item?.type !== "action") {
+    return tree;
+  }
+  const added = addActionAt(tree, { path: null, index: 0 }, item);
+  return withSettings(added.tree, added.stepId, settings, catalog);
 }
 
 export function askedOf({ tree, cursor }: Session, catalog: BuilderCatalog): Asked {
@@ -256,7 +305,8 @@ export function pickItem(
 ): Session {
   const { tree } = session;
   if (target.pick === "trigger" && item.type === "trigger") {
-    const next = startWith(tree, item);
+    const started = startWith(tree, item);
+    const next = tree === null && session.thenDo ? withWaiting(started, session.thenDo, catalog) : started;
     return answered(session, next, next.trigger.id);
   }
   if (target.pick === "wait" && item.type === "trigger" && tree) {
@@ -364,12 +414,13 @@ export function carryOn(session: Session, nodeId: string): Session {
   return goTo(session, { tree: session.tree, cursor: { at: "next", nodeId } });
 }
 
-function goTo({ tree, cursor, past }: Session, next: Moment): Session {
-  return { ...next, past: [...past, { tree, cursor }] };
+function goTo(session: Session, next: Moment): Session {
+  const { tree, cursor, past } = session;
+  return { ...session, ...next, past: [...past, { tree, cursor }] };
 }
 
 /** Undefined at the first question, where back leaves the builder. */
-export function goBack({ past }: Session): Session | undefined {
-  const last = past.at(-1);
-  return last && { ...last, past: past.slice(0, -1) };
+export function goBack(session: Session): Session | undefined {
+  const last = session.past.at(-1);
+  return last && { ...session, ...last, past: session.past.slice(0, -1) };
 }

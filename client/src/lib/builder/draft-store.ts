@@ -20,9 +20,13 @@ export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const PREFIX = "alert-draft";
 
-/** `alertId` is null for an alert that was never saved. */
-export function draftKey(instanceId: string, alertId: string | null): string {
-  return `${PREFIX}.${instanceId}.${alertId ?? "new"}`;
+/**
+ * `alertId` is null for an alert that was never saved. One of those is kept apart by what it was
+ * `openedFrom`, so that work started on one page never turns up on another.
+ */
+export function draftKey(instanceId: string, alertId: string | null, openedFrom?: string): string {
+  const unsaved = openedFrom === undefined ? "new" : `new.${openedFrom}`;
+  return `${PREFIX}.${instanceId}.${alertId ?? unsaved}`;
 }
 
 export function readDraft(storage: DraftStorage, key: string): Draft | null {

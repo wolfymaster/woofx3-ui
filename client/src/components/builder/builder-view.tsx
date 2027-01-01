@@ -28,6 +28,8 @@ interface BuilderViewProps {
   /** Opens the alert editor on one setting of a step. */
   onLook: (nodeId: string, fieldId: string) => void;
   onLeave: () => void;
+  /** What leaving goes back to. */
+  leaveLabel?: string;
   /** Saving and turning on, at the end of the top bar. */
   controls?: ReactNode;
   /** What else starts at the same moment, under the alert itself. */
@@ -50,6 +52,7 @@ export function BuilderView({
   onChange,
   onLook,
   onLeave,
+  leaveLabel = "Alerts",
   controls,
   beside,
   notice,
@@ -82,7 +85,7 @@ export function BuilderView({
       <div className="flex min-h-[51px] shrink-0 flex-wrap items-center justify-between gap-2 border-b py-1.5 pl-2 pr-3 sm:pr-4">
         <Button variant="ghost" onClick={onLeave} data-testid="builder-leave">
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-          Alerts
+          {leaveLabel}
         </Button>
         {controls}
       </div>

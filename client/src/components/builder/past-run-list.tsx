@@ -20,9 +20,12 @@ const OUTCOMES: Record<Tone, string> = {
 export function PastRunList({
   engineWorkflowId,
   runs,
+  openedFrom,
 }: {
   engineWorkflowId: string;
   runs: readonly RecordedWorkflowRun[];
+  /** What the builder was opened from, which the way back to it has to keep. */
+  openedFrom?: string;
 }) {
   const now = useMinuteClock();
   if (runs.length === 0) {
@@ -37,7 +40,7 @@ export function PastRunList({
         return (
           <li key={run.engineRunId}>
             <Link
-              href={alertHistoryPath(engineWorkflowId, run.engineRunId)}
+              href={alertHistoryPath(engineWorkflowId, run.engineRunId, openedFrom)}
               className="flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               data-testid={`past-run-${run.engineRunId}`}
             >

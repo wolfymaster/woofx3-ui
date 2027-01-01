@@ -57,10 +57,10 @@ function memory(): DraftStorage {
   };
 }
 
-function open(storage: DraftStorage | null) {
+function open(storage: DraftStorage | null, search = "", alertId: string | null = "w1") {
   shown.editor = null;
   shown.storage = storage;
-  const location = memoryLocation({ path: alertLookPath("w1", "show", "look"), record: true });
+  const location = memoryLocation({ path: alertLookPath(alertId, "show", "look"), record: true });
   const engine = {
     moduleResources: { useKinds: () => KINDS },
     workflows: { useCatalog: () => CATALOG },
@@ -69,7 +69,7 @@ function open(storage: DraftStorage | null) {
   act(() => {
     renderer = create(
       <LoggerProvider logger={createAppLogger([])}>
-        <Router hook={location.hook}>
+        <Router hook={location.hook} searchHook={() => search}>
           <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
             <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
               <Route path={ALERT_LOOK_ROUTE} component={AlertLookPage} />
@@ -123,4 +123,13 @@ test.each([
 ])("leads to the builder with %s", (_, storage) => {
   expect(open(storage)).toEqual(["/stream/alert-builder/w1"]);
   expect(shown.editor).toBeNull();
+});
+
+test("opened from another page, it changes that page's unsaved copy and keeps the way back", () => {
+  const storage = memory();
+  keepDraft(storage, draftKey("one", null, "acme:mug:blue"), draft);
+  const visited = open(storage, "from=acme%3Amug%3Ablue", null);
+  act(() => shown.editor?.onDone(tree));
+  expect(readDraft(storage, draftKey("one", null, "acme:mug:blue"))?.cursor).toEqual({ at: "next", nodeId: "show" });
+  expect(visited).toEqual(["/stream/alert-builder?from=acme%3Amug%3Ablue"]);
 });

@@ -42,7 +42,7 @@ import {
 } from "@/lib/builder/save";
 import { savedAlerts } from "@/lib/builder/saved-alerts";
 import { sentenceOf } from "@/lib/builder/sentence";
-import { openStop, type Session, startSession } from "@/lib/builder/session";
+import { type Beginning, beginWith, openStop, type Session, startSession } from "@/lib/builder/session";
 import type { FlowSavePhase } from "@/lib/flow-save";
 import { useLogger } from "@/lib/logger-context";
 import { jsonEqual, type WorkflowTree } from "@/lib/workflow-tree";
@@ -53,6 +53,16 @@ import { SaveControls } from "./save-controls";
 const ALERTS_PATH = "/stream/alerts";
 
 type Conflict = Extract<SaveOutcome, { kind: "conflict" }>;
+
+/** The page that opened the builder, when it isn't the Alerts page. */
+export interface OpenedFrom {
+  /** The id of the thing that page is about. What is started there and not saved is kept under it. */
+  id: string;
+  /** Where leaving goes, and what its button says. */
+  returnTo: { path: string; label: string };
+  /** What a new alert begins with. */
+  beginning?: Beginning;
+}
 
 interface AlertBuilderProps {
   instanceId: string;
@@ -67,6 +77,7 @@ interface AlertBuilderProps {
   storage: DraftStorage | null;
   /** Where a new alert starts looking for its trigger, when it was picked before coming here. */
   startOn?: Shelf["id"];
+  openedFrom?: OpenedFrom;
   /** Called with a new alert's id before the address changes to it. */
   onCreated: (engineWorkflowId: string) => void;
 }
@@ -80,6 +91,7 @@ export function AlertBuilder({
   savedRevision,
   storage,
   startOn,
+  openedFrom,
   onCreated,
 }: AlertBuilderProps) {
   const [, navigate] = useLocation();
@@ -92,20 +104,25 @@ export function AlertBuilder({
   const hasAlertBoxes = (useAlertWidgetNames()?.length ?? 0) > 1;
 
   const [stored, setStored] = useState(opened);
-  const key = draftKey(instanceId, stored?.engineWorkflowId ?? null);
+  const leavePath = openedFrom?.returnTo.path ?? ALERTS_PATH;
+  const startNew = (shelf?: Shelf["id"]) =>
+    openedFrom?.beginning ? beginWith(openedFrom.beginning, catalog) : startSession(null, shelf);
+  /** What a new alert began with. Leaving it as it was given loses nothing. */
+  const [given] = useState(() => (opened ? null : startNew().tree));
+  const key = draftKey(instanceId, stored?.engineWorkflowId ?? null, openedFrom?.id);
   const [draft] = useState(() => storage && readDraft(storage, key));
   const [isResumed, setIsResumed] = useState(draft !== null && !draft.isAway);
   // The revision the changes on screen were made from, which a save has to name.
   const [revision, setRevision] = useState(draft ? draft.revision : opened?.revision);
   const [session, setSession] = useState(() =>
-    draft ? resumeSession(draft, catalog) : startSession(opened?.tree ?? null, startOn)
+    draft ? resumeSession(draft, catalog) : opened ? startSession(opened.tree) : startNew(startOn)
   );
   const [phase, setPhase] = useState<FlowSavePhase>("idle");
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
 
   const { tree } = session;
-  const changed = tree !== null && !jsonEqual(tree, stored?.tree);
+  const changed = tree !== null && !jsonEqual(tree, stored?.tree ?? given);
   const workflows = useWorkflows();
   const alerts = useMemo(() => savedAlerts(workflows ?? [], catalog).alerts, [workflows, catalog]);
   const { joins, beside } = useMemo((): RunsWith => {
@@ -159,7 +176,7 @@ export function AlertBuilder({
     }
   };
   const startOver = (from: WorkflowTree | null, at: number | undefined) => {
-    setSession(startSession(from));
+    setSession(from ? startSession(from) : startNew());
     setRevision(at);
     setIsResumed(false);
     setProblem(null);
@@ -197,7 +214,7 @@ export function AlertBuilder({
     if (outcome.isCreated) {
       storage?.removeItem(key);
       onCreated(engineWorkflowId);
-      navigate(alertBuilderPath(engineWorkflowId), { replace: true });
+      navigate(alertBuilderPath(engineWorkflowId, openedFrom?.id), { replace: true });
     }
     return engineWorkflowId;
   };
@@ -220,7 +237,7 @@ export function AlertBuilder({
       });
       return;
     }
-    navigate(alertLookPath(stored?.engineWorkflowId ?? null, nodeId, fieldId));
+    navigate(alertLookPath(stored?.engineWorkflowId ?? null, nodeId, fieldId, openedFrom?.id));
   };
 
   const turnOn = async () => {
@@ -240,7 +257,7 @@ export function AlertBuilder({
       title: "Your alert is on",
       ...(joins ? { description: "It's together with the one you already had for this." } : {}),
     });
-    navigate(ALERTS_PATH);
+    navigate(leavePath);
   };
 
   return (
@@ -253,10 +270,11 @@ export function AlertBuilder({
         isWorthAsking={(field: ConfigField) => hasAlertBoxes && field.source?.kind === "alertWidgets"}
         onChange={change}
         onLook={openLook}
+        leaveLabel={openedFrom?.returnTo.label}
         onLeave={() =>
           leaveTo(() => {
             storage?.removeItem(key);
-            navigate(ALERTS_PATH);
+            navigate(leavePath);
           })
         }
         controls={
@@ -274,14 +292,14 @@ export function AlertBuilder({
               <>
                 <AlertGroupsButton engineWorkflowId={stored.engineWorkflowId} />
                 <Button variant="ghost" asChild data-testid="builder-history">
-                  <Link href={alertHistoryPath(stored.engineWorkflowId)}>History</Link>
+                  <Link href={alertHistoryPath(stored.engineWorkflowId, undefined, openedFrom?.id)}>History</Link>
                 </Button>
                 <DeleteAlertButton
                   engineWorkflowId={stored.engineWorkflowId}
                   name={sentenceOf(stored.tree, catalog, names)}
                   onDeleted={() => {
                     storage?.removeItem(key);
-                    navigate(ALERTS_PATH);
+                    navigate(leavePath);
                   }}
                 />
               </>
@@ -291,8 +309,10 @@ export function AlertBuilder({
         beside={
           beside.length > 0 && (
             <div className="-mx-3 max-w-2xl" data-testid="builder-beside">
-              {alsoYours.length > 0 && <AlertParts rows={alsoYours} title="Also yours" />}
-              {fromApps.length > 0 && <AlertParts rows={fromApps} title="Also runs, from your apps" />}
+              {alsoYours.length > 0 && <AlertParts rows={alsoYours} title="Also yours" openedFrom={openedFrom?.id} />}
+              {fromApps.length > 0 && (
+                <AlertParts rows={fromApps} title="Also runs, from your apps" openedFrom={openedFrom?.id} />
+              )}
             </div>
           )
         }
@@ -312,7 +332,7 @@ export function AlertBuilder({
                 </span>
                 <Button variant="outline" size="sm" asChild>
                   <Link
-                    href={alertBuilderPath(joins.id)}
+                    href={alertBuilderPath(joins.id, openedFrom?.id)}
                     onClick={() => {
                       // With nothing to do in it yet, there is nothing to come back for.
                       if (stored === null && tree.steps.length === 0) {
