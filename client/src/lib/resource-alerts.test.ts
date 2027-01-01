@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { WorkflowDefinition } from "@woofx3/api";
+import { builderCatalog } from "@/lib/builder/catalog";
 import { openSaved } from "@/lib/builder/saved";
+import { actionRow, triggerRow } from "@/lib/builder/test-rows";
 import type { ResourceAction } from "@/lib/resource-actions";
-import { resourceAlerts } from "@/lib/resource-alerts";
+import { beginningAbout, resourceAlerts } from "@/lib/resource-alerts";
 import type { ActionPreset } from "@/lib/workflow-presets";
 
 const MUG = "acme:mug:blue";
@@ -67,5 +69,23 @@ describe("resourceAlerts", () => {
 
   test("another kind's action holding the same id changes nothing here", () => {
     expect(resourceAlerts([alert("raid-fills", raid, [fillStep("a", MUG)])], [], MUG).changing).toEqual([]);
+  });
+});
+
+describe("beginningAbout", () => {
+  const which = { id: "which", label: "Which", type: "resource_ref", resourceKind: "mug" };
+  const catalog = builderCatalog({
+    triggers: [triggerRow("emptied", { configFields: [which] }), triggerRow("arrives")],
+    actions: [actionRow("fill", { configFields: [which] })],
+  });
+  const mug = { canonicalId: MUG, kind: "mug" };
+
+  test.each([
+    ["a trigger", "emptied", { trigger: { ref: "emptied", settings: { which: MUG } } }],
+    ["an action", "fill", { action: { ref: "fill", settings: { which: MUG } } }],
+    ["one that has nothing to do with the kind", "arrives", undefined],
+    ["one whose app is gone", "gone", undefined],
+  ])("%s", (_, ref, expected) => {
+    expect(beginningAbout(mug, ref, catalog)).toEqual(expected);
   });
 });

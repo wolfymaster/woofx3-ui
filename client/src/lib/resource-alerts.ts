@@ -1,4 +1,9 @@
+import { resourceKindMatches } from "@shared/resource-kinds";
+import type { ModuleResourceInstance } from "@/engine/types";
 import { stepsAimAt } from "@/lib/alert-triggers";
+import type { BuilderCatalog } from "@/lib/builder/catalog";
+import type { Beginning } from "@/lib/builder/session";
+import { parseConfigFields } from "@/lib/parse-config-fields";
 import type { ResourceAction } from "@/lib/resource-actions";
 import type { WorkflowTree } from "@/lib/workflow-tree";
 
@@ -24,4 +29,24 @@ export function resourceAlerts<A extends { tree: WorkflowTree }>(
     startedBy: alerts.filter(isStartedBy),
     changing: alerts.filter((alert) => !isStartedBy(alert) && stepsAimAt(alert.tree.steps, actions, canonicalId)),
   };
+}
+
+/**
+ * The start of an alert about `instance`, from one of the triggers or actions that can be aimed at
+ * its kind. Undefined when there is none by that reference, as when its app was removed.
+ */
+export function beginningAbout(
+  instance: Pick<ModuleResourceInstance, "canonicalId" | "kind">,
+  ref: string,
+  catalog: BuilderCatalog
+): Beginning | undefined {
+  const item = catalog.items.find(({ row }) => row.canonicalRef === ref);
+  const field = parseConfigFields(item?.row.configFields).find(
+    (candidate) => candidate.type === "resource_ref" && resourceKindMatches(candidate.resourceKind, instance.kind)
+  );
+  if (!item || !field) {
+    return undefined;
+  }
+  const choice = { ref, settings: { [field.id]: instance.canonicalId } };
+  return item.type === "trigger" ? { trigger: choice } : { action: choice };
 }

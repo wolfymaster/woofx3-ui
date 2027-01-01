@@ -42,6 +42,14 @@ export function newAlertPath(topicId: string): string {
   return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: topicId })}`;
 }
 
+/** Names the trigger or action a new alert begins with, by its catalog reference. */
+export const ALERT_WITH_PARAM = "with";
+
+/** The builder on a new alert about one thing: one of its triggers or actions, already aimed at it. */
+export function newAlertAboutPath(canonicalId: string, ref: string): string {
+  return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_FROM_PARAM]: canonicalId, [ALERT_WITH_PARAM]: ref })}`;
+}
+
 /** The times an alert has played, and one of them on its own. */
 export const ALERT_HISTORY_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId/history/:engineRunId?`;
 
