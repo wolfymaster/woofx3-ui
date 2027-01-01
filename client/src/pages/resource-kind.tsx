@@ -7,6 +7,7 @@ interface ResourceKindProps {
   moduleName: string;
   /** The kind's name, as its address segment, still encoded. */
   kind: string;
+  hasNewAlerts?: boolean;
 }
 
 /** The page for one resource kind, whichever module declares it. */
@@ -20,6 +21,7 @@ export default function ResourceKind(props: ResourceKindProps) {
       // A new kind is a new page: nothing chosen on the last one carries over.
       key={qualifiedKind}
       kind={qualifiedKind}
+      hasNewAlerts={props.hasNewAlerts}
       basePath={resourceKindPath(moduleName, kind)}
     />
   );

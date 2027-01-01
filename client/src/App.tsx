@@ -10,6 +10,7 @@ import {
   AlertLookSwitch,
   AlertRunSwitch,
   AlertsSwitch,
+  ResourceKindSwitch,
   WorkflowRunSwitch,
   WorkflowsSwitch,
 } from "@/components/alerts/alerts-switch";
@@ -86,7 +87,6 @@ const CommandEditor = lazy(() => import("@/pages/command-editor"));
 const CommandGroupEditor = lazy(() => import("@/pages/command-group-editor"));
 const Commands = lazy(() => import("@/pages/commands"));
 const Moderation = lazy(() => import("@/pages/moderation"));
-const ResourceKind = lazy(() => import("@/pages/resource-kind"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const Feedback = lazy(() => import("@/pages/feedback"));
 const FeedbackNew = lazy(() => import("@/pages/feedback-new"));
@@ -303,15 +303,15 @@ function AppRoutes() {
                     {builtInKindRoutes().flatMap(({ moduleName, kind, path }) =>
                       [path, `${path}/*`].map((pattern) => (
                         <Route key={pattern} path={pattern}>
-                          <ResourceKind moduleName={moduleName} kind={kind} />
+                          <ResourceKindSwitch moduleName={moduleName} kind={kind} />
                         </Route>
                       ))
                     )}
                     <Route path="/stream/resources/:module/:kind">
-                      {(params) => <ResourceKind moduleName={params.module} kind={params.kind} />}
+                      {(params) => <ResourceKindSwitch moduleName={params.module} kind={params.kind} />}
                     </Route>
                     <Route path="/stream/resources/:module/:kind/*">
-                      {(params) => <ResourceKind moduleName={params.module} kind={params.kind} />}
+                      {(params) => <ResourceKindSwitch moduleName={params.module} kind={params.kind} />}
                     </Route>
                     <Route path={STREAM_RECAPS_PATH} component={StreamRecaps} />
                     <Route path={STREAM_RECAP_ROUTE} component={StreamRecap} />

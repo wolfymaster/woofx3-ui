@@ -12,6 +12,7 @@ import { CreateResourceDialog } from "@/components/modules/create-resource-dialo
 import { GenericResourceDetail } from "@/components/resources/generic-resource-detail";
 import { type KindView, kindViewFor } from "@/components/resources/kind-views";
 import { ResourceActionEditors } from "@/components/resources/resource-action-editors";
+import { ResourceAlertRows } from "@/components/resources/resource-alert-rows";
 import { ResourceTriggerEditors } from "@/components/resources/resource-trigger-editors";
 import {
   AlertDialog,
@@ -50,6 +51,7 @@ import { pluralKindName } from "@/lib/resource-kind-route";
 import { summarizeResourceValue } from "@/lib/resource-values";
 import { subPathSegments } from "@/lib/route-subpath";
 import { cn } from "@/lib/utils";
+import type { TriggerPreset } from "@/lib/workflow-presets";
 
 export interface ResourceDetailProps {
   instance: ModuleResourceInstance;
@@ -65,6 +67,8 @@ interface ResourceKindPageProps {
   kind: string;
   /** Where this page is routed; an instance lives at `<basePath>/<its id>`. */
   basePath: string;
+  /** Whether this viewer has the new alert screens, which then show what an instance is part of. */
+  hasNewAlerts?: boolean;
 }
 
 /**
@@ -78,7 +82,7 @@ interface ResourceKindPageProps {
  * kind's view (see `kindViewFor`), or, for a kind the dashboard has none made
  * for, from its declarations alone.
  */
-export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
+export function ResourceKindPage({ kind, basePath, hasNewAlerts = false }: ResourceKindPageProps) {
   const [location, navigate] = useLocation();
   const { instanceId } = useEngineScope();
   const { toast } = useToast();
@@ -126,6 +130,11 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
     settings: resourceSettings(row),
     moduleName: kindDefinition?.moduleName ?? row.moduleName,
   });
+
+  const triggerDetail =
+    selected && view.triggerDetail
+      ? (preset: TriggerPreset) => view.triggerDetail?.(preset, detailProps(selected))
+      : undefined;
 
   if (!instanceId || kindDefinition === undefined || instances === undefined) {
     return (
@@ -238,15 +247,14 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
 
                   {view.detail(detailProps(selected))}
 
-                  <ResourceActionEditors key={selected.canonicalId} kind={kind} instance={selected} />
-
-                  <ResourceTriggerEditors
-                    kind={kind}
-                    instance={selected}
-                    triggerDetail={
-                      view.triggerDetail && ((preset) => view.triggerDetail?.(preset, detailProps(selected)))
-                    }
-                  />
+                  {hasNewAlerts ? (
+                    <ResourceAlertRows kind={kind} instance={selected} triggerDetail={triggerDetail} />
+                  ) : (
+                    <>
+                      <ResourceActionEditors key={selected.canonicalId} kind={kind} instance={selected} />
+                      <ResourceTriggerEditors kind={kind} instance={selected} triggerDetail={triggerDetail} />
+                    </>
+                  )}
 
                   <SettingsCard
                     instance={selected}
