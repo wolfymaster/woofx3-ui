@@ -10,6 +10,7 @@ import {
 import { TriggerEditor } from "@/components/alerts/trigger-editor";
 import { TriggerGroupCard } from "@/components/alerts/trigger-group-card";
 import { TriggerGroupChips } from "@/components/alerts/trigger-workflow-groups";
+import { NeedsModuleBadge } from "@/components/modules/needs-module-badge";
 import type { LoadedFieldOptions } from "@/components/triggers/condition-sentence";
 import { FieldOptionsLoader } from "@/components/triggers/field-options-loader";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import {
   triggerAimsAt,
   triggerFieldValues,
   unownedConditionPhrases,
+  withoutApps,
 } from "@/lib/alert-triggers";
 import { type OptionLabels, type SentencePart, sentenceParts, sentenceText } from "@/lib/condition-sentence";
 import { isInternalSource } from "@/lib/parse-config-fields";
@@ -99,7 +101,7 @@ const NEW_TRIGGER = "new";
  */
 export function EventTriggerList({
   triggerPreset,
-  workflows,
+  workflows: saved,
   breadcrumb,
   headingLevel,
   onTest,
@@ -110,6 +112,7 @@ export function EventTriggerList({
   children,
 }: EventTriggerListProps) {
   const event = triggerPreset.event ?? "";
+  const workflows = useMemo(() => withoutApps(saved), [saved]);
   const { instanceId } = useEngineScope();
   const conditionFields = useMemo(() => conditionFieldsOf(triggerPreset), [triggerPreset]);
   const dynamicFields = useMemo(() => conditionFields.filter(isInternalSource), [conditionFields]);
@@ -484,6 +487,7 @@ function UnreadableTriggerCard({ trigger, triggerPreset, sentence, isExpanded, o
             {!row.isEnabled && (
               <span className="shrink-0 rounded-full bg-muted px-2 py-px text-xs text-foreground/80">Paused</span>
             )}
+            <NeedsModuleBadge waitingFor={row.waitingFor} />
             <TriggerGroupChips workflows={[row]} />
             {health && (
               <span className="relative z-10 shrink-0">
@@ -496,7 +500,7 @@ function UnreadableTriggerCard({ trigger, triggerPreset, sentence, isExpanded, o
         <div className="relative z-10 flex h-11 w-14 shrink-0 items-center justify-center">
           <Switch
             checked={row.isEnabled}
-            disabled={isSwitching}
+            disabled={isSwitching || row.waitingFor.length > 0}
             onCheckedChange={() => void toggleEnabled()}
             aria-label="Trigger on"
             data-testid={`trigger-enabled-${row.engineWorkflowId}`}

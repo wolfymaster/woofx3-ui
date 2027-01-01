@@ -92,6 +92,9 @@ async function main(): Promise<void> {
   }
 
   for (const flag of flags) {
+    if (flag.key === "alerts.newBuilder") {
+      flag.state = "on";
+    }
     if (targetsNamedIds(flag)) {
       console.log(`skipped ${flag.key}: it targets named users, accounts or engines`);
       continue;

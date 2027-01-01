@@ -559,6 +559,24 @@ describe("applyBatch, one event at a time", () => {
     expect(row.groupIds).toEqual(["wg-1"]);
   });
 
+  test("what a workflow or command waits for is stored, and cleared once it waits for nothing", async () => {
+    const t = await backendWithInstance();
+    const waitingFor = [{ moduleId: "hype", name: "Hype Board" }];
+    const workflow = { id: "wf-1", definition: {}, isEnabled: false };
+    const command = { id: "c-1", command: "hype", cooldown: 0, priority: 0, enabled: false, visibility: "public" };
+    const waits = async () => {
+      const [wf] = await t.run((ctx) => ctx.db.query("workflows").collect());
+      const [cmd] = await t.run((ctx) => ctx.db.query("chatCommands").collect());
+      return [wf.waitingFor, cmd.waitingFor];
+    };
+    await apply(t, { type: EngineEventType.WORKFLOW_UPDATED, workflow: { ...workflow, waitingFor } });
+    await apply(t, { type: EngineEventType.COMMAND_UPDATED, command: { ...command, waitingFor } });
+    expect(await waits()).toEqual([waitingFor, waitingFor]);
+    await apply(t, { type: EngineEventType.WORKFLOW_UPDATED, workflow: { ...workflow, waitingFor: [] } });
+    await apply(t, { type: EngineEventType.COMMAND_UPDATED, command: { ...command, waitingFor: [] } });
+    expect(await waits()).toEqual([[], []]);
+  });
+
   test("$-prefixed keys are escaped before they are stored", async () => {
     const t = await backendWithInstance();
     const definition = { steps: [{ $ref: "x" }] };
@@ -664,4 +682,16 @@ test("an invalid event leaves no receipt", async () => {
   const body = envelope({ type: EngineEventType.ALERT_RECORDED, alert: {} });
   await applyEnvelope(t, body);
   expect(await count(t, "engineEventReceipts")).toBe(0);
+});
+
+test("a workflow that came with a module stays known as one", async () => {
+  const t = await backendWithInstance();
+  const workflow = { id: "wf-1", definition: {}, isEnabled: true };
+  const key = "acme:workflow:credits";
+  await applyEnvelope(
+    t,
+    envelope({ type: EngineEventType.WORKFLOW_CREATED, workflow: { ...workflow, projectionKey: key } })
+  );
+  await applyEnvelope(t, envelope({ type: EngineEventType.WORKFLOW_UPDATED, workflow }));
+  expect(await t.run((ctx) => ctx.db.query("workflows").first())).toMatchObject({ projectionKey: key });
 });

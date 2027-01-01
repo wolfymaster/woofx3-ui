@@ -8,23 +8,42 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, type QueryCtx, query } from "./_generated/server";
 import { createEngineRpcSession, type EngineApi } from "./lib/engineInstanceUrl";
-import { resolveModuleDisplayNames } from "./lib/moduleDisplayName";
 import type { CatalogBundle } from "./workflowCatalogContext";
 import { loadCatalogBundle } from "./workflowCatalogContext";
 
-function catalogTriggerRow(
-  def: Doc<"triggerDefinitions">,
-  id: string,
-  moduleName: string | undefined,
-  moduleLabel: string | undefined
-) {
+// Resource_ref fields (e.g. Increment Counter's "Counter" picker) need the
+// owning module's engine-facing identifier to create new instances. This is
+// the manifest id (moduleKey's first segment, e.g. "counter"), not
+// moduleRepository.name (a display name, e.g. "Counter") — same derivation as
+// formatInstalledDetail in moduleDetail.ts.
+function moduleNameOf(module: Doc<"moduleRepository">): string {
+  return bareModuleKey(module.moduleKey) ?? module.name;
+}
+
+/**
+ * The entry is the engine's own, or its module ships with the engine. The
+ * engine gives a projection key to exactly the entries a module owns, which
+ * tells its own apart from one whose module has no row here yet.
+ */
+function isBuiltIn(def: { projectionKey?: string }, module: Doc<"moduleRepository"> | undefined): boolean {
+  return module ? module.builtIn === true : def.projectionKey === undefined;
+}
+
+function catalogTriggerRow(def: Doc<"triggerDefinitions">, id: string, module: Doc<"moduleRepository"> | undefined) {
   return {
     id,
     name: def.name,
     description: def.description,
-    category: def.category,
     color: def.color,
     icon: def.icon,
+    category: def.category,
+    resourceKind: def.resourceKind,
+    internal: def.internal,
+    lookup: def.lookup,
+    alsoOutsideApp: def.alsoOutsideApp,
+
+    label: def.label,
+    builtIn: isBuiltIn(def, module),
     event: def.event,
     allowVariants: def.allowVariants,
     configFields: def.configFields,
@@ -37,25 +56,27 @@ function catalogTriggerRow(
     transport: def.transport,
     canonicalRef: canonicalRefFromProjectionKey(def.projectionKey, "trigger"),
     moduleId: def.moduleId,
-    moduleName,
+    moduleName: module && moduleNameOf(module),
     // The Events widget groups its filter by the module a user recognises; see catalogActionRow.
-    moduleLabel: moduleLabel ?? BUILTIN_MODULE_LABEL,
+    moduleLabel: module?.name ?? BUILTIN_MODULE_LABEL,
   };
 }
 
-function catalogActionRow(
-  def: Doc<"actionDefinitions">,
-  id: string,
-  moduleName: string | undefined,
-  moduleLabel: string | undefined
-) {
+function catalogActionRow(def: Doc<"actionDefinitions">, id: string, module: Doc<"moduleRepository"> | undefined) {
   return {
     id,
     name: def.name,
     description: def.description,
-    category: def.category,
     color: def.color,
     icon: def.icon,
+    category: def.category,
+    resourceKind: def.resourceKind,
+    internal: def.internal,
+    lookup: def.lookup,
+    alsoOutsideApp: def.alsoOutsideApp,
+
+    label: def.label,
+    builtIn: isBuiltIn(def, module),
     configFields: def.configFields,
     returns: def.returns,
     sentence: def.sentence,
@@ -65,10 +86,10 @@ function catalogActionRow(
     handlerType: def.handlerType,
     functionCall: def.functionCall,
     moduleId: def.moduleId,
-    moduleName,
+    moduleName: module && moduleNameOf(module),
     // The action picker groups by the module a user recognises, which is a different
     // name than `moduleName`: that one is the engine-facing key its RPCs need.
-    moduleLabel: moduleLabel ?? BUILTIN_MODULE_LABEL,
+    moduleLabel: module?.name ?? BUILTIN_MODULE_LABEL,
   };
 }
 
@@ -77,35 +98,24 @@ type MergedCatalogResponse = {
   actions: ReturnType<typeof catalogActionRow>[];
 };
 
-// Resource_ref fields (e.g. Increment Counter's "Counter" picker) need the
-// owning module's engine-facing identifier to create new instances, so it's
-// resolved here once per distinct moduleId rather than round-tripped by the
-// client. This is the manifest id (moduleKey's first segment, e.g. "counter"),
-// not moduleRepository.name (a display name, e.g. "Counter") — same
-// derivation as formatInstalledDetail in moduleDetail.ts.
-async function resolveModuleNames(
+async function loadModules(
   ctx: QueryCtx,
   moduleIds: (Id<"moduleRepository"> | undefined)[]
-): Promise<Map<Id<"moduleRepository">, string>> {
-  const uniqueIds = Array.from(new Set(moduleIds.filter((id): id is Id<"moduleRepository"> => id !== undefined)));
-  const names = new Map<Id<"moduleRepository">, string>();
-  for (const moduleId of uniqueIds) {
-    const module = await ctx.db.get(moduleId);
+): Promise<Map<Id<"moduleRepository"> | undefined, Doc<"moduleRepository">>> {
+  const modules = new Map<Id<"moduleRepository"> | undefined, Doc<"moduleRepository">>();
+  for (const moduleId of new Set(moduleIds)) {
+    const module = moduleId && (await ctx.db.get(moduleId));
     if (module) {
-      names.set(moduleId, bareModuleKey(module.moduleKey) ?? module.name);
+      modules.set(moduleId, module);
     }
   }
-  return names;
+  return modules;
 }
 
 async function mergeCatalog(ctx: QueryCtx, bundle: CatalogBundle): Promise<MergedCatalogResponse> {
   const triggerDefs = bundle.enabledTriggerIds.map((id) => bundle.triggerDefs[id]).filter((def) => !!def);
   const actionDefs = bundle.enabledActionIds.map((id) => bundle.actionDefs[id]).filter((def) => !!def);
-  const moduleNames = await resolveModuleNames(
-    ctx,
-    [...triggerDefs, ...actionDefs].map((def) => def.moduleId)
-  );
-  const moduleLabels = await resolveModuleDisplayNames(
+  const modules = await loadModules(
     ctx,
     [...triggerDefs, ...actionDefs].map((def) => def.moduleId)
   );
@@ -117,14 +127,7 @@ async function mergeCatalog(ctx: QueryCtx, bundle: CatalogBundle): Promise<Merge
     if (!def || isWebhookTrigger(def)) {
       continue;
     }
-    triggers.push(
-      catalogTriggerRow(
-        def,
-        id,
-        def.moduleId ? moduleNames.get(def.moduleId) : undefined,
-        def.moduleId ? moduleLabels.get(def.moduleId) : undefined
-      )
-    );
+    triggers.push(catalogTriggerRow(def, id, modules.get(def.moduleId)));
   }
 
   const actions = [];
@@ -133,14 +136,7 @@ async function mergeCatalog(ctx: QueryCtx, bundle: CatalogBundle): Promise<Merge
     if (!def) {
       continue;
     }
-    actions.push(
-      catalogActionRow(
-        def,
-        id,
-        def.moduleId ? moduleNames.get(def.moduleId) : undefined,
-        def.moduleId ? moduleLabels.get(def.moduleId) : undefined
-      )
-    );
+    actions.push(catalogActionRow(def, id, modules.get(def.moduleId)));
   }
 
   return { triggers, actions };

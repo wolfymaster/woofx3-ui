@@ -87,7 +87,7 @@ function placement(row: CatalogTriggerRow): { key: string; label: string; rank: 
  * Only an event the bus delivers can end a wait: a trigger of another transport
  * (a schedule) fires its workflow directly and never reaches a waiting run.
  */
-function isWaitable(row: CatalogTriggerRow): row is CatalogTriggerRow & { event: string } {
+export function isWaitable(row: CatalogTriggerRow): row is CatalogTriggerRow & { event: string } {
   return Boolean(row.event) && (row.transport === undefined || row.transport === "eventbus");
 }
 

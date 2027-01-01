@@ -32,13 +32,14 @@ function useOnlyEngine(): boolean {
   return true;
 }
 
-/** Feature flags belong to an account, so local mode keeps today's store. */
-function useTodaysStore(): boolean {
+/** Feature flags belong to an account, so local mode has none on. */
+function useFlagOff(): boolean {
   return false;
 }
 
 export const localMarketplaceMode: MarketplaceMode = {
-  useNewStore: useTodaysStore,
+  useNewStore: useFlagOff,
+  useKeepOrRemove: useFlagOff,
   purchases: false,
   uploads: false,
   ModuleSettingsExtras: null,

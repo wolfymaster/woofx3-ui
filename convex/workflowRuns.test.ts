@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { finishScheduledChain, newBackend } from "./lib/convexTest.testing";
 import { WORKFLOW_RUN_CLEANUP_BATCH, WORKFLOW_RUN_RETENTION_MS, WORKFLOW_RUN_STEP_CLEANUP_BATCH } from "./workflowRuns";
@@ -268,5 +268,38 @@ describe("deleteInstanceData", () => {
       steps: (await ctx.db.query("workflowRunSteps").collect()).map((step) => step.instanceId),
     }));
     expect(left).toEqual({ runs: [other], steps: [other] });
+  });
+});
+
+test("listForWorkflow names an alert that never played, though its run completed", async () => {
+  const t = newBackend();
+  const instanceId = await seedInstance(t);
+  for (const [engineRunId, status] of [
+    ["seen", "completed"],
+    ["unseen", "failed"],
+  ] as const) {
+    await seedRun(t, instanceId, engineRunId);
+    await t.run((ctx) =>
+      ctx.db.insert("engineAlerts", {
+        instanceId,
+        engineAlertId: `${engineRunId}-alert`,
+        workflowId: engineRunId,
+        status,
+        error: status === "failed" ? "no alert widget" : undefined,
+        createdAt: 1,
+      })
+    );
+  }
+  const memberId = await t.run(async (ctx) => {
+    const userId = await ctx.db.insert("users", { name: "Member" });
+    await ctx.db.insert("instanceMembers", { instanceId, userId, role: "member" });
+    return userId;
+  });
+  const runs = await t
+    .withIdentity({ subject: `${memberId}|session` })
+    .query(api.workflowRuns.listForWorkflow, { instanceId, workflowId: "wf" });
+  expect(Object.fromEntries(runs.map((run) => [run.engineRunId, run.failedAlert?.error]))).toEqual({
+    seen: undefined,
+    unseen: "no alert widget",
   });
 });

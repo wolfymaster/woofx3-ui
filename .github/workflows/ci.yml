@@ -16,12 +16,47 @@ env:
   # The engine's shared type package (`@woofx3/api`) is consumed from a sibling
   # checkout, so CI clones wolfymaster/woofx3 next to this repo. See below.
   ENGINE_REPOSITORY: wolfymaster/woofx3
-  ENGINE_REF: master
+  ENGINE_REF: preview/module-removal
   ENGINE_API_DIR: woofx3/shared/clients/typescript/api
 
 jobs:
+  # Work that spans both repos lands on a release branch of the same name in each, so a PR into
+  # one is checked against the engine's, and so is a PR stacked on another that ends in one.
+  # Everything else is checked against the engine's master.
+  engine-ref:
+    name: Engine branch
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      ref: ${{ steps.pick.outputs.ref }}
+    steps:
+      - id: pick
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          base=$BASE_REF
+          for _ in {1..10}; do
+            if [[ -z "$base" || "$base" == master || "$base" == release/* ]]; then
+              break
+            fi
+            base=$(gh pr list --head "$base" --state open --limit 1 --json baseRefName --jq '.[].baseRefName')
+          done
+          ref=master
+          if [[ "$base" == release/* ]]; then
+            found=$(git ls-remote --heads "https://github.com/${ENGINE_REPOSITORY}.git" "refs/heads/$base")
+            if [ -n "$found" ]; then
+              ref=$base
+            fi
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
   verify:
     name: Typecheck, test, build
+    needs: engine-ref
     runs-on: ubuntu-latest
     steps:
       # Both repos are checked out as siblings inside the workspace so that the
@@ -36,7 +71,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.ENGINE_REPOSITORY }}
-          ref: ${{ env.ENGINE_REF }}
+          ref: ${{ needs.engine-ref.outputs.ref }}
           path: woofx3
           # cloudevents: tests pin UI event names against the engine's enum.
           sparse-checkout: |
@@ -44,6 +79,8 @@ jobs:
             shared/clients/typescript/scene
             shared/common/typescript/cloudevents
             shared/common/contracts/eventrules
+            shared/common/contracts/placement
+            shared/common/contracts/placement
           sparse-checkout-cone-mode: true
 
       - uses: oven-sh/setup-bun@v2
@@ -116,6 +153,7 @@ jobs:
   # without GTK and WebKit, so this is the one place it is built and tested.
   companion:
     name: Companion
+    needs: engine-ref
     runs-on: windows-latest
     defaults:
       run:
@@ -146,7 +184,7 @@ jobs:
       - uses: ./.github/actions/dashboard-deps
         with:
           engine-repository: ${{ env.ENGINE_REPOSITORY }}
-          engine-ref: ${{ env.ENGINE_REF }}
+          engine-ref: ${{ needs.engine-ref.outputs.ref }}
 
       - name: Typecheck and test scripts
         working-directory: companion
@@ -213,7 +251,7 @@ jobs:
 
   companion-installer:
     name: Companion installer
-    needs: companion-changes
+    needs: [companion-changes, engine-ref]
     if: needs.companion-changes.outputs.changed == 'true'
     runs-on: windows-latest
     defaults:
@@ -253,7 +291,7 @@ jobs:
       - uses: ./.github/actions/dashboard-deps
         with:
           engine-repository: ${{ env.ENGINE_REPOSITORY }}
-          engine-ref: ${{ env.ENGINE_REF }}
+          engine-ref: ${{ needs.engine-ref.outputs.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -280,7 +318,7 @@ jobs:
   # dependency, so they build and test on Linux without GTK or WebKit.
   woofx3-installer:
     name: woofx3 installer
-    needs: companion-changes
+    needs: [companion-changes, engine-ref]
     if: needs.companion-changes.outputs.changed == 'true'
     runs-on: windows-latest
     defaults:
@@ -321,7 +359,7 @@ jobs:
       - uses: ./.github/actions/dashboard-deps
         with:
           engine-repository: ${{ env.ENGINE_REPOSITORY }}
-          engine-ref: ${{ env.ENGINE_REF }}
+          engine-ref: ${{ needs.engine-ref.outputs.ref }}
 
       # Fails when the pinned release lacks what the shell relies on, so an
       # installer whose engine could never start is never built.

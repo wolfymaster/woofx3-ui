@@ -9,7 +9,7 @@ import type { ListingType } from "@shared/marketplace-catalog";
 export type { ModuleFileListing } from "@shared/module-files";
 export type { ModuleCommandConflict } from "@woofx3/api/webhooks";
 
-import type { ModuleCommandDecision, SceneEditorSession, WidgetThemes } from "@woofx3/api";
+import type { ModuleCommandDecision, SceneEditorSession, WaitingModule, WidgetThemes } from "@woofx3/api";
 import type { ModerationActionRecord, ModerationConfig } from "@woofx3/api/moderation-config";
 import type { ConfigField } from "@woofx3/api/ui-schema";
 
@@ -25,12 +25,16 @@ export type {
   EventLogSettings,
   ModuleCommandDecision,
   ModuleFileContent,
+  ModuleItemVersion,
+  ModuleRemovalAnswers,
+  ModuleRemovalPlan,
   ObsStatus,
   SceneRepairResult,
   StorageConfig,
   StreamEventFrame,
   UploadGrant,
   ViewerFact,
+  WaitingModule,
   WidgetThemes,
 } from "@woofx3/api";
 
@@ -417,6 +421,8 @@ export interface ChatCommand {
   steps?: unknown[];
   /** Why the engine could not give the command its workflow. */
   workflowError?: string;
+  /** The removed modules it needs. Not empty: it is off and cannot be switched on. */
+  waitingFor: WaitingModule[];
   /** `{variable}` placeholders read from the text after the command word; absent reads as "". */
   argumentPattern?: string;
   /** Seconds; 0 never throttles. */
@@ -835,6 +841,8 @@ export interface Workflow {
   engineWorkflowId: string;
   definition: unknown;
   isEnabled: boolean;
+  /** The removed modules it needs. Not empty: it is off and cannot be switched on. */
+  waitingFor: WaitingModule[];
   /** Counts changes to the steps and trigger; absent until an engine that counts them reports it. */
   revision?: number;
   /** The builder's nodes and edges. */
@@ -876,12 +884,32 @@ export interface WorkflowGroupText {
  */
 export type WorkflowRecord = Pick<Workflow, "engineWorkflowId" | "definition" | "isEnabled" | "nodes">;
 
+/**
+ * What a definition says about how it is offered. Where that is is never part
+ * of the catalog: the builder computes it from these when it shows the entry.
+ */
+interface CatalogPlacement {
+  /** What it is about: a category id, or undefined when its module declared none. */
+  category: string | undefined;
+  /** The kind of thing it works on, as `module:kind`; undefined when its module declared none. */
+  resourceKind: string | undefined;
+  /** Works, but is never offered. */
+  internal: boolean | undefined;
+  /** The action reads something for later steps. */
+  lookup: boolean | undefined;
+  /** The module also lists the entry outside itself, by what it is about. */
+  alsoOutsideApp: boolean | undefined;
+  /** A short name for tight places; undefined means `name`. */
+  label: string | undefined;
+  /** The entry is the engine's own, or its module ships with the engine. */
+  builtIn: boolean;
+}
+
 /** A trigger an installed module registers, as the builder offers it. */
-export interface WorkflowCatalogTrigger {
+export interface WorkflowCatalogTrigger extends CatalogPlacement {
   id: string;
   name: string;
   description: string;
-  category: string;
   color: string;
   icon: string;
   event: string | undefined;
@@ -901,11 +929,10 @@ export interface WorkflowCatalogTrigger {
 }
 
 /** An action an installed module registers, as the builder offers it. */
-export interface WorkflowCatalogAction {
+export interface WorkflowCatalogAction extends CatalogPlacement {
   id: string;
   name: string;
   description: string;
-  category: string;
   color: string;
   icon: string;
   configFields: unknown[] | undefined;
@@ -1056,6 +1083,8 @@ export interface RecordedWorkflowRun {
   completedAt: string | undefined;
   hasTriggerEvent: boolean;
   dryRun: boolean;
+  /** An alert it sent that never played, though the run itself completed. Absent where the engine is read directly. */
+  failedAlert?: { error: string | undefined };
 }
 
 /** An enabled workflow the engine reported it could not set up. */

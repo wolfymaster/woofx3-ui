@@ -35,7 +35,7 @@ RUN bun install --frozen-lockfile --filter @woofx3/api --filter @woofx3/scene
 # `@woofx3/api/scene-editor/*`), the scene package, and the event rules
 # (`@woofx3/eventrules`), minus tests and any node_modules the host installed
 # into the context: the dependencies come from the install above.
-COPY --from=engine --parents --exclude=**/node_modules --exclude=**/*.test.ts --exclude=shared/clients/typescript/scene/tests shared/clients/typescript/api shared/clients/typescript/scene shared/common/contracts/eventrules ./
+COPY --from=engine --parents --exclude=**/node_modules --exclude=**/*.test.ts --exclude=shared/clients/typescript/scene/tests shared/clients/typescript/api shared/clients/typescript/scene shared/common/contracts/eventrules shared/common/contracts/placement ./
 
 WORKDIR /src/woofx3-ui
 # postinstall runs ensure-engine-path.mjs, which checks ../woofx3 is in place.

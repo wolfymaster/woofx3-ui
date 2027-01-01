@@ -32,6 +32,18 @@ export function useUninstallModuleRequest() {
   return useEngineGateway().modules.useUninstallRequest();
 }
 
+export function useModuleRemovalPlanRequest() {
+  return useEngineGateway().modules.useRemovalPlanRequest();
+}
+
+export function useModuleItemVersionsRequest() {
+  return useEngineGateway().modules.useItemVersionsRequest();
+}
+
+export function useSwapModuleItemVersionRequest() {
+  return useEngineGateway().modules.useSwapItemVersionRequest();
+}
+
 export function useReconcileModuleUninstallRequest() {
   return useEngineGateway().modules.useReconcileUninstallRequest();
 }

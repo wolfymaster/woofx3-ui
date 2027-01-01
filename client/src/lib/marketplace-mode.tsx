@@ -43,6 +43,8 @@ export interface MarketplaceMode {
    * `useSettingSources`.
    */
   useNewStore: () => boolean | undefined;
+  /** Whether removing a module asks this viewer what to keep: undefined while loading. A hook, like `useSettingSources`. */
+  useKeepOrRemove: () => boolean | undefined;
   /** Whether listings can be bought: quotes, what the account owns, and checkout. */
   purchases: boolean;
   /** Whether a module can be installed from an archive uploaded here. */

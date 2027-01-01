@@ -16,7 +16,7 @@ import {
 import { ENGINE_CAPABILITIES } from "@woofx3/api/capabilities";
 import { GatewayUnsupportedError } from "@/engine/errors";
 import { NoInstanceSelectedError } from "@/engine/scope";
-import type { MacroId, MacroInput, WorkflowRun } from "@/engine/types";
+import type { MacroId, MacroInput, ModuleRemovalAnswers, WorkflowRun } from "@/engine/types";
 import { waitFor } from "@/lib/engine-session/testing/wait-for";
 import { directAdBreaksGateway } from "./ad-breaks";
 import { directAlertLibraryGateway } from "./alert-library";
@@ -1222,7 +1222,23 @@ describe("modules", () => {
     const modules = directModulesGateway(runtime);
     const uninstall = renderDirect(() => modules.useUninstallRequest()).current();
     expect(await uninstall(toModuleId("cozy"))).toEqual({ moduleKey: "cozy:1.0.0:abc1234" });
-    expect(state.callsOf("uninstallModule")).toEqual([["cozy:1.0.0:abc1234"]]);
+    const answers: ModuleRemovalAnswers = {
+      decisions: [{ type: "command", id: "c1", action: "keep" }],
+      deleteSavedData: true,
+    };
+    await uninstall(toModuleId("cozy"), answers);
+    expect(state.callsOf("uninstallModule")).toEqual([
+      ["cozy:1.0.0:abc1234", undefined],
+      ["cozy:1.0.0:abc1234", answers],
+    ]);
+
+    const plan = renderDirect(() => modules.useRemovalPlanRequest()).current();
+    expect(await plan(toModuleId("cozy"))).toMatchObject({ untouched: 1 });
+    const versions = renderDirect(() => modules.useItemVersionsRequest()).current();
+    const [version] = await versions(toModuleId("cozy"));
+    const swap = renderDirect(() => modules.useSwapItemVersionRequest()).current();
+    await swap(toModuleId("cozy"), version);
+    expect(state.callsOf("swapModuleItemVersion")).toEqual([["cozy:1.0.0:abc1234", { type: "workflow", id: "w1" }]]);
 
     const reconcile = renderDirect(() => modules.useReconcileUninstallRequest()).current();
     expect(await reconcile(toModuleId("cozy"), "cozy:1.0.0:abc1234")).toEqual({ stillInstalled: true });

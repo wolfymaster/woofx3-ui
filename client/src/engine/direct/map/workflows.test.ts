@@ -45,6 +45,12 @@ describe("toWorkflow", () => {
     expect((workflow?.definition as { trigger: Record<string, unknown> }).trigger).toHaveProperty("__$ref");
   });
 
+  test("one that came with a module keeps its key", () => {
+    expect(toWorkflow({ ...engineWorkflow, projectionKey: "acme:workflow:credits" })?.projectionKey).toBe(
+      "acme:workflow:credits"
+    );
+  });
+
   test("a workflow with no definition yet is left out", () => {
     expect(toWorkflow({ ...engineWorkflow, definition: null })).toBeNull();
   });
@@ -80,12 +86,12 @@ describe("toWorkflowCatalog", () => {
     createdByRef: "woofx3",
     ...overrides,
   });
-  const labels = new Map([["counter", "Counter"]]);
+  const modules = new Map([["counter", { name: "Counter", builtIn: false }]]);
 
   test("groups a module's definitions under its display name and the engine's own as built in", () => {
     const catalog = toWorkflowCatalog(
       { triggers: [trigger("increment")], actions: [action("alert")], functions: [] },
-      labels,
+      modules,
       "Built-in"
     );
     expect(catalog.triggers[0]).toMatchObject({
@@ -111,7 +117,7 @@ describe("toWorkflowCatalog", () => {
         actions: [],
         functions: [],
       },
-      labels,
+      modules,
       "Built-in"
     );
     expect(catalog.triggers).toEqual([]);

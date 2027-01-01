@@ -4,6 +4,7 @@ import { parseConfigFields, parseDataShapeFields } from "@/lib/parse-config-fiel
 import type { WaitConfig } from "@/lib/wait-config";
 import { payloadFieldLabel, resolveWaitEvent } from "@/lib/wait-event";
 import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import { conditionReference } from "@/lib/workflow-presets-json";
 import type { StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
 
 const STEP_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -83,6 +84,13 @@ export function isStepIdReferenced(steps: StepNode[], stepId: string): boolean {
   return walk(steps);
 }
 
+/**
+ * What a step's `${...}` can start with besides an earlier step's id: the event, facts about
+ * its viewer, the environment and an asset's address. Must match the sources the engine
+ * resolves a step with (workflow/internal/expression/resolver.go).
+ */
+export const ENGINE_SOURCES: ReadonlySet<string> = new Set(["trigger", "viewer", "env", "woofx3_asset_url"]);
+
 export interface VariableOption {
   /** The literal ${...} token to insert, e.g. "${increment.next}" or "${trigger.data.user}". */
   value: string;
@@ -105,7 +113,7 @@ export interface VariableOption {
  * its comment), so a variable offered here is always actually resolvable at runtime.
  * Returns null if targetId isn't found anywhere under `steps`.
  */
-function collectPredecessorSteps(steps: StepNode[], targetId: string): StepNode[] | null {
+export function collectPredecessorSteps(steps: StepNode[], targetId: string): StepNode[] | null {
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     if (step.id === targetId) {
@@ -308,7 +316,7 @@ function triggerDataVariables(
   return configFields
     .filter((field) => field.eventPath)
     .map((field) => ({
-      value: `\${trigger.data.${field.eventPath}}`,
+      value: conditionReference(field),
       label: field.label,
       group: "Trigger",
       type: field.type,

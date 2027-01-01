@@ -206,6 +206,7 @@ const MAPPING_CASES: MappingCase[] = [
         visibility: "public",
         groupIds: [],
         usernames: [],
+        waitingFor: [],
       },
     ],
   },

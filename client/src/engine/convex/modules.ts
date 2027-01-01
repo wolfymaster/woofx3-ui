@@ -14,8 +14,10 @@ import type {
   ModuleAsset,
   ModuleDetail,
   ModuleId,
+  ModuleItemVersion,
   ModuleLicenseLookup,
   ModuleProvenance,
+  ModuleRemovalAnswers,
   ModuleStorageUsage,
 } from "@/engine/types";
 import { fromModuleId, toModuleId } from "./ids";
@@ -125,8 +127,28 @@ function useFileRequest() {
 function useUninstallRequest() {
   const requestModuleUninstall = useInstanceAction(api.moduleEngine.requestModuleUninstall);
   return useCallback(
-    (moduleId: ModuleId) => requestModuleUninstall({ moduleId: fromModuleId(moduleId) }),
+    (moduleId: ModuleId, answers?: ModuleRemovalAnswers) =>
+      requestModuleUninstall({ moduleId: fromModuleId(moduleId), answers }),
     [requestModuleUninstall]
+  );
+}
+
+function useRemovalPlanRequest() {
+  const planRemoval = useInstanceAction(api.moduleEngine.planModuleRemoval);
+  return useCallback((moduleId: ModuleId) => planRemoval({ moduleId: fromModuleId(moduleId) }), [planRemoval]);
+}
+
+function useItemVersionsRequest() {
+  const listVersions = useInstanceAction(api.moduleEngine.listModuleItemVersions);
+  return useCallback((moduleId: ModuleId) => listVersions({ moduleId: fromModuleId(moduleId) }), [listVersions]);
+}
+
+function useSwapItemVersionRequest() {
+  const swapVersion = useInstanceAction(api.moduleEngine.swapModuleItemVersion);
+  return useCallback(
+    (moduleId: ModuleId, { type, id }: Pick<ModuleItemVersion, "type" | "id">) =>
+      swapVersion({ moduleId: fromModuleId(moduleId), item: { type, id } }),
+    [swapVersion]
   );
 }
 
@@ -273,6 +295,9 @@ export const convexModulesGateway: ModulesGateway = {
   useFilesRequest,
   useFileRequest,
   useUninstallRequest,
+  useRemovalPlanRequest,
+  useItemVersionsRequest,
+  useSwapItemVersionRequest,
   useReconcileUninstallRequest,
   useWorkflowsRequest,
   useLicensedInstallRequest,

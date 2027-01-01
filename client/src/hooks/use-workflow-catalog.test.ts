@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { BUILTIN_MODULE_LABEL } from "@shared/module-labels";
 import {
+  builtInLast,
   type CatalogActionRow,
   type CatalogTriggerRow,
   toActionPreset,
   toTriggerPreset,
 } from "@/hooks/use-workflow-catalog";
+import { buildAlertTree, flattenAlertTree } from "@/lib/alert-groups";
+import { waitEventGroups } from "@/lib/wait-event";
+import { triggerNodeLabel } from "@/lib/workflow-node-label";
+import { withoutRepeatedBuiltIns } from "@/lib/workflow-presets";
 
 const base = {
   id: "row",
@@ -76,5 +81,49 @@ describe("catalog normalisers", () => {
   test("emits and returns keep only data-shape entries with a path", () => {
     expect(toTriggerPreset(trigger).emits).toEqual([{ path: "amount" }]);
     expect(toActionPreset(action).config?.outputs).toEqual([{ path: "next" }]);
+  });
+});
+
+describe("a trigger both the engine and an installed module offer", () => {
+  const follow = { ...base, event: "follow.received", taxonomy: ["platform.twitch", "alert.follow"] };
+  const installed: CatalogTriggerRow = {
+    ...follow,
+    id: "installed",
+    name: "Channel follow",
+    canonicalRef: "a:trigger:f",
+  };
+  const builtIn: CatalogTriggerRow = {
+    ...follow,
+    id: "own",
+    name: "Someone follows",
+    canonicalRef: "b:trigger:f",
+    taxonomy: ["platform.any"],
+    builtIn: true,
+  };
+  const onlyBuiltIn: CatalogTriggerRow = { ...builtIn, id: "timer", name: "Timer ended", event: "timer.ended" };
+  const catalog = builtInLast([builtIn, onlyBuiltIn, installed]);
+  const presets = catalog.map(toTriggerPreset);
+
+  test("is offered once, as the module's, and the engine's other triggers stay", () => {
+    expect(withoutRepeatedBuiltIns(presets).map((preset) => preset.id)).toEqual(["installed", "timer"]);
+  });
+
+  test("is offered once where a wait is chosen", () => {
+    const offered = waitEventGroups(catalog).flatMap((group) => group.choices.map((choice) => choice.row.id));
+    expect(offered.sort()).toEqual(["installed", "timer"]);
+  });
+
+  test("is listed once in the Alerts menu", () => {
+    const listed = flattenAlertTree(buildAlertTree(presets)).flatMap((section) => section.presets);
+    expect(listed.map((preset) => preset.id)).toEqual(["installed"]);
+  });
+
+  test("keeps its own name on an alert saved with it", () => {
+    expect(triggerNodeLabel({ event: "follow.received", ref: "b:trigger:f" }, catalog)).toBe("Someone follows");
+    expect(triggerNodeLabel({ event: "follow.received" }, catalog)).toBe("Channel follow");
+  });
+
+  test("is offered as the engine's when no module has it", () => {
+    expect(withoutRepeatedBuiltIns([builtIn].map(toTriggerPreset)).map((preset) => preset.id)).toEqual(["own"]);
   });
 });

@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageIntro } from "@/components/common/page-intro";
 import { SaveBar } from "@/components/common/save-bar";
 import { PageHeader } from "@/components/layout/page-header";
+import { NeedsModuleBadge } from "@/components/modules/needs-module-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -75,20 +76,19 @@ import {
   workflowStepCount,
   workflowTriggerLabel,
 } from "@/lib/workflow-display";
-import { type WorkflowEditorTab, workflowEditorTab } from "@/lib/workflow-run-route";
+import { NEW_WORKFLOW_PATH, type WorkflowEditorTab, workflowEditorTab } from "@/lib/workflow-run-route";
 import { otherWorkflowsOnEvent, testRunPreset, workflowEventTrigger } from "@/lib/workflow-test-run";
 
 type WorkflowRow = Workflow;
 type EnabledFilter = "all" | "enabled" | "disabled";
 
 const LIST_PATH = "/stream/workflows";
-const CREATE_PATH = "/stream/workflows/new";
 
 export default function Workflows() {
   const params = useParams<{ id?: string }>();
   const [location] = useLocation();
 
-  if (location === CREATE_PATH) {
+  if (location === NEW_WORKFLOW_PATH) {
     return <CreateWorkflowScreen />;
   }
   if (params?.id) {
@@ -256,7 +256,11 @@ function WorkflowListScreen() {
               data-testid="input-search-workflows"
             />
           </div>
-          <Button onClick={() => navigate(CREATE_PATH)} disabled={!instanceId} data-testid="button-create-workflow">
+          <Button
+            onClick={() => navigate(NEW_WORKFLOW_PATH)}
+            disabled={!instanceId}
+            data-testid="button-create-workflow"
+          >
             <Plus className="h-4 w-4 mr-2" />
             Create Workflow
           </Button>
@@ -274,7 +278,9 @@ function WorkflowListScreen() {
                 : "Try adjusting your search or filter."
             }
             action={
-              allWorkflows.length === 0 ? { label: "Create Workflow", onClick: () => navigate(CREATE_PATH) } : undefined
+              allWorkflows.length === 0
+                ? { label: "Create Workflow", onClick: () => navigate(NEW_WORKFLOW_PATH) }
+                : undefined
             }
           />
         ) : (
@@ -333,7 +339,8 @@ function WorkflowListScreen() {
                                   e.stopPropagation();
                                   void handleToggleEnabled(workflow);
                                 }}
-                                className="text-muted-foreground hover:text-foreground transition-colors"
+                                disabled={workflow.waitingFor.length > 0}
+                                className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
                                 aria-label={workflow.isEnabled ? "Disable workflow" : "Enable workflow"}
                               >
                                 {togglingId === workflow.engineWorkflowId ? (
@@ -350,6 +357,7 @@ function WorkflowListScreen() {
                             </TooltipContent>
                           </Tooltip>
                           {health && <NotRunningBadge health={health} />}
+                          <NeedsModuleBadge waitingFor={workflow.waitingFor} />
                         </div>
                       </TableCell>
                       <TableCell className="px-2 md:px-4">
@@ -647,6 +655,7 @@ function WorkflowEditorScreen({ engineWorkflowId }: { engineWorkflowId: string }
             {workflow.isEnabled ? "Enabled" : "Disabled"}
           </Badge>
           {notRunningHealth && <NotRunningBadge health={notRunningHealth} />}
+          <NeedsModuleBadge waitingFor={workflow.waitingFor} />
         </div>
 
         <div className="flex items-center gap-2">

@@ -1,21 +1,37 @@
 import { parseDataShape, parseFieldList } from "@woofx3/api/ui-schema";
 
-// No engine field carries a definition's color or icon, so every row takes
-// these; the category is the engine's for a trigger that names one.
+// No engine field carries a definition's color, so every row takes this one.
+// The icon is the module's for a definition that names one.
 const DEFAULT_UI_COLOR = "#888888";
 const DEFAULT_TRIGGER_ICON = "Zap";
-const DEFAULT_TRIGGER_CATEGORY = "General";
 const DEFAULT_ACTION_ICON = "ArrowRight";
-const DEFAULT_ACTION_CATEGORY = "General";
+
+/**
+ * How a module asks for its trigger or action to be offered. An engine that
+ * predates these sends none of them, which reads as a module declaring none.
+ */
+export interface EngineOfferFields {
+  /** What it is about: a category id. */
+  category?: string;
+  /** The kind of thing it works on, as `module:kind`. */
+  resourceKind?: string;
+  /** Works, but is never offered to the user. */
+  internal?: boolean;
+  /** The action reads something for later steps. */
+  lookup?: boolean;
+  /** Also list the entry outside its module, by what it is about. */
+  alsoOutsideApp?: boolean;
+  icon?: string;
+  label?: string;
+}
 
 /**
  * A trigger as the engine describes it, from either a `module.trigger.*`
  * webhook or a `getTriggers()` listing. Only `id` is guaranteed: a partial
  * payload still produces a renderable row.
  */
-export interface EngineTriggerFields {
+export interface EngineTriggerFields extends EngineOfferFields {
   id: string;
-  category?: string;
   name?: string;
   description?: string;
   event?: string;
@@ -44,10 +60,16 @@ export function triggerDefinitionRow<ModuleRef>(t: EngineTriggerFields, moduleId
     slug: t.id,
     name: t.name ?? t.id,
     description: t.description ?? "",
-    category: t.category ?? DEFAULT_TRIGGER_CATEGORY,
     event: t.event || undefined,
     color: DEFAULT_UI_COLOR,
-    icon: DEFAULT_TRIGGER_ICON,
+    icon: t.icon?.trim() || DEFAULT_TRIGGER_ICON,
+    category: t.category,
+    resourceKind: t.resourceKind,
+    internal: t.internal,
+    lookup: t.lookup,
+    alsoOutsideApp: t.alsoOutsideApp,
+
+    label: t.label?.trim() || undefined,
     configFields: configFields.length > 0 ? configFields : undefined,
     emits: emits ? emits.fields : undefined,
     sentence: t.sentence?.trim() || undefined,
@@ -66,7 +88,7 @@ export function triggerDefinitionRow<ModuleRef>(t: EngineTriggerFields, moduleId
  * webhook or an action listing. `type` is the handler kind and `call` the
  * function a `function` action calls.
  */
-export interface EngineActionFields {
+export interface EngineActionFields extends EngineOfferFields {
   id: string;
   name?: string;
   description?: string;
@@ -93,9 +115,15 @@ export function actionDefinitionRow<ModuleRef>(a: EngineActionFields, moduleId: 
     slug: a.id,
     name: a.name ?? a.id,
     description: a.description ?? "",
-    category: DEFAULT_ACTION_CATEGORY,
     color: DEFAULT_UI_COLOR,
-    icon: DEFAULT_ACTION_ICON,
+    icon: a.icon?.trim() || DEFAULT_ACTION_ICON,
+    category: a.category,
+    resourceKind: a.resourceKind,
+    internal: a.internal,
+    lookup: a.lookup,
+    alsoOutsideApp: a.alsoOutsideApp,
+
+    label: a.label?.trim() || undefined,
     configFields: configFields.length > 0 ? configFields : undefined,
     returns: returns ? returns.fields : undefined,
     projectionKey: a.projectionKey,
