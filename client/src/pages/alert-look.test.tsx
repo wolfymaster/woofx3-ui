@@ -127,9 +127,12 @@ test.each([
 
 test("opened from another page, it changes that page's unsaved copy and keeps the way back", () => {
   const storage = memory();
-  keepDraft(storage, draftKey("one", null, "acme:mug:blue"), draft);
-  const visited = open(storage, "from=acme%3Amug%3Ablue", null);
+  keepDraft(storage, draftKey("one", null, "acme:mug:blue", "emptied"), draft);
+  const visited = open(storage, "from=acme%3Amug%3Ablue&with=emptied", null);
   act(() => shown.editor?.onDone(tree));
-  expect(readDraft(storage, draftKey("one", null, "acme:mug:blue"))?.cursor).toEqual({ at: "next", nodeId: "show" });
-  expect(visited).toEqual(["/stream/alert-builder?from=acme%3Amug%3Ablue"]);
+  expect(readDraft(storage, draftKey("one", null, "acme:mug:blue", "emptied"))?.cursor).toEqual({
+    at: "next",
+    nodeId: "show",
+  });
+  expect(visited).toEqual(["/stream/alert-builder?from=acme%3Amug%3Ablue&with=emptied"]);
 });

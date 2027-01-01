@@ -14,8 +14,6 @@ export interface Draft {
   revision?: number;
   /** Left on purpose, to come straight back, so returning to it is no surprise. */
   isAway?: true;
-  /** What it began with, by its catalog reference, when that was chosen before the builder opened. */
-  beganWith?: string;
 }
 
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -24,10 +22,10 @@ const PREFIX = "alert-draft";
 
 /**
  * `alertId` is null for an alert that was never saved. One of those is kept apart by what it was
- * `openedFrom`, so that work started on one page never turns up on another.
+ * `openedFrom` and what it began with, so that neither another page nor another choice there brings it up.
  */
-export function draftKey(instanceId: string, alertId: string | null, openedFrom?: string): string {
-  const unsaved = openedFrom === undefined ? "new" : `new.${openedFrom}`;
+export function draftKey(instanceId: string, alertId: string | null, openedFrom?: string, ref?: string): string {
+  const unsaved = ["new", openedFrom, ref].filter((part) => part !== undefined).join(".");
   return `${PREFIX}.${instanceId}.${alertId ?? unsaved}`;
 }
 

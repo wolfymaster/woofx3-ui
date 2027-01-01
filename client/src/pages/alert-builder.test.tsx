@@ -7,7 +7,7 @@ import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
 import type { EngineScope } from "@/engine/types";
-import { ALERT_BUILDER_ROUTE, alertBuilderPath, newAlertAboutPath } from "@/lib/alert-editor-route";
+import { ALERT_BUILDER_ROUTE, alertBuilderPath } from "@/lib/alert-editor-route";
 import { triggerRow } from "@/lib/builder/test-rows";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -93,13 +93,13 @@ test("opened from a made-up kind's page, it begins with what was chosen and goes
     displayName: "Blue mug",
   };
   const engine = { workflows: { useCatalog: () => catalog, useWorkflow: () => undefined } };
-  show(newAlertAboutPath(mug.canonicalId, "emptied"), engine, [mug]);
+  show(alertBuilderPath(null, mug.canonicalId, "emptied"), engine, [mug]);
   expect(given).toEqual({
     id: mug.canonicalId,
     returnTo: { path: "/stream/resources/acme/mug/blue", label: "Blue mug" },
     beginning: { trigger: { ref: "emptied", settings: { which: mug.canonicalId } } },
   });
   // One deleted since has no page to go back to.
-  show(newAlertAboutPath(mug.canonicalId, "emptied"), engine, []);
+  show(alertBuilderPath(null, mug.canonicalId, "emptied"), engine, []);
   expect(given).toBeUndefined();
 });

@@ -15,7 +15,7 @@ import type { ModuleResourceInstance } from "@/engine/types";
 import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
 import { useThingNames } from "@/hooks/use-thing-names";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
-import { newAlertAboutPath } from "@/lib/alert-editor-route";
+import { alertBuilderPath } from "@/lib/alert-editor-route";
 import { alertRow } from "@/lib/builder/alert-list";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { type ListedAlert, savedAlerts } from "@/lib/builder/saved-alerts";
@@ -122,7 +122,7 @@ function Rows({ title, empty, alerts, addLabel, choices, instance, catalog, test
             <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
               {offered.map(({ name, ref }) => (
                 <DropdownMenuItem key={ref} asChild>
-                  <Link href={newAlertAboutPath(instance.canonicalId, ref)}>{name}</Link>
+                  <Link href={alertBuilderPath(null, instance.canonicalId, ref)}>{name}</Link>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

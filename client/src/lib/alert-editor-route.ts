@@ -20,18 +20,24 @@ export const ALERT_BUILDER_ROUTE = `${ALERT_BUILDER_BASE}/:workflowId?`;
 /** Names what the builder was opened from, in its address: the id of a timer, a counter and so on. */
 export const ALERT_FROM_PARAM = "from";
 
+/** Names the trigger or action a new alert begins with, by its catalog reference. */
+export const ALERT_WITH_PARAM = "with";
+
 /**
  * The builder on a saved alert, or on a new one. `openedFrom` names what it was opened from, when
- * that is not the Alerts page.
+ * that is not the Alerts page, and `ref` the trigger or action a new one begins with.
  */
-export function alertBuilderPath(engineWorkflowId: string | null, openedFrom?: string): string {
+export function alertBuilderPath(engineWorkflowId: string | null, openedFrom?: string, ref?: string): string {
   const path =
     engineWorkflowId === null ? ALERT_BUILDER_BASE : `${ALERT_BUILDER_BASE}/${encodeURIComponent(engineWorkflowId)}`;
-  return path + fromSearch(openedFrom);
+  return path + fromSearch(openedFrom, ref);
 }
 
-function fromSearch(openedFrom: string | undefined): string {
-  return openedFrom === undefined ? "" : `?${new URLSearchParams({ [ALERT_FROM_PARAM]: openedFrom })}`;
+function fromSearch(openedFrom: string | undefined, ref?: string): string {
+  if (openedFrom === undefined) {
+    return "";
+  }
+  return `?${new URLSearchParams({ [ALERT_FROM_PARAM]: openedFrom, ...(ref === undefined ? {} : { [ALERT_WITH_PARAM]: ref }) })}`;
 }
 
 /** Names the topic a new alert starts in, in the builder's address. */
@@ -40,14 +46,6 @@ export const ALERT_TOPIC_PARAM = "topic";
 /** The builder on a new alert that starts with one topic, such as raids. */
 export function newAlertPath(topicId: string): string {
   return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: topicId })}`;
-}
-
-/** Names the trigger or action a new alert begins with, by its catalog reference. */
-export const ALERT_WITH_PARAM = "with";
-
-/** The builder on a new alert about one thing: one of its triggers or actions, already aimed at it. */
-export function newAlertAboutPath(canonicalId: string, ref: string): string {
-  return `${ALERT_BUILDER_BASE}?${new URLSearchParams({ [ALERT_FROM_PARAM]: canonicalId, [ALERT_WITH_PARAM]: ref })}`;
 }
 
 /** The times an alert has played, and one of them on its own. */
@@ -69,8 +67,11 @@ export function alertLookPath(
   engineWorkflowId: string | null,
   stepId: string,
   fieldId: string,
-  openedFrom?: string
+  openedFrom?: string,
+  ref?: string
 ): string {
   const alert = engineWorkflowId === null ? [] : [engineWorkflowId];
-  return [ALERT_LOOK_BASE, ...[stepId, fieldId, ...alert].map(encodeURIComponent)].join("/") + fromSearch(openedFrom);
+  return (
+    [ALERT_LOOK_BASE, ...[stepId, fieldId, ...alert].map(encodeURIComponent)].join("/") + fromSearch(openedFrom, ref)
+  );
 }
