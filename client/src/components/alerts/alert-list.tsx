@@ -12,9 +12,10 @@ import { ALERT_TOPIC_PARAM, alertBuilderPath, newAlertPath } from "@/lib/alert-e
 import { type AlertSection, alertSections, findAlerts } from "@/lib/builder/alert-list";
 import { whyBroken } from "@/lib/builder/broken-alerts";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
+import { byTrigger } from "@/lib/builder/same-trigger";
 import { type ListedAlert, savedAlerts } from "@/lib/builder/saved-alerts";
 import { cn } from "@/lib/utils";
-import { AlertListRow, UnreadableAlertRow } from "./alert-row";
+import { AlertListRow, AlertTriggerRow, UnreadableAlertRow } from "./alert-row";
 import { ALERTS_PATH, AlertsTabs } from "./alerts-tabs";
 
 /** Up to this many alerts are read at a glance, so topics to narrow them down only appear above it. */
@@ -26,6 +27,9 @@ interface AlertListProps {
   /** The alerts that are on but the engine could not set up, by id. */
   refused: ReadonlyMap<string, unknown>;
 }
+
+/** The heading of alerts that start on something no list offers. */
+const UNGROUPED = "Something else";
 
 /** Every alert someone has, under the topics they were made in. The ones that stopped working come first. */
 export function AlertList({ rows, catalog, refused }: AlertListProps) {
@@ -99,10 +103,14 @@ export function AlertList({ rows, catalog, refused }: AlertListProps) {
       {hasTopics && <Topics sections={sections} current={isFinding ? null : topic} />}
       <div className="flex flex-col gap-8">
         {shown.map((section) => (
-          <Group key={section.id} title={section.title} icon={section.icon}>
-            {section.rows.map((row) => (
-              <AlertListRow key={row.alert.id} row={row} />
-            ))}
+          <Group key={section.id} title={section.title || UNGROUPED} icon={section.icon}>
+            {byTrigger(section.rows).map(({ event, rows }) =>
+              rows.length === 1 && !rows[0].alert.isFromApp ? (
+                <AlertListRow key={event} row={rows[0]} />
+              ) : (
+                <AlertTriggerRow key={event} rows={rows} />
+              )
+            )}
           </Group>
         ))}
         {shownUnreadable.length > 0 && (
@@ -134,7 +142,7 @@ function Topics({
     { key: "all", label: "All of mine", href: ALERTS_PATH, isCurrent: current === undefined },
     ...sections.map((section) => ({
       key: section.id,
-      label: section.title,
+      label: section.title || UNGROUPED,
       href: `${ALERTS_PATH}?${new URLSearchParams({ [ALERT_TOPIC_PARAM]: section.id })}`,
       isCurrent: current != null && section.id === current.id,
     })),

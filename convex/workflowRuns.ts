@@ -156,11 +156,6 @@ export const runWithSteps = query({
 const WORKFLOW_RUNS_DEFAULT_LIMIT = 25;
 const WORKFLOW_RUNS_MAX_LIMIT = 100;
 
-/**
- * One workflow's recorded runs, newest first, as list rows. The trigger event
- * itself is left to `runWithSteps`: it can be large, and a list only needs to
- * know whether there is one to replay.
- */
 /** The alerts of each listed run are read whole, payload included, so a long list reads only its first few. */
 const LISTED_RUN_ALERT_LIMIT = 5;
 
@@ -181,6 +176,11 @@ async function failedAlertOf(
   return failed && { error: failed.error };
 }
 
+/**
+ * One workflow's recorded runs, newest first, as list rows. The trigger event
+ * itself is left to `runWithSteps`: it can be large, and a list only needs to
+ * know whether there is one to replay.
+ */
 export const listForWorkflow = query({
   args: {
     instanceId: v.id("instances"),

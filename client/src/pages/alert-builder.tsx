@@ -67,8 +67,13 @@ export default function AlertBuilderPage() {
     );
   }
   const { engineWorkflowId, revision } = saved;
-  const name = String(opened.tree.workflow?.name ?? "");
+  const { name, description } = opened.tree.workflow ?? {};
+  const words = { name: String(name ?? ""), ...(typeof description === "string" ? { description } : {}) };
   return (
-    <AlertBuilder key={engineWorkflowId} {...shared} opened={{ engineWorkflowId, name, tree: opened.tree, revision }} />
+    <AlertBuilder
+      key={engineWorkflowId}
+      {...shared}
+      opened={{ engineWorkflowId, ...words, tree: opened.tree, revision }}
+    />
   );
 }

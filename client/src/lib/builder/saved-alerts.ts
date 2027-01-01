@@ -8,6 +8,10 @@ import { openSaved } from "./saved";
 
 export interface ListedAlert extends SavedAlert {
   isEnabled: boolean;
+  /** An installed app added it, so it stays apart from what the person made. */
+  isFromApp: boolean;
+  /** The alert groups it is in. */
+  groupIds: readonly string[];
 }
 
 /** One the builder can't show in words, listed by its name so it can still be switched. */
@@ -29,15 +33,21 @@ export interface SavedAlerts {
 export function savedAlerts(rows: readonly Workflow[], catalog: BuilderCatalog): SavedAlerts {
   const alerts: ListedAlert[] = [];
   const unreadable: UnreadableAlert[] = [];
-  for (const { engineWorkflowId: id, definition, isEnabled } of rows) {
-    const saved = unescapeDollarKeys(definition) as WorkflowDefinition;
+  for (const { engineWorkflowId: id, definition, isEnabled, projectionKey, groupIds } of rows) {
+    const stored = unescapeDollarKeys(definition) as WorkflowDefinition;
+    // The engine keeps an app's names as "<app id>/<name>", and an app's id is never shown.
+    const saved =
+      projectionKey === undefined || !stored?.name
+        ? stored
+        : { ...stored, name: stored.name.slice(stored.name.indexOf("/") + 1) };
     const { trigger } = saved ?? {};
-    if (trigger?.type === "event" && isInternal(trigger, catalog)) {
+    // One a person made is theirs to switch off, whatever starts it.
+    if (projectionKey !== undefined && trigger?.type === "event" && isInternal(trigger, catalog)) {
       continue;
     }
     const opened = openSaved(saved);
     if (opened.editable) {
-      alerts.push({ id, tree: opened.tree, isEnabled });
+      alerts.push({ id, tree: opened.tree, isEnabled, isFromApp: projectionKey !== undefined, groupIds });
     } else {
       unreadable.push({ id, name: saved?.name || "Unnamed alert", reason: opened.reason, isEnabled });
     }

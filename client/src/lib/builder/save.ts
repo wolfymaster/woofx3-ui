@@ -10,10 +10,16 @@ import { nextQuestion } from "./question";
 import { type OpenedAutomation, openSaved } from "./saved";
 import { stepLists } from "./tree-reading";
 
-/** An alert as the engine has it. */
-export interface StoredAlert {
-  engineWorkflowId: string;
+/** What an alert is saved under. */
+export interface AlertWords {
   name: string;
+  /** The same as `name` while that is what the alert says, rather than what a person called it. */
+  description?: string;
+}
+
+/** An alert as the engine has it. */
+export interface StoredAlert extends AlertWords {
+  engineWorkflowId: string;
   tree: WorkflowTree;
   /** The revision `tree` was read at; absent on an engine that doesn't count them. */
   revision?: number;
@@ -68,10 +74,10 @@ export interface SaveRequests {
   update: (engineWorkflowId: string, definition: unknown, revision: number | undefined) => Promise<WorkflowSaveOutcome>;
 }
 
-/** Saves an alert under `name`. A new one is stored switched off. */
+/** Saves an alert. A new one is stored switched off. */
 export async function saveAlert(
   tree: WorkflowTree,
-  name: string,
+  words: AlertWords,
   stored: Pick<StoredAlert, "engineWorkflowId" | "revision"> | null,
   { create, update }: SaveRequests
 ): Promise<SaveOutcome> {
@@ -79,11 +85,11 @@ export async function saveAlert(
   if (unusable) {
     return { kind: "failed", problem: unusable };
   }
-  const { id: _unset, ...definition } = { ...treeToDefinition(tree), name };
+  const { id: _unset, ...definition } = { ...treeToDefinition(tree), ...words };
   try {
     if (stored === null) {
       const { engineWorkflowId } = await create(escapeDollarKeys(definition));
-      return { kind: "saved", stored: { engineWorkflowId, name, tree }, isCreated: true };
+      return { kind: "saved", stored: { engineWorkflowId, ...words, tree }, isCreated: true };
     }
     const { engineWorkflowId } = stored;
     const outcome = await update(
@@ -95,7 +101,11 @@ export async function saveAlert(
       const theirs = openSaved(unescapeDollarKeys(outcome.definition) as WorkflowDefinition);
       return { kind: "conflict", theirs, revision: outcome.revision };
     }
-    return { kind: "saved", stored: { engineWorkflowId, name, tree, revision: outcome.revision }, isCreated: false };
+    return {
+      kind: "saved",
+      stored: { engineWorkflowId, ...words, tree, revision: outcome.revision },
+      isCreated: false,
+    };
   } catch (error) {
     return { kind: "failed", problem: refusal(actionErrorMessage(error), definition.tasks, tree) };
   }
@@ -131,9 +141,12 @@ function refusal(text: string, tasks: WorkflowDefinition["tasks"], tree: Workflo
 }
 
 /**
- * The name to save an alert under: what it says, so lists elsewhere stay right as it
- * changes, unless a person named it.
+ * The words to save an alert under: what it says, so lists elsewhere stay right as it changes,
+ * unless a person named it. A stored name can't be told apart by saying the stored alert again:
+ * a counter or a reward in it may have another name by now.
  */
-export function nameFor(said: string, stored: { name: string; said: string } | null): string {
-  return stored !== null && stored.name !== stored.said ? stored.name : said;
+export function wordsFor(said: string, stored: AlertWords | null): AlertWords {
+  return stored !== null && stored.name !== stored.description
+    ? { name: stored.name, description: stored.description }
+    : { name: said, description: said };
 }

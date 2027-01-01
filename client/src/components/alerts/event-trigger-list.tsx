@@ -38,6 +38,7 @@ import {
   triggerAimsAt,
   triggerFieldValues,
   unownedConditionPhrases,
+  withoutApps,
 } from "@/lib/alert-triggers";
 import { type OptionLabels, type SentencePart, sentenceParts, sentenceText } from "@/lib/condition-sentence";
 import { isInternalSource } from "@/lib/parse-config-fields";
@@ -99,7 +100,7 @@ const NEW_TRIGGER = "new";
  */
 export function EventTriggerList({
   triggerPreset,
-  workflows,
+  workflows: saved,
   breadcrumb,
   headingLevel,
   onTest,
@@ -110,6 +111,7 @@ export function EventTriggerList({
   children,
 }: EventTriggerListProps) {
   const event = triggerPreset.event ?? "";
+  const workflows = useMemo(() => withoutApps(saved), [saved]);
   const { instanceId } = useEngineScope();
   const conditionFields = useMemo(() => conditionFieldsOf(triggerPreset), [triggerPreset]);
   const dynamicFields = useMemo(() => conditionFields.filter(isInternalSource), [conditionFields]);

@@ -1,5 +1,6 @@
 import type { WorkflowTree } from "@/lib/workflow-tree";
-import type { Cursor, Session } from "./session";
+import type { BuilderCatalog } from "./catalog";
+import { askedOf, type Cursor, type Session } from "./session";
 
 /**
  * Changes that are not saved yet, kept in this browser tab. They survive a refresh, and a
@@ -48,6 +49,18 @@ export function keepDraft(storage: DraftStorage, key: string, draft: Draft): voi
   storage.setItem(key, JSON.stringify(draft));
 }
 
-export function resumeSession({ tree, cursor }: Draft): Session {
-  return { tree, cursor, past: [] };
+/** Picks a draft up where it was left, or at its next open question when that place is gone with an app. */
+export function resumeSession({ tree, cursor }: Draft, catalog: BuilderCatalog): Session {
+  const session: Session = { tree, cursor, past: [] };
+  return canAsk(session, catalog) ? session : { ...session, cursor: { at: "next" } };
+}
+
+function canAsk(session: Session, catalog: BuilderCatalog): boolean {
+  try {
+    askedOf(session, catalog);
+    return true;
+  } catch {
+    // It throws for a place that isn't there, which only a cursor kept from an older catalog can name.
+    return false;
+  }
 }

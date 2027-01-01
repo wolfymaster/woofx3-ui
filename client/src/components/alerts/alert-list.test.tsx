@@ -167,14 +167,16 @@ test("an alert that can't be opened is still listed, with why, and can be switch
   expect(byId(page, "alert-switch-timed")).toHaveLength(1);
 });
 
-test("an alert that belongs to a feature that runs by itself is not listed", () => {
+test("an app's alert that belongs to a feature that runs by itself is not listed", () => {
+  const projectionKey = "acme:workflow:tick";
+  const inner = { ...saved("inner", "tick"), projectionKey };
   const { page } = show([
     saved("w1", "raided"),
-    saved("inner", "tick"),
-    { ...timed, definition: { ...timed.definition, trigger: { type: "event", event: "acme.tick" } } },
+    inner,
+    { ...timed, projectionKey, definition: { ...timed.definition, trigger: { type: "event", event: "acme.tick" } } },
   ]);
   expect(listed(page)).toEqual(["w1"]);
-  expect(byId(show([saved("inner", "tick")]).page, "answer-").length).toBeGreaterThan(1);
+  expect(byId(show([inner]).page, "answer-").length).toBeGreaterThan(1);
 });
 
 test("topics appear above six alerts, and only the ones in use", () => {
@@ -221,4 +223,42 @@ test("alerts that stopped working come first, say why, and appear once", () => {
   expect(words(broken)).toContain("couldn't be set up");
   expect(listed(page).at(-1)).toBe("ok");
   expect(byId(page, "alert-delete-")).toHaveLength(2);
+});
+
+test("what one trigger starts is one entry: the person's own first, then what apps added", () => {
+  const fromApp = { ...saved("a-app", "raided"), projectionKey: "acme:workflow:raid" };
+  const { page } = show([fromApp, saved("mine", "raided"), saved("other", "live")]);
+  const [entry, ...more] = byId(page, "alert-trigger-row");
+  expect(more).toEqual([]);
+  expect(words(entry)).toBe("Someone raidscheer loudlyAlso runs, from your appscheer loudly");
+  expect(listed(page)).toEqual(["mine", "a-app", "other"]);
+  expect(byId(page, "alert-switch-")).toHaveLength(3);
+});
+
+test("what only an app added says so", () => {
+  const { page } = show([{ ...saved("a-app", "raided"), projectionKey: "acme:workflow:raid" }]);
+  expect(words(byId(page, "alert-trigger-row")[0])).toBe("Someone raidsFrom your appscheer loudly");
+});
+
+test("parts with other checks stay in the entry, each saying when it runs", () => {
+  const { page } = show([rewarded("a"), saved("b", "spent")]);
+  const [entry] = byId(page, "alert-trigger-row");
+  expect(words(entry)).toContain("every time");
+  expect(listed(page)).toHaveLength(2);
+});
+
+test("a broken one that an app added is named without the app's id", () => {
+  const gone = saved("gone", "vanished");
+  const { page } = show([
+    { ...gone, projectionKey: "acme:workflow:raid", definition: { ...gone.definition, name: "acme/Count raids" } },
+  ]);
+  expect(words(byId(page, "alerts-broken")[0])).toContain("Count raids");
+  expect(words(byId(page, "alerts-broken")[0])).not.toContain("acme");
+});
+
+test("a person's own is listed even when it starts on something no list offers", () => {
+  const { page } = show([saved("mine", "tick")]);
+  expect(listed(page)).toEqual(["mine"]);
+  expect(words(page.root)).toContain("The mine alert");
+  expect(byId(page, "alert-switch-")).toHaveLength(1);
 });

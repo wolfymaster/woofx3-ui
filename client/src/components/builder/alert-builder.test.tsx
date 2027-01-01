@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
-import type { EngineScope, WorkflowSaveOutcome } from "@/engine/types";
+import type { EngineScope, Workflow, WorkflowSaveOutcome } from "@/engine/types";
 import { builderCatalog } from "@/lib/builder/catalog";
 import { type DraftStorage, draftKey, keepDraft } from "@/lib/builder/draft-store";
 import type { StoredAlert } from "@/lib/builder/save";
@@ -39,11 +39,21 @@ mock.module("@/components/ui/tabs", () => ({
   TabsTrigger: Plain,
   TabsContent: Plain,
 }));
+/** A switch sets a hidden checkbox, for which it reaches for the browser's own class. */
+class HTMLInputElement {
+  set checked(_: boolean) {}
+}
 const windowBefore = Object.getOwnPropertyDescriptor(globalThis, "window");
 Object.defineProperty(globalThis, "window", {
   configurable: true,
   writable: true,
-  value: { addEventListener: () => undefined, removeEventListener: () => undefined, clearTimeout, setTimeout },
+  value: {
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    clearTimeout,
+    setTimeout,
+    HTMLInputElement,
+  },
 });
 afterAll(() => {
   mock.module("@/components/ui/alert-dialog", () => real);
@@ -75,7 +85,13 @@ const doing = (...actions: string[]): WorkflowTree => ({
 const NONE: never[] = [];
 const refresh = () => Promise.resolve({ count: 0 });
 const noInfo = () => Promise.resolve(null);
-const NODE = { focus: () => undefined, closest: () => null, querySelector: () => null, parentElement: null };
+const NODE = {
+  focus: () => undefined,
+  dispatchEvent: () => true,
+  closest: () => null,
+  querySelector: () => null,
+  parentElement: null,
+};
 
 function memory(): DraftStorage & { held: Map<string, string> } {
   const held = new Map<string, string>();
@@ -90,12 +106,14 @@ function memory(): DraftStorage & { held: Map<string, string> } {
 interface Setup {
   opened?: StoredAlert | null;
   isOn?: boolean;
+  /** Every alert the engine has. */
+  workflows?: Workflow[];
   /** Unsaved changes from before. */
   unsaved?: WorkflowTree;
   update?: (id: string, definition: unknown, revision?: number) => Promise<WorkflowSaveOutcome>;
 }
 
-function show({ opened = null, isOn = false, unsaved, update }: Setup) {
+function show({ opened = null, isOn = false, workflows = NONE, unsaved, update }: Setup) {
   const calls: unknown[][] = [];
   const storage = memory();
   const key = draftKey("one", opened?.engineWorkflowId ?? null);
@@ -106,7 +124,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     session: { useCapabilities: () => [] },
     workflows: {
       useWorkflow: () => null,
-      useWorkflows: () => NONE,
+      useWorkflows: () => workflows,
       useCreateRequest: () => (definition: unknown) => {
         calls.push(["create", definition]);
         return Promise.resolve({ engineWorkflowId: "w1" });
@@ -143,6 +161,22 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
     alertLibrary: { useAlerts: () => NONE, useRefreshRequest: () => refresh },
   } satisfies { [Group in keyof EngineGateway]?: Partial<EngineGateway[Group]> };
   const location = memoryLocation({ path: "/stream/alert-builder", record: true });
+  let revise: (revision: number) => void = () => undefined;
+  function Page() {
+    const [savedRevision, setSavedRevision] = useState(opened?.revision);
+    revise = setSavedRevision;
+    return (
+      <AlertBuilder
+        instanceId="one"
+        catalog={catalog}
+        opened={opened}
+        isOn={isOn}
+        savedRevision={savedRevision}
+        storage={storage}
+        onCreated={(id) => calls.push(["created", id])}
+      />
+    );
+  }
   let renderer: ReactTestRenderer | undefined;
   act(() => {
     renderer = create(
@@ -150,15 +184,7 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
         <Router hook={location.hook}>
           <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
             <EngineScopeProvider scope={{ instanceId: "one" } as EngineScope}>
-              <AlertBuilder
-                instanceId="one"
-                catalog={catalog}
-                opened={opened}
-                isOn={isOn}
-                savedRevision={opened?.revision}
-                storage={storage}
-                onCreated={(id) => calls.push(["created", id])}
-              />
+              <Page />
             </EngineScopeProvider>
           </EngineGatewayProvider>
         </Router>
@@ -169,7 +195,15 @@ function show({ opened = null, isOn = false, unsaved, update }: Setup) {
   if (!renderer) {
     throw new Error("nothing rendered");
   }
-  return { page: renderer, calls, held: storage.held, key, visited: location.history };
+  return {
+    page: renderer,
+    calls,
+    held: storage.held,
+    key,
+    visited: location.history,
+    /** The engine tells the page a revision. */
+    tell: (revision: number) => act(() => revise(revision)),
+  };
 }
 
 const words = (node: ReactTestInstance): string =>
@@ -186,6 +220,50 @@ async function press(page: ReactTestRenderer, id: string) {
 }
 const saved = (tree = doing("wave")): StoredAlert => ({ engineWorkflowId: "w1", name: "Wave", tree, revision: 3 });
 const kinds = (calls: unknown[][]) => calls.map(([kind]) => kind);
+
+const kept = (id: string, action: string, more: Partial<Workflow> = {}): Workflow => ({
+  engineWorkflowId: id,
+  isEnabled: true,
+  groupIds: [],
+  createdAt: 0,
+  updatedAt: 0,
+  definition: treeToDefinition(doing(action)),
+  ...more,
+});
+
+describe("what else starts at the same moment", () => {
+  const added = kept("added", "bow", { projectionKey: "acme:workflow:bow" });
+
+  test("a new alert says at once that there is one already, and what that does", () => {
+    const { page, held } = show({ unsaved: doing(), workflows: [kept("w9", "wave"), added] });
+    expect(words(all(page, "builder-joins")[0])).toContain("When someone arrives, wave.");
+    expect(words(all(page, "builder-joins")[0])).toContain("Add to that one");
+    expect(all(page, "builder-open-joins")[0].props.href).toBe("/stream/alert-builder/w9");
+    expect(words(all(page, "builder-beside")[0])).toContain("Also runs, from your apps");
+    expect(all(page, "alert-open-added")).toHaveLength(1);
+    expect(held.size).toBe(1);
+    act(() => all(page, "builder-open-joins")[0].props.onClick({ preventDefault: () => undefined, button: 0 }));
+    expect(held.size).toBe(0);
+  });
+
+  test("with steps in it, it says the two become one", () => {
+    const { page } = show({ unsaved: doing("bow"), workflows: [kept("w9", "wave")] });
+    expect(words(all(page, "builder-joins")[0])).toContain("puts them together");
+    expect(words(all(page, "builder-joins")[0])).toContain("Open that one");
+  });
+
+  test("two that are on and stay apart are only shown side by side", () => {
+    const { page } = show({ opened: saved(), isOn: true, workflows: [kept("w1", "wave"), kept("w9", "bow")] });
+    expect(all(page, "builder-joins")).toEqual([]);
+    expect(words(all(page, "builder-beside")[0])).toContain("Also yours");
+  });
+
+  test("nothing is said when nothing else does", () => {
+    const { page } = show({ opened: saved(), isOn: true, workflows: [kept("w1", "wave")] });
+    expect(all(page, "builder-joins")).toEqual([]);
+    expect(all(page, "builder-beside")).toEqual([]);
+  });
+});
 
 describe("a new alert", () => {
   test("is saved and turned on in one press", async () => {
@@ -287,6 +365,14 @@ describe("an alert someone else saved meanwhile", () => {
       ["update", "w1", 8],
     ]);
     expect(all(page, "builder-status").map(words)).toEqual(["All changes saved"]);
+  });
+
+  test("is not replaced when this page never heard its first revision from a save", async () => {
+    const { page, calls, tell } = show({ opened: { ...saved(), revision: undefined }, unsaved: doing("bow") });
+    tell(5);
+    tell(6);
+    await press(page, "builder-save");
+    expect(calls).toEqual([["update", "w1", 5]]);
   });
 
   test("can be taken over instead", async () => {

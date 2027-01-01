@@ -4,7 +4,7 @@ import { ConvexError } from "convex/values";
 import { type StepNode, treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 import { builderCatalog } from "./catalog";
 import { addCondition, addWait } from "./question";
-import { nameFor, readinessOf, type SaveRequests, saveAlert } from "./save";
+import { readinessOf, type SaveRequests, saveAlert, wordsFor } from "./save";
 import { actionRow, triggerRow } from "./test-rows";
 
 const catalog = builderCatalog({
@@ -41,6 +41,8 @@ test.each([
 const refuse = () => Promise.reject(new Error("not expected"));
 const requests = (own: Partial<SaveRequests>): SaveRequests => ({ create: refuse, update: refuse, ...own });
 
+const WAVE = { name: "Wave", description: "Wave" };
+
 describe("saveAlert", () => {
   const tree = treeWith(act("wave"), act("say", { message: "Hi" }));
 
@@ -50,8 +52,8 @@ describe("saveAlert", () => {
       sent.push(definition);
       return Promise.resolve({ engineWorkflowId: "w1" });
     };
-    const outcome = await saveAlert(tree, "Wave", null, requests({ create }));
-    expect(outcome).toEqual({ kind: "saved", isCreated: true, stored: { engineWorkflowId: "w1", name: "Wave", tree } });
+    const outcome = await saveAlert(tree, WAVE, null, requests({ create }));
+    expect(outcome).toEqual({ kind: "saved", isCreated: true, stored: { engineWorkflowId: "w1", ...WAVE, tree } });
     expect(sent[0]).toMatchObject({ name: "Wave" });
     expect(sent[0]).not.toHaveProperty("id");
   });
@@ -62,7 +64,7 @@ describe("saveAlert", () => {
       sent.push(args);
       return Promise.resolve({ conflict: false, engineWorkflowId: "w1", revision: 4 });
     };
-    const outcome = await saveAlert(tree, "Wave", { engineWorkflowId: "w1", revision: 3 }, requests({ update }));
+    const outcome = await saveAlert(tree, WAVE, { engineWorkflowId: "w1", revision: 3 }, requests({ update }));
     expect(sent).toMatchObject([["w1", { id: "w1", name: "Wave" }, 3]]);
     expect(outcome).toMatchObject({ kind: "saved", isCreated: false, stored: { revision: 4 } });
   });
@@ -71,7 +73,7 @@ describe("saveAlert", () => {
     const theirs = treeWith(act("wave"));
     const definition = escapeDollarKeys({ ...treeToDefinition(theirs), id: "w1", name: "Theirs" });
     const update = () => Promise.resolve({ conflict: true as const, definition, revision: 9 });
-    const outcome = await saveAlert(tree, "Wave", { engineWorkflowId: "w1", revision: 3 }, requests({ update }));
+    const outcome = await saveAlert(tree, WAVE, { engineWorkflowId: "w1", revision: 3 }, requests({ update }));
     expect(outcome).toMatchObject({
       kind: "conflict",
       revision: 9,
@@ -86,19 +88,31 @@ describe("saveAlert", () => {
     ["The engine is asleep", "The engine is asleep", null],
   ])("says what is wrong and where: %p", async (thrown, text, nodeId) => {
     const create = () => Promise.reject(new ConvexError(thrown));
-    const outcome = await saveAlert(tree, "Wave", null, requests({ create }));
+    const outcome = await saveAlert(tree, WAVE, null, requests({ create }));
     expect(outcome).toEqual({ kind: "failed", problem: { text, nodeId } });
   });
 
   test("doesn't send a calculation that can't work", async () => {
     const broken = treeWith(act("wave"), act("say", { message: "$" + "{round(}" }));
-    const outcome = await saveAlert(broken, "Wave", null, requests({}));
+    const outcome = await saveAlert(broken, WAVE, null, requests({}));
     expect(outcome).toMatchObject({ kind: "failed", problem: { nodeId: "say" } });
   });
 });
 
-test("an alert is named after what it says, unless a person named it", () => {
-  expect(nameFor("When someone arrives, wave.", null)).toBe("When someone arrives, wave.");
-  expect(nameFor("New words.", { name: "Old words.", said: "Old words." })).toBe("New words.");
-  expect(nameFor("New words.", { name: "Welcome", said: "Old words." })).toBe("Welcome");
+describe("the words an alert is saved under", () => {
+  const generated = { name: "Add 1 to Deaths.", description: "Add 1 to Deaths." };
+
+  test.each([
+    ["a new one", null],
+    ["one saved this way before, whatever its things are called by now", generated],
+  ])("are what it says: %s", (_case, stored) => {
+    expect(wordsFor("New words.", stored)).toEqual({ name: "New words.", description: "New words." });
+  });
+
+  test.each([{ name: "Welcome" }, { name: "Welcome", description: "Greets people" }])(
+    "stay a person's own: %j",
+    (stored) => {
+      expect(wordsFor("New words.", stored)).toEqual({ description: undefined, ...stored });
+    }
+  );
 });

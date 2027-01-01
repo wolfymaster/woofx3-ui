@@ -665,3 +665,15 @@ test("an invalid event leaves no receipt", async () => {
   await applyEnvelope(t, body);
   expect(await count(t, "engineEventReceipts")).toBe(0);
 });
+
+test("a workflow that came with a module stays known as one", async () => {
+  const t = await backendWithInstance();
+  const workflow = { id: "wf-1", definition: {}, isEnabled: true };
+  const key = "acme:workflow:credits";
+  await applyEnvelope(
+    t,
+    envelope({ type: EngineEventType.WORKFLOW_CREATED, workflow: { ...workflow, projectionKey: key } })
+  );
+  await applyEnvelope(t, envelope({ type: EngineEventType.WORKFLOW_UPDATED, workflow }));
+  expect(await t.run((ctx) => ctx.db.query("workflows").first())).toMatchObject({ projectionKey: key });
+});

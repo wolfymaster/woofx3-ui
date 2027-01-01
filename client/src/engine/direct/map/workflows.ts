@@ -52,6 +52,7 @@ export function toWorkflow(workflow: EngineWorkflow): Workflow | null {
     isEnabled: workflow.isEnabled,
     revision: workflow.revision,
     groupIds: workflow.groupIds ?? [],
+    ...(workflow.projectionKey ? { projectionKey: workflow.projectionKey } : {}),
     createdAt: epochMs(workflow.createdAt, "workflow creation time"),
     updatedAt: epochMs(workflow.updatedAt, "workflow update time"),
   };
