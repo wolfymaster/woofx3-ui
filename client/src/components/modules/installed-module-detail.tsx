@@ -332,6 +332,7 @@ export function InstalledModuleDetail({ moduleId: routeModuleId, home, pathFor }
                     localEndpoints={detailProps?.localEndpoints}
                     latestLocalEndpoints={detailProps?.latestLocalEndpoints}
                     settingsElsewhere={settingsPlace && <SettingsElsewhere name={meta.name} {...settingsPlace} />}
+                    stackOnPhone={newStore}
                     credits={creditedListing?.credits}
                     license={licensedModule}
                     onRemove={removableModule ? () => handleDelete(removableModule) : undefined}

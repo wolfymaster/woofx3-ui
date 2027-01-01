@@ -29,7 +29,7 @@ export function StoreTopBar() {
         <Library className="mr-1.5 h-4 w-4" />
         Library
       </Link>
-      <div className="flex min-w-0 gap-1 overflow-x-auto">
+      <div className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {PLACES.map(({ href, label }) => (
           <Link
             key={href}
