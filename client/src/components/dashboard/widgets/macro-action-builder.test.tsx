@@ -151,3 +151,19 @@ test("another button's action takes its place when the editor is opened for that
   expect(words(root)).toContain("what it does");
   expect(words(root)).toContain("big");
 });
+
+test("one saved half set up can still be swapped", () => {
+  const { root, made, press } = show({ action: "jump", ref: "jump", parameters: {} });
+  expect(root.findAllByProps({ "data-testid": "macro-action-question" })).not.toEqual([]);
+  press("button-change-action");
+  openAll(press);
+  press("answer-wave");
+  expect(made.at(-1)).toMatchObject({ action: "wave" });
+});
+
+test("one whose app is gone says so, and can be swapped", () => {
+  const { root, press } = show({ action: "gone", ref: "gone", parameters: {} });
+  expect(words(root)).toContain("isn't available any more");
+  press("button-change-action");
+  expect(words(root)).toContain("What should happen?");
+});
