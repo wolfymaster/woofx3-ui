@@ -21,8 +21,15 @@ const installed = (id: string): InstalledModule => ({
   manifest: null,
 });
 
-/** What the marketplace answers for each item: its newest version, or nothing when it cannot be reached. */
-const LATEST: Record<string, string | null> = { a: "1.1.0", b: "2.0.0", c: "1.0.1", same: "1.0.0", down: null };
+/** Each item's newest version. Null refuses the request; undefined answers it without the marketplace's part. */
+const LATEST: Record<string, string | null | undefined> = {
+  a: "1.1.0",
+  b: "2.0.0",
+  c: "1.0.1",
+  same: "1.0.0",
+  down: null,
+  unread: undefined,
+};
 
 type Answer = (listingId: string) => Promise<LicensedInstallOutcome>;
 const refuse: Answer = async (listingId) => {
@@ -136,12 +143,12 @@ async function render(ids: string[], answer: Answer = refuse) {
 
 describe("useLibraryUpdates", () => {
   test("lists only what has a newer version and counts what could not be checked", async () => {
-    const { latest } = await render(["a", "b", "same", "down"]);
+    const { latest } = await render(["a", "b", "same", "down", "unread"]);
     expect(latest().updates.map(({ listingId, latestVersion }) => [listingId, latestVersion])).toEqual([
       ["a", "1.1.0"],
       ["b", "2.0.0"],
     ]);
-    expect(latest().unchecked).toBe(1);
+    expect(latest().unchecked).toBe(2);
   });
 
   test("only an update that wants something new has access to approve", async () => {
@@ -156,6 +163,21 @@ describe("useLibraryUpdates", () => {
     expect(sentIds()).toEqual(["a", "b", "c"]);
     expect(sent[1].approvedPermissions).toEqual(["chat.send"]);
     expect(statuses()).toEqual(["a failed", "b failed", "c failed"]);
+    expect(latest().running).toBe(false);
+  });
+
+  test("asks when the engine finds more to approve, and goes on when that is refused", async () => {
+    const { latest, statuses } = await render(["a", "c"], async (listingId) => {
+      if (listingId === "a") {
+        return { status: "needs_approval", unapproved: ["chat.send"], unapprovedLocalEndpoints: [] };
+      }
+      throw new Error("refused");
+    });
+    await act(async () => latest().updateAll(latest().updates));
+    expect(latest().approvalDialogProps).toMatchObject({ open: true, moduleName: "A", permissions: ["chat.send"] });
+    expect(statuses()).toEqual(["a updating", "c waiting"]);
+    await act(async () => latest().approvalDialogProps.onCancel());
+    expect(statuses()).toEqual(["a skipped", "c failed"]);
     expect(latest().running).toBe(false);
   });
 

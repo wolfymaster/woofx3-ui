@@ -54,8 +54,13 @@ export function useLibraryUpdates(
       requestDetail(module.id).then(
         (detail) => {
           const { latestVersion } = detail;
+          // Every item here has a listing, so no latest version means the marketplace could not be read.
+          if (latestVersion === undefined) {
+            record("failed");
+            return;
+          }
           record(
-            latestVersion !== undefined && isNewerVersion(latestVersion, module.version)
+            isNewerVersion(latestVersion, module.version)
               ? {
                   listingId,
                   routeId: moduleRouteId(module),
@@ -114,5 +119,7 @@ export function useLibraryUpdates(
     running: queueRunning(queue),
     updateAll,
     conflictsDialogProps: install.conflictsDialogProps,
+    /** Open when the engine finds the running update wants more than was approved. Cancelling skips that item. */
+    approvalDialogProps: install.approvalDialogProps,
   };
 }

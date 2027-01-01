@@ -2,7 +2,11 @@ import { Check, Loader2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { CommandConflictsDialog } from "@/components/modules/command-conflicts-dialog";
-import { ModuleLocalEndpointList, ModulePermissionList } from "@/components/modules/module-permissions";
+import {
+  ApproveModulePermissionsDialog,
+  ModuleLocalEndpointList,
+  ModulePermissionList,
+} from "@/components/modules/module-permissions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +32,8 @@ interface LibraryUpdatesProps {
 
 /** Every installed item with a newer version, and one button that updates them in turn. */
 export function LibraryUpdates({ modules, onUpdated }: LibraryUpdatesProps) {
-  const { updates, unchecked, queue, running, updateAll, conflictsDialogProps } = useLibraryUpdates(modules, onUpdated);
+  const { updates, unchecked, queue, running, updateAll, conflictsDialogProps, approvalDialogProps } =
+    useLibraryUpdates(modules, onUpdated);
   const [asking, setAsking] = useState<AvailableUpdate[] | null>(null);
   const finished = queue.filter(({ listingId }) => !updates.some((update) => update.listingId === listingId));
   if (updates.length === 0 && finished.length === 0 && unchecked === 0) {
@@ -79,6 +84,7 @@ export function LibraryUpdates({ modules, onUpdated }: LibraryUpdatesProps) {
         </p>
       )}
       <CommandConflictsDialog {...conflictsDialogProps} />
+      <ApproveModulePermissionsDialog {...approvalDialogProps} />
       {asking && (
         <ApproveUpdates
           updates={asking}
