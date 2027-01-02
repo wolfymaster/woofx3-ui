@@ -1,9 +1,27 @@
 import type { TwitchScopeHealth } from "@shared/twitch-scope-health";
+import type { AccessFacts } from "@woofx3/api/action-access";
+
+/** Shows the reconnect prompt when the engine's Twitch connection stopped while the link itself looks fine. */
+export const TWITCH_STOPPED_FLAG = "engines.twitchStopped";
+
+/**
+ * Whether the engine gave up on its Twitch connection: it then stays down until the link is renewed. The facts are the
+ * engine's last answer, asked again only while it is reachable, so an unreachable engine's old answer does not count.
+ */
+export function twitchStopped(facts: AccessFacts | null | undefined, reachable: boolean): boolean {
+  if (!reachable) {
+    return false;
+  }
+  return facts?.platforms.some((row) => row.id === "twitch" && row.linked && row.state === "parked") ?? false;
+}
 
 /** What the reconnect prompt says for a link that needs one, or null when it does not. */
-export function twitchReconnectMessage(health: TwitchScopeHealth): string | null {
+export function twitchReconnectMessage(health: TwitchScopeHealth, stopped: boolean): string | null {
   if (health.state === "revoked") {
     return "Twitch no longer accepts your connection. Reconnect to bring back everything that talks to Twitch.";
+  }
+  if (stopped) {
+    return "Your woofx3 has stopped receiving events from Twitch, so alerts won't play. Reconnect Twitch to fix it.";
   }
   if (health.state === "missing") {
     const labels = health.missing.map((capability) => capability.label);
