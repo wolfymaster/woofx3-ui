@@ -23,6 +23,20 @@ export default internalMutation({
   handler: async (ctx): Promise<{ setupPlatforms: string[]; plans: string[] }> => {
     const setupPlatforms = await seedDefaultSetupPlatforms(ctx);
     const plans = await seedMissingTierPlans(ctx, "preview-seed");
+    for (const flag of await ctx.db.query("featureFlags").take(100)) {
+      if (flag.key === "alerts.newBuilder") {
+        await ctx.db.delete(flag._id);
+      }
+    }
+    await ctx.db.insert("featureFlags", {
+      key: "alerts.newBuilder",
+      description: "Preview check",
+      owner: "preview",
+      removeBy: "2027-01-31",
+      state: "on",
+      updatedAt: Date.now(),
+      updatedBy: "preview-seed",
+    });
     logger.info("preview seed", { setupPlatforms, plans });
     return { setupPlatforms, plans };
   },

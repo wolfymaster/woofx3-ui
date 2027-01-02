@@ -71,6 +71,7 @@ Everything environment-specific lives in the `staging` and `production` GitHub E
 | `SENTRY_AUTH_TOKEN` | secret | Optional. Sentry token used to upload source maps while the image builds. Without it no source maps are made and Sentry shows minified stack traces. Docker reuses a cached build of an unchanged commit, so set it before the deploy that should upload |
 | `VITE_POSTHOG_KEY` | variable | Optional. PostHog project key (`phc_...`), the marketing site's variable name, baked into the bundle. Empty turns analytics off: no banner, no requests |
 | `VITE_POSTHOG_HOST` | variable | Optional. PostHog's ingestion host; defaults to `https://us.i.posthog.com` (`https://eu.i.posthog.com` for an EU project) |
+| `SEED_ACCOUNT_EMAIL`, `SEED_ACCOUNT_PASSWORD` | secrets | Optional, `staging` only. The [test account](./previews.md#the-test-account) seeded there |
 | `RAILWAY_ENVIRONMENT_ID` | variable | Railway environment of the UI service |
 | `RAILWAY_SERVICE_ID` | variable | Railway UI service in that environment |
 

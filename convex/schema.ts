@@ -1066,6 +1066,9 @@ export default defineSchema({
     lookup: v.optional(v.boolean()),
     // The module also lists the entry outside itself, by what it is about.
     alsoOutsideApp: v.optional(v.boolean()),
+    // Rows this preview stored before the fields got their final names.
+    topic: v.optional(v.any()),
+    inCategory: v.optional(v.any()),
     // A short name for tight places; absent means `name`.
     label: v.optional(v.string()),
     event: v.optional(v.string()),
@@ -1111,6 +1114,9 @@ export default defineSchema({
     internal: v.optional(v.boolean()),
     lookup: v.optional(v.boolean()),
     alsoOutsideApp: v.optional(v.boolean()),
+    // Rows this preview stored before the fields got their final names.
+    topic: v.optional(v.any()),
+    inCategory: v.optional(v.any()),
     label: v.optional(v.string()),
     configFields: v.optional(v.array(v.any())),
     // DataShapeField[] naming what this action's function hands back (e.g. an
