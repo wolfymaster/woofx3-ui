@@ -1,4 +1,3 @@
-import { escapeDollarKeys, unescapeDollarKeys } from "@shared/dollar-keys";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedDisclosure } from "@/components/alerts/advanced-disclosure";
 import { isInsideActionPicker } from "@/components/flow/object-action-picker";
@@ -18,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Macro, MacroInput } from "@/engine/types";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { type MacroDraft, openMacroAction, storableMacroAction } from "@/lib/macro-action";
 import {
   chatCommandParts,
   extractMacroVariables,
@@ -28,6 +28,7 @@ import {
   typedMacroLabel,
 } from "@/lib/macro-pad";
 import { cn } from "@/lib/utils";
+import { MacroActionPreview, MacroAlertPreview } from "./macro-action-preview";
 import { MacroActionStepEditor, useMacroActionSentence } from "./macro-action-step";
 import { MacroColorPicker } from "./macro-color-picker";
 import { MacroIconPicker } from "./macro-icon-picker";
@@ -55,6 +56,10 @@ interface MacroConfigModalProps {
   behaviorLocked: boolean;
   /** Shown under the form for a saved macro, such as its remote trigger; null for none. */
   remoteTriggerSection: ReactNode;
+  /** What was being set up when its action was made on another page; null when it opens as stored. */
+  resumed: MacroDraft | null;
+  /** Leaves to make the action in the alert builder. Without it, the action is set up here. */
+  onMakeAction?: (input: MacroInput, typedLabel: string | null) => void;
   /** Ids are assigned by the server, so an edit is identified by `macro`, not by the payload. */
   onSave: (input: MacroInput) => void;
 }
@@ -67,6 +72,8 @@ export function MacroConfigModal({
   commands,
   behaviorLocked,
   remoteTriggerSection,
+  resumed,
+  onMakeAction,
   onSave,
 }: MacroConfigModalProps) {
   // What the streamer typed as the label; null while a run-action button's label
@@ -113,29 +120,23 @@ export function MacroConfigModal({
   // repeatedly null for "Add Macro") doesn't change identity between opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: open is a deliberate re-run trigger for the form reset
   useEffect(() => {
-    if (macro) {
-      setTypedLabel(macro.label);
-      typedLabelSettled.current = macro.type !== "run-action";
-      setIcon(macro.icon);
-      setColor(macro.color);
-      setType(macro.type);
-      setMessage(macro.config.message || "");
-      const parts = chatCommandParts(macro.config);
+    const shown = resumed?.input ?? macro;
+    if (shown) {
+      setTypedLabel(resumed ? resumed.typedLabel : shown.label);
+      typedLabelSettled.current = resumed !== null || shown.type !== "run-action";
+      setIcon(shown.icon);
+      setColor(shown.color);
+      setType(shown.type);
+      setMessage(shown.config.message || "");
+      const parts = chatCommandParts(shown.config);
       setCommand(parts.command);
       setCommandText(parts.text);
-      setWorkflowId(macro.config.workflowId || "");
-      setHttpUrl(macro.config.url || "");
-      setHttpMethod(macro.config.method || "GET");
-      setHttpHeaders(JSON.stringify(macro.config.headers || {}, null, 2));
-      setHttpBody(macro.config.body || "");
-      setActionStep(
-        macro.config.actionStep
-          ? {
-              ...macro.config.actionStep,
-              parameters: unescapeDollarKeys(macro.config.actionStep.parameters ?? {}) as Record<string, unknown>,
-            }
-          : null
-      );
+      setWorkflowId(shown.config.workflowId || "");
+      setHttpUrl(shown.config.url || "");
+      setHttpMethod(shown.config.method || "GET");
+      setHttpHeaders(JSON.stringify(shown.config.headers || {}, null, 2));
+      setHttpBody(shown.config.body || "");
+      setActionStep(shown.config.actionStep ? openMacroAction(shown.config.actionStep) : null);
     } else {
       setTypedLabel(null);
       typedLabelSettled.current = true;
@@ -152,7 +153,7 @@ export function MacroConfigModal({
       setHttpBody("");
       setActionStep(null);
     }
-  }, [macro, open]);
+  }, [macro, resumed, open]);
 
   // Headers are typed as free text, so a half-written JSON object is a normal
   // intermediate state — treat unparseable as "no headers yet" rather than
@@ -180,6 +181,7 @@ export function MacroConfigModal({
     [type, message, commandText, httpUrl, httpBody, parsedHeaders, actionStep]
   );
 
+  const automationName = onMakeAction ? "Alert" : "Workflow";
   const selectedCommand = commands.find((option) => option.command === command);
   // A button can outlive the command it runs; keep that name selectable so
   // opening the editor does not silently blank it.
@@ -193,35 +195,33 @@ export function MacroConfigModal({
     (type !== "trigger-workflow" || workflowId.length > 0) &&
     (type !== "run-action" || actionStep !== null);
 
+  const currentInput = (): MacroInput => ({
+    label,
+    icon,
+    color,
+    type,
+    config: {
+      ...(type === "send-message" && { message }),
+      ...(type === "chat-command" && { command, commandText }),
+      ...(type === "trigger-workflow" && { workflowId }),
+      ...(type === "http-request" && {
+        url: httpUrl,
+        method: httpMethod,
+        headers: parsedHeaders,
+        body: httpBody,
+      }),
+      ...(type === "run-action" &&
+        actionStep && {
+          actionStep: storableMacroAction(actionStep),
+        }),
+    },
+  });
+
   const handleSave = () => {
     if (!isComplete) {
       return;
     }
-
-    const newMacro: MacroInput = {
-      label,
-      icon,
-      color,
-      type,
-      config: {
-        ...(type === "send-message" && { message }),
-        ...(type === "chat-command" && { command, commandText }),
-        ...(type === "trigger-workflow" && { workflowId }),
-        ...(type === "http-request" && {
-          url: httpUrl,
-          method: httpMethod,
-          headers: parsedHeaders,
-          body: httpBody,
-        }),
-        ...(type === "run-action" &&
-          actionStep && {
-            actionStep: {
-              ...actionStep,
-              parameters: escapeDollarKeys(actionStep.parameters ?? {}) as Record<string, unknown>,
-            },
-          }),
-      },
-    };
+    const newMacro = currentInput();
 
     // A locked macro keeps its stored behavior exactly: the editor splits an
     // older `!word rest` command into word and arguments, which would read as a
@@ -293,7 +293,7 @@ export function MacroConfigModal({
               >
                 <TabsTrigger value="send-message">Send Message</TabsTrigger>
                 <TabsTrigger value="chat-command">Chat Command</TabsTrigger>
-                <TabsTrigger value="trigger-workflow">Workflow</TabsTrigger>
+                <TabsTrigger value="trigger-workflow">{automationName}</TabsTrigger>
                 <TabsTrigger value="run-action">Action</TabsTrigger>
                 {type === "http-request" && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
               </TabsList>
@@ -357,10 +357,10 @@ export function MacroConfigModal({
 
               <TabsContent value="trigger-workflow" className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="workflow-select">Workflow</Label>
+                  <Label htmlFor="workflow-select">{automationName}</Label>
                   <Select value={workflowId} onValueChange={setWorkflowId}>
                     <SelectTrigger id="workflow-select">
-                      <SelectValue placeholder="Select a workflow" />
+                      <SelectValue placeholder={onMakeAction ? "Select an alert" : "Select a workflow"} />
                     </SelectTrigger>
                     <SelectContent>
                       {workflows.map((workflow) => (
@@ -371,17 +371,25 @@ export function MacroConfigModal({
                     </SelectContent>
                   </Select>
                 </div>
+                {onMakeAction && workflowId !== "" && <MacroAlertPreview engineWorkflowId={workflowId} />}
               </TabsContent>
 
               <TabsContent value="run-action" className="space-y-4 mt-4">
-                <MacroActionStepEditor
-                  value={actionStep}
-                  onChange={setActionStep}
-                  actionPresets={actionPresets}
-                  catalogActions={catalogActions}
-                  catalogLoading={catalogLoading}
-                  sentence={actionSentence.sentence}
-                />
+                {
+                  // stylegate:ignore ANY-VRB-004 reason="both editors exist only while the feature flag rolls out"
+                  onMakeAction ? (
+                    <MacroActionPreview step={actionStep} onOpen={() => onMakeAction(currentInput(), typedLabel)} />
+                  ) : (
+                    <MacroActionStepEditor
+                      value={actionStep}
+                      onChange={setActionStep}
+                      actionPresets={actionPresets}
+                      catalogActions={catalogActions}
+                      catalogLoading={catalogLoading}
+                      sentence={actionSentence.sentence}
+                    />
+                  )
+                }
               </TabsContent>
 
               <TabsContent value="http-request" className="space-y-4 mt-4">

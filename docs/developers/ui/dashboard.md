@@ -425,6 +425,14 @@ so the pad shows it without the catalog. An opened button whose stored label is 
 sentence keeps following it as the action changes (`typedMacroLabel`); clearing the
 label goes back to the sentence (`macroButtonLabel`).
 
+With the `alerts.newBuilder` flag, the action is made in the alert builder instead, on its own
+page (`pages/macro-action.tsx`). The tab then only previews the action, as the Alerts page shows an
+alert (`macro-action-preview.tsx`), and opens that page. What is being set up waits in `$macroDraft`
+(`lib/macro-action.ts`) with the address of the pad it came from: saving puts the action in the draft
+and returns there, and the pad opens the button's editor again with it. Nothing is stored until the
+editor's own Save. The draft is held in memory, so a reload drops it. A button still runs one action,
+so the builder's session has `takesOneStep`, which offers nothing to add.
+
 ### Trigger macros from a Stream Deck or phone
 
 Remote triggers need an account: Convex serves the trigger URLs, so the desktop

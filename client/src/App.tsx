@@ -11,6 +11,7 @@ import {
   AlertRunSwitch,
   AlertsSwitch,
   CommandEditorSwitch,
+  MacroActionSwitch,
   ResourceKindSwitch,
   WorkflowRunSwitch,
   WorkflowsSwitch,
@@ -50,6 +51,7 @@ import { FEEDBACK_EDIT_ROUTE, FEEDBACK_NEW_PATH, FEEDBACK_PATH, FEEDBACK_POST_RO
 import { hostedAdminAccess } from "@/lib/hosted-admin-access";
 import { hostedFeatureSource } from "@/lib/hosted-feature-source";
 import { hostedMarketplaceMode } from "@/lib/hosted-marketplace-mode";
+import { MACRO_ACTION_PATH } from "@/lib/macro-action";
 import { MarketplaceModeProvider } from "@/lib/marketplace-mode";
 import {
   LEGACY_INSTALLED_MODULE_ROUTE,
@@ -290,6 +292,7 @@ function AppRoutes() {
                     <Route path={ALERT_HISTORY_ROUTE} component={AlertHistorySwitch} />
                     <Route path={ALERT_BUILDER_ROUTE} component={AlertBuilderSwitch} />
                     <Route path={ALERT_LOOK_ROUTE} component={AlertLookSwitch} />
+                    <Route path={MACRO_ACTION_PATH} component={MacroActionSwitch} />
                     <Route path={ALERT_LIBRARY_EDITOR_ROUTE} component={LibraryAlertEditor} />
                     <Route path={ALERT_RUN_ROUTE} component={AlertRunSwitch} />
                     {/* Order matters: the fixed segments must be matched before :engineCommandId. */}

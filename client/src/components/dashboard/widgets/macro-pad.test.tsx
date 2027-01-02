@@ -1,0 +1,90 @@
+import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+import type { ComponentProps } from "react";
+import { act, create } from "react-test-renderer";
+import { Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
+import { EngineGatewayProvider } from "@/engine/context";
+import type { EngineGateway } from "@/engine/gateway";
+import { EngineScopeProvider } from "@/engine/scope";
+import type { EngineScope, Macro, MacroId, MacroInput } from "@/engine/types";
+import type { AppLogger } from "@/lib/logger";
+import { LoggerProvider } from "@/lib/logger-context";
+import { $macroDraft, MACRO_ACTION_PATH } from "@/lib/macro-action";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// bun's mock.module is process-wide, so the real dialog is put back in afterAll.
+const real = { ...(await import("./macro-pad-config-modal")) };
+type DialogProps = ComponentProps<typeof real.MacroConfigModal>;
+// stylegate:ignore ANY-LAY-005 reason="the mocked dialog reports what the pad gives it"
+let dialog: DialogProps | undefined;
+mock.module("./macro-pad-config-modal", () => ({
+  MacroConfigModal: (props: DialogProps) => {
+    dialog = props;
+    return null;
+  },
+}));
+afterAll(() => {
+  mock.module("./macro-pad-config-modal", () => real);
+  $macroDraft.set(null);
+});
+const { MacroPad } = await import("./macro-pad");
+
+const input: MacroInput = { label: "Hype", type: "run-action", config: {} };
+const macro: Macro = { ...input, id: "one" as MacroId };
+const MACROS = [macro];
+const request = () => async () => undefined;
+const list = async () => [];
+const engine = {
+  macros: {
+    useMacros: () => MACROS,
+    useAddRequest: request,
+    useUpdateRequest: request,
+    useDeleteRequest: request,
+    useReorderRequest: request,
+    useRunRequest: request,
+  },
+  commands: { useCommands: () => [] },
+  modules: { useWorkflowsRequest: () => list },
+  twitchChat: { useSendMessageRequest: request },
+} satisfies { [Group in keyof EngineGateway]?: Partial<Record<keyof EngineGateway[Group], unknown>> };
+const useRemoteTriggers = () => ({ canManage: true, statuses: {} });
+
+async function show(hasNewAlerts: boolean) {
+  const { hook, history } = memoryLocation({ path: "/", record: true });
+  await act(async () => {
+    create(
+      <Router hook={hook} searchHook={() => "tab=main"}>
+        <LoggerProvider logger={{ info() {}, error() {} } as unknown as AppLogger}>
+          <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
+            <EngineScopeProvider scope={{ instanceId: "mine" } as EngineScope}>
+              <MacroPad useRemoteTriggers={useRemoteTriggers} hasNewAlerts={hasNewAlerts} />
+            </EngineScopeProvider>
+          </EngineGatewayProvider>
+        </LoggerProvider>
+      </Router>
+    );
+  });
+  return { at: () => history.at(-1) };
+}
+
+beforeEach(() => $macroDraft.set(null));
+
+test("a button's action is made on its own page, and its editor opens again after that", async () => {
+  const { at } = await show(true);
+  expect(dialog?.open).toBe(false);
+  act(() => dialog?.onMakeAction?.(input, null));
+  expect(at()).toBe(MACRO_ACTION_PATH);
+  const draft = $macroDraft.get();
+  expect(draft).toEqual({ macroId: null, input, typedLabel: null, returnTo: "/?tab=main", instanceId: "mine" });
+
+  $macroDraft.set(draft && { ...draft, macroId: macro.id });
+  await show(true);
+  expect(dialog).toMatchObject({ open: true, macro, resumed: { input } });
+  expect($macroDraft.get()).toBeNull();
+});
+
+test("without the new alert screens the action is set up in the dialog", async () => {
+  await show(false);
+  expect(dialog?.onMakeAction).toBeUndefined();
+});
