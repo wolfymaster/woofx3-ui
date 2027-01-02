@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Redirect, useLocation } from "wouter";
 import { OwnStartBuilder } from "@/components/builder/own-start-builder";
 import {
@@ -60,7 +60,11 @@ function ActionBuilder({ draft, catalog }: { draft: MacroDraft; catalog: Builder
   const { leaveTo, isAsking, discard, keepEditing } = useDiscardGuard(changed);
   useUnloadWarning(changed);
   useAskingLinks(changed, (href) => leaveTo(() => navigate(href)));
-  useDroppedDraft(draft.returnTo);
+  const keepDraft = useDroppedDraft(draft.returnTo);
+  const goBack = () => {
+    keepDraft();
+    navigate(draft.returnTo);
+  };
 
   const save = () => {
     const unusable = storedExpressionProblem(tree.steps);
@@ -69,7 +73,7 @@ function ActionBuilder({ draft, catalog }: { draft: MacroDraft; catalog: Builder
       return;
     }
     $macroDraft.set({ ...draft, input: { ...draft.input, config: { steps: macroSteps(tree) } } });
-    navigate(draft.returnTo);
+    goBack();
   };
 
   return (
@@ -88,7 +92,7 @@ function ActionBuilder({ draft, catalog }: { draft: MacroDraft; catalog: Builder
             </p>
           )
         }
-        onLeave={() => leaveTo(() => navigate(draft.returnTo))}
+        onLeave={() => leaveTo(goBack)}
         leaveLabel="Macro pad"
         startSettings={
           <p className="text-sm text-muted-foreground">
@@ -147,15 +151,23 @@ function useAskingLinks(isDirty: boolean, onLeave: (href: string) => void) {
   }, [isDirty, onLeave]);
 }
 
-/** Drops the draft when this page is left for anywhere but the macro pad, which would open an old copy of it later. */
-function useDroppedDraft(returnTo: string) {
+/**
+ * Drops the draft when this page is left for anywhere but the macro pad, which would open an old copy of it later.
+ * Call what it returns before going back there: the address in `returnTo` is decoded, so comparing it with the
+ * browser's, which is all there is when the browser's own Back is used, can miss a match.
+ */
+function useDroppedDraft(returnTo: string): () => void {
+  const isKept = useRef(false);
   useEffect(
     () => () => {
       const { pathname, search } = window.location;
-      if (pathname !== MACRO_ACTION_PATH && pathname + search !== returnTo) {
+      if (!isKept.current && pathname !== MACRO_ACTION_PATH && pathname + search !== returnTo) {
         $macroDraft.set(null);
       }
     },
     [returnTo]
   );
+  return () => {
+    isKept.current = true;
+  };
 }
