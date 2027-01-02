@@ -21,6 +21,7 @@ import { firstMacroAction, type MacroDraft, openMacroAction, storableMacroAction
 import {
   chatCommandParts,
   extractMacroVariables,
+  httpRequestProblem,
   type MacroActionStep,
   type MacroActionType,
   type MacroConfig,
@@ -196,8 +197,14 @@ export function MacroConfigModal({
   );
 
   // The alert builder makes a series of actions, so a saved workflow is no longer something to pick beside it.
+  // stylegate:ignore ANY-VRB-004 reason="both ways exist only while the feature flag rolls out"
   const hasWorkflows = !makesActions;
-  const tabCount = 3 + Number(hasWorkflows) + Number(type === "http-request");
+  const offersHttp = makesActions || type === "http-request";
+  const tabCount = 3 + Number(hasWorkflows) + Number(offersHttp);
+  const httpProblem =
+    makesActions && type === "http-request"
+      ? httpRequestProblem({ url: httpUrl, method: httpMethod, headers: httpHeaders, body: httpBody })
+      : null;
   const selectedCommand = commands.find((option) => option.command === command);
   // A button can outlive the command it runs; keep that name selectable so
   // opening the editor does not silently blank it.
@@ -206,6 +213,7 @@ export function MacroConfigModal({
 
   const isComplete =
     label.trim().length > 0 &&
+    httpProblem === null &&
     (type !== "send-message" || message.trim().length > 0) &&
     (type !== "chat-command" || command.length > 0) &&
     (type !== "trigger-workflow" || workflowId.length > 0) &&
@@ -310,7 +318,7 @@ export function MacroConfigModal({
                 <TabsTrigger value="chat-command">Chat Command</TabsTrigger>
                 {hasWorkflows && <TabsTrigger value="trigger-workflow">Workflow</TabsTrigger>}
                 <TabsTrigger value="run-action">Action</TabsTrigger>
-                {type === "http-request" && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
+                {offersHttp && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
               </TabsList>
 
               <TabsContent value="send-message" className="space-y-4 mt-4">
@@ -447,11 +455,18 @@ export function MacroConfigModal({
                   <Label htmlFor="http-headers">Headers (JSON)</Label>
                   <Textarea
                     id="http-headers"
-                    placeholder='{"Authorization": "Bearer token"}'
+                    placeholder={makesActions ? '{"X-Scene": "intro"}' : '{"Authorization": "Bearer token"}'}
+                    aria-describedby={makesActions ? "http-headers-note" : undefined}
                     value={httpHeaders}
                     onChange={(e) => setHttpHeaders(e.target.value)}
                     rows={3}
                   />
+                  {makesActions && (
+                    <p id="http-headers-note" className="text-xs text-muted-foreground">
+                      Everyone who can open this dashboard can read these, so don't put a password or private token
+                      here.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -464,6 +479,17 @@ export function MacroConfigModal({
                     rows={4}
                   />
                 </div>
+                {makesActions && (
+                  <p className="text-xs text-muted-foreground">
+                    Sent from the browser the button is pressed in, so it can reach things on your own network. Some
+                    sites refuse requests from a browser.
+                  </p>
+                )}
+                {httpProblem && httpUrl !== "" && (
+                  <p role="alert" className="text-sm text-destructive" data-testid="text-macro-http-problem">
+                    {httpProblem}
+                  </p>
+                )}
               </TabsContent>
             </Tabs>
           </fieldset>
@@ -489,7 +515,7 @@ export function MacroConfigModal({
               {onMakeAction && type === "run-action" ? "of its action" : "above"} to be asked for its value each time
               the button is pressed.
             </p>
-            {type !== "http-request" && (
+            {!offersHttp && (
               <Button
                 variant="outline"
                 size="sm"

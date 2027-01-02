@@ -2,7 +2,7 @@
 // itself is the gateway's `Macro`; its `{{name}}` variables live in
 // shared/macro-variables.ts, shared with every place a macro runs.
 
-import type { MacroActionStep, MacroConfig } from "@shared/macro-variables";
+import type { MacroActionStep, MacroConfig, MacroHttpMethod } from "@shared/macro-variables";
 import type { ActionNode } from "@/lib/workflow-tree";
 
 export { isHexColor } from "@shared/macro-pad";
@@ -52,6 +52,43 @@ export function chatCommandParts(config: MacroConfig): { command: string; text: 
     return { command: line, text: "" };
   }
   return { command: line.slice(0, space), text: line.slice(space + 1).trim() };
+}
+
+/** A `{{name}}` that isn't filled in yet, which may stand for a bare number in JSON. */
+const UNFILLED = /\{\{\s*[A-Za-z0-9_]+\s*\}\}/g;
+
+function parsedJson(text: string): { value: unknown } | null {
+  try {
+    return { value: JSON.parse(text.replace(UNFILLED, "0")) };
+  } catch {
+    return null;
+  }
+}
+
+/** Why an "http-request" button as typed can't be sent, or null when it can. */
+export function httpRequestProblem(typed: {
+  url: string;
+  method: MacroHttpMethod;
+  headers: string;
+  body: string;
+}): string | null {
+  if (!/^(https?:\/\/|\{\{)/i.test(typed.url.trim())) {
+    return "The URL must start with http:// or https://.";
+  }
+  if (typed.headers.trim() !== "") {
+    const headers = parsedJson(typed.headers)?.value;
+    const isNamed = headers !== null && typeof headers === "object" && !Array.isArray(headers);
+    if (!isNamed || !Object.values(headers).every((value) => typeof value === "string")) {
+      return 'Headers must be a list of names and texts, such as {"X-Scene": "intro"}.';
+    }
+  }
+  if (typed.body.trim() === "") {
+    return null;
+  }
+  if (typed.method === "GET") {
+    return "A GET request can't have a body. Choose another method, or empty the body.";
+  }
+  return parsedJson(typed.body) === null ? "The body isn't valid JSON." : null;
 }
 
 /** The id a button's one action has while the flow's step editors edit it; never stored. */

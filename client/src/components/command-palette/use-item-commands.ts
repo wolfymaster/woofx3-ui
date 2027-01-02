@@ -621,6 +621,7 @@ export function useItemCommands(instance: Doc<"instances"> | null, hasNewAlerts:
       continue;
     }
     // The pad asks for something to do instead of running it.
+    // stylegate:ignore ANY-VRB-004 reason="both ways exist only while the feature flag rolls out"
     if (hasNewAlerts && macro.type === "trigger-workflow") {
       continue;
     }

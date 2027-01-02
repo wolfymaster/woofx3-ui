@@ -325,6 +325,9 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
               body: resolved.body ? JSON.stringify(JSON.parse(resolved.body)) : undefined,
             });
             logger.info("Macro HTTP request finished", { status: response.status });
+            if (hasNewAlerts && !response.ok) {
+              throw new Error(`the request was answered with ${response.status}`);
+            }
           }
         } else if (macro.type === "send-message") {
           const resolved = applyMacroVariables(macro.config, values);
@@ -343,7 +346,7 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
         setIsExecuting(null);
       }
     },
-    [instanceId, runMacroOnEngine, sendChatMessage, toast, logger]
+    [instanceId, runMacroOnEngine, sendChatMessage, toast, logger, hasNewAlerts]
   );
 
   const handlePress = useCallback(
@@ -351,6 +354,7 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
       if (isEditMode) {
         return;
       }
+      // stylegate:ignore ANY-VRB-004 reason="both ways exist only while the feature flag rolls out"
       if (hasNewAlerts && macro.type === "trigger-workflow") {
         toast({
           title: `Choose what "${macro.label}" does`,
