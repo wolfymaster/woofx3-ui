@@ -439,6 +439,11 @@ Activity, and a wait in it is lost if the engine restarts. With the flag, a butt
 saved workflow: pressing one that was set up to opens its editor to give it something to do. Without
 the flag, and from its trigger URL, such a button still runs.
 
+HTTP Request is a tab of its own with the flag, and behind Advanced without it. The request is sent
+with `fetch` from the browser the button is pressed in. Its headers are stored as typed in
+`config.headers`, and every member of the instance can read them, so the editor says not to put a
+secret there.
+
 ### Trigger macros from a Stream Deck or phone
 
 Remote triggers need an account: Convex serves the trigger URLs, so the desktop

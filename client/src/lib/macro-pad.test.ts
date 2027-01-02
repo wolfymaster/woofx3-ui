@@ -4,6 +4,7 @@ import {
   chatCommandParts,
   extractMacroVariables,
   hasMacroVariables,
+  httpRequestProblem,
   isHexColor,
   MACRO_COLOR_PRESETS,
   type MacroActionStep,
@@ -250,5 +251,25 @@ describe("typedMacroLabel", () => {
   test("keeps a label of the streamer's own", () => {
     expect(typedMacroLabel("Hype!", "Add to Hype counter")).toBe("Hype!");
     expect(typedMacroLabel("Hype!", "")).toBe("Hype!");
+  });
+});
+
+describe("httpRequestProblem", () => {
+  const ok = { url: "https://example.com", method: "POST", headers: "", body: "" } as const;
+  test.each([
+    ["nothing but a URL", {}, null],
+    ["a URL to be asked for", { url: "{{where}}/go" }, null],
+    ["a local address", { url: "http://192.168.1.4:8080" }, null],
+    ["another scheme", { url: "file:///etc" }, "URL"],
+    ["named headers", { headers: '{"X-A": "{{who}}"}' }, null],
+    ["half-typed headers", { headers: '{"X-A": ' }, "Headers"],
+    ["a header that isn't text", { headers: '{"X-A": 3}' }, "Headers"],
+    ["headers that are a list", { headers: '["X-A"]' }, "Headers"],
+    ["a body with a number to be asked for", { body: '{"volume": {{volume}}}' }, null],
+    ["a half-typed body", { body: '{"volume": ' }, "body"],
+    ["a body on a GET", { method: "GET", body: "{}" }, "GET"],
+  ] as const)("%s", (_name, typed, expected) => {
+    const problem = httpRequestProblem({ ...ok, ...typed });
+    expected === null ? expect(problem).toBeNull() : expect(problem).toContain(expected);
   });
 });
