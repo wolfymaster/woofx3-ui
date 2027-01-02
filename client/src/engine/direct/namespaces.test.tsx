@@ -1412,7 +1412,7 @@ describe("marketplace", () => {
     expect(await read("nobody", { limit: 1, offset: 0 })).toBeNull();
   });
 
-  test("quotes and entitlements need an account", async () => {
+  test("quotes, entitlements and the library need an account", async () => {
     const { runtime } = await connected();
     const marketplace = directMarketplaceGateway(runtime);
     const refusals = await Promise.all([
@@ -1420,6 +1420,9 @@ describe("marketplace", () => {
         .current()("cozy")
         .catch((error: Error) => error),
       renderDirect(() => marketplace.useEntitlementsRequest())
+        .current()()
+        .catch((error: Error) => error),
+      renderDirect(() => marketplace.useLibraryRequest())
         .current()()
         .catch((error: Error) => error),
     ]);

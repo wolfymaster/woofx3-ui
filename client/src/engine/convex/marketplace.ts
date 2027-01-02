@@ -61,6 +61,11 @@ function useEntitlementsRequest() {
   return useCallback(() => entitlements({}), [entitlements]);
 }
 
+function useLibraryRequest() {
+  const library = useInstanceAction(api.marketplaceCatalog.library);
+  return useCallback(() => library({}), [library]);
+}
+
 function toInstallAcquireOutcome(
   result: FunctionReturnType<typeof api.marketplaceCatalog.acquireForInstall>
 ): InstallAcquireOutcome {
@@ -144,6 +149,7 @@ export const convexMarketplaceGateway: MarketplaceGateway = {
   useCountsRequest,
   useQuoteRequest,
   useEntitlementsRequest,
+  useLibraryRequest,
   useAcquireForInstallRequest,
   usePurchaseCheckoutRequest,
   usePurchaseCheckoutStateRequest,

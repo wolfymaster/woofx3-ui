@@ -41,6 +41,7 @@ export const ENGINE_NAMESPACE_MODULES = {
     "marketplaceCatalog.counts",
     "marketplaceCatalog.quote",
     "marketplaceCatalog.entitlements",
+    "marketplaceCatalog.library",
   ],
   scenes: ["scenes", "sceneActions", "sceneWidgets"],
   requests: ["transientEvents", "fieldOptions"],
