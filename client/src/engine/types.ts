@@ -1527,6 +1527,7 @@ export type {
   CatalogListing,
   CatalogListingDetail,
   CatalogPage,
+  LibraryHolding,
   ListingQuote,
   ListingType,
 } from "@shared/marketplace-catalog";

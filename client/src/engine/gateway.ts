@@ -75,6 +75,7 @@ import type {
   InstalledModule,
   InstanceLiveState,
   KnownBoxArt,
+  LibraryHolding,
   LicensedInstall,
   LicensedInstallOutcome,
   ListingQuote,
@@ -568,6 +569,8 @@ export interface MarketplaceGateway {
   useQuoteRequest(): (listingId: string) => Promise<ListingQuote | null>;
   /** The ids of every listing the account holds. */
   useEntitlementsRequest(): () => Promise<string[]>;
+  /** What the account holds, with each listing's catalog entry, newest first. */
+  useLibraryRequest(): () => Promise<LibraryHolding[]>;
   /**
    * Makes the account hold a listing it is about to install: claims a free
    * one, confirms one held, or answers with the purchase to pay. Safe to ask

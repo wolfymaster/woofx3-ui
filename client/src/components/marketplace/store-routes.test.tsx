@@ -14,9 +14,11 @@ let modulesMounts = 0;
 // code editor's worker, which only the browser build can resolve, so no test can import them.
 const realRole = { ...(await import("@/hooks/use-instance-role")) };
 const realTopBar = { ...(await import("@/components/marketplace/store-top-bar")) };
+const realFront = { ...(await import("@/components/marketplace/store-front")) };
 
 mock.module("@/hooks/use-instance-role", () => ({ ...realRole, useIsInstanceAdmin: () => isAdmin }));
 mock.module("@/components/marketplace/store-top-bar", () => ({ StoreTopBar: () => null }));
+mock.module("@/components/marketplace/store-front", () => ({ StoreFront: () => "new: front" }));
 mock.module("@/pages/marketplace-section", () => ({ default: () => "today: store" }));
 mock.module("@/pages/module-install", () => ({ default: () => "today: upload" }));
 mock.module("@/pages/modules", () => ({
@@ -36,6 +38,7 @@ mock.module("@/pages/admin/integrations", () => ({ default: () => "today: integr
 afterAll(() => {
   mock.module("@/hooks/use-instance-role", () => realRole);
   mock.module("@/components/marketplace/store-top-bar", () => realTopBar);
+  mock.module("@/components/marketplace/store-front", () => realFront);
 });
 
 // Loaded up front, so the lazy pages resolve within the first render's act.
@@ -148,19 +151,19 @@ describe("with the new store off", () => {
 
 describe("with the new store on", () => {
   test.each([
-    ["/marketplace", "/marketplace", "The new store front"],
+    ["/marketplace", "/marketplace", "new: front"],
     ["/marketplace?type=emote&ref=a", "/marketplace/category/emotes?ref=a", "Emotes will show up"],
-    ["/marketplace?type=module", "/marketplace?type=module", "The new store front"],
-    ["/marketplace?category=Media", "/marketplace?category=Media", "The new store front"],
+    ["/marketplace?type=module", "/marketplace?type=module", "new: front"],
+    ["/marketplace?category=Media", "/marketplace?category=Media", "new: front"],
     ["/marketplace/category/tools", "/marketplace/category/tools", "Tools will show up"],
-    ["/marketplace/category/bogus?ref=a", "/marketplace?ref=a", "The new store front"],
+    ["/marketplace/category/bogus?ref=a", "/marketplace?ref=a", "new: front"],
     ["/marketplace/search?q=hat", "/marketplace/search?q=hat", "Search results"],
     ["/marketplace/listing/counter?checkout=c1", "/marketplace/listing/counter?checkout=c1", "This item's page"],
     ["/marketplace/author/wolfy", "/marketplace/author/wolfy", "This creator's items"],
     ["/marketplace/upload", "/marketplace/upload", "today: upload"],
     ["/marketplace/library", "/marketplace/library", "new: library, no item"],
     ["/marketplace/library/woofx3_obs", "/marketplace/library/woofx3_obs", "new: library, woofx3_obs"],
-    ["/marketplace/nowhere", "/marketplace", "The new store front"],
+    ["/marketplace/nowhere", "/marketplace", "new: front"],
     ["/marketplace/installed", "/marketplace/library", "new: library, no item"],
     ["/marketplace/installed/woofx3_obs", "/marketplace/library/woofx3_obs", "new: library, woofx3_obs"],
     [

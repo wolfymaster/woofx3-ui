@@ -1,3 +1,4 @@
+import type { LibraryHolding } from "@shared/marketplace-catalog";
 import { WOOFX3_MODULE } from "@shared/resource-kinds";
 import type { InstalledModule } from "@/engine/types";
 import { bareModuleKey } from "@/lib/module-key";
@@ -42,4 +43,30 @@ export function libraryGroups(modules: readonly InstalledModule[], query: string
       modules: shown.filter(comesWithWoofx3),
     },
   ];
+}
+
+/**
+ * What the account got hold of other than free, less what is known to be
+ * installed, narrowed to the names that hold `query`. Any edition of a module
+ * counts as having it. Overlays, alerts and emote packs always stay: once
+ * installed, nothing says which listing they came from.
+ */
+export function purchasesToInstall(
+  holdings: readonly LibraryHolding[],
+  modules: readonly InstalledModule[],
+  query: string
+): LibraryHolding[] {
+  const wanted = query.trim().toLowerCase();
+  const here = modules.filter((module) => module.status === "installed");
+  const listings = new Set(here.map((module) => module.marketplaceListingId));
+  const keys = new Set(here.map((module) => bareModuleKey(module.moduleKey)));
+  return holdings
+    .filter(
+      ({ listing, source }) =>
+        source !== "free" &&
+        !listings.has(listing.id) &&
+        !(listing.moduleKey !== undefined && keys.has(listing.moduleKey)) &&
+        listing.name.toLowerCase().includes(wanted)
+    )
+    .sort((a, b) => a.listing.name.localeCompare(b.listing.name));
 }
