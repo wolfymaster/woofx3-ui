@@ -16,6 +16,7 @@ const AlertHistory = lazy(() => import("@/pages/alert-history"));
 const AlertRun = lazy(() => import("@/pages/alert-run"));
 const WorkflowRun = lazy(() => import("@/pages/workflow-run"));
 const CommandEditor = lazy(() => import("@/pages/command-editor"));
+const MacroAction = lazy(() => import("@/pages/macro-action"));
 const ResourceKind = lazy(() => import("@/pages/resource-kind"));
 const Workflows = lazy(() => import("@/pages/workflows"));
 
@@ -49,6 +50,15 @@ export function AlertBuilderSwitch() {
   return (
     <WithNewAlerts>
       <AlertBuilder />
+    </WithNewAlerts>
+  );
+}
+
+/** What one macro pad button does, made in the builder. */
+export function MacroActionSwitch() {
+  return (
+    <WithNewAlerts>
+      <MacroAction />
     </WithNewAlerts>
   );
 }

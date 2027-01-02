@@ -3,6 +3,7 @@ import { useQuery } from "convex/react";
 import { useMemo } from "react";
 import type { Macro } from "@/engine/types";
 import { useInstance } from "@/hooks/use-instance";
+import { useNewAlerts } from "@/hooks/use-new-alerts";
 import { macroTriggerStatusLabel } from "@/lib/macro-trigger-examples";
 import { MacroPad } from "./macro-pad";
 import type { MacroPadRemoteTriggers } from "./macro-pad-remote-triggers";
@@ -33,5 +34,6 @@ function useHostedRemoteTriggers(): MacroPadRemoteTriggers {
 }
 
 export function HostedMacroPadWidget() {
-  return <MacroPad useRemoteTriggers={useHostedRemoteTriggers} />;
+  const hasNewAlerts = useNewAlerts() === true;
+  return <MacroPad useRemoteTriggers={useHostedRemoteTriggers} hasNewAlerts={hasNewAlerts} />;
 }

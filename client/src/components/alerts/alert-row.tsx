@@ -195,7 +195,8 @@ function AlertSwitch({ id, isEnabled, name }: { id: string; isEnabled: boolean; 
   );
 }
 
-function GistLine({ gist: { steps, more } }: { gist: Gist }) {
+/** The first things an alert does, each with its icon. */
+export function GistLine({ gist: { steps, more } }: { gist: Gist }) {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm leading-snug">
       {steps.map(({ options, sometimes }) => (

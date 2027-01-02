@@ -4,6 +4,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { CHAT_COMMAND_RUN_RESTRICTION, valuesToPairs } from "@shared/macro-run";
 import { Check, GripVertical, Loader2, Pencil, Plus, Radio, SlidersHorizontal, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useSearch } from "wouter";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -23,6 +24,7 @@ import type { Macro, MacroId, MacroInput } from "@/engine/types";
 import { useToast } from "@/hooks/use-toast";
 import { TRY_AGAIN } from "@/lib/copy";
 import { useLogger } from "@/lib/logger-context";
+import { $macroDraft, MACRO_ACTION_PATH, type MacroDraft, takeMacroDraft } from "@/lib/macro-action";
 import { applyMacroVariables, extractMacroVariables, isHexColor } from "@/lib/macro-pad";
 import { cn } from "@/lib/utils";
 import { MacroIconPreview } from "./macro-icon-picker";
@@ -174,16 +176,22 @@ interface MacroPadProps {
    * render, so it must be the same function for the pad's whole life.
    */
   useRemoteTriggers: () => MacroPadRemoteTriggers;
+  /** Whether this viewer has the new alert screens, whose builder then makes a button's action. */
+  hasNewAlerts?: boolean;
 }
 
 // Nothing about the pad comes from the per-user widget config: it is shared
 // per instance and kept behind the gateway.
-export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
+export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadProps) {
   const logger = useLogger();
   const { instanceId } = useEngineScope();
   const [isEditMode, setIsEditMode] = useState(false);
   const [configModalOpen, setConfigModalOpen] = useState(false);
   const [editingMacro, setEditingMacro] = useState<Macro | null>(null);
+  const [resumed, setResumed] = useState<MacroDraft | null>(null);
+  const [location, navigate] = useLocation();
+  const search = useSearch();
+  const here = search ? `${location}?${search}` : location;
   const [isExecuting, setIsExecuting] = useState<MacroId | null>(null);
   const [pendingMacro, setPendingMacro] = useState<Macro | null>(null);
   const [workflows, setWorkflows] = useState<{ id: string; name: string }[]>([]);
@@ -235,10 +243,25 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
     [toast, logger]
   );
 
-  const handleAddMacro = useCallback(() => {
-    setEditingMacro(null);
+  const openEditor = useCallback((macro: Macro | null, draft: MacroDraft | null = null) => {
+    setEditingMacro(macro);
+    setResumed(draft);
     setConfigModalOpen(true);
   }, []);
+  const handleAddMacro = useCallback(() => openEditor(null), [openEditor]);
+
+  // Back from making a button's action: its editor opens as it was left.
+  const isLoaded = macros !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only coming back to this page resumes, not a macro that changes while it is open
+  useEffect(() => {
+    if (!isLoaded) {
+      return;
+    }
+    const draft = takeMacroDraft(here, instanceId);
+    if (draft) {
+      openEditor(macros.find(({ id }) => id === draft.macroId) ?? null, draft);
+    }
+  }, [here, isLoaded, instanceId]);
 
   const handleDeleteMacro = useCallback(
     (id: MacroId) => {
@@ -302,6 +325,9 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
               body: resolved.body ? JSON.stringify(JSON.parse(resolved.body)) : undefined,
             });
             logger.info("Macro HTTP request finished", { status: response.status });
+            if (hasNewAlerts && !response.ok) {
+              throw new Error(`the request was answered with ${response.status}`);
+            }
           }
         } else if (macro.type === "send-message") {
           const resolved = applyMacroVariables(macro.config, values);
@@ -320,12 +346,21 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
         setIsExecuting(null);
       }
     },
-    [instanceId, runMacroOnEngine, sendChatMessage, toast, logger]
+    [instanceId, runMacroOnEngine, sendChatMessage, toast, logger, hasNewAlerts]
   );
 
   const handlePress = useCallback(
     (macro: Macro) => {
       if (isEditMode) {
+        return;
+      }
+      // stylegate:ignore ANY-VRB-004 reason="both ways exist only while the feature flag rolls out"
+      if (hasNewAlerts && macro.type === "trigger-workflow") {
+        toast({
+          title: `Choose what "${macro.label}" does`,
+          description: "What it was set up with is no longer available.",
+        });
+        openEditor(macro);
         return;
       }
       if (extractMacroVariables(macro.config).length > 0) {
@@ -334,7 +369,7 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
       }
       void runMacro(macro, {});
     },
-    [isEditMode, runMacro]
+    [isEditMode, runMacro, hasNewAlerts, openEditor, toast]
   );
 
   const handleVariablesSubmitted = useCallback(
@@ -397,7 +432,7 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
           <EmptyState
             icon={Zap}
             title="No macros yet"
-            description="One-click buttons for chat, commands, workflows and more."
+            description={`One-click buttons for chat, commands, ${hasNewAlerts ? "alerts" : "workflows"} and more.`}
             action={{ label: "Add Macro", onClick: handleAddMacro }}
             className="h-full py-6"
           />
@@ -424,10 +459,7 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
                           : undefined
                       }
                       onRun={() => handlePress(macro)}
-                      onEdit={() => {
-                        setEditingMacro(macro);
-                        setConfigModalOpen(true);
-                      }}
+                      onEdit={() => openEditor(macro)}
                       onDelete={() => handleDeleteMacro(macro.id)}
                     />
                   ))}
@@ -442,6 +474,16 @@ export function MacroPad({ useRemoteTriggers }: MacroPadProps) {
         open={configModalOpen}
         onOpenChange={setConfigModalOpen}
         macro={editingMacro}
+        resumed={resumed}
+        onMakeAction={
+          hasNewAlerts
+            ? (input, typedLabel) => {
+                $macroDraft.set({ macroId: editingMacro?.id ?? null, input, typedLabel, returnTo: here, instanceId });
+                setConfigModalOpen(false);
+                navigate(MACRO_ACTION_PATH);
+              }
+            : undefined
+        }
         workflows={workflows}
         commands={commands ?? []}
         behaviorLocked={behaviorLocked}

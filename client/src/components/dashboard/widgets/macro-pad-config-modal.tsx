@@ -1,4 +1,3 @@
-import { escapeDollarKeys, unescapeDollarKeys } from "@shared/dollar-keys";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedDisclosure } from "@/components/alerts/advanced-disclosure";
 import { isInsideActionPicker } from "@/components/flow/object-action-picker";
@@ -18,16 +17,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Macro, MacroInput } from "@/engine/types";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
+import { firstMacroAction, type MacroDraft, openMacroAction, storableMacroAction } from "@/lib/macro-action";
 import {
   chatCommandParts,
   extractMacroVariables,
+  httpRequestProblem,
   type MacroActionStep,
   type MacroActionType,
+  type MacroConfig,
   type MacroHttpMethod,
+  type MacroStep,
   macroButtonLabel,
   typedMacroLabel,
 } from "@/lib/macro-pad";
 import { cn } from "@/lib/utils";
+import { MacroActionPreview } from "./macro-action-preview";
 import { MacroActionStepEditor, useMacroActionSentence } from "./macro-action-step";
 import { MacroColorPicker } from "./macro-color-picker";
 import { MacroIconPicker } from "./macro-icon-picker";
@@ -55,6 +59,10 @@ interface MacroConfigModalProps {
   behaviorLocked: boolean;
   /** Shown under the form for a saved macro, such as its remote trigger; null for none. */
   remoteTriggerSection: ReactNode;
+  /** What was being set up when its action was made on another page; null when it opens as stored. */
+  resumed: MacroDraft | null;
+  /** Leaves to make the action in the alert builder. Without it, the action is set up here. */
+  onMakeAction?: (input: MacroInput, typedLabel: string | null) => void;
   /** Ids are assigned by the server, so an edit is identified by `macro`, not by the payload. */
   onSave: (input: MacroInput) => void;
 }
@@ -67,6 +75,8 @@ export function MacroConfigModal({
   commands,
   behaviorLocked,
   remoteTriggerSection,
+  resumed,
+  onMakeAction,
   onSave,
 }: MacroConfigModalProps) {
   // What the streamer typed as the label; null while a run-action button's label
@@ -88,9 +98,18 @@ export function MacroConfigModal({
   const [httpBody, setHttpBody] = useState("");
   // Held with its settings' `$` keys restored; escaped again on save.
   const [actionStep, setActionStep] = useState<MacroActionStep | null>(null);
+  // Made in the alert builder; kept as stored, and then `actionStep` is null.
+  const [steps, setSteps] = useState<MacroStep[] | null>(null);
+  const action = useMemo((): MacroConfig => {
+    if (steps) {
+      return { steps };
+    }
+    return actionStep ? { actionStep: storableMacroAction(actionStep) } : {};
+  }, [steps, actionStep]);
+  const firstAction = useMemo(() => firstMacroAction(action), [action]);
   const { actionPresets, catalogActions, loading: catalogLoading } = useWorkflowCatalog();
   const actionSentence = useMacroActionSentence(
-    open ? actionStep : null,
+    open ? firstAction : null,
     actionPresets,
     catalogActions,
     catalogLoading
@@ -102,40 +121,36 @@ export function MacroConfigModal({
   // before the reset below so it never compares a just-opened button's label with
   // the step of the button opened before it.
   useEffect(() => {
-    if (typedLabelSettled.current || !actionSentence.ready || actionStep === null) {
+    if (typedLabelSettled.current || !actionSentence.ready || firstAction === null) {
       return;
     }
     typedLabelSettled.current = true;
     setTypedLabel((typed) => (typed === null ? null : typedMacroLabel(typed, actionSentence.sentence)));
-  }, [actionSentence.ready, actionSentence.sentence, actionStep]);
+  }, [actionSentence.ready, actionSentence.sentence, firstAction]);
 
+  const makesActions = onMakeAction !== undefined;
   // `open` deliberately triggers the reset branch even when `macro` (e.g.
   // repeatedly null for "Add Macro") doesn't change identity between opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: open is a deliberate re-run trigger for the form reset
   useEffect(() => {
-    if (macro) {
-      setTypedLabel(macro.label);
-      typedLabelSettled.current = macro.type !== "run-action";
-      setIcon(macro.icon);
-      setColor(macro.color);
-      setType(macro.type);
-      setMessage(macro.config.message || "");
-      const parts = chatCommandParts(macro.config);
+    const shown = resumed?.input ?? macro;
+    if (shown) {
+      setTypedLabel(resumed ? resumed.typedLabel : shown.label);
+      typedLabelSettled.current = resumed !== null || shown.type !== "run-action";
+      setIcon(shown.icon);
+      setColor(shown.color);
+      setType(makesActions && shown.type === "trigger-workflow" ? "run-action" : shown.type);
+      setMessage(shown.config.message || "");
+      const parts = chatCommandParts(shown.config);
       setCommand(parts.command);
       setCommandText(parts.text);
-      setWorkflowId(macro.config.workflowId || "");
-      setHttpUrl(macro.config.url || "");
-      setHttpMethod(macro.config.method || "GET");
-      setHttpHeaders(JSON.stringify(macro.config.headers || {}, null, 2));
-      setHttpBody(macro.config.body || "");
-      setActionStep(
-        macro.config.actionStep
-          ? {
-              ...macro.config.actionStep,
-              parameters: unescapeDollarKeys(macro.config.actionStep.parameters ?? {}) as Record<string, unknown>,
-            }
-          : null
-      );
+      setWorkflowId(shown.config.workflowId || "");
+      setHttpUrl(shown.config.url || "");
+      setHttpMethod(shown.config.method || "GET");
+      setHttpHeaders(JSON.stringify(shown.config.headers || {}, null, 2));
+      setHttpBody(shown.config.body || "");
+      setSteps(shown.config.steps ?? null);
+      setActionStep(shown.config.actionStep && !shown.config.steps ? openMacroAction(shown.config.actionStep) : null);
     } else {
       setTypedLabel(null);
       typedLabelSettled.current = true;
@@ -151,8 +166,9 @@ export function MacroConfigModal({
       setHttpHeaders("");
       setHttpBody("");
       setActionStep(null);
+      setSteps(null);
     }
-  }, [macro, open]);
+  }, [macro, resumed, open, makesActions]);
 
   // Headers are typed as free text, so a half-written JSON object is a normal
   // intermediate state — treat unparseable as "no headers yet" rather than
@@ -175,11 +191,20 @@ export function MacroConfigModal({
         ...(type === "send-message" && { message }),
         ...(type === "chat-command" && { commandText }),
         ...(type === "http-request" && { url: httpUrl, body: httpBody, headers: parsedHeaders }),
-        ...(type === "run-action" && actionStep && { actionStep }),
+        ...(type === "run-action" && action),
       }),
-    [type, message, commandText, httpUrl, httpBody, parsedHeaders, actionStep]
+    [type, message, commandText, httpUrl, httpBody, parsedHeaders, action]
   );
 
+  // The alert builder makes a series of actions, so a saved workflow is no longer something to pick beside it.
+  // stylegate:ignore ANY-VRB-004 reason="both ways exist only while the feature flag rolls out"
+  const hasWorkflows = !makesActions;
+  const offersHttp = makesActions || type === "http-request";
+  const tabCount = 3 + Number(hasWorkflows) + Number(offersHttp);
+  const httpProblem =
+    makesActions && type === "http-request"
+      ? httpRequestProblem({ url: httpUrl, method: httpMethod, headers: httpHeaders, body: httpBody })
+      : null;
   const selectedCommand = commands.find((option) => option.command === command);
   // A button can outlive the command it runs; keep that name selectable so
   // opening the editor does not silently blank it.
@@ -188,40 +213,36 @@ export function MacroConfigModal({
 
   const isComplete =
     label.trim().length > 0 &&
+    httpProblem === null &&
     (type !== "send-message" || message.trim().length > 0) &&
     (type !== "chat-command" || command.length > 0) &&
     (type !== "trigger-workflow" || workflowId.length > 0) &&
-    (type !== "run-action" || actionStep !== null);
+    (type !== "run-action" || steps !== null || actionStep !== null);
+
+  const currentInput = (): MacroInput => ({
+    label,
+    icon,
+    color,
+    type,
+    config: {
+      ...(type === "send-message" && { message }),
+      ...(type === "chat-command" && { command, commandText }),
+      ...(type === "trigger-workflow" && { workflowId }),
+      ...(type === "http-request" && {
+        url: httpUrl,
+        method: httpMethod,
+        headers: parsedHeaders,
+        body: httpBody,
+      }),
+      ...(type === "run-action" && action),
+    },
+  });
 
   const handleSave = () => {
     if (!isComplete) {
       return;
     }
-
-    const newMacro: MacroInput = {
-      label,
-      icon,
-      color,
-      type,
-      config: {
-        ...(type === "send-message" && { message }),
-        ...(type === "chat-command" && { command, commandText }),
-        ...(type === "trigger-workflow" && { workflowId }),
-        ...(type === "http-request" && {
-          url: httpUrl,
-          method: httpMethod,
-          headers: parsedHeaders,
-          body: httpBody,
-        }),
-        ...(type === "run-action" &&
-          actionStep && {
-            actionStep: {
-              ...actionStep,
-              parameters: escapeDollarKeys(actionStep.parameters ?? {}) as Record<string, unknown>,
-            },
-          }),
-      },
-    };
+    const newMacro = currentInput();
 
     // A locked macro keeps its stored behavior exactly: the editor splits an
     // older `!word rest` command into word and arguments, which would read as a
@@ -288,14 +309,16 @@ export function MacroConfigModal({
               <TabsList
                 className={cn(
                   "grid h-auto w-full grid-cols-2",
-                  type === "http-request" ? "sm:grid-cols-5" : "sm:grid-cols-4"
+                  tabCount === 3 && "sm:grid-cols-3",
+                  tabCount === 4 && "sm:grid-cols-4",
+                  tabCount === 5 && "sm:grid-cols-5"
                 )}
               >
                 <TabsTrigger value="send-message">Send Message</TabsTrigger>
                 <TabsTrigger value="chat-command">Chat Command</TabsTrigger>
-                <TabsTrigger value="trigger-workflow">Workflow</TabsTrigger>
+                {hasWorkflows && <TabsTrigger value="trigger-workflow">Workflow</TabsTrigger>}
                 <TabsTrigger value="run-action">Action</TabsTrigger>
-                {type === "http-request" && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
+                {offersHttp && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
               </TabsList>
 
               <TabsContent value="send-message" className="space-y-4 mt-4">
@@ -374,14 +397,32 @@ export function MacroConfigModal({
               </TabsContent>
 
               <TabsContent value="run-action" className="space-y-4 mt-4">
-                <MacroActionStepEditor
-                  value={actionStep}
-                  onChange={setActionStep}
-                  actionPresets={actionPresets}
-                  catalogActions={catalogActions}
-                  catalogLoading={catalogLoading}
-                  sentence={actionSentence.sentence}
-                />
+                {
+                  // stylegate:ignore ANY-VRB-004 reason="both editors exist only while the feature flag rolls out"
+                  onMakeAction ? (
+                    <MacroActionPreview action={action} onOpen={() => onMakeAction(currentInput(), typedLabel)} />
+                  ) : (
+                    <>
+                      {steps && (
+                        <p className="text-sm text-muted-foreground" data-testid="text-macro-made-elsewhere">
+                          What this button does was made in the new alert builder, and it keeps working. Choosing an
+                          action here replaces all of it.
+                        </p>
+                      )}
+                      <MacroActionStepEditor
+                        value={actionStep}
+                        onChange={(step) => {
+                          setSteps(null);
+                          setActionStep(step);
+                        }}
+                        actionPresets={actionPresets}
+                        catalogActions={catalogActions}
+                        catalogLoading={catalogLoading}
+                        sentence={actionSentence.sentence}
+                      />
+                    </>
+                  )
+                }
               </TabsContent>
 
               <TabsContent value="http-request" className="space-y-4 mt-4">
@@ -414,11 +455,18 @@ export function MacroConfigModal({
                   <Label htmlFor="http-headers">Headers (JSON)</Label>
                   <Textarea
                     id="http-headers"
-                    placeholder='{"Authorization": "Bearer token"}'
+                    placeholder={makesActions ? '{"X-Scene": "intro"}' : '{"Authorization": "Bearer token"}'}
+                    aria-describedby={makesActions ? "http-headers-note" : undefined}
                     value={httpHeaders}
                     onChange={(e) => setHttpHeaders(e.target.value)}
                     rows={3}
                   />
+                  {makesActions && (
+                    <p id="http-headers-note" className="text-xs text-muted-foreground">
+                      Everyone who can open this dashboard can read these, so don't put a password or private token
+                      here.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -431,6 +479,17 @@ export function MacroConfigModal({
                     rows={4}
                   />
                 </div>
+                {makesActions && (
+                  <p className="text-xs text-muted-foreground">
+                    Sent from the browser the button is pressed in. Some sites refuse requests from a browser, and some
+                    browsers block plain http:// addresses, such as a device on your own network.
+                  </p>
+                )}
+                {httpProblem && httpUrl !== "" && (
+                  <p role="alert" className="text-sm text-destructive" data-testid="text-macro-http-problem">
+                    {httpProblem}
+                  </p>
+                )}
               </TabsContent>
             </Tabs>
           </fieldset>
@@ -452,10 +511,11 @@ export function MacroConfigModal({
 
           <AdvancedDisclosure testId="macro-advanced">
             <p className="text-xs text-muted-foreground">
-              Write <code className="font-mono">{"{{name}}"}</code> in any text above to be asked for its value each
-              time the button is pressed.
+              Write <code className="font-mono">{"{{name}}"}</code> in any text{" "}
+              {onMakeAction && type === "run-action" ? "of its action" : "above"} to be asked for its value each time
+              the button is pressed.
             </p>
-            {type !== "http-request" && (
+            {!offersHttp && (
               <Button
                 variant="outline"
                 size="sm"

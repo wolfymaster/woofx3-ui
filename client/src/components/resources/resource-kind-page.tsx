@@ -60,6 +60,8 @@ export interface ResourceDetailProps {
   settings: Record<string, unknown>;
   /** The manifest id of the module providing the kind — whose actions change it. */
   moduleName: string;
+  /** Whether the page lists the instance's alerts below the view, so the view needn't say how to add one. */
+  hasNewAlerts: boolean;
 }
 
 interface ResourceKindPageProps {
@@ -122,13 +124,15 @@ export function ResourceKindPage({ kind, basePath, hasNewAlerts = false }: Resou
   const view = kindViewFor(kind) ?? declaredKindView(kind, kindDefinition?.summaryPath);
   const title = pluralKindName(capitalize(kindDefinition?.name || kindName));
   const icon = kindDefinition?.icon ? dynamicLucideIcon(kindDefinition.icon) : (view.icon ?? Boxes);
-  const description = view.description ?? kindDefinition?.description ?? "";
+  const description =
+    view.description?.(hasNewAlerts ? "an alert" : "any workflow") ?? kindDefinition?.description ?? "";
 
   const detailProps = (row: ModuleResourceInstance): ResourceDetailProps => ({
     instance: row,
     value: values?.[row.canonicalId] ?? null,
     settings: resourceSettings(row),
     moduleName: kindDefinition?.moduleName ?? row.moduleName,
+    hasNewAlerts,
   });
 
   const triggerDetail =
@@ -308,7 +312,7 @@ export function ResourceKindPage({ kind, basePath, hasNewAlerts = false }: Resou
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleteTarget ? resourceName(deleteTarget) : noun}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This can't be undone. Workflows and commands that use it will stop working.
+              This can't be undone. {hasNewAlerts ? "Alerts" : "Workflows"} and commands that use it will stop working.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

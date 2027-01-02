@@ -129,14 +129,49 @@ describe("planMacroRun", () => {
         ok: true,
         plan: {
           kind: "run-action",
-          step: {
-            action: "function",
-            function: "obs.setScene",
-            ref: "obs:action:setScene",
-            parameters: { scene: "Gaming", options: { tags: ["Gaming-live"] }, delay: 3 },
-          },
+          steps: [
+            {
+              action: "function",
+              function: "obs.setScene",
+              __$ref: "obs:action:setScene",
+              parameters: { scene: "Gaming", options: { tags: ["Gaming-live"] }, delay: 3 },
+            },
+          ],
         },
       },
+    },
+    {
+      name: "plans every step of a series with variables filled in, conditions included",
+      type: "run-action",
+      config: {
+        steps: [
+          { id: "one", type: "condition", conditions: [{ field: "x", operator: "eq", value: "{{who}}" }] },
+          { id: "two", type: "action", action: "print", parameters: { text: "hi {{who}}" }, dependsOn: ["one"] },
+        ],
+      },
+      values: { who: "bob" },
+      expected: {
+        ok: true,
+        plan: {
+          kind: "run-action",
+          steps: [
+            { id: "one", type: "condition", conditions: [{ field: "x", operator: "eq", value: "bob" }] },
+            { id: "two", type: "action", action: "print", parameters: { text: "hi bob" }, dependsOn: ["one"] },
+          ],
+        },
+      },
+    },
+    {
+      name: "asks for a variable found only in a later step",
+      type: "run-action",
+      config: { steps: [{ type: "wait" }, { type: "action", action: "print", parameters: { text: "{{who}}" } }] },
+      expected: { ok: false, status: 400, error: "missing variables: who" },
+    },
+    {
+      name: "refuses an empty series",
+      type: "run-action",
+      config: { steps: [] },
+      expected: { ok: false, status: 422 },
     },
     {
       name: "asks for an action's variables before running it",
@@ -235,10 +270,17 @@ describe("macroActionToEngineStep", () => {
 });
 
 describe("macroRunActionsInput", () => {
-  test("runs the one step, labelled and sourced by who pressed it", () => {
-    expect(macroRunActionsInput({ action: "function", ref: "obs:action:setScene" }, "dashboard")).toEqual({
+  test("runs the steps in order, labelled and sourced by who pressed it, with a name on each", () => {
+    const steps = [
+      { id: "a", type: "action", action: "function", __$ref: "obs:action:setScene", parameters: {} },
+      { id: "b", type: "wait", wait: { type: "delay", durationMs: 5 }, dependsOn: ["a"] },
+    ];
+    expect(macroRunActionsInput(steps, "dashboard")).toEqual({
       label: "macro:dashboard",
-      actions: [{ action: "function", $ref: "obs:action:setScene", parameters: {} }],
+      actions: [
+        { id: "a", type: "action", action: "function", $ref: "obs:action:setScene", parameters: {} },
+        { id: "b", type: "wait", action: "wait", wait: { type: "delay", durationMs: 5 }, dependsOn: ["a"] },
+      ] as never,
       event: { type: "macro.run", source: "dashboard", data: {} },
     });
   });

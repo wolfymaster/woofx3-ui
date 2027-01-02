@@ -15,8 +15,8 @@ import type { TriggerPreset } from "@/lib/workflow-presets";
  * changes only what the page cannot work out from the declarations alone.
  */
 export interface KindView {
-  /** Said under the title in place of the kind's own description. */
-  description?: string;
+  /** Said under the title in place of the kind's own description. `automation` is what this viewer calls an alert or workflow. */
+  description?: (automation: string) => string;
   /** Shown until the kind's declaration has loaded, so the header doesn't change under the reader. */
   icon?: LucideIcon;
   /** The value beside an instance's name in the rail. */

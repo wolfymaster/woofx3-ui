@@ -18,8 +18,8 @@ import {
 
 /** A woofx3 timer: its time left, started, paused and changed through the timer's own actions. */
 export const timerView: KindView = {
-  description:
-    "Countdowns your stream shows: break timers, subathons, giveaways. Start, pause and add time here, from a chat command, or from any workflow.",
+  description: (automation) =>
+    `Countdowns your stream shows: break timers, subathons, giveaways. Start, pause and add time here, from a chat command, or from ${automation}.`,
   icon: Timer,
   railValue: (props) => <TimerClock {...props} />,
   detail: (props) => <TimerPanel {...props} />,
@@ -31,7 +31,7 @@ function TimerClock({ value, settings }: ResourceDetailProps) {
 
 /** The timer's time left and what can be done to it, through the timer's own actions. */
 function TimerPanel(props: ResourceDetailProps) {
-  const { instance, value, settings } = props;
+  const { instance, value, settings, hasNewAlerts } = props;
   const { state, run, pending } = useTimerControls(props, value, settings);
   const { remainingMs } = state;
   const [setTo, setSetTo] = useState("");
@@ -129,10 +129,12 @@ function TimerPanel(props: ResourceDetailProps) {
         </form>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground">
-        To control it from chat or a workflow, add the Start timer or Add time to timer action and choose{" "}
-        {instance.displayName}.
-      </p>
+      {!hasNewAlerts && (
+        <p className="text-center text-xs text-muted-foreground">
+          To control it from chat or a workflow, add the Start timer or Add time to timer action and choose{" "}
+          {instance.displayName}.
+        </p>
+      )}
     </Card>
   );
 }

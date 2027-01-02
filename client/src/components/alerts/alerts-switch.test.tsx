@@ -20,6 +20,7 @@ const real = {
   builder: { ...(await import("@/pages/alert-builder")) },
   look: { ...(await import("@/pages/alert-look")) },
   command: { ...(await import("@/pages/command-editor")) },
+  macroAction: { ...(await import("@/pages/macro-action")) },
   resourceKind: { ...(await import("@/pages/resource-kind")) },
   workflows: { ...(await import("@/pages/workflows")) },
   run: { ...(await import("@/pages/workflow-run")) },
@@ -39,6 +40,7 @@ mock.module("@/pages/alert-look", () => ({ default: () => "alert editor" }));
 mock.module("@/pages/command-editor", () => ({
   default: ({ hasNewAlerts }: { hasNewAlerts?: boolean }) => (hasNewAlerts ? "command in the builder" : "command page"),
 }));
+mock.module("@/pages/macro-action", () => ({ default: () => "button in the builder" }));
 mock.module("@/pages/resource-kind", () => ({
   default: ({ hasNewAlerts }: { hasNewAlerts?: boolean }) => (hasNewAlerts ? "alert rows" : "trigger editors"),
 }));
@@ -55,6 +57,7 @@ afterAll(() => {
   mock.module("@/pages/alert-builder", () => real.builder);
   mock.module("@/pages/alert-look", () => real.look);
   mock.module("@/pages/command-editor", () => real.command);
+  mock.module("@/pages/macro-action", () => real.macroAction);
   mock.module("@/pages/resource-kind", () => real.resourceKind);
   mock.module("@/pages/workflows", () => real.workflows);
   mock.module("@/pages/workflow-run", () => real.run);
@@ -68,6 +71,7 @@ const {
   AlertRunSwitch,
   AlertsSwitch,
   CommandEditorSwitch,
+  MacroActionSwitch,
   ResourceKindSwitch,
   WorkflowRunSwitch,
   WorkflowsSwitch,
@@ -134,6 +138,11 @@ describe("AlertBuilderSwitch", () => {
 test("the alert editor the builder opens needs the flag too", async () => {
   expect(text(await show({ "alerts.newBuilder": true }, undefined, AlertLookSwitch))).toBe('"alert editor"');
   expect(text(await show({}, undefined, AlertLookSwitch))).toBe('"sent to /stream/alerts"');
+});
+
+test("a macro pad button's action is made there only with the flag", async () => {
+  expect(text(await show({ "alerts.newBuilder": true }, undefined, MacroActionSwitch))).toBe('"button in the builder"');
+  expect(text(await show({}, undefined, MacroActionSwitch))).toBe('"sent to /stream/alerts"');
 });
 
 test("a command's steps are made in the builder only with the flag", async () => {

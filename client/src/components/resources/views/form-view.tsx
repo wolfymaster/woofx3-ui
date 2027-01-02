@@ -39,7 +39,8 @@ function questionCount(settings: Record<string, unknown>): number {
 
 /** A woofx3 form: its questions, the answers it has received, and a quick way to save them to a database. */
 export const formView: KindView = {
-  description: "Questions viewers answer on your public page. Save the answers to a database or send them to chat.",
+  description: () =>
+    "Questions viewers answer on your public page. Save the answers to a database or send them to chat.",
   icon: STREAM_OBJECT_ICONS.forms,
   railValue: ({ settings }) => questionCount(settings).toLocaleString(),
   detail: (props) => <FormPanel key={props.instance.canonicalId} {...props} />,
