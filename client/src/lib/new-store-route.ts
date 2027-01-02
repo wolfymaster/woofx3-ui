@@ -21,8 +21,10 @@ export function libraryItemPath(item: string): string {
 export const PLATFORMS_PATH = "/stream/platforms";
 export const INTEGRATIONS_PATH = "/admin/integrations";
 
+export type StoreCategorySlug = "themes" | "overlays" | "alerts" | "emotes" | "integrations" | "tools";
+
 export interface StoreCategory {
-  slug: string;
+  slug: StoreCategorySlug;
   label: string;
   /** The `?type=` of today's store that this category answers; null when it has none. */
   listingType: ListingType | null;
@@ -38,6 +40,10 @@ export const STORE_CATEGORIES: readonly StoreCategory[] = [
   { slug: "tools", label: "Tools", listingType: null },
 ];
 
+export function storeCategoryPath(slug: StoreCategorySlug): string {
+  return `${MARKETPLACE_PATH}/category/${slug}`;
+}
+
 /**
  * Where a `?type=` link into today's storefront goes in the new store, keeping
  * the rest of the query; null when no category answers it, which shows the front.
@@ -51,5 +57,5 @@ export function storeCategoryRedirect(search: string): string | null {
   }
   params.delete("type");
   const rest = params.toString();
-  return `${MARKETPLACE_PATH}/category/${category.slug}${rest ? `?${rest}` : ""}`;
+  return `${storeCategoryPath(category.slug)}${rest ? `?${rest}` : ""}`;
 }
