@@ -79,6 +79,9 @@ export function enginesForOnboarding<T extends { ownedByMe: boolean }>(
 /** The account portal. It is only in the web build, so this is spelled out rather than imported from it. */
 export const ACCOUNT_PATH = "/account";
 
+/** Where the portal sells plans. Must match `PLANS_PATH` in client/src/account-portal/portal-pages.ts. */
+export const ACCOUNT_PLANS_PATH = `${ACCOUNT_PATH}/organization/plans`;
+
 /**
  * Where the dashboard and /setup send a signed-in user they have no engine to
  * open for: the server's answer (`access.entry`). The desktop app has no

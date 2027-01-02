@@ -188,7 +188,7 @@ async function landingWithoutEngine(
     .query("instances")
     .withIndex("by_account", (q) => q.eq("accountId", owned._id))
     .take(MAX_ORG_ENGINES);
-  if (instances.some((instance) => instance.hosting === "external")) {
+  if (instances.some((instance) => instance.hosting !== "managed")) {
     return "account";
   }
   const provisioning = await ctx.db

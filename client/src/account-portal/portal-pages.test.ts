@@ -3,7 +3,7 @@ import type { OrgRole } from "@convex/lib/organization";
 import { ORG_ACTIONS, orgCan } from "@convex/org/policy";
 import type { OrgCapabilities } from "@convex/organizations";
 import { USAGE_BANNER_PLANS_PATH } from "@/components/layout/usage-banner";
-import { reconnectPath } from "@/lib/onboarding-route";
+import { ACCOUNT_PLANS_PATH, reconnectPath } from "@/lib/onboarding-route";
 import {
   ACCOUNT_PORTAL_PATH,
   enginePath,
@@ -85,6 +85,10 @@ describe("isPersonalOnlyPage", () => {
   ])("%s is personal-only: %p", (location, expected) => {
     expect(isPersonalOnlyPage(location)).toBe(expected);
   });
+});
+
+test("onboarding sends an owner whose plan has ended to the Plans page", () => {
+  expect(ACCOUNT_PLANS_PATH).toBe(PLANS_PATH);
 });
 
 describe("reconnectPath", () => {

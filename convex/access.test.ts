@@ -239,6 +239,17 @@ describe("access.entry", () => {
     });
   });
 
+  test("a self-hosted engine from before engines had a hosting still counts, so its owner goes to their account", async () => {
+    const t = newBackend();
+    const { ownerId, accountId } = await seed(t);
+    const own = await addEngine(t, accountId, [ownerId], { registered: false });
+    await t.run((ctx) => ctx.db.patch(own, { hosting: undefined }));
+    expect(await as(t, ownerId).query(api.access.entry, { selectedInstanceId: null })).toMatchObject({
+      kind: "createEngine",
+      landing: "account",
+    });
+  });
+
   describe("a self-hosted engine that lost its connection", () => {
     const lost = { hosting: "external", registered: false, lastEngineActivityAt: 5 } as const;
 
