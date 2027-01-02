@@ -481,8 +481,8 @@ export function MacroConfigModal({
                 </div>
                 {makesActions && (
                   <p className="text-xs text-muted-foreground">
-                    Sent from the browser the button is pressed in, so it can reach things on your own network. Some
-                    sites refuse requests from a browser.
+                    Sent from the browser the button is pressed in. Some sites refuse requests from a browser, and some
+                    browsers block plain http:// addresses, such as a device on your own network.
                   </p>
                 )}
                 {httpProblem && httpUrl !== "" && (
