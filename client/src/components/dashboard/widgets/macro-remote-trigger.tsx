@@ -129,6 +129,7 @@ export function MacroRemoteTrigger({ instanceId, macro, hasNewAlerts }: MacroRem
   if (macro.type === "http-request") {
     return (
       <p className="text-xs text-muted-foreground" data-testid="macro-trigger-unavailable">
+        {/* stylegate:ignore ANY-VRB-004 reason="both wordings exist only while the feature flag rolls out" */}
         {hasNewAlerts
           ? "Can't be pressed from a Stream Deck or phone, because the request is sent from your browser."
           : "Can't be pressed from other devices."}
@@ -178,6 +179,7 @@ export function MacroRemoteTrigger({ instanceId, macro, hasNewAlerts }: MacroRem
     <div className="space-y-3" data-testid="macro-remote-trigger">
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
+          {/* stylegate:ignore ANY-VRB-004 reason="both wordings exist only while the feature flag rolls out" */}
           <Label htmlFor="macro-remote-trigger-switch">{hasNewAlerts ? REMOTE_PRESS_LABEL : "Remote trigger"}</Label>
           <p className="text-xs text-muted-foreground">
             {trigger
