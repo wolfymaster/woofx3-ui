@@ -5,6 +5,7 @@ import { CommandPalette } from "@/components/command-palette/command-palette";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAlertGroupsNavItems } from "@/hooks/use-alert-groups-nav-items";
+import { useApiKeysEnabled } from "@/hooks/use-api-keys-enabled";
 import { useInstance } from "@/hooks/use-instance";
 import { useIsInstanceAdmin } from "@/hooks/use-instance-role";
 import { useResourceKindNavItems } from "@/hooks/use-resource-kind-nav-items";
@@ -22,6 +23,7 @@ import {
   navItemsFor,
   sectionsFor,
   UTILITY_SECTIONS,
+  withApiKeys,
   withDynamicItems,
 } from "./nav-config";
 import { SectionMenu } from "./section-menu";
@@ -108,7 +110,9 @@ export function BroadcastShell({ children }: BroadcastShellProps) {
   const commandPaletteOpen = useStore($commandPaletteOpen);
   const [location] = useLocation();
   const newStore = useMarketplaceMode().useNewStore() ?? false;
-  const activeSection = findActiveSection(location, newStore);
+  const apiKeys = useApiKeysEnabled() === true;
+  const found = findActiveSection(location, newStore);
+  const [activeSection] = withApiKeys(found ? [found] : [], apiKeys);
   const { instance } = useInstance();
   const resourceKindItems = useResourceKindNavItems();
   const alertGroupsItems = useAlertGroupsNavItems();
@@ -145,7 +149,7 @@ export function BroadcastShell({ children }: BroadcastShellProps) {
         <StatusBar />
 
         <CommandPalette
-          menu={menuSections(newStore)}
+          menu={withApiKeys(menuSections(newStore), apiKeys)}
           open={commandPaletteOpen}
           onOpenChange={(open: boolean) => $commandPaletteOpen.set(open)}
         />

@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { Redirect, Route, useSearch } from "wouter";
+import { ApiKeysSwitch } from "@/components/api-keys/api-keys-switch";
 import { AdminOnly } from "@/components/layout/admin-only";
 import { StoreSwitch } from "@/components/marketplace/store-switch";
 import {
@@ -106,7 +107,7 @@ export const storeRoutes = (
       <StoreSwitch
         today={
           <AdminOnly>
-            <AdminIntegrations />
+            <AdminIntegrations advanced={<ApiKeysSwitch />} />
           </AdminOnly>
         }
         next={<Forward path={PLATFORMS_PATH} />}

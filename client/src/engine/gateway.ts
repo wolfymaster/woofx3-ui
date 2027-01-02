@@ -12,6 +12,8 @@ import type {
   LogQuery,
 } from "@woofx3/api";
 import type { AccessFacts } from "@woofx3/api/action-access";
+import type { ApiKeySummary, CreateApiKeyRequest, CreatedApiKey, RevokeApiKeyResult } from "@woofx3/api/api-keys";
+import type { DecidePairingRequest, DecidePairingResponse, LookupPairingResponse } from "@woofx3/api/pairing";
 import type {
   AdSchedule,
   AdSnoozeResult,
@@ -314,6 +316,7 @@ export interface EngineGateway {
   readonly pageIntros: PageIntrosGateway;
   readonly dashboard: DashboardGateway;
   readonly logs: LogsGateway;
+  readonly apiKeys: ApiKeysGateway;
 }
 
 /** Engine reachability, version and stream state. */
@@ -874,6 +877,23 @@ export interface ChatModerationGateway {
   useSetConfigRequest(): (config: ModerationConfig) => Promise<ModerationConfig>;
   /** The latest moderated lines, newest first. */
   useRecentActionsRequest(): (limit?: number) => Promise<ModerationActionRecord[]>;
+}
+
+/**
+ * The engine's API keys, and the sign-ins that wait for someone to approve
+ * them by code. Owners and admins only. Needs an engine that advertises
+ * `clients.apiKeys`, and `clients.deviceLogin` for the sign-ins.
+ */
+export interface ApiKeysGateway {
+  /** Oldest first, without their secrets. */
+  useListRequest(): () => Promise<ApiKeySummary[]>;
+  /** The answer holds the key itself, which nothing can read again: show it once and keep it nowhere. */
+  useCreateRequest(): (request: CreateApiKeyRequest) => Promise<CreatedApiKey>;
+  /** Resolves with `revoked: false` for a key that was already gone. */
+  useRevokeRequest(): (clientId: string) => Promise<RevokeApiKeyResult>;
+  /** Finds the sign-in behind a code as typed: in any case, with or without its dash. */
+  useLookupSignInRequest(): (userCode: string) => Promise<LookupPairingResponse>;
+  useDecideSignInRequest(): (request: DecidePairingRequest) => Promise<DecidePairingResponse>;
 }
 
 /**

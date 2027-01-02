@@ -8,6 +8,7 @@ import {
   HardDrive,
   History,
   Key,
+  KeyRound,
   LayoutDashboard,
   MessageSquare,
   MessageSquarePlus,
@@ -34,6 +35,7 @@ import { STREAM_OBJECT_ICONS } from "@/lib/stream-object-icons";
 import { STREAM_RECAPS_PATH } from "@/lib/stream-recap-route";
 
 export const USER_PAGE_PATH = "/stream/page";
+export const API_KEYS_PATH = "/admin/api-keys";
 
 export interface NavItem {
   id: string;
@@ -107,6 +109,16 @@ export function sectionsFor(sections: NavSection[], isAdmin: boolean): NavSectio
     .map((section) => (section.children ? { ...section, children: sectionsFor(section.children, isAdmin) } : section));
 }
 
+/** `sections` for a viewer with or without the API keys page, which is behind a feature flag. */
+export function withApiKeys(sections: NavSection[], offered: boolean): NavSection[] {
+  if (offered) {
+    return sections;
+  }
+  return sections.map((section) =>
+    section.children ? { ...section, children: section.children.filter((item) => item !== API_KEYS_ITEM) } : section
+  );
+}
+
 /** Group headings of the Stream sidebar, in the order the groups appear. */
 export const STREAM_GROUPS = {
   react: "React",
@@ -128,6 +140,8 @@ const MODULE_SETTINGS_ITEM: NavItem = {
 };
 
 const INTEGRATIONS_ITEM: NavItem = { id: "integrations", label: "Integrations", icon: Key, href: INTEGRATIONS_PATH };
+
+const API_KEYS_ITEM: NavItem = { id: "api-keys", label: "API keys", icon: KeyRound, href: API_KEYS_PATH };
 
 const PLATFORMS_ITEM: NavItem = {
   id: "platforms",
@@ -227,6 +241,7 @@ export const HELP_ITEMS: NavItem[] = [
 export const ADMIN_ITEMS: NavItem[] = [
   { id: "engine", label: "woofx3", icon: Server, href: "/admin/engine" },
   INTEGRATIONS_ITEM,
+  API_KEYS_ITEM,
   { id: "storage", label: "Storage", icon: HardDrive, href: "/admin/storage", selfHostedOnly: true },
   { id: "backup", label: "Backup", icon: ArchiveRestore, href: "/admin/backup" },
   { id: "appearance", label: "Appearance", icon: Palette, href: "/admin/appearance" },

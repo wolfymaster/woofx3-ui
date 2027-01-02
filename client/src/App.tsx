@@ -6,13 +6,14 @@ import { lazy, Suspense, useEffect } from "react";
 import { Route, Switch, useLocation } from "wouter";
 import { AlertsSwitch } from "@/components/alerts/alerts-switch";
 import { SignUpTracker } from "@/components/analytics/sign-up-tracker";
+import { ApiKeysRoute } from "@/components/api-keys/api-keys-route";
 import { SessionHint } from "@/components/auth/session-hint";
 import { SplashScreen } from "@/components/common/splash-screen";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AccountViewerName } from "@/components/layout/account-viewer-name";
 import { AdminOnly } from "@/components/layout/admin-only";
 import { AppFrame } from "@/components/layout/app-frame";
-import { USER_PAGE_PATH } from "@/components/layout/nav-config";
+import { API_KEYS_PATH, USER_PAGE_PATH } from "@/components/layout/nav-config";
 import { OnboardingGuard } from "@/components/layout/onboarding-guard";
 import { SETUP_OVERVIEW_PATH } from "@/components/layout/stage-nav";
 import { storeRoutes } from "@/components/marketplace/store-routes";
@@ -315,6 +316,7 @@ function AppRoutes() {
                         <AdminEngine />
                       </AdminOnly>
                     </Route>
+                    <Route path={API_KEYS_PATH} component={ApiKeysRoute} />
                     <Route path="/admin/storage">
                       <AdminOnly>
                         <AdminStorage />

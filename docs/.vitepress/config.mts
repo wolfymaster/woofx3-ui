@@ -62,6 +62,7 @@ export default defineConfig({
             { text: "Notifications", link: "/developers/ui/notifications" },
             { text: "Chat commands", link: "/developers/ui/commands" },
             { text: "Chat moderation", link: "/developers/ui/chat-moderation" },
+            { text: "API keys", link: "/developers/ui/api-keys" },
             { text: "Marketplace", link: "/developers/ui/marketplace" },
             { text: "Modules", link: "/developers/ui/modules" },
             { text: "Workflows", link: "/developers/ui/workflows" },
