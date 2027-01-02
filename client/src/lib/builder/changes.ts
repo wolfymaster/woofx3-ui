@@ -29,6 +29,11 @@ export interface Change {
 
 const END_OF = ({ steps }: WorkflowTree): Place => ({ path: null, index: steps.length });
 
+/** What is offered at a stop once nothing is missing: mostly what can be added. */
+export function finishedChanges(session: Session, nodeId: string, catalog: BuilderCatalog): Change[] {
+  return session.takesOneStep ? stopChanges(session, nodeId, catalog) : additions(session);
+}
+
 /** What can be added once nothing is missing. */
 export function additions(session: Session): Change[] {
   const tree = treeOf(session);
@@ -76,6 +81,9 @@ export function additions(session: Session): Change[] {
 
 /** What can come first where a step is picked: something that is not a thing to do. */
 export function preparations(session: Session, place: Place): Change[] {
+  if (session.takesOneStep) {
+    return [];
+  }
   const tree = treeOf(session);
   const added = (next: WorkflowTree) => answered(session, next, stepAt(next, place).id);
   return [
@@ -108,6 +116,10 @@ export function fits(session: Session, nodeId: string): Change[] {
 /** What can be done to the stop at `nodeId`. */
 export function stopChanges(session: Session, nodeId: string, catalog: BuilderCatalog): Change[] {
   const tree = treeOf(session);
+  if (session.takesOneStep) {
+    const place = { path: null, index: 0 };
+    return nodeId === tree.trigger.id ? [] : [swap(session, { ...place, stepId: nodeId })];
+  }
   if (nodeId === tree.trigger.id) {
     const after = addAfter(session, { path: null, index: 0 });
     return session.startIsFixed
@@ -138,16 +150,7 @@ export function stopChanges(session: Session, nodeId: string, catalog: BuilderCa
   });
   const isCondition = step.type === "condition";
   return [
-    ...(step.type === "action"
-      ? [
-          {
-            id: "replace",
-            label: "Do something else instead",
-            icon: "replace",
-            next: openReplacement(session, { ...place, stepId: nodeId }),
-          },
-        ]
-      : []),
+    ...(step.type === "action" ? [swap(session, { ...place, stepId: nodeId })] : []),
     ...(isCondition
       ? [{ id: "condition", label: "Another condition", icon: "git-branch-plus", next: openFit(session, nodeId) }]
       : []),
@@ -161,6 +164,15 @@ export function stopChanges(session: Session, nodeId: string, catalog: BuilderCa
       next: removedFrom(session, removeStep(tree, nodeId, catalog)),
     },
   ];
+}
+
+function swap(session: Session, step: Place & { stepId: string }): Change {
+  return {
+    id: "replace",
+    label: "Do something else instead",
+    icon: "replace",
+    next: openReplacement(session, step),
+  };
 }
 
 function noteOnRemoving({ elseBranch }: ConditionNode): string {

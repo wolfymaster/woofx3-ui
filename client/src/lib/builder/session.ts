@@ -32,6 +32,8 @@ export interface Session {
   thenDo?: Choice;
   /** What starts it belongs to something else, such as a saved thing that always starts the same way. */
   startIsFixed?: boolean;
+  /** It runs one action and nothing else, so nothing is offered to go with that action. */
+  takesOneStep?: boolean;
 }
 
 type Moment = Pick<Session, "tree" | "cursor">;
@@ -106,6 +108,11 @@ export function startFixed(tree: WorkflowTree, at: "start" | "next"): Session {
   return at === "start" ? { ...session, cursor: { at: "stop", nodeId: tree.trigger.id } } : session;
 }
 
+/** The one action of something that runs no more than that. Its settings are asked like any other's. */
+export function startOneStep(tree: WorkflowTree): Session {
+  return { ...startFixed(tree, "next"), takesOneStep: true };
+}
+
 /** A new automation that begins with something chosen elsewhere. What is no longer installed is left out. */
 export function beginWith(beginning: Beginning, catalog: BuilderCatalog): Session {
   const start = startSession(null);
@@ -144,7 +151,7 @@ function withWaiting(tree: WorkflowTree, { ref, settings }: Choice, catalog: Bui
   return withSettings(added.tree, added.stepId, settings, catalog);
 }
 
-export function askedOf({ tree, cursor, startIsFixed }: Session, catalog: BuilderCatalog): Asked {
+export function askedOf({ tree, cursor, startIsFixed, takesOneStep }: Session, catalog: BuilderCatalog): Asked {
   if (cursor.at === "browse") {
     return pickQuestion(cursor.target, cursor.shelf, cursor.module, catalog);
   }
@@ -177,8 +184,10 @@ export function askedOf({ tree, cursor, startIsFixed }: Session, catalog: Builde
     case "setting":
       return settingQuestion(tree, question.nodeId, question.fieldId, catalog);
     case "more": {
-      const nodeId = cursor.nodeId !== undefined && hasNode(tree, cursor.nodeId) ? cursor.nodeId : tree.trigger.id;
-      return { ask: "stop", nodeId, isFinished: true, title: "Want to add anything?" };
+      const first = takesOneStep ? tree.steps[0].id : tree.trigger.id;
+      const nodeId = cursor.nodeId !== undefined && hasNode(tree, cursor.nodeId) ? cursor.nodeId : first;
+      const title = takesOneStep ? "Want to change anything?" : "Want to add anything?";
+      return { ask: "stop", nodeId, isFinished: true, title };
     }
   }
 }
