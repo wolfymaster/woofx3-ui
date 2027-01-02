@@ -89,6 +89,8 @@ export interface CatalogListing {
   /** The username the listing is published under, which addresses the author's page. */
   authorSlug?: string;
   category: string;
+  /** Where the store lists it, as sent: absent until its package names one, and possibly one this version doesn't know. */
+  listingCategory?: string;
   tags: string[];
   images: MarketplaceImages;
   featuredRank?: number;
@@ -388,6 +390,7 @@ export function parseCatalogListing(raw: unknown): CatalogListing | null {
   listing.authorSlug = optionalString(obj.authorSlug);
   listing.baseModuleId = optionalString(obj.baseModuleId);
   listing.moduleKey = optionalString(obj.moduleKey);
+  listing.listingCategory = optionalString(obj.listingCategory);
   listing.supersededBy = optionalString(obj.supersededBy);
   listing.updatedAt = optionalString(obj.updatedAt);
   const featuredRank = parseFeaturedRank(obj.featuredRank);

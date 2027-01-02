@@ -1,12 +1,12 @@
 import { Library } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
-import { LIBRARY_PATH, STORE_CATEGORIES } from "@/lib/new-store-route";
+import { LIBRARY_PATH, STORE_CATEGORIES, storeCategoryPath } from "@/lib/new-store-route";
 import { cn } from "@/lib/utils";
 
 const PLACES = [
   { href: MARKETPLACE_PATH, label: "Store front" },
-  ...STORE_CATEGORIES.map(({ slug, label }) => ({ href: `${MARKETPLACE_PATH}/category/${slug}`, label })),
+  ...STORE_CATEGORIES.map(({ slug, label }) => ({ href: storeCategoryPath(slug), label })),
 ];
 
 const LINK_CLASS = "shrink-0 rounded-md px-3 py-1.5 text-sm hover:bg-accent";
