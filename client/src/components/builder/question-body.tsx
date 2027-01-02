@@ -1,7 +1,7 @@
 import type { ConfigField } from "@woofx3/api/ui-schema";
 import type { ReactNode } from "react";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
-import { finishedChanges, fits, preparations, stopChanges } from "@/lib/builder/changes";
+import { additions, fits, preparations, stopChanges } from "@/lib/builder/changes";
 import type { Stop, ThingNames } from "@/lib/builder/sentence";
 import {
   type Asked,
@@ -131,7 +131,7 @@ export function QuestionBody({
       return <ChangeTiles changes={fits(session, nodeId)} onChange={onChange} />;
     case "stop": {
       const stop = stops.find((candidate) => candidate.nodeId === nodeId);
-      const changes = (asked.isFinished ? finishedChanges : stopChanges)(session, nodeId, catalog);
+      const changes = asked.isFinished ? additions(session) : stopChanges(session, nodeId, catalog);
       return (
         <div className="flex flex-col gap-5">
           {stop && (

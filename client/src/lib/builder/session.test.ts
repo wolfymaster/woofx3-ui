@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ShelfId } from "@woofx3/placement";
 import type { WorkflowTree } from "@/lib/workflow-tree";
 import { builderCatalog } from "./catalog";
-import { finishedChanges, preparations, stopChanges } from "./changes";
+import { stopChanges } from "./changes";
 import { addCondition, addWait } from "./question";
 import { sentenceOf, storyOf, tell, withOpening } from "./sentence";
 import {
@@ -22,7 +22,6 @@ import {
   type Session,
   searchItems,
   startFixed,
-  startOneStep,
   startSession,
 } from "./session";
 import { answerCheck } from "./settings";
@@ -159,34 +158,6 @@ describe("startFixed", () => {
     expect(stopChanges(further, "trigger", catalog).map(({ id }) => id)).not.toContain("replace");
     expect(stopChanges(pick(startSession(fixed), "wave"), "trigger", catalog).map(({ id }) => id)).toContain("replace");
     expect(() => openReplacement(further, null)).toThrow("can't be replaced");
-  });
-});
-
-describe("startOneStep", () => {
-  const bare = pick(startSession(null), "arrives").tree;
-  if (!bare) {
-    throw new Error("nothing starts it");
-  }
-  const offered = (session: Session) => {
-    const asked = askedOf(session, catalog);
-    return asked.ask === "stop" ? finishedChanges(session, asked.nodeId, catalog).map(({ id }) => id) : [];
-  };
-
-  test("offers nothing but another action once it has one", () => {
-    const start = startOneStep(bare);
-    expect(preparations(start, { path: null, index: 0 })).toEqual([]);
-    const made = pick(start, "wave");
-    expect(askedOf(made, catalog)).toMatchObject({ ask: "stop", nodeId: "wave", title: "Want to change anything?" });
-    expect(offered(made)).toEqual(["replace"]);
-    expect(stopChanges(made, "trigger", catalog)).toEqual([]);
-  });
-
-  test("a saved one opens on its action", () => {
-    const { tree } = pick(startOneStep(bare), "wave");
-    if (!tree) {
-      throw new Error("nothing was picked");
-    }
-    expect(askedOf(startOneStep(tree), catalog)).toMatchObject({ ask: "stop", nodeId: "wave", isFinished: true });
   });
 });
 
