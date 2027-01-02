@@ -17,6 +17,7 @@ import { syncTriggerValidator } from "./lib/engineSync/trigger";
 import { resolveProvenance } from "./lib/marketplaceInstallIdentity";
 import { recordedProvenance } from "./lib/marketplaceInstallRecords";
 import { findModuleRow, loadModuleIdsByBareKey } from "./lib/moduleKey";
+import { foldReplacedModuleRows } from "./lib/moduleRowMerge";
 import { deleteSceneAndChildren } from "./lib/sceneCascade";
 import { getInstanceMembership } from "./lib/teamAccess";
 
@@ -1116,7 +1117,8 @@ export const cleanupOldRuns = internalMutation({
  * reads a kind only from that manifest, so its page rendered "not available"
  * for a kind the engine had installed and was serving.
  *
- * Upsert-only. A module gone from the engine is torn down by
+ * Upsert-only, except that a second installed row for a module the snapshot
+ * holds is folded into the matched one. A module gone from the engine is torn down by
  * `processModuleDeleted` / `reconcileUninstalledModule`, which also cascade
  * the triggers, actions and widgets hanging off the row. Deleting here would
  * duplicate that with less context, and would race an upload whose `pending`
@@ -1193,6 +1195,18 @@ export const reconcileModules = internalMutation({
 
       if (existing) {
         await ctx.db.patch(existing._id, fields);
+        // A row another snapshot describes is not a leftover. A failed row stays
+        // too: it is how the user learns an upload was refused while the version
+        // before it kept running.
+        const bareKey = bareModuleKey(moduleKey);
+        if (snapshots.filter((other) => bareModuleKey(other.moduleKey) === bareKey).length === 1) {
+          await foldReplacedModuleRows(ctx, {
+            instanceId,
+            survivorId: existing._id,
+            moduleKey,
+            replaceable: ["installed"],
+          });
+        }
       } else {
         // archiveKey stays empty: the engine holds the archive, and nothing
         // reads this field for a module the dashboard did not upload.

@@ -9,6 +9,7 @@ import {
 import { type ReactNode, useCallback, useMemo } from "react";
 import type { CustomFieldRenderer } from "@/components/common/configuration-form";
 import { CANVAS_STAGE_CLASS } from "@/components/common/stage-area";
+import { useSharedWidgetSettings } from "@/components/modules/item-settings";
 import { LayersList } from "@/components/overlay-editor/layers-list";
 import { OverlayEditorShell } from "@/components/overlay-editor/overlay-editor-shell";
 import { SnapGuides } from "@/components/overlay-editor/snap-guides";
@@ -129,6 +130,7 @@ export function WidgetLayoutCanvas({
   const selected = nodes.find((node) => node.id === state.selection.primary) ?? null;
   const selectedRow = selected ? rowFor(selected.placement.widget) : undefined;
   const selectedFields = (selectedRow?.settings ?? []) as ConfigField[];
+  const sharedSettings = useSharedWidgetSettings(selected?.placement.widget);
 
   return (
     <OverlayEditorShell
@@ -206,17 +208,20 @@ export function WidgetLayoutCanvas({
           <WidgetInspectorTabs
             idPrefix={`scene-${selected.id}`}
             settings={
-              selectedFields.length === 0 ? null : (
-                <WidgetSettingsForm
-                  widgetCanonicalId={selected.placement.widget}
-                  settings={selected.placement.settings}
-                  fields={selectedFields}
-                  renderers={renderers}
-                  availableVariables={availableVariables}
-                  onChangeSetting={(key, value) =>
-                    report(editor.nodes.patch(selected.id, { settings: { [key]: value } }))
-                  }
-                />
+              selectedFields.length === 0 && sharedSettings === null ? null : (
+                <>
+                  <WidgetSettingsForm
+                    widgetCanonicalId={selected.placement.widget}
+                    settings={selected.placement.settings}
+                    fields={selectedFields}
+                    renderers={renderers}
+                    availableVariables={availableVariables}
+                    onChangeSetting={(key, value) =>
+                      report(editor.nodes.patch(selected.id, { settings: { [key]: value } }))
+                    }
+                  />
+                  {sharedSettings}
+                </>
               )
             }
             transitions={

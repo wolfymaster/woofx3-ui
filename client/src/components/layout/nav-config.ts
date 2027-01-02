@@ -8,10 +8,12 @@ import {
   HardDrive,
   History,
   Key,
+  KeyRound,
   LayoutDashboard,
   MessageSquare,
   MessageSquarePlus,
   Palette,
+  Plug,
   Puzzle,
   Radio,
   ScrollText,
@@ -28,10 +30,12 @@ import { ALERT_RUN_BASE } from "@/lib/alert-run-route";
 import { MODERATION_PATH } from "@/lib/chat-moderation-form";
 import { FEEDBACK_PATH } from "@/lib/feedback";
 import { MARKETPLACE_PATH, MODULE_SETTINGS_PATH, MODULES_PATH } from "@/lib/marketplace-route";
+import { INTEGRATIONS_PATH, PLATFORMS_PATH } from "@/lib/new-store-route";
 import { STREAM_OBJECT_ICONS } from "@/lib/stream-object-icons";
 import { STREAM_RECAPS_PATH } from "@/lib/stream-recap-route";
 
 export const USER_PAGE_PATH = "/stream/page";
+export const API_KEYS_PATH = "/admin/api-keys";
 
 export interface NavItem {
   id: string;
@@ -54,8 +58,15 @@ export interface NavItem {
    * always show beneath it, so the menu keeps one shape on every page.
    */
   children?: NavItem[];
+  /**
+   * Sibling pages this entry stands for, in the order of the row of tabs above them. The
+   * entry leads to the first and is marked on them all; lists of pages name each by itself.
+   */
+  tabs?: NavItem[];
   /** Sits at the foot of a section's sidebar, above the collapse control, instead of in the list. */
   docked?: boolean;
+  /** Instance settings, shown only to the instance's owners and admins. */
+  adminOnly?: boolean;
   /** Marked only on its own path, for an index entry whose siblings live below it. */
   exact?: boolean;
   /**
@@ -80,19 +91,32 @@ export function navItemsFor(items: NavItem[], hosting: InstanceHosting): NavItem
     .map((item) => (item.children ? { ...item, children: navItemsFor(item.children, hosting) } : item));
 }
 
-/** Every entry in `items`, each followed by the entries nested under it. */
+/** Every page in `items`: each entry followed by the entries nested under it, or the tabs an entry stands for. */
 export function flattenNavItems(items: NavItem[]): NavItem[] {
-  return items.flatMap((item) => [item, ...flattenNavItems(item.children ?? [])]);
+  return items.flatMap((item) => item.tabs ?? [item, ...flattenNavItems(item.children ?? [])]);
 }
 
-export interface NavSection extends NavItem {
-  /** Instance settings, shown only to the instance's owners and admins. */
-  adminOnly?: boolean;
-}
+/** A top-level entry of the menu; its `children` make up its sidebar. */
+export type NavSection = NavItem;
 
-/** The sections a user with this standing on the current instance may open. */
+/** The sections, and the entries in them, that a user with this standing on the current instance may open. */
 export function sectionsFor(sections: NavSection[], isAdmin: boolean): NavSection[] {
-  return isAdmin ? sections : sections.filter((section) => !section.adminOnly);
+  if (isAdmin) {
+    return sections;
+  }
+  return sections
+    .filter((section) => !section.adminOnly)
+    .map((section) => (section.children ? { ...section, children: sectionsFor(section.children, isAdmin) } : section));
+}
+
+/** `sections` for a viewer with or without the API keys page, which is behind a feature flag. */
+export function withApiKeys(sections: NavSection[], offered: boolean): NavSection[] {
+  if (offered) {
+    return sections;
+  }
+  return sections.map((section) =>
+    section.children ? { ...section, children: section.children.filter((item) => item !== API_KEYS_ITEM) } : section
+  );
 }
 
 /** Group headings of the Stream sidebar, in the order the groups appear. */
@@ -103,6 +127,34 @@ export const STREAM_GROUPS = {
   modules: "Modules",
   community: "Community",
 } as const;
+
+const MARKETPLACE_ITEM: NavItem = { id: "marketplace", label: "Marketplace", icon: Store, href: MARKETPLACE_PATH };
+
+const MODULE_SETTINGS_ITEM: NavItem = {
+  id: "modules-settings",
+  label: "Module Settings",
+  icon: Puzzle,
+  href: MODULE_SETTINGS_PATH,
+  owns: [MODULES_PATH],
+  group: STREAM_GROUPS.modules,
+};
+
+const INTEGRATIONS_ITEM: NavItem = { id: "integrations", label: "Integrations", icon: Key, href: INTEGRATIONS_PATH };
+
+const API_KEYS_ITEM: NavItem = { id: "api-keys", label: "API keys", icon: KeyRound, href: API_KEYS_PATH };
+
+const PLATFORMS_ITEM: NavItem = {
+  id: "platforms",
+  label: "Platforms",
+  icon: Plug,
+  href: PLATFORMS_PATH,
+  group: "Connect",
+};
+
+/** The menu entries for adding to woofx3 and connecting services, for a viewer with or without the new store. */
+export function addOnNavItems(newStore: boolean): NavItem[] {
+  return newStore ? [MARKETPLACE_ITEM, PLATFORMS_ITEM] : [MARKETPLACE_ITEM, MODULE_SETTINGS_ITEM, INTEGRATIONS_ITEM];
+}
 
 export const STREAM_ITEMS: NavItem[] = [
   {
@@ -158,14 +210,7 @@ export const STREAM_ITEMS: NavItem[] = [
     href: "/stream/databases",
     group: STREAM_GROUPS.data,
   },
-  {
-    id: "modules-settings",
-    label: "Module Settings",
-    icon: Puzzle,
-    href: MODULE_SETTINGS_PATH,
-    owns: [MODULES_PATH],
-    group: STREAM_GROUPS.modules,
-  },
+  MODULE_SETTINGS_ITEM,
   {
     id: "supporters",
     label: "Supporters",
@@ -195,7 +240,8 @@ export const HELP_ITEMS: NavItem[] = [
 
 export const ADMIN_ITEMS: NavItem[] = [
   { id: "engine", label: "woofx3", icon: Server, href: "/admin/engine" },
-  { id: "integrations", label: "Integrations", icon: Key, href: "/admin/integrations" },
+  INTEGRATIONS_ITEM,
+  API_KEYS_ITEM,
   { id: "storage", label: "Storage", icon: HardDrive, href: "/admin/storage", selfHostedOnly: true },
   { id: "backup", label: "Backup", icon: ArchiveRestore, href: "/admin/backup" },
   { id: "appearance", label: "Appearance", icon: Palette, href: "/admin/appearance" },
@@ -205,7 +251,7 @@ export const MAIN_NAV_SECTIONS: NavSection[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/" },
   // Lands on Alerts, like the /stream redirect in App.tsx.
   { id: "stream", label: "Stream", icon: Radio, href: "/stream/alerts", children: STREAM_ITEMS },
-  { id: "marketplace", label: "Marketplace", icon: Store, href: MARKETPLACE_PATH },
+  MARKETPLACE_ITEM,
   { id: "help", label: "Help", icon: CircleHelp, href: HELP_ITEMS[0].href, children: HELP_ITEMS },
 ];
 
@@ -231,17 +277,31 @@ export function isSectionActive(section: NavSection, location: string): boolean 
 }
 
 export function isNavItemActive(item: NavItem, location: string): boolean {
+  if (item.tabs) {
+    return item.tabs.some((tab) => isNavItemActive(tab, location));
+  }
   if (item.exact) {
     return location === item.href;
   }
   return [item.href, ...(item.owns ?? [])].some((path) => location === path || location.startsWith(`${path}/`));
 }
 
-/** `items` with `extra` right after Alerts, unchanged when the menu has no Alerts entry. */
-export function withAlertGroupsItems(items: NavItem[], extra: NavItem[]): NavItem[] {
-  const alerts = items.findIndex((item) => item.id === "alerts");
-  if (extra.length === 0 || alerts === -1) {
+/** `items` with `edit` made to every row of tabs in it; `items` itself when it has none. */
+function withTabs(items: NavItem[], edit: (tabs: NavItem[]) => NavItem[]): NavItem[] {
+  if (!items.some((item) => item.tabs)) {
     return items;
+  }
+  return items.map((item) => (item.tabs ? { ...item, tabs: edit(item.tabs) } : item));
+}
+
+/** `items` with `extra` right after Alerts, wherever that is; unchanged when the menu has no Alerts entry. */
+export function withAlertGroupsItems(items: NavItem[], extra: NavItem[]): NavItem[] {
+  if (extra.length === 0) {
+    return items;
+  }
+  const alerts = items.findIndex((item) => item.id === "alerts");
+  if (alerts === -1) {
+    return withTabs(items, (tabs) => withAlertGroupsItems(tabs, extra));
   }
   return [...items.slice(0, alerts + 1), ...extra, ...items.slice(alerts + 1)];
 }
@@ -251,9 +311,12 @@ export function withAlertGroupsItems(items: NavItem[], extra: NavItem[]): NavIte
  * back unchanged when `extra` is empty or the menu has no such group (Help, Admin).
  */
 function withGroupItems(items: NavItem[], group: string, extra: NavItem[]): NavItem[] {
-  const last = items.map((item) => item.group).lastIndexOf(group);
-  if (extra.length === 0 || last === -1) {
+  if (extra.length === 0) {
     return items;
+  }
+  const last = items.map((item) => item.group).lastIndexOf(group);
+  if (last === -1) {
+    return withTabs(items, (tabs) => withGroupItems(tabs, group, extra));
   }
   const grouped = extra.map((item) => ({ ...item, group }));
   return [...items.slice(0, last + 1), ...grouped, ...items.slice(last + 1)];
@@ -278,9 +341,36 @@ export function withDynamicItems(items: NavItem[], dynamic: DynamicNavItems): Na
   return withResourceKindItems(withAlertGroupsItems(items, dynamic.alertGroups), dynamic.resourceKinds);
 }
 
-export function findActiveSection(location: string): NavSection | null {
-  const sections = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
-  return sections.find((section) => isSectionActive(section, location)) ?? null;
+/**
+ * `sections` as the new store has them: what it adds takes the place of Module
+ * Settings, and the other entries it replaces are left out (see `addOnNavItems`).
+ */
+function withNewStoreItems(sections: NavSection[]): NavSection[] {
+  const today = addOnNavItems(false);
+  const offered = addOnNavItems(true);
+  const added = offered.filter((item) => !today.includes(item));
+  const left = today.filter((item) => !offered.includes(item));
+  return sections.map((section) => ({
+    ...section,
+    children: section.children?.flatMap((item) => {
+      if (!left.includes(item)) {
+        return [item];
+      }
+      return item === MODULE_SETTINGS_ITEM ? added : [];
+    }),
+  }));
+}
+
+const TODAY_SECTIONS: NavSection[] = [...MAIN_NAV_SECTIONS, ...UTILITY_SECTIONS];
+const NEW_STORE_SECTIONS = withNewStoreItems(TODAY_SECTIONS);
+
+/** Every section of the menu, for a viewer with or without the new store. */
+export function menuSections(newStore: boolean): NavSection[] {
+  return newStore ? NEW_STORE_SECTIONS : TODAY_SECTIONS;
+}
+
+export function findActiveSection(location: string, newStore: boolean): NavSection | null {
+  return menuSections(newStore).find((section) => isSectionActive(section, location)) ?? null;
 }
 
 /**

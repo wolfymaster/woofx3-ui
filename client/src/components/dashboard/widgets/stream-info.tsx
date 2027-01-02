@@ -388,7 +388,8 @@ function PresetsSection({ current, draft, draftProblem, busy, onApply }: Presets
   );
 }
 
-function MarkerSection() {
+/** A note on the stream's timeline, with why the last try failed beside its button. */
+export function MarkerSection() {
   const { toast } = useToast();
   const createMarker = useCreateStreamMarkerRequest();
   const [description, setDescription] = useState("");

@@ -15,6 +15,7 @@ import {
 } from "./lib/definitionCatalog";
 import { resolveProvenance } from "./lib/marketplaceInstallIdentity";
 import { recordedProvenance } from "./lib/marketplaceInstallRecords";
+import { foldReplacedModuleRows } from "./lib/moduleRowMerge";
 import {
   moduleDeleteFailedTransient,
   moduleInstalledTransient,
@@ -194,6 +195,63 @@ async function findSupersededModule(
   return installed.find((m) => m.moduleKey?.split(":")[0] === bareKey) ?? null;
 }
 
+/**
+ * Links the definitions a module registered to its record. The engine announces
+ * them before `module.installed`, so on an install or an upgrade there was no
+ * record of that version for them to name.
+ */
+async function linkRegisteredDefinitions(
+  ctx: MutationCtx,
+  instanceId: Id<"instances">,
+  moduleId: Id<"moduleRepository">,
+  moduleKey: string
+) {
+  const createdByRef = bareModuleKey(moduleKey);
+  const triggers = await ctx.db
+    .query("instanceTriggers")
+    .withIndex("by_instance_ref", (q) => q.eq("instanceId", instanceId).eq("createdByRef", createdByRef))
+    .collect();
+  const actions = await ctx.db
+    .query("instanceActions")
+    .withIndex("by_instance_ref", (q) => q.eq("instanceId", instanceId).eq("createdByRef", createdByRef))
+    .collect();
+  const widgets = await ctx.db
+    .query("instanceWidgets")
+    .withIndex("by_instance_ref", (q) => q.eq("instanceId", instanceId).eq("createdByRef", createdByRef))
+    .collect();
+  const definitions = [
+    ...(await Promise.all(
+      triggers.map(({ triggerId }) =>
+        ctx.db
+          .query("triggerDefinitions")
+          .withIndex("by_slug", (q) => q.eq("slug", triggerId))
+          .first()
+      )
+    )),
+    ...(await Promise.all(
+      actions.map(({ actionId }) =>
+        ctx.db
+          .query("actionDefinitions")
+          .withIndex("by_slug", (q) => q.eq("slug", actionId))
+          .first()
+      )
+    )),
+    ...(await Promise.all(
+      widgets.map(({ widgetId }) =>
+        ctx.db
+          .query("moduleWidgets")
+          .withIndex("by_widget_id", (q) => q.eq("widgetId", widgetId))
+          .first()
+      )
+    )),
+  ];
+  for (const definition of definitions) {
+    if (definition && definition.moduleId !== moduleId) {
+      await ctx.db.patch(definition._id, { moduleId });
+    }
+  }
+}
+
 const applyModuleInstalledArgs = {
   instanceId: v.id("instances"),
   correlationKey: v.string(),
@@ -214,8 +272,10 @@ const applyModuleInstalledArgs = {
  * it regardless of which path was taken.
  *
  * An upgrade arrives here as a new versioned moduleKey for a module that is
- * already installed, and is applied to the existing row rather than inserted
- * beside it — see `findSupersededModule`.
+ * already installed. Without a pending record it is applied to the existing
+ * row — see `findSupersededModule`. With one, the pending record becomes the
+ * module's row and the replaced version's is folded into it — see
+ * `foldReplacedModuleRows`.
  */
 export async function applyModuleInstalled(
   ctx: MutationCtx,
@@ -282,6 +342,15 @@ export async function applyModuleInstalled(
       ...provenance,
     });
   }
+
+  await foldReplacedModuleRows(ctx, {
+    instanceId,
+    survivorId: moduleId,
+    moduleKey,
+    replaceable: ["installed", "failed"],
+  });
+
+  await linkRegisteredDefinitions(ctx, instanceId, moduleId, moduleKey);
 
   // Emit success event for the UI
   await ctx.runMutation(internal.transientEvents.emit, {

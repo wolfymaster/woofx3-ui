@@ -15,6 +15,7 @@ import { useTwitchConnect } from "@/hooks/use-twitch-connect";
 import { TRY_AGAIN } from "@/lib/copy";
 import { IS_DESKTOP } from "@/lib/desktop";
 import { useLogger } from "@/lib/logger-context";
+import { ownServerPath } from "@/lib/onboarding-route";
 import { setupStepPath } from "@/lib/setup-steps";
 
 interface ConnectStepProps {
@@ -174,7 +175,7 @@ export function ConnectStep({ instanceId, status }: ConnectStepProps) {
 
       {!status.engineRegistered && (
         <Link
-          href="/auth/onboarding?external=1"
+          href={ownServerPath(IS_DESKTOP)}
           className="block text-center text-xs text-muted-foreground hover:text-foreground"
           data-testid="link-connect-own-engine"
         >

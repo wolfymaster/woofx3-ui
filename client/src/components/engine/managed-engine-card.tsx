@@ -1,6 +1,7 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useAction, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { AlertTriangle, ArrowUpCircle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useLiveState } from "@/engine/hooks/use-live-state";
+import { actionErrorMessage } from "@/lib/action-error";
 import { TRY_AGAIN } from "@/lib/copy";
 import { engineAddress } from "@/lib/engine-address";
 import { upgradeHeading, upgradeResult } from "@/lib/engine-upgrade";
@@ -233,7 +235,7 @@ export function ManagedEngineCard({ instanceId }: ManagedEngineCardProps) {
       setConfirmOpen(false);
     } catch (err) {
       logger.error("Managed woofx3 action failed", { error: err });
-      setError(TRY_AGAIN);
+      setError(err instanceof ConvexError ? actionErrorMessage(err) : TRY_AGAIN);
     } finally {
       setBusy(null);
     }

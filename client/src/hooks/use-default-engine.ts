@@ -7,17 +7,18 @@ import { useInstance } from "@/hooks/use-instance";
 const APPLIED_KEY_PREFIX = "woofx3:default-engine-applied:";
 
 /**
- * Opens the user's default engine once per browser session, so a later switch
- * (or a reload) keeps the engine they chose. With one engine there is nothing
- * to choose, and with no default the engine used last stays selected.
+ * Opens the engine a new browser session starts on (`access.signInEngine`): the
+ * user's default, unless it is paused while another works. Once per session, so
+ * a later switch (or a reload) keeps the engine they chose, a paused one
+ * included. With no answer the engine used last stays selected.
  */
 export function useDefaultEngineOnSignIn() {
   const { user } = useConvexUser();
-  const settings = useQuery(api.userSettings.getMine);
-  const { instances, setInstance, isLoading } = useInstance();
+  const { instance, instances, setInstance, isLoading } = useInstance();
+  const start = useQuery(api.access.signInEngine, isLoading ? "skip" : { lastUsedId: instance?._id ?? null });
 
   useEffect(() => {
-    if (!user || settings === undefined || settings === null || isLoading) {
+    if (!user || start === undefined || start === null || isLoading) {
       return;
     }
     const key = `${APPLIED_KEY_PREFIX}${user._id}`;
@@ -25,9 +26,9 @@ export function useDefaultEngineOnSignIn() {
       return;
     }
     sessionStorage.setItem(key, "1");
-    const target = settings.defaultInstanceId;
+    const target = start.instanceId;
     if (target && instances.some((engine) => engine?._id === target)) {
       setInstance(target);
     }
-  }, [user, settings, isLoading, instances, setInstance]);
+  }, [user, start, isLoading, instances, setInstance]);
 }

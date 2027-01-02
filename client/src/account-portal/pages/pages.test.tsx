@@ -183,12 +183,14 @@ const { default: SponsorshipPage } = await import("./sponsorship");
 const ACCOUNT_ID = "account-1" as Id<"accounts">;
 
 let engineHosting: "managed" | "external" = "managed";
-let engineStatus: "registered" | "provisioning" = "registered";
+let engineStatus: "registered" | "provisioning" | "failed" = "registered";
+let engineOpens = true;
 let subscription: MyOrganization["subscription"] = null;
 
 beforeEach(() => {
   engineHosting = "managed";
   engineStatus = "registered";
+  engineOpens = true;
   subscription = null;
   search = "";
   actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
@@ -224,6 +226,7 @@ function selection(role: "owner" | "admin"): OrganizationSelection {
         hosting: engineHosting,
         status: engineStatus,
         canOpen: true,
+        opens: engineOpens,
         lastEngineActivityAt: Date.parse("2026-11-01T12:00:00Z"),
         linkedChannel: { platform: "twitch", name: "wolfy" },
         linkNeedsReconnect: false,
@@ -834,6 +837,44 @@ describe("Engine dashboard", () => {
 
   test("an admin cannot rename the engine", async () => {
     expect(byTestId(await renderDetail("admin"), "button-rename-engine-instance-1").length).toBe(0);
+  });
+
+  test("an engine that cannot open offers no launch on its own page", async () => {
+    engineHosting = "external";
+    engineOpens = false;
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "button-launch-engine").length).toBe(0);
+    expect(text(renderer, "text-engine-health")).toEqual(["Not connected"]);
+  });
+
+  describe("deleting", () => {
+    const confirmDelete = async (renderer: ReactTestRenderer) => {
+      const [dialog] = renderer.root.findAll((node) => node.props.testId === "button-confirm-delete-engine");
+      await act(async () => dialog.props.onConfirm());
+    };
+
+    test("only the owner is offered it, for an engine whose setup failed too", async () => {
+      engineStatus = "failed";
+      const owner = await renderDetail("owner");
+      expect(byTestId(owner, "button-delete-engine").length).toBe(1);
+      expect(byTestId(owner, "button-retry-setup").length).toBe(1);
+      expect(byTestId(await renderDetail("admin"), "button-delete-engine").length).toBe(0);
+    });
+
+    test("a running engine has no setup to retry", async () => {
+      expect(byTestId(await renderDetail("owner"), "button-retry-setup").length).toBe(0);
+    });
+
+    test("a plan that must be canceled first puts its cancellation on the card", async () => {
+      actionAnswers["billingCommands:settings"] = { email: null, paymentMethod: null, cancelAt: null };
+      actionAnswers["instances:deleteInstance"] = new ConvexError({ code: "plan_active", message: "Cancel first" });
+      const renderer = await renderDetail("owner");
+      expect(byTestId(renderer, "section-cancel-plan-first").length).toBe(0);
+      await confirmDelete(renderer);
+      expect(actionArgs["instances:deleteInstance"]).toEqual({ instanceId: "instance-1" });
+      expect(byTestId(renderer, "section-cancel-plan-first").length).toBe(1);
+      expect(byTestId(renderer, "button-cancel-plan").length).toBe(1);
+    });
   });
 
   describe("connection card", () => {

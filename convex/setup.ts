@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
+import { engineLeaving } from "./access";
 import { ensureOwnAccount } from "./accounts";
 import { readMemberRole } from "./instances";
 import { requireInstanceRole } from "./lib/instanceAccess";
@@ -148,6 +149,7 @@ export const status = query({
         .first(),
     ]);
     const account = instance ? await ctx.db.get(instance.accountId) : null;
+    const engineRegistered = Boolean(instance?.clientId) && !engineLeaving(provisioning);
     const platformsNeedingSettings: string[] = [];
     for (const install of row?.moduleInstalls ?? []) {
       if (install.status !== "installed" || !install.moduleKey) {
@@ -170,12 +172,11 @@ export const status = query({
       twitchUsername: twitchLink?.platformUsername ?? null,
       twitchRequired: twitchRequiredFor(row),
       canSkipTwitch: isPreviewDeployment(),
-      usernameNeeded:
-        !instance?.clientId && (row?.usernameNeededAt !== undefined || provisioning?.status === "deleted"),
+      usernameNeeded: !engineRegistered && (row?.usernameNeededAt !== undefined || provisioning?.status === "deleted"),
       ownsAccount: account?.ownerId === userId,
       canManageSetup: canManageTwitchLink(role),
       setupSeen: seen !== null,
-      engineRegistered: Boolean(instance?.clientId),
+      engineRegistered,
       managedEngine: instance?.hosting === "managed",
       overlayPending: Boolean(row?.completedAt) && row?.overlayDone === undefined && row !== null && seedsDefaults(row),
       moduleInstalls: row?.moduleInstalls ?? [],

@@ -110,6 +110,7 @@ export function directMarketplaceGateway(runtime: DirectRuntime): MarketplaceGat
     useCountsRequest: () => useEngineRequest(counts),
     useQuoteRequest: unsupportedRequest("marketplace.useQuoteRequest"),
     useEntitlementsRequest: unsupportedRequest("marketplace.useEntitlementsRequest"),
+    useLibraryRequest: unsupportedRequest("marketplace.useLibraryRequest"),
     useAcquireForInstallRequest: () => useEngineRequest(acquireForInstall),
     usePurchaseCheckoutRequest: unsupportedRequest("marketplace.usePurchaseCheckoutRequest"),
     usePurchaseCheckoutStateRequest: unsupportedRequest("marketplace.usePurchaseCheckoutStateRequest"),

@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import { type EntitlementOverrides, isUsable, type SubscriptionSummary } from "../lib/entitlements";
-import type { LifecycleReason } from "../lib/organization";
+import { type LifecycleReason, NO_PLAN_REASONS } from "../lib/organization";
 import type { ProjectedDiscount } from "../lib/orgBilling";
 import type { EngineAction } from "./policy";
 
@@ -51,11 +51,15 @@ export async function orgBillingRow(ctx: QueryCtx, accountId: Id<"accounts">): P
  * `plan` is null: usability follows the standing alone, but no plan or add-on
  * feature is granted and the org gets no seat limit unless it has a managed
  * engine (see orgSeatLimit).
+ *
+ * The plane keeps naming the last tier of an org whose plan is over, so that
+ * tier is dropped here: the org is on no plan.
  */
 export function toOrgBilling(row: Doc<"orgBilling">): OrgBilling {
+  const planEnded = row.standing === "suspended" && row.reason !== null && NO_PLAN_REASONS.includes(row.reason);
   return {
     summary: {
-      plan: row.tier,
+      plan: planEnded ? null : row.tier,
       interval: row.interval,
       state: row.standing,
       stateReason: row.reason,

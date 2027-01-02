@@ -677,3 +677,65 @@ test("a workflow that came with a module stays known as one", async () => {
   await applyEnvelope(t, envelope({ type: EngineEventType.WORKFLOW_UPDATED, workflow }));
   expect(await t.run((ctx) => ctx.db.query("workflows").first())).toMatchObject({ projectionKey: key });
 });
+
+describe("what an app registers belongs to it, though the engine announces it before the install", () => {
+  const owned = { createdByType: "MODULE", createdByRef: "mod" };
+  const registrations = (version: string) => [
+    {
+      type: EngineEventType.MODULE_TRIGGER_REGISTERED,
+      moduleName: "mod",
+      version,
+      triggers: [{ ...trigger, ...owned }],
+    },
+    { type: EngineEventType.MODULE_ACTION_REGISTERED, moduleName: "mod", version, actions: [{ ...action, ...owned }] },
+    { type: EngineEventType.MODULE_WIDGET_REGISTERED, moduleName: "mod", version, widgets: [{ ...widget, ...owned }] },
+  ];
+  const owners = (t: Backend) =>
+    t.run(async (ctx) => {
+      const module = await ctx.db
+        .query("moduleRepository")
+        .filter((q) => q.eq(q.field("name"), "mod"))
+        .unique();
+      const rows = [
+        await ctx.db
+          .query("triggerDefinitions")
+          .withIndex("by_slug", (q) => q.eq("slug", trigger.id))
+          .unique(),
+        await ctx.db
+          .query("actionDefinitions")
+          .withIndex("by_slug", (q) => q.eq("slug", action.id))
+          .unique(),
+        await ctx.db
+          .query("moduleWidgets")
+          .withIndex("by_widget_id", (q) => q.eq("widgetId", widget.projectionKey))
+          .unique(),
+      ];
+      return { moduleId: module?._id ?? null, rows: rows.map((row) => row?.moduleId ?? null) };
+    });
+  const send = async (t: Backend, events: Record<string, unknown>[]) => {
+    for (const event of events) {
+      expect((await applyEnvelope(t, envelope(event))).kind).toBe("applied");
+    }
+  };
+
+  test("a new install", async () => {
+    const t = await backendWithInstance();
+    await send(t, [...registrations("1.0.0"), installed]);
+    const { moduleId, rows } = await owners(t);
+    expect(moduleId).not.toBeNull();
+    expect(rows).toEqual([moduleId, moduleId, moduleId]);
+  });
+
+  test("an upgrade", async () => {
+    const t = await backendWithInstance();
+    await send(t, [installed, ...registrations("2.0.0"), { ...installed, moduleKey: "mod:2.0.0", version: "2.0.0" }]);
+    const { moduleId, rows } = await owners(t);
+    expect(rows).toEqual([moduleId, moduleId, moduleId]);
+  });
+
+  test("another app's install leaves them alone", async () => {
+    const t = await backendWithInstance();
+    await send(t, [...registrations("1.0.0"), { ...installed, moduleKey: "other:1.0.0", moduleName: "other" }]);
+    expect((await owners(t)).rows).toEqual([null, null, null]);
+  });
+});

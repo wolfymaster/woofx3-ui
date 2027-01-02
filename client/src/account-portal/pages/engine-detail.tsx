@@ -19,7 +19,6 @@ import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { toast } from "@/hooks/use-toast";
 import { actionErrorMessage } from "@/lib/action-error";
 import { useLogger } from "@/lib/logger-context";
-import { $currentInstanceId } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 import { withTimeout } from "@/lib/with-timeout";
 import { AwakeHoursCard } from "../awake-hours-card";
@@ -27,9 +26,12 @@ import { EngineConnectionCard } from "../engine-connection-card";
 import { type EngineHealth, engineHealth, type HealthTone, isSettingUp, TONE_CLASS } from "../engine-health";
 import { isUnsettled, visibleModules } from "../engine-modules";
 import { formatAgo } from "../format-ago";
+import { OpenEngineButton } from "../open-engine-button";
 import { useOrganization } from "../organization-context";
 import { ENGINES_PATH } from "../portal-pages";
+import { RemoveEngineCard } from "../remove-engine-card";
 import { RenameDialog } from "../rename-dialog";
+import { RetrySetupButton } from "../retry-setup-button";
 import { useEngineUpgrade } from "../use-engine-upgrade";
 
 /** A search box only helps once the list is long enough to scan by eye no longer. */
@@ -411,10 +413,6 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
     lastEngineActivityAt: instance?.lastEngineActivityAt ?? null,
   });
 
-  function launch() {
-    $currentInstanceId.set(engine.instanceId);
-  }
-
   return (
     <div className="space-y-6" data-testid="section-engine-dashboard">
       <PageHeader
@@ -436,11 +434,13 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
                 testId={`button-rename-engine-${engine.instanceId}`}
               />
             ) : null}
-            {engine.canOpen ? (
-              <Button asChild onClick={launch} data-testid="button-launch-engine">
-                <Link href="/">Launch dashboard</Link>
-              </Button>
-            ) : null}
+            {engine.canOpen && engine.status === "failed" ? <RetrySetupButton instanceId={engine.instanceId} /> : null}
+            <OpenEngineButton
+              engine={engine}
+              accountId={organization.accountId}
+              onEnginePage
+              testId="button-launch-engine"
+            />
           </div>
         }
       />
@@ -499,6 +499,7 @@ function EngineDashboard({ engine }: { engine: OrgEngine }) {
         <Modules instanceId={engine.instanceId} />
         <Integrations instanceId={engine.instanceId} />
       </div>
+      {organization.can.deleteEngine ? <RemoveEngineCard engine={engine} /> : null}
     </div>
   );
 }
