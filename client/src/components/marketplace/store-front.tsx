@@ -38,7 +38,7 @@ export function StoreFront() {
   }, [items]);
 
   return (
-    <div className="space-y-12 [container-type:inline-size]">
+    <div className="flex flex-col gap-12 [container-type:inline-size]">
       <h1 className="sr-only">Marketplace</h1>
       {catalog.error !== null && <StorefrontError message={catalog.error} onRetry={() => void catalog.refetch()} />}
       {catalog.page === null && catalog.error === null && (

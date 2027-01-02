@@ -43,7 +43,7 @@ export function StoreShowcase({ items }: { items: readonly [StoreItem, ...StoreI
       {items.length > 1 && (
         <ul
           aria-label="Up next"
-          className="-mx-1 flex gap-2 overflow-x-auto p-1 [@container_(min-width:1040px)]:col-start-2 [@container_(min-width:1040px)]:row-span-2 [@container_(min-width:1040px)]:row-start-1 [@container_(min-width:1040px)]:flex-col [@container_(min-width:720px)]:mx-0 [@container_(min-width:720px)]:grid [@container_(min-width:720px)]:grid-cols-3 [@container_(min-width:1040px)]:!flex"
+          className="-mx-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [@container_(min-width:1040px)]:col-start-2 [@container_(min-width:1040px)]:row-span-2 [@container_(min-width:1040px)]:row-start-1 [@container_(min-width:1040px)]:flex-col [@container_(min-width:720px)]:mx-0 [@container_(min-width:720px)]:grid [@container_(min-width:720px)]:grid-cols-3 [@container_(min-width:1040px)]:!flex"
         >
           {items.map((item) => {
             const isShown = item === shown;
