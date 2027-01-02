@@ -28,6 +28,7 @@ import {
 } from "@/lib/new-store-route";
 
 const AdminIntegrations = lazy(() => import("@/pages/admin/integrations"));
+const MarketplaceLibrary = lazy(() => import("@/pages/marketplace-library"));
 const MarketplaceSection = lazy(() => import("@/pages/marketplace-section"));
 const ModuleInstall = lazy(() => import("@/pages/module-install"));
 const Modules = lazy(() => import("@/pages/modules"));
@@ -60,7 +61,12 @@ function modulesPage({ moduleId }: { moduleId?: string }) {
 }
 
 function libraryPage({ item }: { item?: string }) {
-  return <StoreSwitch today={<Forward path={MODULE_SETTINGS_PATH} item={item} />} next={<NewMarketplace />} />;
+  return (
+    <StoreSwitch
+      today={<Forward path={MODULE_SETTINGS_PATH} item={item} />}
+      next={<MarketplaceLibrary item={item === undefined ? undefined : decodeURIComponent(item)} />}
+    />
+  );
 }
 
 const newStoreOnlyPage = <StoreSwitch today={<Forward path={MARKETPLACE_PATH} />} next={<NewMarketplace />} />;
@@ -85,7 +91,7 @@ export const storeRoutes = (
       </Route>
     ))}
     <Route path={MARKETPLACE_UPLOAD_PATH}>
-      <StoreSwitch today={<ModuleInstall />} next={<NewMarketplace />} />
+      <ModuleInstall />
     </Route>
     <Route path={STORE_CATEGORY_ROUTE}>{newStoreOnlyPage}</Route>
     <Route path={STORE_SEARCH_PATH}>{newStoreOnlyPage}</Route>

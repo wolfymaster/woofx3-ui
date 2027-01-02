@@ -65,6 +65,11 @@ export interface InstallRequest {
   /** Named in the approval dialog. */
   moduleName: string;
   permissionSets: ModulePermissionSets;
+  /**
+   * One of several updates the streamer approved together: it does not ask
+   * again, and it fails rather than sending the browser to a payment page.
+   */
+  approvedInBatch?: boolean;
 }
 
 /** Props for `<ApproveModulePermissionsDialog>`, ready to spread. */
@@ -105,7 +110,7 @@ export interface ModuleInstall {
 }
 
 /** What one install request sends and asks the streamer for. */
-interface Consent {
+export interface Consent {
   /** Sent with the install: everything the module may hold if it succeeds. */
   approved: string[];
   approvedLocalEndpoints: string[];
@@ -123,7 +128,7 @@ interface Consent {
  * approved list, so an unreadable listing can never install a permission the
  * streamer did not see.
  */
-function consentFor({ mode, permissionSets }: InstallRequest): Consent {
+export function consentFor({ mode, permissionSets }: Pick<InstallRequest, "mode" | "permissionSets">): Consent {
   // `undefined` and `null` both mean "could not be read" to the callers; the
   // approval helpers take only null, so they are collapsed here once rather
   // than at each use below.
@@ -151,7 +156,7 @@ function consentFor({ mode, permissionSets }: InstallRequest): Consent {
   };
 }
 
-function needsPrompt(consent: Consent): boolean {
+export function needsPrompt(consent: Consent): boolean {
   return consent.toApprove.length > 0 || consent.endpointsToApprove.length > 0;
 }
 
@@ -280,13 +285,14 @@ export function useModuleInstall(
           mode: request.mode,
           permissions: consent.approved,
           localEndpoints: consent.approvedLocalEndpoints,
-          canPay,
+          canPay: canPay && !request.approvedInBatch,
           knownLocalEndpoints: consent.nextEndpoints,
           commandDecisions: [],
         },
-        prompt: needsPrompt(consent)
-          ? { permissions: consent.toApprove, localEndpoints: consent.endpointsToApprove }
-          : null,
+        prompt:
+          !request.approvedInBatch && needsPrompt(consent)
+            ? { permissions: consent.toApprove, localEndpoints: consent.endpointsToApprove }
+            : null,
       });
     },
     [dispatch, canPay]

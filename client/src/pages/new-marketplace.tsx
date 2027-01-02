@@ -1,34 +1,29 @@
-import { Library, Search, Store, Upload, User } from "lucide-react";
+import { Search, Store, User } from "lucide-react";
 import { Redirect, Route, Switch, useSearch } from "wouter";
-import { NewStorePage } from "@/components/marketplace/new-store-page";
+import { NewStorePage, StoreFrame } from "@/components/marketplace/new-store-page";
+import { StoreFront } from "@/components/marketplace/store-front";
 import {
   MARKETPLACE_AUTHOR_ROUTE,
   MARKETPLACE_LISTING_ROUTE,
   MARKETPLACE_PATH,
-  MARKETPLACE_UPLOAD_PATH,
   withSearch,
 } from "@/lib/marketplace-route";
 import {
-  LIBRARY_ITEM_ROUTE,
-  LIBRARY_PATH,
   STORE_CATEGORIES,
   STORE_CATEGORY_ROUTE,
   STORE_SEARCH_PATH,
   storeCategoryRedirect,
 } from "@/lib/new-store-route";
 
-function StoreFront() {
+function FrontPage() {
   const category = storeCategoryRedirect(useSearch());
   if (category !== null) {
     return <Redirect to={category} replace />;
   }
   return (
-    <NewStorePage
-      title="Marketplace"
-      icon={Store}
-      emptyTitle="The new store front will be here"
-      emptyDescription="Everything you own or installed is still yours."
-    />
+    <StoreFrame>
+      <StoreFront />
+    </StoreFrame>
   );
 }
 
@@ -56,7 +51,7 @@ function UnknownStorePage() {
 export default function NewMarketplace() {
   return (
     <Switch>
-      <Route path={MARKETPLACE_PATH} component={StoreFront} />
+      <Route path={MARKETPLACE_PATH} component={FrontPage} />
       <Route path={STORE_CATEGORY_ROUTE}>{(params) => <CategoryPage slug={params.category} />}</Route>
       <Route path={STORE_SEARCH_PATH}>
         <NewStorePage
@@ -80,30 +75,6 @@ export default function NewMarketplace() {
           icon={User}
           emptyTitle="This creator's items will show up here"
           emptyDescription="Everything you own or installed is still yours."
-        />
-      </Route>
-      <Route path={LIBRARY_PATH}>
-        <NewStorePage
-          title="Library"
-          icon={Library}
-          emptyTitle="What you own and installed will show up here"
-          emptyDescription="It all keeps running as usual."
-        />
-      </Route>
-      <Route path={LIBRARY_ITEM_ROUTE}>
-        <NewStorePage
-          title="Library"
-          icon={Library}
-          emptyTitle="This item's settings will be here"
-          emptyDescription="It keeps running with the settings it has."
-        />
-      </Route>
-      <Route path={MARKETPLACE_UPLOAD_PATH}>
-        <NewStorePage
-          title="Upload"
-          icon={Upload}
-          emptyTitle="You'll upload your own items here"
-          emptyDescription="Anything you already uploaded keeps running as usual."
         />
       </Route>
       <Route component={UnknownStorePage} />

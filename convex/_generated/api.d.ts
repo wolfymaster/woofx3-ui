@@ -247,6 +247,7 @@ import type * as marketplaceInstalls from "../marketplaceInstalls.js";
 import type * as migrations_backfillCommandActions from "../migrations/backfillCommandActions.js";
 import type * as migrations_backfillSharedMacros from "../migrations/backfillSharedMacros.js";
 import type * as migrations_backfillSharedNotes from "../migrations/backfillSharedNotes.js";
+import type * as migrations_deletedEngineCredentials from "../migrations/deletedEngineCredentials.js";
 import type * as migrations_index from "../migrations/index.js";
 import type * as migrations_moveEnginesToEventQueue from "../migrations/moveEnginesToEventQueue.js";
 import type * as migrations_opacityAsFraction from "../migrations/opacityAsFraction.js";
@@ -602,6 +603,7 @@ declare const fullApi: ApiFromModules<{
   "migrations/backfillCommandActions": typeof migrations_backfillCommandActions;
   "migrations/backfillSharedMacros": typeof migrations_backfillSharedMacros;
   "migrations/backfillSharedNotes": typeof migrations_backfillSharedNotes;
+  "migrations/deletedEngineCredentials": typeof migrations_deletedEngineCredentials;
   "migrations/index": typeof migrations_index;
   "migrations/moveEnginesToEventQueue": typeof migrations_moveEnginesToEventQueue;
   "migrations/opacityAsFraction": typeof migrations_opacityAsFraction;

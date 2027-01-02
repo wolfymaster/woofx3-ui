@@ -1,15 +1,14 @@
-import type { Id } from "@convex/_generated/dataModel";
 import type { MyOrganization, OrgEngine } from "@convex/organizations";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
-import { $currentInstanceId } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 import { engineHealth, TONE_CLASS } from "../engine-health";
 import { formatAgo } from "../format-ago";
 import { NewEngineDialog } from "../new-engine-dialog";
+import { OpenEngineButton } from "../open-engine-button";
 import { useOptionalOrganization, useOptionalPortalScope } from "../organization-context";
 import { organizationLabels } from "../organization-labels";
 import { enginePath } from "../portal-pages";
@@ -100,7 +99,6 @@ interface EngineRow {
 export function EngineList() {
   const selection = useOptionalOrganization();
   const portal = useOptionalPortalScope();
-  const [, navigate] = useLocation();
 
   const scoped = selection?.organization ?? null;
   const rows: EngineRow[] =
@@ -113,11 +111,6 @@ export function EngineList() {
     return <CreateEngineCta />;
   }
   const labels = organizationLabels(portal?.organizations ?? []);
-
-  function openDashboard(instanceId: Id<"instances">) {
-    $currentInstanceId.set(instanceId);
-    navigate("/");
-  }
 
   return (
     <section className="space-y-3" aria-labelledby="heading-engines">
@@ -141,14 +134,11 @@ export function EngineList() {
             <CardContent className="space-y-4">
               <EngineStatus engine={engine} />
               <div className="flex flex-wrap gap-2">
-                {engine.canOpen ? (
-                  <Button
-                    onClick={() => openDashboard(engine.instanceId)}
-                    data-testid={`button-launch-${engine.instanceId}`}
-                  >
-                    Launch dashboard
-                  </Button>
-                ) : null}
+                <OpenEngineButton
+                  engine={engine}
+                  accountId={organization.accountId}
+                  testId={`button-launch-${engine.instanceId}`}
+                />
                 {scoped !== null && engine.canOpen ? (
                   <Button asChild variant="outline" data-testid={`button-manage-${engine.instanceId}`}>
                     <Link href={enginePath(engine.instanceId)}>Manage</Link>

@@ -184,11 +184,13 @@ const ACCOUNT_ID = "account-1" as Id<"accounts">;
 
 let engineHosting: "managed" | "external" = "managed";
 let engineStatus: "registered" | "provisioning" | "failed" = "registered";
+let engineOpens = true;
 let subscription: MyOrganization["subscription"] = null;
 
 beforeEach(() => {
   engineHosting = "managed";
   engineStatus = "registered";
+  engineOpens = true;
   subscription = null;
   search = "";
   actionAnswers = { "prices:list": PRICES_READY, "billingWaiver:read": null };
@@ -224,6 +226,7 @@ function selection(role: "owner" | "admin"): OrganizationSelection {
         hosting: engineHosting,
         status: engineStatus,
         canOpen: true,
+        opens: engineOpens,
         lastEngineActivityAt: Date.parse("2026-11-01T12:00:00Z"),
         linkedChannel: { platform: "twitch", name: "wolfy" },
         linkNeedsReconnect: false,
@@ -834,6 +837,14 @@ describe("Engine dashboard", () => {
 
   test("an admin cannot rename the engine", async () => {
     expect(byTestId(await renderDetail("admin"), "button-rename-engine-instance-1").length).toBe(0);
+  });
+
+  test("an engine that cannot open offers no launch on its own page", async () => {
+    engineHosting = "external";
+    engineOpens = false;
+    const renderer = await renderDetail("owner");
+    expect(byTestId(renderer, "button-launch-engine").length).toBe(0);
+    expect(text(renderer, "text-engine-health")).toEqual(["Not connected"]);
   });
 
   describe("deleting", () => {

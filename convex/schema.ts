@@ -285,6 +285,7 @@ export default defineSchema({
     awakeHoursOverride: v.optional(awakeHoursOverrideValidator),
   })
     .index("by_account", ["accountId"])
+    .index("by_hosting", ["hosting"])
     .index("by_webhook_secret", ["webhookSecret"]),
 
   // instanceLiveState: live stream presence per instance, driven by STREAM_ONLINE/OFFLINE
@@ -772,6 +773,8 @@ export default defineSchema({
     tags: v.array(v.string()),
     manifest: v.optional(v.any()),
     archiveKey: v.optional(v.string()),
+    // Written by a newer version, for the reason given in triggerDefinitions.
+    builtIn: v.optional(v.boolean()),
     author: v.optional(v.string()),
     category: v.optional(v.string()),
     status: v.optional(
@@ -1055,7 +1058,14 @@ export default defineSchema({
     slug: v.string(), // stable id, e.g. twitch.channel.follow (namespaced by module)
     name: v.string(),
     description: v.string(),
-    category: v.string(),
+    // What a newer version stores about how the entry is offered. Nothing here writes or reads it, and
+    // category may be missing there, but a version whose schema refuses those rows can't be deployed again.
+    category: v.optional(v.string()),
+    resourceKind: v.optional(v.string()),
+    internal: v.optional(v.boolean()),
+    lookup: v.optional(v.boolean()),
+    alsoOutsideApp: v.optional(v.boolean()),
+    label: v.optional(v.string()),
     color: v.string(),
     icon: v.string(),
     event: v.optional(v.string()),
@@ -1093,7 +1103,13 @@ export default defineSchema({
     slug: v.string(),
     name: v.string(),
     description: v.string(),
-    category: v.string(),
+    // See the same fields of triggerDefinitions.
+    category: v.optional(v.string()),
+    resourceKind: v.optional(v.string()),
+    internal: v.optional(v.boolean()),
+    lookup: v.optional(v.boolean()),
+    alsoOutsideApp: v.optional(v.boolean()),
+    label: v.optional(v.string()),
     color: v.string(),
     icon: v.string(),
     configFields: v.optional(v.array(v.any())),

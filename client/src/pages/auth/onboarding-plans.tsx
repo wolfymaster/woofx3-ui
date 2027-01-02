@@ -1,10 +1,12 @@
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { isUsable } from "@convex/lib/entitlements";
 import type { BillingInterval, PlanTier } from "@convex/lib/organization";
 import type { MyOrganization } from "@convex/organizations";
 import { useAction, useMutation } from "convex/react";
 import { Check, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "wouter";
 import { formatPrice, planName } from "@/billing/format";
 import { ONBOARDING_OFFER, PLAN_DETAILS, TRIAL_DAYS, TRIAL_PLAN } from "@/billing/plan-details";
 import { useProviderRedirect } from "@/billing/provider-redirect";
@@ -17,7 +19,7 @@ import { AnalyticsEvent } from "@/lib/analytics";
 import { useAnalytics, useTrackCheckoutCompleted } from "@/lib/analytics-context";
 import { CHECKOUT_POLL_TEXT } from "@/lib/checkout-return";
 import { useLogger } from "@/lib/logger-context";
-import { SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
+import { ACCOUNT_PLANS_PATH, SELF_HOSTED_ONBOARDING_PATH } from "@/lib/onboarding-route";
 import { useCheckoutPoll } from "@/lib/use-checkout-poll";
 import { cn } from "@/lib/utils";
 import { RegisterSelfHostedLink } from "./onboarding-self-hosted";
@@ -164,6 +166,38 @@ function PlanCard({ plan, title, price, highlight, emphasised = false, children 
   );
 }
 
+/**
+ * In place of the plans for an organization that already has one. It still takes a press to get a hosted engine:
+ * someone who deleted theirs, or runs their own, comes through here too.
+ */
+function PlanAlreadyChosen({ usable, onHosted }: { usable: boolean; onHosted: () => void }) {
+  return (
+    <Card className="mx-auto max-w-md" data-testid="screen-has-plan">
+      <CardHeader>
+        <CardTitle>{usable ? "Set up your woofx3" : "Your plan has ended"}</CardTitle>
+        <CardDescription>
+          {usable
+            ? "Your plan includes a woofx3 we run for you."
+            : "Choose a plan in your account to get a woofx3 we run for you."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {usable ? (
+          <Button className="w-full" onClick={onHosted} data-testid="button-set-up-hosted">
+            Set it up
+          </Button>
+        ) : (
+          <Button asChild className="w-full">
+            <Link href={ACCOUNT_PLANS_PATH} data-testid="link-choose-plan">
+              Choose a plan
+            </Link>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 interface PaymentConfirmingProps {
   accountId: Id<"accounts">;
   checkoutId: string;
@@ -212,7 +246,8 @@ interface WebPlanStepProps {
   confirmingCheckoutId: string | null;
   /** Undefined while loading. */
   organizations: MyOrganization[] | undefined;
-  onStartTrial: () => void;
+  /** Asks for a hosted engine, which starts the trial of an organization without a plan. */
+  onHosted: () => void;
   onPaid: () => void;
   onGiveUp: () => void;
   hasPreviewEngine: boolean;
@@ -223,14 +258,14 @@ interface WebPlanStepProps {
 export function WebPlanStep({
   confirmingCheckoutId,
   organizations,
-  onStartTrial,
+  onHosted,
   onPaid,
   onGiveUp,
   hasPreviewEngine,
   onUsePreviewEngine,
 }: WebPlanStepProps) {
+  const organization = organizations?.find((org) => org.can.manageBilling);
   if (confirmingCheckoutId !== null) {
-    const organization = organizations?.find((org) => org.can.manageBilling);
     if (organization === undefined) {
       return <PaymentConfirmingSpinner />;
     }
@@ -244,9 +279,14 @@ export function WebPlanStep({
       />
     );
   }
+  const subscription = organization?.subscription ?? null;
   return (
     <div className="space-y-4">
-      <OnboardingPlans onStartTrial={onStartTrial} />
+      {subscription === null ? (
+        <OnboardingPlans onStartTrial={onHosted} />
+      ) : (
+        <PlanAlreadyChosen usable={isUsable(subscription)} onHosted={onHosted} />
+      )}
       {hasPreviewEngine ? (
         <Button
           className="w-full"

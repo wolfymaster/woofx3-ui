@@ -9,6 +9,7 @@ import { configFieldRenderers } from "@/components/common/field-renderers";
 import { ListDetail } from "@/components/layout/list-detail";
 import { LIST_RAIL } from "@/components/layout/sidebar-rail";
 import { CreateResourceDialog } from "@/components/modules/create-resource-dialog";
+import { ItemSettings } from "@/components/modules/item-settings";
 import { GenericResourceDetail } from "@/components/resources/generic-resource-detail";
 import { type KindView, kindViewFor } from "@/components/resources/kind-views";
 import { ResourceActionEditors } from "@/components/resources/resource-action-editors";
@@ -135,6 +136,8 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
     );
   }
 
+  const itemSettings = view.itemSettings && <ItemSettings home={view.itemSettings} className="p-3" />;
+
   if (kindDefinition === null) {
     return (
       <div className="p-6 lg:p-8 max-w-[900px]">
@@ -147,6 +150,7 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
               : "That page doesn't exist."
           }
         />
+        {itemSettings}
       </div>
     );
   }
@@ -198,6 +202,7 @@ export function ResourceKindPage({ kind, basePath }: ResourceKindPageProps) {
                 )}
               </div>
             </ScrollArea>
+            {itemSettings}
           </nav>
         }
         detail={

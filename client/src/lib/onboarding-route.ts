@@ -79,6 +79,9 @@ export function enginesForOnboarding<T extends { ownedByMe: boolean }>(
 /** The account portal. It is only in the web build, so this is spelled out rather than imported from it. */
 export const ACCOUNT_PATH = "/account";
 
+/** Where the portal sells plans. Must match `PLANS_PATH` in client/src/account-portal/portal-pages.ts. */
+export const ACCOUNT_PLANS_PATH = `${ACCOUNT_PATH}/organization/plans`;
+
 /**
  * Where the dashboard and /setup send a signed-in user they have no engine to
  * open for: the server's answer (`access.entry`). The desktop app has no
@@ -86,4 +89,18 @@ export const ACCOUNT_PATH = "/account";
  */
 export function noEnginePath(facts: { landing: "onboarding" | "account"; hasAccountPortal: boolean }): string {
   return facts.landing === "account" && facts.hasAccountPortal ? ACCOUNT_PATH : "/auth/onboarding";
+}
+
+/** Names the engine the desktop app's address form connects again, instead of getting a first one. */
+export const RECONNECT_PARAM = "reconnect";
+
+/**
+ * Where the owner of a self-hosted engine that lost its connection connects it again: the engine's account page, or
+ * in the desktop app, which has no account portal, the form that asks for the server's address. The account page must
+ * match `enginePath` in client/src/account-portal/portal-pages.ts.
+ */
+export function reconnectPath(facts: { instanceId: string; hasAccountPortal: boolean }): string {
+  return facts.hasAccountPortal
+    ? `${ACCOUNT_PATH}/engines/${facts.instanceId}`
+    : `/auth/onboarding?external=1&${RECONNECT_PARAM}=${facts.instanceId}`;
 }
