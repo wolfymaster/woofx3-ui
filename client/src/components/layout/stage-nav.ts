@@ -1,5 +1,5 @@
 import { History, ListChecks, Radio, SlidersHorizontal } from "lucide-react";
-import { ALERT_LIBRARY_EDITOR_BASE } from "@/lib/alert-editor-route";
+import { ALERT_BUILDER_BASE, ALERT_LIBRARY_EDITOR_BASE } from "@/lib/alert-editor-route";
 import { ALERT_RUN_BASE } from "@/lib/alert-run-route";
 import { COMMAND_GROUPS_PATH, COMMAND_LIST_PATH } from "@/lib/command-editor-route";
 import { MARKETPLACE_PATH } from "@/lib/marketplace-route";
@@ -75,11 +75,14 @@ const SETUP_ITEMS: NavItem[] = [
 ];
 
 /** Pages below a tabbed one that take the whole frame. Everything under Commands but its groups is an editor. */
-const EDITOR_ROOTS = [ALERT_LIBRARY_EDITOR_BASE, ALERT_RUN_BASE, COMMAND_LIST_PATH];
+const EDITOR_ROOTS = [ALERT_BUILDER_BASE, ALERT_LIBRARY_EDITOR_BASE, ALERT_RUN_BASE, COMMAND_LIST_PATH];
 
 /** The row of tabs above the open page: its entry's sibling pages. Empty inside an editor and for a page on its own. */
 export function pageTabs(items: NavItem[], location: string): NavItem[] {
-  if (location !== COMMAND_GROUPS_PATH && EDITOR_ROOTS.some((root) => location.startsWith(`${root}/`))) {
+  const inEditor =
+    // A new alert has no id yet, so the builder is open at its base.
+    location === ALERT_BUILDER_BASE || EDITOR_ROOTS.some((root) => location.startsWith(`${root}/`));
+  if (location !== COMMAND_GROUPS_PATH && inEditor) {
     return [];
   }
   const tabs = items.find((item) => isNavItemActive(item, location))?.tabs ?? [];
