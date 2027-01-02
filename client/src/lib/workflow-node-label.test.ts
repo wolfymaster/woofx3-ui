@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CatalogActionRow, CatalogTriggerRow } from "@/hooks/use-workflow-catalog";
 import type { ActionNode, TriggerNode } from "@/lib/workflow-tree";
-import { actionNodeLabel, triggerNodeLabel } from "./workflow-node-label";
+import { actionNodeLabel, installedAction, triggerNodeLabel } from "./workflow-node-label";
 
 function catalogTrigger(overrides: Partial<CatalogTriggerRow>): CatalogTriggerRow {
   return {
@@ -98,5 +98,29 @@ describe("actionNodeLabel", () => {
   test("falls back to raw handler type when no catalog match", () => {
     const node: ActionNode = { type: "action", id: "a1", action: "http", parameters: {} };
     expect(actionNodeLabel(node, [])).toBe("http");
+  });
+});
+
+describe("installedAction", () => {
+  const ENGINE_REF = "woofx3:action:function";
+  const engineFunction = catalogAction({ id: "engine", canonicalRef: ENGINE_REF, functionCall: undefined });
+  const boost = catalogAction({ id: "boost", canonicalRef: "hype:action:boost", functionCall: "hype:function:boost" });
+  const step = (more: Partial<ActionNode>): ActionNode => ({
+    type: "action",
+    id: "s",
+    action: "function",
+    parameters: {},
+    ...more,
+  });
+
+  test.each([
+    ["a removed app's step", { ref: "gone:action:x", function: "gone:function:x" }, [engineFunction], undefined],
+    ["a removed app's step without a ref", { function: "gone:function:x" }, [engineFunction], undefined],
+    ["the engine's own function action", { ref: ENGINE_REF, function: "any:function:x" }, [engineFunction], "engine"],
+    ["a step found by its function", { function: "hype:function:boost" }, [engineFunction, boost], "boost"],
+    ["a step found by its ref", { ref: "hype:action:boost", function: "hype:function:old" }, [boost], "boost"],
+    ["a step that names no function", {}, [engineFunction], "engine"],
+  ])("%s", (_, more, catalog, expected) => {
+    expect(installedAction(step(more), catalog)?.id).toBe(expected);
   });
 });

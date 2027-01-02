@@ -11,7 +11,7 @@ import {
   waitEventIncomplete,
   waitEventName,
 } from "@/lib/wait-event";
-import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import { installedAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import { type ConditionSource, conditionReference } from "@/lib/workflow-presets-json";
 import {
   type ActionNode,
@@ -123,7 +123,7 @@ export function removeCheck(tree: WorkflowTree, nodeId: string, index: number, c
 
 /** Settings that depended on this one and no longer apply go with the change, as the engine expects. */
 function answerAction(step: ActionNode, fieldId: string, value: unknown, catalog: BuilderCatalog): ActionNode {
-  const declared = parseConfigFields(resolveCatalogAction(step, catalog.rows.actions)?.configFields);
+  const declared = parseConfigFields(installedAction(step, catalog.rows.actions)?.configFields);
   requireField(declared, fieldId);
   const next = { ...step, parameters: withSetting(step.parameters, fieldId, value) };
   const kept = new Set(actionFields(next, catalog).map((field) => field.id));

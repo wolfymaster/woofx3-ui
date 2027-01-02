@@ -39,6 +39,20 @@ export function resolveCatalogAction(node: ActionNode, catalog: CatalogActionRow
   return byHandlerType.length === 1 ? byHandlerType[0] : undefined;
 }
 
+/**
+ * The catalog action an action step runs, or undefined when it names a function nothing installed
+ * has, as a removed app's step does. `resolveCatalogAction` takes such a step for the engine's own
+ * function action, and with it that action's name and settings.
+ */
+export function installedAction(node: ActionNode, catalog: CatalogActionRow[]): CatalogActionRow | undefined {
+  const row = resolveCatalogAction(node, catalog);
+  const isNamed = row !== undefined && node.ref !== undefined && row.canonicalRef === node.ref;
+  return !node.function || isNamed || row?.functionCall === node.function ? row : undefined;
+}
+
+/** How a step reads when `installedAction` finds nothing for it. */
+export const MISSING_ACTION_TEXT = "do something that isn't available";
+
 /** Friendly display name for a trigger step, falling back to the raw event string. */
 export function triggerNodeLabel(node: TriggerIdentity, catalog: CatalogTriggerRow[]): string {
   return resolveCatalogTrigger(node, catalog)?.name ?? node.event ?? "Trigger";

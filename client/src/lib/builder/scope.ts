@@ -10,7 +10,7 @@ import {
 import { parseDataShapeFields } from "@/lib/parse-config-fields";
 import { isDelayWait } from "@/lib/wait-config";
 import { payloadFieldLabel, resolveWaitEvent } from "@/lib/wait-event";
-import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import { installedAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import type { StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
 import { collectPredecessorSteps, ENGINE_SOURCES } from "@/lib/workflow-variables";
 import type { BuilderCatalog } from "./catalog";
@@ -91,7 +91,7 @@ export function eventDetails(row: CatalogTriggerRow | undefined, source: string)
 
 function stepDetails(step: StepNode, catalog: BuilderCatalog): Detail[] {
   if (step.type === "action") {
-    const row = resolveCatalogAction(step, catalog.rows.actions);
+    const row = installedAction(step, catalog.rows.actions);
     return parseDataShapeFields(row?.returns).map((field) => ({
       ...detail(field, `\${${step.id}.${field.path}}`, row?.name ?? step.id),
       ...withChoices(field.options),

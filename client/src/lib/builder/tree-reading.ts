@@ -5,7 +5,7 @@ import { expressionReferences } from "@/lib/expression-text";
 import { fieldOptionsOwnerFromCanonicalId, withFieldOptionsOwner } from "@/lib/field-options-reference";
 import { parseConfigFields } from "@/lib/parse-config-fields";
 import type { EventWaitConfig } from "@/lib/wait-config";
-import { resolveCatalogAction } from "@/lib/workflow-node-label";
+import { installedAction } from "@/lib/workflow-node-label";
 import type { ActionNode, BranchPath, StepNode, WorkflowTree } from "@/lib/workflow-tree";
 import type { BuilderCatalog, BuilderItem } from "./catalog";
 
@@ -16,13 +16,13 @@ export function isBlankCheck(check: ConditionConfig): boolean {
 
 /** What an action step was picked as. Undefined when its module is gone or never offers it. */
 export function itemOfAction(step: ActionNode, catalog: BuilderCatalog): BuilderItem | undefined {
-  const row = resolveCatalogAction(step, catalog.rows.actions);
+  const row = installedAction(step, catalog.rows.actions);
   return row && catalog.items.find((item) => item.row === row);
 }
 
 /** The settings an action step has now: one that depends on another is left out while it does not apply. */
 export function actionFields(step: ActionNode, catalog: BuilderCatalog): ConfigField[] {
-  const row = resolveCatalogAction(step, catalog.rows.actions);
+  const row = installedAction(step, catalog.rows.actions);
   // A list a service answers is asked for by where its setting was declared.
   const fields = withFieldOptionsOwner(
     parseConfigFields(row?.configFields),
