@@ -147,6 +147,15 @@ test("a series made here goes back to the button, with the rest of it as it was"
   expect({ config: draft.input.config, ...rest }).toEqual(draft.input);
 });
 
+test("what was made is kept on the way back to an address with an encoded character", () => {
+  const { press, close } = show({ ...draftOf(WAVE), returnTo: "/?tab=my tab" });
+  press("button-save-macro-action");
+  Object.assign(window.location, { pathname: "/", search: "?tab=my%20tab" });
+  close();
+  Object.assign(window.location, { pathname: MACRO_ACTION_PATH, search: "" });
+  expect(made()).toEqual(["wave"]);
+});
+
 test("a button set up with one action can be given more", () => {
   const { press } = show(draftOf(WAVE));
   press("answer-more");
