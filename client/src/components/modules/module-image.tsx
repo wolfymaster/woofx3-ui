@@ -11,9 +11,11 @@ interface ModuleIconImageProps {
   /** Rendered width and height in CSS pixels. */
   displaySize: number;
   className?: string;
+  /** The picture couldn't be loaded. */
+  onError?: () => void;
 }
 
-export function ModuleIconImage({ icon, displaySize, className }: ModuleIconImageProps) {
+export function ModuleIconImage({ icon, displaySize, className, onError }: ModuleIconImageProps) {
   return (
     <img
       src={icon.md}
@@ -25,6 +27,7 @@ export function ModuleIconImage({ icon, displaySize, className }: ModuleIconImag
       loading="lazy"
       decoding="async"
       className={cn("h-full w-full object-cover", className)}
+      onError={onError}
     />
   );
 }
