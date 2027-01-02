@@ -539,6 +539,36 @@ export function parseCatalogPage(payload: unknown): CatalogPage {
   };
 }
 
+/** How an account came to hold a listing. */
+export const LIBRARY_SOURCES = ["purchase", "upgrade", "free", "grant"] as const;
+export type LibrarySource = (typeof LIBRARY_SOURCES)[number];
+
+/** A listing the account holds, on any of its engines or none. */
+export interface LibraryHolding {
+  listing: CatalogListing;
+  source: LibrarySource;
+}
+
+export interface LibraryPage {
+  holdings: LibraryHolding[];
+  total: number;
+  /** How many the page held as sent, to ask for the next from: an unreadable entry still takes its place. */
+  received: number;
+}
+
+/** One page of `GET /library`. A deleted listing comes without its catalog entry, so there is nothing to show of it. */
+export function parseLibraryPage(payload: unknown): LibraryPage {
+  const obj = asObject(payload);
+  const raw = Array.isArray(obj.items) ? obj.items : [];
+  const holdings = raw.flatMap((entry): LibraryHolding[] => {
+    const item = asObject(entry);
+    const listing = parseCatalogListing(item.listing);
+    const source = LIBRARY_SOURCES.find((known) => known === item.source);
+    return listing && source ? [{ listing, source }] : [];
+  });
+  return { holdings, total: asNumber(obj.total, raw.length), received: raw.length };
+}
+
 /**
  * `GET /catalog/counts`, narrowed to a count per type.
  *

@@ -1,3 +1,4 @@
+import type { LibraryHolding } from "@shared/marketplace-catalog";
 import { WOOFX3_MODULE } from "@shared/resource-kinds";
 import type { InstalledModule } from "@/engine/types";
 import { bareModuleKey } from "@/lib/module-key";
@@ -42,4 +43,28 @@ export function libraryGroups(modules: readonly InstalledModule[], query: string
       modules: shown.filter(comesWithWoofx3),
     },
   ];
+}
+
+/**
+ * What the account got hold of other than free and this engine does not have,
+ * narrowed to the names that hold `query`. Any edition of an item counts as having it.
+ */
+export function purchasesToInstall(
+  holdings: readonly LibraryHolding[],
+  modules: readonly InstalledModule[],
+  query: string
+): LibraryHolding[] {
+  const wanted = query.trim().toLowerCase();
+  const here = modules.filter((module) => module.status === "installed");
+  const listings = new Set(here.map((module) => module.marketplaceListingId));
+  const keys = new Set(here.map((module) => bareModuleKey(module.moduleKey)));
+  return holdings
+    .filter(
+      ({ listing, source }) =>
+        source !== "free" &&
+        !listings.has(listing.id) &&
+        !(listing.moduleKey !== undefined && keys.has(listing.moduleKey)) &&
+        listing.name.toLowerCase().includes(wanted)
+    )
+    .sort((a, b) => a.listing.name.localeCompare(b.listing.name));
 }

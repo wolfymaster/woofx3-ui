@@ -8,6 +8,7 @@ import {
   parseCatalogDetail,
   parseCatalogListing,
   parseCatalogPage,
+  parseLibraryPage,
   parseQuote,
 } from "./marketplace-catalog";
 
@@ -279,6 +280,22 @@ describe("parseCatalogDetail", () => {
     expect(detail?.module?.actions[0].name).toBe("inc");
     expect(detail?.module?.themeable).toEqual([{ widgetId: "timer", contractVersion: 2 }]);
     expect(detail?.module?.requires).toEqual({ other: ">=1.0.0" });
+  });
+});
+
+describe("parseLibraryPage", () => {
+  test("drops what it cannot show and still counts it for the next page", () => {
+    const page = parseLibraryPage({
+      items: [
+        { listingId: "a", source: "purchase", listing: listingPayload() },
+        { listingId: "deleted", source: "purchase" },
+        { listingId: "b", source: "raffle", listing: listingPayload() },
+      ],
+      total: 7,
+    });
+    expect(page.holdings.map(({ source }) => source)).toEqual(["purchase"]);
+    expect(page.received).toBe(3);
+    expect(page.total).toBe(7);
   });
 });
 

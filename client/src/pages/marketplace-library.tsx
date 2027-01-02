@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { ListDetail } from "@/components/layout/list-detail";
 import { LIST_RAIL } from "@/components/layout/sidebar-rail";
+import { LibraryPurchases } from "@/components/marketplace/library-purchases";
 import { LibraryUpdates } from "@/components/marketplace/library-updates";
 import { StoreTopBar } from "@/components/marketplace/store-top-bar";
 import { InstalledModuleDetail } from "@/components/modules/installed-module-detail";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 /** The new store's Library: what is installed, by where it came from, and one item to manage. */
 export default function MarketplaceLibrary({ item }: { item?: string }) {
-  const { uploads } = useMarketplaceMode();
+  const { purchases, uploads } = useMarketplaceMode();
   const [query, setQuery] = useState("");
   /** The item view reads its details once, so updating the open item opens it afresh. */
   const [openings, setOpenings] = useState(0);
@@ -78,8 +79,9 @@ export default function MarketplaceLibrary({ item }: { item?: string }) {
                   </section>
                 );
               })}
+              {purchases && modules && <LibraryPurchases modules={modules} query={query} />}
               {query !== "" && groups.every((group) => group.modules.length === 0) && (
-                <p className="px-4 py-6 text-sm text-muted-foreground">Nothing in your library matches "{query}".</p>
+                <p className="px-4 py-6 text-sm text-muted-foreground">Nothing installed matches "{query}".</p>
               )}
             </nav>
           }

@@ -76,6 +76,44 @@ function refusal(promise: Promise<unknown>): Promise<unknown> {
   );
 }
 
+describe("library", () => {
+  /** A marketplace holding `count` bought listings for `account:{id}` that answers two to a page. */
+  function serveHoldings(count: number) {
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      asked.push(`${url.pathname}?buyerRef=${url.searchParams.get("buyerRef")}`);
+      const offset = Number(url.searchParams.get("offset"));
+      const items = Array.from({ length: Math.max(0, Math.min(2, count - offset)) }, (_, i) => ({
+        listingId: `item-${offset + i}`,
+        source: "purchase",
+        listing: { id: `item-${offset + i}`, type: "module", name: "Item", version: "1.0.0" },
+      }));
+      return Response.json({ items, total: count, limit: 2, offset });
+    }) as typeof fetch;
+    return asked;
+  }
+
+  test("reads every page of the organization's own holdings", async () => {
+    const t = newBackend();
+    const { users, instanceId } = await seed(t);
+    const accountId = await t.run(async (ctx) => (await ctx.db.get(instanceId))?.accountId);
+    const asked = serveHoldings(5);
+    const held = await as(t, users.member).action(api.marketplaceCatalog.library, { instanceId });
+    expect(held.map(({ listing }) => listing.id)).toEqual(["item-0", "item-1", "item-2", "item-3", "item-4"]);
+    expect(asked).toEqual(Array(3).fill(`/library?buyerRef=account:${accountId}`));
+  });
+
+  test("refuses someone outside the organization before asking the marketplace", async () => {
+    const t = newBackend();
+    const { instanceId } = await seed(t);
+    const outsider = await t.run((ctx) => ctx.db.insert("users", { name: "outsider" }));
+    const asked = serveHoldings(1);
+    await expect(as(t, outsider).action(api.marketplaceCatalog.library, { instanceId })).rejects.toThrow("Not authorized for this instance");
+    expect(asked).toEqual([]);
+  });
+});
+
 describe("licenseKey", () => {
   test.each(["owner", "admin"] as const)("an organization %s reads the key", async (role) => {
     const t = newBackend();

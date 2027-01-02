@@ -5,12 +5,14 @@ import {
   type CatalogPage,
   isBundleListing,
   LISTING_TYPES,
+  type LibraryHolding,
   type ListingQuote,
   parseAuthorPage,
   parseBundle,
   parseCatalogCounts,
   parseCatalogDetail,
   parseCatalogPage,
+  parseLibraryPage,
   parseQuote,
 } from "@shared/marketplace-catalog";
 import { ConvexError, v } from "convex/values";
@@ -59,6 +61,9 @@ import { requireActionInAction } from "./org/policy";
 // buyer is an opaque `account:{id}` minted here, and the acquire, quote,
 // entitlement and checkout calls that depend on it carry the write token,
 // which never leaves the server.
+
+/** Asked for per request; the marketplace may answer with fewer. */
+const LIBRARY_PAGE_SIZE = 100;
 
 const listingTypeValidator = v.union(
   v.literal("module"),
@@ -250,6 +255,31 @@ export const entitlements = action({
       const obj = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
       const ids = Array.isArray(obj.listingIds) ? obj.listingIds : [];
       return ids.filter((id): id is string => typeof id === "string");
+    }),
+});
+
+/**
+ * Every listing this account holds with what the catalog says of each, newest
+ * first: the Library shows what it owns even when this engine has none of it.
+ */
+export const library = action({
+  args: { instanceId: v.id("instances") },
+  handler: async (ctx, args): Promise<LibraryHolding[]> =>
+    withClientErrors(async () => {
+      await requireInstanceRoleInAction(ctx, args.instanceId);
+      const buyerRef = await buyerRefFor(ctx, args.instanceId);
+      const holdings: LibraryHolding[] = [];
+      let offset = 0;
+      for (;;) {
+        const page = parseLibraryPage(
+          await marketplaceAuthed(`/library${queryString({ buyerRef, limit: LIBRARY_PAGE_SIZE, offset })}`, "GET")
+        );
+        holdings.push(...page.holdings);
+        offset += page.received;
+        if (page.received === 0 || offset >= page.total) {
+          return holdings;
+        }
+      }
     }),
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { CatalogListing, LibrarySource } from "@shared/marketplace-catalog";
 import type { InstalledModule, ModuleId, ModuleProvenance } from "@/engine/types";
-import { libraryGroups } from "@/lib/library-groups";
+import { libraryGroups, purchasesToInstall } from "@/lib/library-groups";
 
 const module = (
   name: string,
@@ -39,5 +40,38 @@ describe("libraryGroups", () => {
 
   test("searches names in any case and keeps empty groups", () => {
     expect(names(" hype")).toEqual({ installed: ["Hype Board"], uploads: [], builtIn: [] });
+  });
+});
+
+describe("purchasesToInstall", () => {
+  const held = (id: string, source: LibrarySource, moduleKey?: string) => ({
+    source,
+    listing: { id, name: id, moduleKey } as CatalogListing,
+  });
+  const here = [
+    { ...module("Same listing", "marketplace"), marketplaceListingId: "same" },
+    { ...module("Other edition", "marketplace"), marketplaceListingId: "board-1", moduleKey: "board:1.0.0:abc1234" },
+    { ...module("Broken", "marketplace", "failed"), marketplaceListingId: "broken" },
+  ];
+  const ids = (query: string) =>
+    purchasesToInstall(
+      [
+        held("zebra", "grant"),
+        held("apple", "purchase", "apple"),
+        held("free", "free"),
+        held("same", "purchase"),
+        held("board-2", "upgrade", "board"),
+        held("broken", "purchase"),
+      ],
+      here,
+      query
+    ).map(({ listing }) => listing.id);
+
+  test("leaves out what is free or already here in any edition", () => {
+    expect(ids("")).toEqual(["apple", "broken", "zebra"]);
+  });
+
+  test("searches names", () => {
+    expect(ids(" APP")).toEqual(["apple"]);
   });
 });
