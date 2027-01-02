@@ -257,6 +257,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page the listings an account holds, with what the catalog says of each */
+        get: operations["listLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/authors/{slug}": {
         parameters: {
             query?: never;
@@ -661,6 +678,30 @@ export interface paths {
          *     /admin/entitlements/{id}/revoke, which is audited.
          */
         post: operations["revokeEntitlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entitlements/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What an entitlement has been installed and downloaded for
+         * @description The billing module reads it to decide whether a module purchase may be
+         *     refunded. A download counts from the moment its link is issued, not when
+         *     the archive is fetched. Revoked entitlements answer too.
+         */
+        get: operations["getEntitlementUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1124,7 +1165,7 @@ export interface components {
          * @description Every code the service answers. Checked against the Go constants by a test.
          * @enum {string}
          */
-        ErrorCode: "account_required" | "activation_limit" | "admin_not_configured" | "archive_changed" | "archive_gone" | "author_not_found" | "billing_not_configured" | "buyer_mismatch" | "downloads_blocked" | "edition_conflict" | "edition_mismatch" | "engine_too_old" | "entitlement_not_found" | "entitlement_revoked" | "forbidden" | "id_mismatch" | "image_not_found" | "install_id_required" | "intent_expired" | "intent_mismatch" | "intent_not_found" | "intent_settled" | "internal_error" | "invalid_image" | "invalid_manifest" | "invalid_pack" | "invalid_request" | "invalid_signature" | "license_required" | "listing_conflict" | "listing_not_found" | "listing_type_mismatch" | "listing_unavailable" | "module_conflict" | "module_not_found" | "module_not_ready" | "no_payment_needed" | "not_entitled" | "not_sellable" | "payment_required" | "publisher_conflict" | "publisher_not_found" | "rate_limited" | "reason_not_allowed" | "submission_not_found" | "submission_not_pending" | "tier_downgrade" | "unauthorized" | "upload_not_found" | "wrong_publisher";
+        ErrorCode: "account_required" | "activation_limit" | "admin_not_configured" | "archive_changed" | "archive_gone" | "author_not_found" | "billing_not_configured" | "buyer_mismatch" | "downloads_blocked" | "edition_conflict" | "edition_mismatch" | "engine_too_old" | "entitlement_not_found" | "entitlement_revoked" | "event_namespace_taken" | "forbidden" | "id_mismatch" | "image_not_found" | "install_id_required" | "intent_expired" | "intent_mismatch" | "intent_not_found" | "intent_settled" | "internal_error" | "invalid_image" | "invalid_manifest" | "invalid_pack" | "invalid_request" | "invalid_signature" | "license_required" | "listing_conflict" | "listing_not_found" | "listing_type_mismatch" | "listing_unavailable" | "module_conflict" | "module_not_found" | "module_not_ready" | "no_payment_needed" | "not_entitled" | "not_sellable" | "payment_required" | "publisher_conflict" | "publisher_not_found" | "rate_limited" | "reason_not_allowed" | "submission_not_found" | "submission_not_pending" | "tier_downgrade" | "unauthorized" | "upload_not_found" | "wrong_publisher";
         /** @description An opaque account reference, `account:<id>` for an organization. */
         BuyerRef: string;
         /** @enum {string} */
@@ -1214,6 +1255,16 @@ export interface components {
             authorAvatarUrl?: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        LibraryItem: {
+            listingId: string;
+            source: components["schemas"]["EntitlementSource"];
+            /** Format: date-time */
+            acquiredAt: string;
+            /** @description An operator took the listing out of the catalog, or it was deleted. Its holders keep it. A replaced edition is not delisted; its `supersededBy` names the one new accounts get. */
+            delisted: boolean;
+            /** @description Absent when the listing was deleted. */
+            listing?: components["schemas"]["CatalogItem"];
         };
         CatalogDetail: components["schemas"]["CatalogItem"] & {
             previews: components["schemas"]["Preview"][];
@@ -1396,6 +1447,28 @@ export interface components {
         PaymentRequired: {
             error: components["schemas"]["Error"];
             intent: components["schemas"]["Intent"];
+        };
+        /** @enum {string} */
+        EngineHosting: "managed" | "self" | "local";
+        /** @description What an entitlement has been used for, oldest first. Only billing reads it, to judge a refund. */
+        EntitlementUsage: {
+            entitlementId: string;
+            listingId: string;
+            revoked: boolean;
+            /** @description Installs that downloaded with the entitlement's key, still recorded (an operator's clear forgets them; downloads stay). */
+            activations: {
+                installId: string;
+                /** Format: date-time */
+                firstSeenAt: string;
+                engineHosting?: components["schemas"]["EngineHosting"];
+            }[];
+            /** @description Download links issued to a holder of the entitlement, one per link. */
+            downloads: {
+                installId?: string;
+                /** Format: date-time */
+                issuedAt: string;
+                engineHosting?: components["schemas"]["EngineHosting"];
+            }[];
         };
         /** @description An entitlement as billing and operators see it. It never carries the license key. */
         Entitlement: {
@@ -1736,6 +1809,13 @@ export interface components {
     };
     parameters: {
         /**
+         * @description How the engine asking is run, as it reports it. It is recorded with the
+         *     install and the download so a refund can be judged on whether the module
+         *     left the platform's own engines. Absent means the engine did not say,
+         *     which a refund reads as the strictest case. Any other value is 400.
+         */
+        EngineHostingHeader: components["schemas"]["EngineHosting"];
+        /**
          * @description The release of the engine asking, as `getEngineInfo().version` reports it; a
          *     `v` prefix is accepted. Listings whose `minEngineVersion` is above it are
          *     left out of a search, and a download or an acquire of one is refused with
@@ -1884,6 +1964,13 @@ export interface operations {
                 "X-License-Key"?: string;
                 /** @description Required with X-License-Key; at most 128 characters. */
                 "X-Install-Id"?: string;
+                /**
+                 * @description How the engine asking is run, as it reports it. It is recorded with the
+                 *     install and the download so a refund can be judged on whether the module
+                 *     left the platform's own engines. Absent means the engine did not say,
+                 *     which a refund reads as the strictest case. Any other value is 400.
+                 */
+                "X-Engine-Hosting"?: components["parameters"]["EngineHostingHeader"];
             };
             path: {
                 /** @description A listing id, which is a slug and never needs escaping. */
@@ -2248,6 +2335,41 @@ export interface operations {
             500: components["responses"]["Error"];
         };
     };
+    listLibrary: {
+        parameters: {
+            query?: {
+                /** @description The account a service token acts for, such as `account:<id>`. Required with a service token. Omitted or equal to the account with a buyer token. */
+                buyerRef?: components["parameters"]["BuyerRef"];
+                /** @description Page size. The server clamps it to what a response can hold. */
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first. Never a revoked entitlement, and never a license key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LibraryItem"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
     getAuthor: {
         parameters: {
             query?: {
@@ -2481,6 +2603,13 @@ export interface operations {
                 "X-License-Key"?: string;
                 /** @description Required with X-License-Key; at most 128 characters (otherwise 400 install_id_required). */
                 "X-Install-Id"?: string;
+                /**
+                 * @description How the engine asking is run, as it reports it. It is recorded with the
+                 *     install and the download so a refund can be judged on whether the module
+                 *     left the platform's own engines. Absent means the engine did not say,
+                 *     which a refund reads as the strictest case. Any other value is 400.
+                 */
+                "X-Engine-Hosting"?: components["parameters"]["EngineHostingHeader"];
             };
             path: {
                 /** @description A listing id, which is a slug and never needs escaping. */
@@ -3182,6 +3311,32 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getEntitlementUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entitlement's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementUsage"];
+                };
+            };
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
             503: components["responses"]["Error"];
