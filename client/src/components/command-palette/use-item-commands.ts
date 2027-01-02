@@ -620,6 +620,10 @@ export function useItemCommands(instance: Doc<"instances"> | null, hasNewAlerts:
     if (macro.type === "http-request" || hasMacroVariables(macro.config)) {
       continue;
     }
+    // The pad asks for something to do instead of running it.
+    if (hasNewAlerts && macro.type === "trigger-workflow") {
+      continue;
+    }
     result.push({
       id: `macro:${macro.id}`,
       title: macro.label,

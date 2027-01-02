@@ -24,8 +24,15 @@ mock.module("./macro-pad-config-modal", () => ({
     return null;
   },
 }));
+// Messages go to every toaster in the process, including one a test elsewhere left up.
+const realToast = { ...(await import("@/hooks/use-toast")) };
+// stylegate:ignore ANY-LAY-005 reason="the mocked toast reports what was said"
+const told: unknown[] = [];
+const toast = ({ title }: { title: string }) => told.push(title);
+mock.module("@/hooks/use-toast", () => ({ ...realToast, useToast: () => ({ toast }) }));
 afterAll(() => {
   mock.module("./macro-pad-config-modal", () => real);
+  mock.module("@/hooks/use-toast", () => realToast);
   $macroDraft.set(null);
 });
 const { MacroPad } = await import("./macro-pad");
@@ -107,6 +114,7 @@ test("a button set up to run a workflow asks for something to do where the new a
   await (await show(true)).press("old");
   expect(dialog).toMatchObject({ open: true, macro: old });
   expect(ran).toEqual([]);
+  expect(told).toEqual(['Choose what "Old" does']);
   await (await show(false)).press("old");
   expect(ran).toEqual(["old"]);
 });
