@@ -46,8 +46,10 @@ export function libraryGroups(modules: readonly InstalledModule[], query: string
 }
 
 /**
- * What the account got hold of other than free and this engine does not have,
- * narrowed to the names that hold `query`. Any edition of an item counts as having it.
+ * What the account got hold of other than free, less what is known to be
+ * installed, narrowed to the names that hold `query`. Any edition of a module
+ * counts as having it. Overlays, alerts and emote packs always stay: once
+ * installed, nothing says which listing they came from.
  */
 export function purchasesToInstall(
   holdings: readonly LibraryHolding[],

@@ -31,7 +31,7 @@ A new store is being built behind the `marketplace.newStore` [feature flag](../p
 
 **Updates** at the top of the Library (`useLibraryUpdates`) compares each installed version with its listing's latest. "Update all" asks once for everything the new versions newly want, then runs them one at a time through `useModuleInstall`. A failure stays on its row and the rest go on. Leaving the page starts nothing more.
 
-**Purchases** in the Library (`LibraryPurchases`) lists what the account bought, upgraded to or was given and this engine does not have, from `marketplaceCatalog.library`. Each leads to its page in the store, where it installs again. The list is the account's, so every engine of the account sees the same one, less what it has. Free items are left out.
+**Purchases** in the Library (`LibraryPurchases`) lists what the account bought, upgraded to or was given, from `marketplaceCatalog.library`, less the modules this engine has. Overlays, alerts and emote packs always stay, as an installed one does not record its listing, so only modules say "Not installed". Each leads to its page in the store, where it installs again. The list is the account's, so every engine of the account sees the same one. Free items are left out.
 
 Every redirect keeps the query string, so an account connect that starts in one store and returns to the other still finishes.
 

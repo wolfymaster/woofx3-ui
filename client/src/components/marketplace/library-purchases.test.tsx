@@ -33,18 +33,25 @@ async function render(request: () => Promise<LibraryHolding[]>) {
 const shown = () => JSON.stringify(renderer?.toJSON());
 const held: LibraryHolding = {
   source: "purchase",
-  listing: { id: "hype", name: "Hype Board", category: "overlay" } as CatalogListing,
+  listing: { id: "hype", name: "Hype Board", type: "module", category: "overlay" } as CatalogListing,
 };
 
 test("leads from a purchase to its page in the store", async () => {
   await render(async () => [held]);
   expect(shown()).toContain("Hype Board");
   expect(renderer?.root.findByType("a").props.href).toBe("/marketplace/listing/hype");
+  expect(shown()).toContain("Not installed");
 });
 
-test("is not there when everything bought is installed", async () => {
+test("does not claim a bought overlay is not installed", async () => {
+  await render(async () => [{ ...held, listing: { ...held.listing, type: "overlay" } }]);
+  expect(shown()).toContain("Hype Board");
+  expect(shown()).not.toContain("Not installed");
+});
+
+test("says what it is for when there is nothing to install", async () => {
   await render(async () => []);
-  expect(renderer?.toJSON()).toBeNull();
+  expect(shown()).toContain("What you buy and haven't installed shows up here.");
 });
 
 test("says so when it cannot ask, and asks again", async () => {

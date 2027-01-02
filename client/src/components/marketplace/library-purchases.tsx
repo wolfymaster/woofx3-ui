@@ -1,4 +1,4 @@
-import type { LibraryHolding } from "@shared/marketplace-catalog";
+import { isModuleListing, type LibraryHolding } from "@shared/marketplace-catalog";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { getCategoryColor } from "@/components/modules/module-category";
@@ -14,7 +14,7 @@ interface LibraryPurchasesProps {
   query: string;
 }
 
-/** What the account bought and this engine does not have. Needs an account: only render where the mode has purchases. */
+/** What the account bought, less what is known to be installed. Needs an account: only render where the mode has purchases. */
 export function LibraryPurchases({ modules, query }: LibraryPurchasesProps) {
   const request = useMarketplaceLibraryRequest();
   const logger = useLogger();
@@ -44,7 +44,8 @@ export function LibraryPurchases({ modules, query }: LibraryPurchasesProps) {
   useEffect(() => load(), [load]);
 
   const shown = purchasesToInstall(holdings ?? [], modules, query);
-  if (shown.length === 0 && !failed) {
+  const empty = shown.length === 0;
+  if (!failed && (holdings === null || (empty && query !== ""))) {
     return null;
   }
   return (
@@ -59,7 +60,11 @@ export function LibraryPurchases({ modules, query }: LibraryPurchasesProps) {
         </div>
       ) : (
         <>
-          <p className="px-4 pt-1 text-xs text-muted-foreground">Yours, and not installed here.</p>
+          <p className="px-4 pt-1 text-xs text-muted-foreground">
+            {empty
+              ? "What you buy and haven't installed shows up here."
+              : "Bought by your account. Open one to install it."}
+          </p>
           <ul className="space-y-0.5 p-2">
             {shown.map(({ listing }) => (
               <li key={listing.id}>
@@ -75,6 +80,10 @@ export function LibraryPurchases({ modules, query }: LibraryPurchasesProps) {
                     {listing.name.charAt(0).toUpperCase()}
                   </span>
                   <span className="truncate">{listing.name}</span>
+                  {/* An installed overlay, alert or emote pack leaves no record of its listing, so nothing is said of those. */}
+                  {isModuleListing(listing.type) && (
+                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">Not installed</span>
+                  )}
                 </Link>
               </li>
             ))}
