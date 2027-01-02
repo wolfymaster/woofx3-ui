@@ -9,7 +9,7 @@ import { parseConfigFields, parseDataShapeFields } from "@/lib/parse-config-fiel
 import { actionOptionLabels, type StepSummaryContext, stepSummary } from "@/lib/step-summary";
 import { DEFAULT_ON_TIMEOUT, durationAmount, isDelayWait, parseGoDuration, pickDurationUnit } from "@/lib/wait-config";
 import { eventWildcardValue, payloadFieldLabel, resolveWaitEvent, waitEventIncomplete } from "@/lib/wait-event";
-import { resolveCatalogAction, resolveCatalogTrigger } from "@/lib/workflow-node-label";
+import { installedAction, MISSING_ACTION_TEXT, resolveCatalogTrigger } from "@/lib/workflow-node-label";
 import type { ConditionSource } from "@/lib/workflow-presets-json";
 import type { ActionNode, ConditionNode, StepNode, WaitNode, WorkflowTree } from "@/lib/workflow-tree";
 import type { BuilderCatalog } from "./catalog";
@@ -224,7 +224,7 @@ function stepStop(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog, n
       return {
         ...stop,
         kind: item?.kind ?? "action",
-        label: item?.label ?? step.action,
+        label: item?.label ?? installedAction(step, catalog.rows.actions)?.name ?? "Not available",
         ...(icon ? { icon } : {}),
         parts,
       };
@@ -249,9 +249,9 @@ function stepStop(step: StepNode, tree: WorkflowTree, catalog: BuilderCatalog, n
 }
 
 function actionParts(step: ActionNode, tree: WorkflowTree, catalog: BuilderCatalog, names: ThingNames): SentencePart[] {
-  const row = resolveCatalogAction(step, catalog.rows.actions);
+  const row = installedAction(step, catalog.rows.actions);
   if (!row) {
-    return [text(step.action)];
+    return [text(MISSING_ACTION_TEXT)];
   }
   const details = detailsBefore(tree, step.id, catalog);
   const fields = parseConfigFields(row.configFields);
