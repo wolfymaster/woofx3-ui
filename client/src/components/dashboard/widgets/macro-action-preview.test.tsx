@@ -58,6 +58,7 @@ test("a button's action reads as an alert does, with its icon, and opens from th
 
 test("a series reads in order, all of it", () => {
   const said = words(show(<MacroActionPreview action={{ steps: SERIES }} onOpen={() => undefined} />));
+  expect(said).toContain("Button press");
   expect(said.indexOf("wave")).toBeGreaterThan(-1);
   expect(said.indexOf("cheer")).toBeGreaterThan(said.indexOf("wave"));
 });

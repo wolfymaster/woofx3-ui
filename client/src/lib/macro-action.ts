@@ -80,7 +80,8 @@ export function macroTree({ steps, actionStep }: MacroConfig): WorkflowTree {
   }
   const read = definitionToTree({
     id: "button",
-    name: "button",
+    // Left empty, or a row would show it in place of what starts it.
+    name: "",
     trigger: { type: "event", event: PRESS },
     tasks: unescapeDollarKeys(steps) as TaskDefinition[],
   });
