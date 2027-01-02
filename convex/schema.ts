@@ -87,6 +87,8 @@ export const macroConfigValidator = v.object({
       parameters: v.optional(v.record(v.string(), v.any())),
     })
   ),
+  // Engine tasks with their `$` keys escaped, checked by the engine when the macro runs.
+  steps: v.optional(v.array(v.any())),
 });
 
 // Pages that show a first-visit intro. Must match PAGE_INTROS in

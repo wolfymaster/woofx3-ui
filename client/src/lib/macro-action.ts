@@ -1,10 +1,17 @@
 import { escapeDollarKeys, unescapeDollarKeys } from "@shared/dollar-keys";
+import type { TaskDefinition } from "@woofx3/api";
 import { atom } from "nanostores";
 import type { MacroId, MacroInput } from "@/engine/types";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { ownStart, withStart } from "@/lib/builder-start";
-import { type MacroActionStep, macroStepFromNode, macroStepNode } from "@/lib/macro-pad";
-import type { WorkflowTree } from "@/lib/workflow-tree";
+import {
+  type MacroActionStep,
+  type MacroConfig,
+  type MacroStep,
+  macroStepFromNode,
+  macroStepNode,
+} from "@/lib/macro-pad";
+import { definitionToTree, findStepInTree, treeToDefinition, type WorkflowTree } from "@/lib/workflow-tree";
 
 /** The page where a macro pad button's action is made. What it works on is `$macroDraft`. */
 export const MACRO_ACTION_PATH = "/stream/macro-action";
@@ -39,19 +46,18 @@ export function takeMacroDraft(path: string, instanceId: string | null): MacroDr
 /** A press says nothing a setting could use, so its event is one no installed trigger has. */
 const PRESS = "a press";
 
-/**
- * The catalog for a button's action: started by the press, and without what only looks something up
- * for a later step, since there is none.
- */
+/** The catalog for what a button does, started by the press. */
 export function withButtonStart(catalog: BuilderCatalog): BuilderCatalog {
-  const start = ownStart({
-    event: PRESS,
-    name: "Button press",
-    sentence: "you press this button",
-    emits: [],
-    icon: "SquareMousePointer",
-  });
-  return withStart({ ...catalog, items: catalog.items.filter(({ kind }) => kind !== "lookup") }, start);
+  return withStart(
+    catalog,
+    ownStart({
+      event: PRESS,
+      name: "Button press",
+      sentence: "you press this button",
+      emits: [],
+      icon: "SquareMousePointer",
+    })
+  );
 }
 
 /** A stored action as it is edited, with its settings' own names. */
@@ -64,16 +70,35 @@ export function storableMacroAction(step: MacroActionStep): MacroActionStep {
   return { ...step, parameters: escapeDollarKeys(step.parameters ?? {}) as Record<string, unknown> };
 }
 
-/** A button's action as the builder reads it. */
-export function macroActionTree(step: MacroActionStep | null): WorkflowTree {
-  return {
-    trigger: { type: "trigger", id: "trigger", event: PRESS, conditions: [] },
-    steps: step === null ? [] : [macroStepNode(step)],
-  };
+/** What a button does, as the builder reads it. */
+export function macroTree({ steps, actionStep }: MacroConfig): WorkflowTree {
+  if (!steps) {
+    return {
+      trigger: { type: "trigger", id: "trigger", event: PRESS, conditions: [] },
+      steps: actionStep ? [macroStepNode(openMacroAction(actionStep))] : [],
+    };
+  }
+  const read = definitionToTree({
+    id: "button",
+    name: "button",
+    trigger: { type: "event", event: PRESS },
+    tasks: unescapeDollarKeys(steps) as TaskDefinition[],
+  });
+  if (!read.editable) {
+    throw new Error(`a button holds steps the builder can't have made: ${read.message}`);
+  }
+  return read.tree;
 }
 
-/** The action `tree` holds, or null while none is picked. */
-export function macroActionOf({ steps }: WorkflowTree): MacroActionStep | null {
-  const [step] = steps;
-  return step?.type === "action" ? macroStepFromNode(step) : null;
+/** What a button stores of `tree`. */
+export function macroSteps(tree: WorkflowTree): MacroStep[] {
+  return escapeDollarKeys(treeToDefinition(tree).tasks) as MacroStep[];
+}
+
+/** The first thing a button does, which it is named after until it has a name of its own. */
+export function firstMacroAction(config: MacroConfig): MacroActionStep | null {
+  const tree = macroTree(config);
+  const first = treeToDefinition(tree).tasks.find(({ type }) => type === "action");
+  const node = first && findStepInTree(tree.steps, first.id);
+  return node?.type === "action" ? macroStepFromNode(node) : null;
 }

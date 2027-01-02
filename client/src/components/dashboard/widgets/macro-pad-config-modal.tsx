@@ -17,13 +17,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Macro, MacroInput } from "@/engine/types";
 import { useWorkflowCatalog } from "@/hooks/use-workflow-catalog";
-import { type MacroDraft, openMacroAction, storableMacroAction } from "@/lib/macro-action";
+import { firstMacroAction, type MacroDraft, openMacroAction, storableMacroAction } from "@/lib/macro-action";
 import {
   chatCommandParts,
   extractMacroVariables,
   type MacroActionStep,
   type MacroActionType,
+  type MacroConfig,
   type MacroHttpMethod,
+  type MacroStep,
   macroButtonLabel,
   typedMacroLabel,
 } from "@/lib/macro-pad";
@@ -95,9 +97,18 @@ export function MacroConfigModal({
   const [httpBody, setHttpBody] = useState("");
   // Held with its settings' `$` keys restored; escaped again on save.
   const [actionStep, setActionStep] = useState<MacroActionStep | null>(null);
+  // Made in the alert builder; kept as stored, and then `actionStep` is null.
+  const [steps, setSteps] = useState<MacroStep[] | null>(null);
+  const action = useMemo((): MacroConfig => {
+    if (steps) {
+      return { steps };
+    }
+    return actionStep ? { actionStep: storableMacroAction(actionStep) } : {};
+  }, [steps, actionStep]);
+  const firstAction = useMemo(() => firstMacroAction(action), [action]);
   const { actionPresets, catalogActions, loading: catalogLoading } = useWorkflowCatalog();
   const actionSentence = useMacroActionSentence(
-    open ? actionStep : null,
+    open ? firstAction : null,
     actionPresets,
     catalogActions,
     catalogLoading
@@ -109,12 +120,12 @@ export function MacroConfigModal({
   // before the reset below so it never compares a just-opened button's label with
   // the step of the button opened before it.
   useEffect(() => {
-    if (typedLabelSettled.current || !actionSentence.ready || actionStep === null) {
+    if (typedLabelSettled.current || !actionSentence.ready || firstAction === null) {
       return;
     }
     typedLabelSettled.current = true;
     setTypedLabel((typed) => (typed === null ? null : typedMacroLabel(typed, actionSentence.sentence)));
-  }, [actionSentence.ready, actionSentence.sentence, actionStep]);
+  }, [actionSentence.ready, actionSentence.sentence, firstAction]);
 
   // `open` deliberately triggers the reset branch even when `macro` (e.g.
   // repeatedly null for "Add Macro") doesn't change identity between opens.
@@ -136,7 +147,8 @@ export function MacroConfigModal({
       setHttpMethod(shown.config.method || "GET");
       setHttpHeaders(JSON.stringify(shown.config.headers || {}, null, 2));
       setHttpBody(shown.config.body || "");
-      setActionStep(shown.config.actionStep ? openMacroAction(shown.config.actionStep) : null);
+      setSteps(shown.config.steps ?? null);
+      setActionStep(shown.config.actionStep && !shown.config.steps ? openMacroAction(shown.config.actionStep) : null);
     } else {
       setTypedLabel(null);
       typedLabelSettled.current = true;
@@ -152,6 +164,7 @@ export function MacroConfigModal({
       setHttpHeaders("");
       setHttpBody("");
       setActionStep(null);
+      setSteps(null);
     }
   }, [macro, resumed, open]);
 
@@ -176,12 +189,16 @@ export function MacroConfigModal({
         ...(type === "send-message" && { message }),
         ...(type === "chat-command" && { commandText }),
         ...(type === "http-request" && { url: httpUrl, body: httpBody, headers: parsedHeaders }),
-        ...(type === "run-action" && actionStep && { actionStep }),
+        ...(type === "run-action" && action),
       }),
-    [type, message, commandText, httpUrl, httpBody, parsedHeaders, actionStep]
+    [type, message, commandText, httpUrl, httpBody, parsedHeaders, action]
   );
 
-  const automationName = onMakeAction ? "Alert" : "Workflow";
+  // With the alert builder, playing a saved alert is no longer offered, but a button that does keeps it.
+  const showsAutomation = !onMakeAction || macro?.type === "trigger-workflow";
+  // A button may hold the name instead of the id: the engine finds it by either.
+  const playedAlert = workflows.find(({ id, name }) => id === workflowId || name === workflowId);
+  const tabCount = 3 + Number(showsAutomation) + Number(type === "http-request");
   const selectedCommand = commands.find((option) => option.command === command);
   // A button can outlive the command it runs; keep that name selectable so
   // opening the editor does not silently blank it.
@@ -193,7 +210,7 @@ export function MacroConfigModal({
     (type !== "send-message" || message.trim().length > 0) &&
     (type !== "chat-command" || command.length > 0) &&
     (type !== "trigger-workflow" || workflowId.length > 0) &&
-    (type !== "run-action" || actionStep !== null);
+    (type !== "run-action" || steps !== null || actionStep !== null);
 
   const currentInput = (): MacroInput => ({
     label,
@@ -210,10 +227,7 @@ export function MacroConfigModal({
         headers: parsedHeaders,
         body: httpBody,
       }),
-      ...(type === "run-action" &&
-        actionStep && {
-          actionStep: storableMacroAction(actionStep),
-        }),
+      ...(type === "run-action" && action),
     },
   });
 
@@ -288,12 +302,16 @@ export function MacroConfigModal({
               <TabsList
                 className={cn(
                   "grid h-auto w-full grid-cols-2",
-                  type === "http-request" ? "sm:grid-cols-5" : "sm:grid-cols-4"
+                  tabCount === 3 && "sm:grid-cols-3",
+                  tabCount === 4 && "sm:grid-cols-4",
+                  tabCount === 5 && "sm:grid-cols-5"
                 )}
               >
                 <TabsTrigger value="send-message">Send Message</TabsTrigger>
                 <TabsTrigger value="chat-command">Chat Command</TabsTrigger>
-                <TabsTrigger value="trigger-workflow">{automationName}</TabsTrigger>
+                {showsAutomation && (
+                  <TabsTrigger value="trigger-workflow">{onMakeAction ? "Alert" : "Workflow"}</TabsTrigger>
+                )}
                 <TabsTrigger value="run-action">Action</TabsTrigger>
                 {type === "http-request" && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
               </TabsList>
@@ -356,38 +374,55 @@ export function MacroConfigModal({
               </TabsContent>
 
               <TabsContent value="trigger-workflow" className="space-y-4 mt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="workflow-select">{automationName}</Label>
-                  <Select value={workflowId} onValueChange={setWorkflowId}>
-                    <SelectTrigger id="workflow-select">
-                      <SelectValue placeholder={onMakeAction ? "Select an alert" : "Select a workflow"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {workflows.map((workflow) => (
-                        <SelectItem key={workflow.id} value={workflow.id}>
-                          {workflow.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                {onMakeAction && workflowId !== "" && <MacroAlertPreview engineWorkflowId={workflowId} />}
+                {
+                  // stylegate:ignore ANY-VRB-004 reason="both exist only while the feature flag rolls out"
+                  onMakeAction ? (
+                    <MacroAlertPreview alertId={playedAlert?.id ?? workflowId} name={playedAlert?.name} />
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="workflow-select">Workflow</Label>
+                      <Select value={workflowId} onValueChange={setWorkflowId}>
+                        <SelectTrigger id="workflow-select">
+                          <SelectValue placeholder="Select a workflow" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {workflows.map((workflow) => (
+                            <SelectItem key={workflow.id} value={workflow.id}>
+                              {workflow.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )
+                }
               </TabsContent>
 
               <TabsContent value="run-action" className="space-y-4 mt-4">
                 {
                   // stylegate:ignore ANY-VRB-004 reason="both editors exist only while the feature flag rolls out"
                   onMakeAction ? (
-                    <MacroActionPreview step={actionStep} onOpen={() => onMakeAction(currentInput(), typedLabel)} />
+                    <MacroActionPreview action={action} onOpen={() => onMakeAction(currentInput(), typedLabel)} />
                   ) : (
-                    <MacroActionStepEditor
-                      value={actionStep}
-                      onChange={setActionStep}
-                      actionPresets={actionPresets}
-                      catalogActions={catalogActions}
-                      catalogLoading={catalogLoading}
-                      sentence={actionSentence.sentence}
-                    />
+                    <>
+                      {steps && (
+                        <p className="text-sm text-muted-foreground" data-testid="text-macro-made-elsewhere">
+                          What this button does was made in the new alert builder, and it keeps working. Choosing an
+                          action here replaces all of it.
+                        </p>
+                      )}
+                      <MacroActionStepEditor
+                        value={actionStep}
+                        onChange={(step) => {
+                          setSteps(null);
+                          setActionStep(step);
+                        }}
+                        actionPresets={actionPresets}
+                        catalogActions={catalogActions}
+                        catalogLoading={catalogLoading}
+                        sentence={actionSentence.sentence}
+                      />
+                    </>
                   )
                 }
               </TabsContent>
@@ -460,8 +495,9 @@ export function MacroConfigModal({
 
           <AdvancedDisclosure testId="macro-advanced">
             <p className="text-xs text-muted-foreground">
-              Write <code className="font-mono">{"{{name}}"}</code> in any text above to be asked for its value each
-              time the button is pressed.
+              Write <code className="font-mono">{"{{name}}"}</code> in any text{" "}
+              {onMakeAction && type === "run-action" ? "of its action" : "above"} to be asked for its value each time
+              the button is pressed.
             </p>
             {type !== "http-request" && (
               <Button

@@ -50,7 +50,7 @@ export async function executeMacroPlan(
   }
 
   if (plan.kind === "run-action") {
-    await rpc.runActions(macroRunActionsInput(plan.step, triggeredBy));
+    await rpc.runActions(macroRunActionsInput(plan.steps, triggeredBy));
     return {};
   }
 

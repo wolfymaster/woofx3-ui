@@ -55,7 +55,10 @@ const words = (node: ReactTestInstance): string =>
 test("a button's action reads as an alert does, with its icon, and opens from there", () => {
   let opened = 0;
   const root = show(
-    <MacroActionPreview step={{ action: "wave", ref: "wave", parameters: {} }} onOpen={() => opened++} />
+    <MacroActionPreview
+      action={{ actionStep: { action: "wave", ref: "wave", parameters: {} } }}
+      onOpen={() => opened++}
+    />
   );
   expect(words(root)).toContain("Button press");
   expect(words(root)).toContain("wave");
@@ -64,14 +67,22 @@ test("a button's action reads as an alert does, with its icon, and opens from th
   expect(opened).toBe(1);
 });
 
+test("a series reads in order, all of it", () => {
+  const steps = ALERTS[0].definition.tasks;
+  const said = words(show(<MacroActionPreview action={{ steps }} onOpen={() => undefined} />));
+  expect(said.indexOf("wave")).toBeGreaterThan(-1);
+  expect(said.indexOf("cheer")).toBeGreaterThan(said.indexOf("wave"));
+});
+
 test("without one there is only the way to choose it", () => {
-  expect(words(show(<MacroActionPreview step={null} onOpen={() => undefined} />))).toBe("Choose what it does");
+  expect(words(show(<MacroActionPreview action={{}} onOpen={() => undefined} />))).toBe("Choose what it does");
 });
 
 test("the alert a button plays shows with what starts it and what it does", () => {
-  const said = words(show(<MacroAlertPreview engineWorkflowId="a1" />));
+  const said = words(show(<MacroAlertPreview alertId="a1" name="Hello" />));
   expect(said).toContain("New arrival");
   expect(said).toContain("wave");
   expect(said).toContain("cheer");
-  expect(words(show(<MacroAlertPreview engineWorkflowId="gone" />))).toBe("");
+  expect(said).toContain("keeps doing so");
+  expect(words(show(<MacroAlertPreview alertId="gone" name={undefined} />))).toContain("isn't there any more");
 });

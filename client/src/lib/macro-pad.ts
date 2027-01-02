@@ -14,6 +14,7 @@ export {
   type MacroActionType,
   type MacroConfig,
   type MacroHttpMethod,
+  type MacroStep,
 } from "@shared/macro-variables";
 
 /**

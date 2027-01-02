@@ -23,6 +23,7 @@ beforeAll(() => {
       setTimeout,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
+      location: { pathname: MACRO_ACTION_PATH, search: "" },
     },
   });
 });
@@ -111,6 +112,7 @@ function show(draft: MacroDraft | null) {
     root,
     button,
     at: () => history.at(-1),
+    close: () => act(() => page?.unmount()),
     press: (id: string) => act(() => button(id).props.onClick()),
   };
 }
@@ -125,33 +127,52 @@ function openAll(press: (id: string) => void) {
 
 beforeEach(() => $macroDraft.set(null));
 
-test("an action picked here goes back to the button, with the rest of it as it was", () => {
+const WAVE = { action: "wave", ref: "wave", parameters: {} };
+const made = () => $macroDraft.get()?.input.config.steps?.map(({ action }) => action);
+
+test("a series made here goes back to the button, with the rest of it as it was", () => {
   const draft = draftOf();
-  const { root, button, press, at } = show(draft);
-  expect(words(root)).not.toMatch(/wait first|only if/i);
+  const { button, press, at } = show(draft);
   expect(button("button-save-macro-action").props.disabled).toBe(true);
   openAll(press);
   press("answer-wave");
-  expect(words(root)).not.toMatch(/one more thing|sometimes|remove/i);
+  press("answer-more");
+  openAll(press);
+  press("answer-wave");
   press("button-save-macro-action");
   expect(at()).toBe("/?tab=main");
-  expect($macroDraft.get()).toEqual({
-    ...draft,
-    input: { ...draft.input, config: { actionStep: { action: "wave", ref: "wave", parameters: {} } } },
-  });
+  expect(made()).toEqual(["wave", "wave"]);
+  const { config, ...rest } = $macroDraft.get()?.input ?? {};
+  expect(Object.keys(config ?? {})).toEqual(["steps"]);
+  expect({ config: draft.input.config, ...rest }).toEqual(draft.input);
 });
 
-test("one swapped for another can't be saved until that is set up, and going back brings it back", () => {
-  const { button, press } = show(draftOf({ action: "wave", ref: "wave", parameters: {} }));
-  press("answer-replace");
+test("a button set up with one action can be given more", () => {
+  const { press } = show(draftOf(WAVE));
+  press("answer-more");
   openAll(press);
-  press("answer-jump");
-  expect(button("button-save-macro-action").props.disabled).toBe(true);
-  for (const _ of ["setting", "action", "app", "category"]) {
-    press("builder-back");
-  }
+  press("answer-wave");
   press("button-save-macro-action");
-  expect($macroDraft.get()?.input.config.actionStep?.action).toBe("wave");
+  expect(made()).toEqual(["wave", "wave"]);
+});
+
+test("a calculation that can't work is refused, with the reason", () => {
+  const { root, press } = show(draftOf({ ...WAVE, parameters: { text: "{random(1," } }));
+  press("button-save-macro-action");
+  expect(words(root.findByProps({ role: "alert" }))).not.toBe("");
+  expect(made()).toBeUndefined();
+});
+
+test.each([
+  ["/stream/alerts", "", null],
+  ["/", "?tab=main", "kept"],
+])("left for %s%s, the draft is %p", (pathname, search, outcome) => {
+  const draft = draftOf(WAVE);
+  const { close } = show(draft);
+  Object.assign(window.location, { pathname, search });
+  close();
+  Object.assign(window.location, { pathname: MACRO_ACTION_PATH, search: "" });
+  expect($macroDraft.get()).toBe(outcome === null ? null : draft);
 });
 
 test("leaving unchanged returns at once, with the draft as it was", () => {
@@ -162,11 +183,10 @@ test("leaving unchanged returns at once, with the draft as it was", () => {
   expect($macroDraft.get()).toBe(draft);
 });
 
-test("pressing the start says what starts it, and offers nothing after it", () => {
-  const { root, press } = show(draftOf({ action: "wave", ref: "wave", parameters: {} }));
+test("pressing the start says what starts it, and how to be asked for something at each press", () => {
+  const { root, press } = show(draftOf(WAVE));
   press("stop-trigger");
-  expect(words(root)).toContain("make an alert");
-  expect(words(root)).not.toContain("Add something after this");
+  expect(words(root)).toContain("{{name}}");
 });
 
 test("opened without a button to make it for, it goes to the dashboard", () => {
