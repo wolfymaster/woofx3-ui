@@ -3,7 +3,7 @@ import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@d
 import { CSS } from "@dnd-kit/utilities";
 import { CHAT_COMMAND_RUN_RESTRICTION, valuesToPairs } from "@shared/macro-run";
 import { Check, GripVertical, Loader2, Pencil, Plus, Radio, SlidersHorizontal, Trash2, Zap } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { applyMacroVariables, extractMacroVariables, isHexColor } from "@/lib/ma
 import { cn } from "@/lib/utils";
 import { MacroIconPreview } from "./macro-icon-picker";
 import { MacroConfigModal } from "./macro-pad-config-modal";
-import { type MacroPadRemoteTriggers, useNoRemoteTriggers } from "./macro-pad-remote-triggers";
+import { type MacroPadRemoteTriggers, REMOTE_PRESS_LABEL, useNoRemoteTriggers } from "./macro-pad-remote-triggers";
 import { MacroVariablePrompt } from "./macro-variable-prompt";
 
 interface MacroTileProps {
@@ -230,6 +230,12 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
   const canManage = remoteTriggers.canManage ?? true;
   const remoteTriggerStatuses = remoteTriggers.statuses;
   const RemoteTriggerSection = remoteTriggers.EditorSection;
+  let remoteTriggerSection: ReactNode = null;
+  if (RemoteTriggerSection && editingMacro) {
+    remoteTriggerSection = <RemoteTriggerSection macro={editingMacro} />;
+  } else if (RemoteTriggerSection && hasNewAlerts && canManage) {
+    remoteTriggerSection = <RemotePressHint />;
+  }
 
   // A macro with a trigger URL does, from anywhere, whatever it is set to do,
   // so only a manager may change that.
@@ -487,9 +493,7 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
         workflows={workflows}
         commands={commands ?? []}
         behaviorLocked={behaviorLocked}
-        remoteTriggerSection={
-          editingMacro && RemoteTriggerSection ? <RemoteTriggerSection macro={editingMacro} /> : null
-        }
+        remoteTriggerSection={remoteTriggerSection}
         onSave={handleSaveMacro}
       />
 
@@ -504,6 +508,16 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
         variables={pendingMacro ? extractMacroVariables(pendingMacro.config) : []}
         onSubmit={handleVariablesSubmitted}
       />
+    </div>
+  );
+}
+
+/** A link presses a saved button, so one being added has none yet. */
+function RemotePressHint() {
+  return (
+    <div className="space-y-0.5" data-testid="macro-remote-press-hint">
+      <p className="text-sm font-medium">{REMOTE_PRESS_LABEL}</p>
+      <p className="text-xs text-muted-foreground">Add the button first, then edit it to get its private link.</p>
     </div>
   );
 }

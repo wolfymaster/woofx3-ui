@@ -224,9 +224,22 @@ describe("planMacroRun", () => {
       expected: { ok: false, status: 422 },
     },
     {
-      name: "refuses send-message macros",
+      name: "posts a send-message macro's text with its variables filled in",
       type: "send-message",
-      config: { message: "hi" },
+      config: { message: " hi {{who}} " },
+      values: { who: "bob" },
+      expected: { ok: true, plan: { kind: "send-message", message: "hi bob" } },
+    },
+    {
+      name: "refuses a message longer than Twitch takes",
+      type: "send-message",
+      config: { message: "x".repeat(501) },
+      expected: { ok: false, status: 422 },
+    },
+    {
+      name: "refuses an empty message",
+      type: "send-message",
+      config: { message: "" },
       expected: { ok: false, status: 422 },
     },
     {

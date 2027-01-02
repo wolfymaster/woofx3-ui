@@ -400,6 +400,6 @@ describe("canTriggerRemotely", () => {
     expect(canTriggerRemotely("trigger-workflow")).toBe(true);
     expect(canTriggerRemotely("run-action")).toBe(true);
     expect(canTriggerRemotely("http-request")).toBe(false);
-    expect(canTriggerRemotely("send-message")).toBe(false);
+    expect(canTriggerRemotely("send-message")).toBe(true);
   });
 });

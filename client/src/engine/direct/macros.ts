@@ -24,6 +24,7 @@ import { fromMacroId, toMacroId } from "./ids";
 import { useEngineQuery, useEngineRequest } from "./query";
 import type { DirectRuntime } from "./runtime";
 import { directTwitch } from "./twitch";
+import { sendChatMessage } from "./twitch-chat";
 import {
   removeUISetting,
   UI_SETTING_NAMESPACES,
@@ -245,6 +246,10 @@ export function directMacrosGateway(runtime: DirectRuntime): MacrosGateway {
     }
     if (plan.kind === "run-action") {
       await runtime.call("runActions", (api) => api.runActions(macroRunActionsInput(plan.steps, UNRECORDED_ORIGIN)));
+      return { triggerId: null };
+    }
+    if (plan.kind === "send-message") {
+      await sendChatMessage(twitch, plan.message);
       return { triggerId: null };
     }
     // A chat-command macro runs as the broadcaster, as if they had typed it.

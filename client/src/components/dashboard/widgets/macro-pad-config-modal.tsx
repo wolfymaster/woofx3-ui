@@ -529,7 +529,7 @@ export function MacroConfigModal({
             )}
           </AdvancedDisclosure>
 
-          {macro && remoteTriggerSection && (
+          {remoteTriggerSection && (macro || type !== "http-request") && (
             <div className="rounded-md border border-border p-3">{remoteTriggerSection}</div>
           )}
         </div>

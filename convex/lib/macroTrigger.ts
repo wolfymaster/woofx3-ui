@@ -268,12 +268,10 @@ export function parseTriggerValues(input: {
 
 /**
  * Whether a macro of this type can have a trigger URL. HTTP-request macros are
- * fetched from the viewer's browser (see planMacroRun), and send-message
- * macros post through the signed-in user's Twitch link, which a trigger URL
- * does not carry.
+ * fetched from the viewer's browser (see planMacroRun).
  */
 export function canTriggerRemotely(type: MacroActionType): boolean {
-  return type === "chat-command" || type === "trigger-workflow" || type === "run-action";
+  return type !== "http-request";
 }
 
 // ---------------------------------------------------------------------------
