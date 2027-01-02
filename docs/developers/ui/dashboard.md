@@ -392,8 +392,9 @@ run in Convex through `macros.run` and `executeMacroPlan` (`convex/lib/macroExec
 in local mode the direct gateway calls the engine itself. A workflow macro
 calls the engine's `triggerWorkflowByName`; a chat-command macro must be a
 `!command` and calls the engine's `executeCommand` as the linked Twitch
-broadcaster (with an account, only owners and admins may press one), exactly as if they had typed it — the engine cannot post a plain chat
-message. An action macro holds one action and calls the engine's `runActions` with
+broadcaster (with an account, only owners and admins may press one), exactly as if they had typed it.
+A `send-message` macro posts from the dashboard, as the broadcaster; pressed by a remote trigger, the
+engine posts it (`twitchSendChatMessage`), so nobody has to be signed in. An action macro holds one action and calls the engine's `runActions` with
 that one step. The engine records no run for it, so there is no outcome to watch. The step is stored
 with `$ref` as `ref`, since Convex refuses `$` field names, and is converted back
 just before the RPC (`macroActionToEngineStep`). `http-request` fetches straight from the browser, so it is subject to
@@ -450,7 +451,7 @@ Remote triggers need an account: Convex serves the trigger URLs, so the desktop
 app's local mode has none. The hosted catalog mounts the pad with them
 (`hosted-macro-pad.tsx`); local mode's pad leaves them out.
 
-Any `chat-command`, `trigger-workflow` or `run-action` macro can get a **remote trigger**: a
+Any macro except `http-request`, which only a browser sends, can get a **remote trigger**: a
 secret token that presses the button with a single HTTP request, so an Elgato
 Stream Deck, Bitfocus Companion, Touch Portal, or a phone shortcut can drive the
 show without the dashboard open.
@@ -459,7 +460,8 @@ show without the dashboard open.
 
 1. On the dashboard, open the macro pad's edit mode and click the pencil on the
    macro.
-2. Switch on **Remote trigger**. Only an owner or admin of the engine can do this,
+2. Switch on **Remote trigger**, called **Press from a Stream Deck or phone** where the new alert
+   builder is on (a `send-message` macro can only get one there). Only an owner or admin of the engine can do this,
    and doing it approves what the macro does right now.
 3. Copy the token (or the full URL, or one of the ready-made examples) right away.
    **It is shown once**: woofx3 keeps only a SHA-256 hash of it, so if you lose it,

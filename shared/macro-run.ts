@@ -13,6 +13,7 @@ import {
   type MacroConfig,
   type MacroStep,
 } from "./macro-variables";
+import { chatMessageProblem } from "./twitch-chat";
 
 // A newline in a value would let one `{{var}}` smuggle a second line into a
 // chat command, and the other control characters have no business in one.
@@ -32,6 +33,7 @@ export const CHAT_COMMAND_RUN_RESTRICTION = "Only owners and admins can run chat
 export type MacroRunPlan =
   | { kind: "trigger-workflow"; workflowNameOrId: string }
   | { kind: "chat-command"; commandName: string; text: string }
+  | { kind: "send-message"; message: string }
   // The steps stay in their stored form (no `$` keys) because a plan crosses
   // Convex function boundaries; macroRunActionsInput converts them for the engine.
   | { kind: "run-action"; steps: MacroStep[] };
@@ -137,14 +139,6 @@ export function planMacroRun(
         "HTTP request macros run in the browser and cannot be triggered remotely; point the device at that URL directly",
     };
   }
-  if (type === "send-message") {
-    return {
-      ok: false,
-      status: 422,
-      error: "send message macros post from the dashboard and cannot be triggered remotely",
-    };
-  }
-
   const missing = missingMacroVariables(config, values);
   if (missing.length > 0) {
     return { ok: false, status: 400, error: `missing variables: ${missing.join(", ")}` };
@@ -169,6 +163,15 @@ export function planMacroRun(
       return { ok: false, status: 422, error: "this macro has no action selected" };
     }
     return { ok: true, plan: { kind: "run-action", steps } };
+  }
+
+  if (type === "send-message") {
+    const message = resolved.message?.trim() ?? "";
+    const problem = chatMessageProblem(message);
+    if (problem) {
+      return { ok: false, status: 422, error: problem };
+    }
+    return { ok: true, plan: { kind: "send-message", message } };
   }
 
   const parsed = chatCommandFromConfig(resolved);

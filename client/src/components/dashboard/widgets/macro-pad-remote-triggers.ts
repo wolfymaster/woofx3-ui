@@ -1,6 +1,9 @@
 import type { ComponentType } from "react";
 import type { Macro } from "@/engine/types";
 
+/** What the new button editor calls a remote trigger, before and after the button is saved. */
+export const REMOTE_PRESS_LABEL = "Press from a Stream Deck or phone";
+
 /**
  * What the macro pad shows of remote trigger URLs, which only the hosted app
  * serves: each triggered macro's status, the editor's trigger section, and

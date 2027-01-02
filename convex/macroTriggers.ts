@@ -131,7 +131,7 @@ export const storeTokenHash = internalMutation({
       throw new Error("Macro not found");
     }
     if (!canTriggerRemotely(macro.type)) {
-      throw new Error("Only chat-command and workflow macros can have a remote trigger");
+      throw new Error("HTTP request macros cannot have a remote trigger");
     }
 
     // Minting approves the macro as it stands now.

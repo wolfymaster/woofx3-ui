@@ -4,6 +4,8 @@ import {
   macroCommandRefusal,
   macroRunActionsInput,
 } from "@shared/macro-run";
+import { readChatMessageAnswer } from "@shared/twitch-chat";
+import { readHelixResult } from "@shared/twitch-helix-answer";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { createEngineRpcSession, type EngineApi } from "./engineInstanceUrl";
@@ -54,6 +56,11 @@ export async function executeMacroPlan(
     return {};
   }
 
+  if (plan.kind === "send-message") {
+    await postAsBroadcaster(rpc, plan.message);
+    return {};
+  }
+
   if (!engine.broadcasterLogin) {
     throw new MacroRunRefused(MACRO_NEEDS_TWITCH_LINK);
   }
@@ -72,6 +79,26 @@ export async function executeMacroPlan(
     throw new MacroRunRefused(macroCommandRefusal(plan.commandName, result.message));
   }
   return {};
+}
+
+/**
+ * Post in chat through the engine, which holds the channel's Twitch link, so nobody has to be
+ * signed in. Never falls back to another route: after an unconfirmed send, the message may be in
+ * chat already.
+ */
+export async function postAsBroadcaster(rpc: Pick<EngineApi, "twitchSendChatMessage">, message: string): Promise<void> {
+  const answer = readHelixResult(await rpc.twitchSendChatMessage({ message }));
+  if (answer.kind === "unconfirmed") {
+    throw new Error(`the engine could not confirm the chat message: ${answer.error}`);
+  }
+  if (answer.kind === "refused") {
+    throw new MacroRunRefused(engineRefusalReason(new Error(answer.error)));
+  }
+  try {
+    await readChatMessageAnswer(answer.response);
+  } catch (err) {
+    throw new MacroRunRefused(engineRefusalReason(err instanceof Error ? err : new Error(String(err))));
+  }
 }
 
 /**

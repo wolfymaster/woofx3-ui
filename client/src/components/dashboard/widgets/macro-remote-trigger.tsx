@@ -14,11 +14,14 @@ import { convexSiteUrl } from "@/lib/convexSiteUrl";
 import { TRY_AGAIN } from "@/lib/copy";
 import { extractMacroVariables } from "@/lib/macro-pad";
 import { type MacroTriggerTarget, macroTriggerExamples, macroTriggerStatusLabel } from "@/lib/macro-trigger-examples";
+import { REMOTE_PRESS_LABEL } from "./macro-pad-remote-triggers";
 
 interface MacroRemoteTriggerProps {
   instanceId: Id<"instances">;
   /** The saved macro. A trigger fires what is stored, not unsaved edits in the form. */
   macro: Macro;
+  /** Whether the viewer has the new button editor, where a Send Message button can have a link too. */
+  hasNewAlerts: boolean;
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -101,7 +104,7 @@ function RevealedTrigger({
  * A macro's remote trigger: a secret link any device can call to press the
  * button. Owners and admins manage it; other members see its status only.
  */
-export function MacroRemoteTrigger({ instanceId, macro }: MacroRemoteTriggerProps) {
+export function MacroRemoteTrigger({ instanceId, macro, hasNewAlerts }: MacroRemoteTriggerProps) {
   const status = useQuery(api.macroTriggers.listForInstance, { instanceId });
   const issueToken = useAction(api.macroTriggers.issueToken);
   const revoke = useMutation(api.macroTriggers.revoke);
@@ -126,11 +129,13 @@ export function MacroRemoteTrigger({ instanceId, macro }: MacroRemoteTriggerProp
   if (macro.type === "http-request") {
     return (
       <p className="text-xs text-muted-foreground" data-testid="macro-trigger-unavailable">
-        Can't be pressed from other devices.
+        {hasNewAlerts
+          ? "Can't be pressed from a Stream Deck or phone, because the request is sent from your browser."
+          : "Can't be pressed from other devices."}
       </p>
     );
   }
-  if (!canTriggerRemotely(macro.type)) {
+  if (!canTriggerRemotely(macro.type) || (macro.type === "send-message" && !hasNewAlerts)) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="macro-trigger-unavailable">
         Can't be pressed from other devices.
@@ -173,7 +178,7 @@ export function MacroRemoteTrigger({ instanceId, macro }: MacroRemoteTriggerProp
     <div className="space-y-3" data-testid="macro-remote-trigger">
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <Label htmlFor="macro-remote-trigger-switch">Remote trigger</Label>
+          <Label htmlFor="macro-remote-trigger-switch">{hasNewAlerts ? REMOTE_PRESS_LABEL : "Remote trigger"}</Label>
           <p className="text-xs text-muted-foreground">
             {trigger
               ? macroTriggerStatusLabel(trigger)

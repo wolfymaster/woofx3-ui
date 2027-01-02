@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -61,7 +62,8 @@ const engine = {
   modules: { useWorkflowsRequest: () => list },
   twitchChat: { useSendMessageRequest: request },
 } satisfies { [Group in keyof EngineGateway]?: Partial<Record<keyof EngineGateway[Group], unknown>> };
-const useRemoteTriggers = () => ({ canManage: true, statuses: {} });
+const EditorSection = () => null;
+const useRemoteTriggers = () => ({ canManage: true, statuses: {}, EditorSection });
 
 async function show(hasNewAlerts: boolean) {
   const { hook, history } = memoryLocation({ path: "/", record: true });
@@ -117,4 +119,13 @@ test("a button set up to run a workflow asks for something to do where the new a
   expect(told).toEqual(['Choose what "Old" does']);
   await (await show(false)).press("old");
   expect(ran).toEqual(["old"]);
+});
+
+test("a button being added says where its link for other devices will be, with the new alert screens only", async () => {
+  await show(true);
+  expect(renderToStaticMarkup(dialog?.remoteTriggerSection as ReactElement)).toContain(
+    "Press from a Stream Deck or phone"
+  );
+  await show(false);
+  expect(dialog?.remoteTriggerSection).toBeFalsy();
 });

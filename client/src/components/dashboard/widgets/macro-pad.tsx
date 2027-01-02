@@ -29,7 +29,7 @@ import { applyMacroVariables, extractMacroVariables, isHexColor } from "@/lib/ma
 import { cn } from "@/lib/utils";
 import { MacroIconPreview } from "./macro-icon-picker";
 import { MacroConfigModal } from "./macro-pad-config-modal";
-import { type MacroPadRemoteTriggers, useNoRemoteTriggers } from "./macro-pad-remote-triggers";
+import { type MacroPadRemoteTriggers, REMOTE_PRESS_LABEL, useNoRemoteTriggers } from "./macro-pad-remote-triggers";
 import { MacroVariablePrompt } from "./macro-variable-prompt";
 
 interface MacroTileProps {
@@ -488,7 +488,8 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
         commands={commands ?? []}
         behaviorLocked={behaviorLocked}
         remoteTriggerSection={
-          editingMacro && RemoteTriggerSection ? <RemoteTriggerSection macro={editingMacro} /> : null
+          RemoteTriggerSection &&
+          ((editingMacro && <RemoteTriggerSection macro={editingMacro} />) || (hasNewAlerts && <RemotePressHint />))
         }
         onSave={handleSaveMacro}
       />
@@ -504,6 +505,16 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
         variables={pendingMacro ? extractMacroVariables(pendingMacro.config) : []}
         onSubmit={handleVariablesSubmitted}
       />
+    </div>
+  );
+}
+
+/** A link presses a saved button, so one being added has none yet. */
+function RemotePressHint() {
+  return (
+    <div className="space-y-0.5" data-testid="macro-remote-press-hint">
+      <p className="text-sm font-medium">{REMOTE_PRESS_LABEL}</p>
+      <p className="text-xs text-muted-foreground">Add the button first, then edit it to get its private link.</p>
     </div>
   );
 }

@@ -15,10 +15,11 @@ import { MacroRemoteTrigger } from "./macro-remote-trigger";
 
 function RemoteTriggerSection({ macro }: { macro: Macro }) {
   const { instance } = useInstance();
+  const hasNewAlerts = useNewAlerts() === true;
   if (!instance) {
     return null;
   }
-  return <MacroRemoteTrigger instanceId={instance._id} macro={macro} />;
+  return <MacroRemoteTrigger instanceId={instance._id} macro={macro} hasNewAlerts={hasNewAlerts} />;
 }
 
 function useHostedRemoteTriggers(): MacroPadRemoteTriggers {

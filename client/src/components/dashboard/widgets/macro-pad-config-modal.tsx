@@ -529,9 +529,7 @@ export function MacroConfigModal({
             )}
           </AdvancedDisclosure>
 
-          {macro && remoteTriggerSection && (
-            <div className="rounded-md border border-border p-3">{remoteTriggerSection}</div>
-          )}
+          {remoteTriggerSection && <div className="rounded-md border border-border p-3">{remoteTriggerSection}</div>}
         </div>
 
         <DialogFooter>
