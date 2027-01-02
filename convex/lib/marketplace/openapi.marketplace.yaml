@@ -159,6 +159,7 @@ paths:
           in: header
           description: Required with X-License-Key; at most 128 characters.
           schema: { type: string, maxLength: 128 }
+        - $ref: "#/components/parameters/EngineHostingHeader"
       responses:
         "200":
           description: The bundle and the modules its widgets come from.
@@ -420,6 +421,34 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /library:
+    get:
+      tags: [commerce]
+      operationId: listLibrary
+      summary: Page the listings an account holds, with what the catalog says of each
+      security:
+        - serviceBearer: []
+      parameters:
+        - { $ref: "#/components/parameters/BuyerRef" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Newest first. Never a revoked entitlement, and never a license key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/LibraryItem" } }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
   /authors/{slug}:
     parameters:
       - { name: slug, in: path, required: true, schema: { type: string } }
@@ -613,6 +642,7 @@ paths:
           in: header
           description: Required with X-License-Key; at most 128 characters (otherwise 400 install_id_required).
           schema: { type: string }
+        - $ref: "#/components/parameters/EngineHostingHeader"
       responses:
         "200":
           description: The signed URL. `sha256` and `sizeBytes` are absent for a module published before they were recorded.
@@ -1153,6 +1183,30 @@ paths:
         "403":
           description: The billing token asked for an operator's revoke, reason operator (reason_not_allowed).
           content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /entitlements/{id}/usage:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [billing]
+      operationId: getEntitlementUsage
+      summary: What an entitlement has been installed and downloaded for
+      description: |
+        The billing module reads it to decide whether a module purchase may be
+        refunded. A download counts from the moment its link is issued, not when
+        the archive is fetched. Revoked entitlements answer too.
+      security:
+        - billingBearer: []
+      responses:
+        "200":
+          description: The entitlement's usage.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntitlementUsage" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -1970,6 +2024,15 @@ components:
       description: The operator's token. Every change needs the actor and reason headers.
 
   parameters:
+    EngineHostingHeader:
+      name: X-Engine-Hosting
+      in: header
+      description: |
+        How the engine asking is run, as it reports it. It is recorded with the
+        install and the download so a refund can be judged on whether the module
+        left the platform's own engines. Absent means the engine did not say,
+        which a refund reads as the strictest case. Any other value is 400.
+      schema: { $ref: "#/components/schemas/EngineHosting" }
     EngineVersion:
       name: engineVersion
       in: query
@@ -2056,6 +2119,7 @@ components:
         - engine_too_old
         - entitlement_not_found
         - entitlement_revoked
+        - event_namespace_taken
         - forbidden
         - id_mismatch
         - image_not_found
@@ -2181,6 +2245,17 @@ components:
         ratingCount: { type: integer }
         authorAvatarUrl: { type: string }
         updatedAt: { type: string, format: date-time }
+    LibraryItem:
+      type: object
+      required: [listingId, source, acquiredAt, delisted]
+      properties:
+        listingId: { type: string }
+        source: { $ref: "#/components/schemas/EntitlementSource" }
+        acquiredAt: { type: string, format: date-time }
+        delisted: { type: boolean, description: "An operator took the listing out of the catalog, or it was deleted. Its holders keep it. A replaced edition is not delisted; its `supersededBy` names the one new accounts get." }
+        listing:
+          $ref: "#/components/schemas/CatalogItem"
+          description: Absent when the listing was deleted.
     CatalogDetail:
       allOf:
         - $ref: "#/components/schemas/CatalogItem"
@@ -2334,6 +2409,37 @@ components:
       properties:
         error: { $ref: "#/components/schemas/Error" }
         intent: { $ref: "#/components/schemas/Intent" }
+    EngineHosting:
+      type: string
+      enum: [managed, self, local]
+    EntitlementUsage:
+      type: object
+      description: What an entitlement has been used for, oldest first. Only billing reads it, to judge a refund.
+      required: [entitlementId, listingId, revoked, activations, downloads]
+      properties:
+        entitlementId: { type: string }
+        listingId: { type: string }
+        revoked: { type: boolean }
+        activations:
+          type: array
+          description: Installs that downloaded with the entitlement's key, still recorded (an operator's clear forgets them; downloads stay).
+          items:
+            type: object
+            required: [installId, firstSeenAt]
+            properties:
+              installId: { type: string }
+              firstSeenAt: { type: string, format: date-time }
+              engineHosting: { $ref: "#/components/schemas/EngineHosting" }
+        downloads:
+          type: array
+          description: Download links issued to a holder of the entitlement, one per link.
+          items:
+            type: object
+            required: [issuedAt]
+            properties:
+              installId: { type: string }
+              issuedAt: { type: string, format: date-time }
+              engineHosting: { $ref: "#/components/schemas/EngineHosting" }
     Entitlement:
       type: object
       description: An entitlement as billing and operators see it. It never carries the license key.

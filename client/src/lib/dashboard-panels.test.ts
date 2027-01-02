@@ -5,6 +5,7 @@ import {
   configureWidget,
   isPanelMounted,
   moveWidget,
+  openPanelIndex,
   removeWidget,
   resizeZone,
 } from "./dashboard-panels";
@@ -19,6 +20,23 @@ describe("isPanelMounted", () => {
 
   test("the first panel mounts only itself and the next", () => {
     expect([0, 1, 2].map((index) => isPanelMounted(index, 0))).toEqual([true, true, false]);
+  });
+});
+
+describe("openPanelIndex", () => {
+  const panels = ["one", "two", "three"].map((id) => ({ id, name: id, layoutId: "single", widgets: [] }));
+
+  test("finds the panel left open", () => {
+    expect(openPanelIndex(panels, "three")).toBe(2);
+  });
+
+  test("opens the first when none was left open, or that one is gone", () => {
+    expect(openPanelIndex(panels, null)).toBe(0);
+    expect(openPanelIndex(panels.slice(0, 2), "three")).toBe(0);
+  });
+
+  test("opens the first while the panels load", () => {
+    expect(openPanelIndex(undefined, "three")).toBe(0);
   });
 });
 

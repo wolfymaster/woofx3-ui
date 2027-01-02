@@ -8,6 +8,7 @@ import { formView } from "@/components/resources/views/form-view";
 import { queueView } from "@/components/resources/views/queue-view";
 import { scheduleView } from "@/components/resources/views/schedule-view";
 import { timerView } from "@/components/resources/views/timer-view";
+import type { SettingsHome } from "@/lib/settings-home";
 import type { TriggerPreset } from "@/lib/workflow-presets";
 
 /**
@@ -28,6 +29,8 @@ export interface KindView {
    * as the goals a goal trigger fires on. Null for a trigger with nothing to add.
    */
   triggerDetail?: (preset: TriggerPreset, props: ResourceDetailProps) => ReactNode;
+  /** Installed items whose settings are changed from this page, though they have no row in its list. */
+  itemSettings?: SettingsHome;
 }
 
 /** The kinds the dashboard knows well enough to show better than their declarations alone do. */

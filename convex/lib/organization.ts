@@ -63,3 +63,13 @@ export const lifecycleReasonValidator = v.union(
   v.literal("operator")
 );
 export type LifecycleReason = Infer<typeof lifecycleReasonValidator>;
+
+/**
+ * Suspensions of an org with no plan in force: its trial, subscription or complimentary plan is over. A failed payment
+ * and an operator's suspension keep the plan, which comes back when they are settled.
+ */
+export const NO_PLAN_REASONS: readonly LifecycleReason[] = [
+  "no_payment_method",
+  "subscription_canceled",
+  "provider_ended",
+];

@@ -37,6 +37,12 @@ export type ModuleOAuthResult =
   | { status: "error"; message: string };
 
 export interface MarketplaceMode {
+  /**
+   * Whether this viewer gets the new store in place of today's: undefined while
+   * loading, so a page never shows one and then the other. A hook, like
+   * `useSettingSources`.
+   */
+  useNewStore: () => boolean | undefined;
   /** Whether listings can be bought: quotes, what the account owns, and checkout. */
   purchases: boolean;
   /** Whether a module can be installed from an archive uploaded here. */

@@ -98,7 +98,7 @@ export function accountSummaryDto(
   owner: Doc<"users"> | null,
   memberCount: number,
   entitlements: Entitlements,
-  managedEngineCount: number
+  engineCounts: Pick<AccountSummaryDto, "managedEngineCount" | "selfHostedEngineCount">
 ): AccountSummaryDto {
   return {
     id: account._id,
@@ -106,7 +106,7 @@ export function accountSummaryDto(
     owner: owner ? userRefDto(owner) : null,
     memberCount,
     plan: entitlements.plan ? { key: entitlements.plan.key, name: entitlements.plan.name } : null,
-    managedEngineCount,
+    ...engineCounts,
     createdAt: account.createdAt,
   };
 }
@@ -132,6 +132,7 @@ export function instanceDto(instance: Doc<"instances">): InstanceDto {
     hosting: instance.hosting ?? "external",
     createdAt: instance.createdAt,
     lastEngineActivityAt: instance.lastEngineActivityAt ?? null,
+    connected: instance.clientId !== undefined,
     companionHostname: instance.companionHostname ?? null,
     marketplaceDevAccess: instance.marketplaceDevAccess ?? false,
   };

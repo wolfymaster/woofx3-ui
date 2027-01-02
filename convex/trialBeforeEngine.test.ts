@@ -101,6 +101,51 @@ describe("the trial starts before the engine is built", () => {
   });
 });
 
+describe("a self-hosted organization that adds hosting", () => {
+  const realFetch = globalThis.fetch;
+  beforeEach(() => {
+    globalThis.fetch = (async () => Response.json({ version: 1 }, { status: 201 })) as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  test("asks for its trial then, once", async () => {
+    const t = newBackend();
+    const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Self" }));
+    const user = as(t, userId);
+    await user.mutation(api.accounts.registerSelfHosted, {});
+    const accountId = await user.mutation(api.accounts.ensureMyAccount, {});
+    await user.mutation(api.instances.create, { accountId, name: "Box", url: "localhost:8080" });
+    const trialsAsked = () =>
+      t.run(async (ctx) => {
+        const jobs = await ctx.db.system.query("_scheduled_functions").collect();
+        return jobs.filter((job) => job.name.includes("ensureBilling")).length;
+      });
+    expect(await trialsAsked()).toBe(0);
+    const addHosting = () =>
+      t.mutation(internal.provisioningInternal.reserveManagedInstance, {
+        accountId,
+        userId,
+        slug: "self",
+        newRegistrationToken: "token-1",
+        newCreateRequestId: "request-1",
+      });
+    await addHosting();
+    expect(await trialsAsked()).toBe(1);
+    await t.run(async (ctx) => {
+      await insertProjection(ctx, accountId, { standing: "trialing", trialEndsAt: 111 });
+      const build = await ctx.db.query("engineProvisioning").unique();
+      if (build === null) {
+        throw new Error("adding hosting made no build");
+      }
+      await ctx.db.patch(build._id, { status: "failed" });
+    });
+    await addHosting();
+    expect(await trialsAsked()).toBe(1);
+  });
+});
+
 describe("provisioning while suspended", () => {
   test("is refused, even after the org deleted its stopped engine", async () => {
     const t = newBackend();

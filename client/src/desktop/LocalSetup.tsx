@@ -21,13 +21,13 @@ import { useTwitchConnect } from "@/hooks/use-twitch-connect";
 import { TRY_AGAIN } from "@/lib/copy";
 import { localDashboardCatalog } from "@/lib/dashboard-widgets/local-catalog";
 import { useLogger } from "@/lib/logger-context";
+import { TWITCH_MODULE_ID } from "@/lib/module-key";
 import { SETUP_STEPS, setupStepPath } from "@/lib/setup-steps";
 import {
   localDefaultDashboardWidgets,
   localSetupStep,
   SEED_APPLY_DELAYS_MS,
   seedHasPending,
-  TWITCH_MODULE_ID,
   twitchModuleInstalled,
 } from "./local-setup";
 

@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { ArrowLeft, ChevronRight, CornerDownLeft, Loader2 } from "lucide-react";
 import { type KeyboardEvent, useMemo, useState } from "react";
 import { useLocation } from "wouter";
+import type { NavSection } from "@/components/layout/nav-config";
 import {
   Command,
   CommandEmpty,
@@ -38,6 +39,8 @@ import { useActionCommands } from "./use-action-commands";
 import { useItemCommands } from "./use-item-commands";
 
 interface CommandPaletteProps {
+  /** The menu whose pages it offers; the caller passes the same array each render. */
+  menu: NavSection[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -47,11 +50,11 @@ const SEARCH_LIMIT_PER_GROUP = 5;
 
 const ON_THIS_PAGE_HEADING = "On this page";
 
-export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+export function CommandPalette({ menu, open, onOpenChange }: CommandPaletteProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Mounted only while open, so the palette's queries run only while it is in use. */}
-      {open && <PaletteContent onClose={() => onOpenChange(false)} />}
+      {open && <PaletteContent menu={menu} onClose={() => onOpenChange(false)} />}
     </Dialog>
   );
 }
@@ -93,7 +96,7 @@ function openItem(commands: readonly PaletteCommand[], location: string): Palett
     .sort((a, b) => href(b).length - href(a).length)[0];
 }
 
-function PaletteContent({ onClose }: { onClose: () => void }) {
+function PaletteContent({ menu, onClose }: { menu: NavSection[]; onClose: () => void }) {
   const [location, navigate] = useLocation();
   const { instance, instances, setInstance } = useInstance();
   const { toast } = useToast();
@@ -112,8 +115,8 @@ function PaletteContent({ onClose }: { onClose: () => void }) {
   const canInviteTeammates = teamInviteAccess(teamData) === "allowed";
   const hasNewAlerts = useNewAlerts() ?? false;
   const navigation = useMemo(
-    () => navigationCommands(hosting, isAdmin, resourceKindItems, canInviteTeammates, hasNewAlerts),
-    [hosting, isAdmin, resourceKindItems, canInviteTeammates, hasNewAlerts]
+    () => navigationCommands(menu, hosting, isAdmin, resourceKindItems, canInviteTeammates, hasNewAlerts),
+    [menu, hosting, isAdmin, resourceKindItems, canInviteTeammates, hasNewAlerts]
   );
   const items = useItemCommands(instance, hasNewAlerts);
   const actions = useActionCommands(instance, instances, setInstance);

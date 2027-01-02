@@ -142,6 +142,10 @@ export default defineSchema({
     name: v.string(),
     ownerId: v.id("users"),
     createdAt: v.number(),
+    // The owner registered to run woofx3 themselves, so with no engine yet
+    // they belong in their account, not in front of the plans. An owner who
+    // left a checkout unpaid has an organization that is otherwise the same.
+    selfHosted: v.optional(v.boolean()),
     // Set when an operator removes the organization: from then on it has no
     // members, appears in no listing and grants nothing, while
     // accountRemoval.sweep deletes what belongs to it and then the row itself.
@@ -283,6 +287,7 @@ export default defineSchema({
     awakeHoursOverride: v.optional(awakeHoursOverrideValidator),
   })
     .index("by_account", ["accountId"])
+    .index("by_hosting", ["hosting"])
     .index("by_webhook_secret", ["webhookSecret"]),
 
   // instanceLiveState: live stream presence per instance, driven by STREAM_ONLINE/OFFLINE

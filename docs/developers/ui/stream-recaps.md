@@ -12,6 +12,9 @@ the command palette. In the hosted app those are the `streamSessionSummaries`
 rows described below; local mode reads the engine itself (see
 [Local mode](#local-mode)).
 
+The list is Recaps in the Stream menu. In the [stage layout](./overview) it is
+Review, the page Post-stream opens on, with Supporters beside it.
+
 ## The session in progress
 
 `streamRecap.refreshOpenSession` asks the engine for its newest session

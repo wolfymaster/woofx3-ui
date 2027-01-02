@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { actionErrorMessage } from "@/lib/action-error";
+import { connectFailureMessage, registrationTokenArgs } from "@/lib/registration-token";
 import { useOrganization } from "./organization-context";
 
 interface EngineConnectionCardProps {
@@ -62,14 +63,9 @@ export function EngineConnectionCard({ instanceId, instance }: EngineConnectionC
     setError(null);
     setConnecting(true);
     try {
-      const token = registrationToken?.trim();
-      const result = await registerInstance({ instanceId, ...(token ? { registrationToken: token } : {}) });
+      const result = await registerInstance({ instanceId, ...registrationTokenArgs(registrationToken) });
       if (!result.ok) {
-        setError(
-          token
-            ? "Couldn't connect. Check the address and registration token and try again."
-            : "Couldn't connect. Check the address and try again."
-        );
+        setError(connectFailureMessage(registrationToken));
       }
     } catch (e) {
       setError(actionErrorMessage(e));

@@ -28,6 +28,7 @@ import {
 } from "./lib/managedEngineActions";
 import { isUpgrade } from "./lib/releaseVersion";
 import { logger } from "./logger";
+import { assertPlanCanceled } from "./org/engineRemoval";
 import { can, requireActionInAction, viewerRoles } from "./org/policy";
 import { performRegistration } from "./registration";
 
@@ -427,6 +428,7 @@ export const deleteManagedEngine = action({
   args: { instanceId: v.id("instances") },
   handler: async (ctx, { instanceId }): Promise<{ deprovisioning: boolean }> => {
     await requireActionInAction(ctx, { engine: instanceId }, "deleteEngine");
+    await assertPlanCanceled(ctx, instanceId);
     // Not requireManagedRow: deleting stays open to the owner while the org is suspended, operating does not.
     return deleteManagedEngineRow(ctx, await managedRow(ctx, instanceId));
   },

@@ -12,7 +12,7 @@ import { AskAdminToConnectTwitch } from "@/components/setup/twitch-step";
 import { useInstance } from "@/hooks/use-instance";
 import { useOptimisticInstanceQuery } from "@/hooks/use-optimistic-instance-query";
 import { IS_DESKTOP } from "@/lib/desktop";
-import { noEnginePath } from "@/lib/onboarding-route";
+import { noEnginePath, reconnectPath } from "@/lib/onboarding-route";
 import { firstIncompleteStep, overlayPageRedirects, setupStepPath } from "@/lib/setup-steps";
 import { $dashboardLayoutHint } from "@/lib/stores";
 
@@ -47,10 +47,11 @@ function ContentPlaceholder({ onDashboard }: { onDashboard: boolean }) {
  *
  * The dashboard needs an engine: where to go is the server's answer
  * (`access.entry`). A user with no registered engine, their own or one they
- * were invited to, is sent on by `noEnginePath`: an organization owner to
- * onboarding, which passes them on to wherever setup is (connecting, or the
- * overlay page while the engine is built), and a user with no organization of
- * their own, such as a sponsor, to their account. That holds across a refresh
+ * were invited to, is sent on by `noEnginePath`: to onboarding, which passes
+ * them on to wherever setup is (connecting, or the overlay page while the
+ * engine is built), or to their account when they run woofx3 themselves or
+ * belong to someone else's organization. The owner of a self-hosted engine
+ * that lost its connection goes to reconnect it (`reconnectPath`). That holds across a refresh
  * or a return days later, and for someone removed from their only engine. A selected engine that isn't usable is swapped for the
  * one the server chose. A hosted engine whose organization is suspended shows
  * the suspended page instead of its content. A managed engine still being
@@ -87,7 +88,7 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
   const [onDashboard] = useRoute("/");
   const switching = entry?.kind === "engine" && !enteredEngine;
   const isChecking = entry === undefined || entry === null || switching || (enteredEngine && setup === undefined);
-  const needsEngine = entry?.kind === "createEngine";
+  const needsEngine = entry?.kind === "createEngine" || entry?.kind === "reconnect";
   const needsTwitch =
     enteredEngine && setup !== undefined && setup !== null && setup.twitchRequired && setup.twitchUsername === null;
 
@@ -102,7 +103,13 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
       return;
     }
     if (entry?.kind === "createEngine") {
-      navigate(noEnginePath({ ownsOrganization: entry.accountId !== null, hasAccountPortal: !IS_DESKTOP }));
+      navigate(noEnginePath({ landing: entry.landing, hasAccountPortal: !IS_DESKTOP }));
+      return;
+    }
+    if (entry?.kind === "reconnect") {
+      // The account page opens in the organization of the selected engine.
+      setInstance(entry.instanceId);
+      navigate(reconnectPath({ instanceId: entry.instanceId, hasAccountPortal: !IS_DESKTOP }));
       return;
     }
     if (!setup?.canManageSetup) {
@@ -119,7 +126,7 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
     if (overlayPageRedirects(setup.overlayPending, location)) {
       navigate(setupStepPath("overlay"));
     }
-  }, [isAuthenticated, isChecking, entry, needsTwitch, setup, location, navigate]);
+  }, [isAuthenticated, isChecking, entry, needsTwitch, setup, location, navigate, setInstance]);
 
   let content: ReactNode =
     enteredEngine && instance ? <EngineSleepGate instanceId={instance._id}>{children}</EngineSleepGate> : children;
@@ -128,7 +135,7 @@ export function OnboardingGuard({ children }: { children: ReactNode }) {
   } else if (needsEngine) {
     content = null;
   } else if (entry?.kind === "suspended") {
-    content = <SuspendedEngine entry={entry} />;
+    content = <SuspendedEngine entry={entry} onOpen={setInstance} />;
   } else if (entry?.kind === "engine" && entry.starting) {
     content = <StartingDashboard />;
   } else if (needsTwitch) {

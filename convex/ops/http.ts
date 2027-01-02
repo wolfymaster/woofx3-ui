@@ -92,7 +92,13 @@ export const opsHandler = httpAction(async (ctx, request) => {
       return outcome.ok ? ok(outcome.result) : error(outcome.status, outcome.code, outcome.message);
     }
     case "accounts.list":
-      return ok(await ctx.runQuery(internal.ops.reads.searchAccounts, { q, cursor }));
+      return ok(
+        await ctx.runQuery(internal.ops.reads.searchAccounts, {
+          q,
+          cursor,
+          selfHosted: url.searchParams.get("selfHosted") === "true",
+        })
+      );
     case "accounts.get": {
       const account = await ctx.runQuery(internal.ops.reads.getAccount, {
         accountId: route.accountId,

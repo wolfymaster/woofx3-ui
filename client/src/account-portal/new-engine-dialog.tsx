@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { SlugStatus, slugSubmittable, useSlugAvailability } from "@/components/onboarding/slug-availability";
+import { RegistrationTokenField } from "@/components/registration-token-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { actionErrorMessage, isPlanLimitRefusal } from "@/lib/action-error";
+import { connectFailureMessage, registrationTokenArgs } from "@/lib/registration-token";
 import { $currentInstanceId } from "@/lib/stores";
 import { PLANS_PATH } from "./portal-pages";
 
@@ -50,6 +52,7 @@ export function NewEngineDialog({
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [url, setUrl] = useState("");
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [planLimited, setPlanLimited] = useState(false);
@@ -63,6 +66,7 @@ export function NewEngineDialog({
     setSlug("");
     setSlugEdited(false);
     setUrl("");
+    setRegistrationToken(null);
     setError(null);
   }
 
@@ -85,9 +89,9 @@ export function NewEngineDialog({
 
   async function createExternal(): Promise<Id<"instances"> | null> {
     const instanceId = await createInstance({ accountId, name: name.trim(), url: url.trim() });
-    const result = await registerInstance({ instanceId });
+    const result = await registerInstance({ instanceId, ...registrationTokenArgs(registrationToken) });
     if (!result.ok) {
-      setError("We couldn't connect to that server. Check the address and try again.");
+      setError(connectFailureMessage(registrationToken));
       return null;
     }
     return instanceId;
@@ -192,21 +196,24 @@ export function NewEngineDialog({
                 <SlugStatus slug={slug} check={check} />
               </div>
             ) : (
-              <div>
-                <Label htmlFor="new-engine-url">Server address</Label>
-                <Input
-                  id="new-engine-url"
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder="localhost:8080"
-                  className="mt-1 font-mono"
-                  required
-                  data-testid="input-new-engine-url"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Where your server is running. Include the port if it needs one.
-                </p>
-              </div>
+              <>
+                <div>
+                  <Label htmlFor="new-engine-url">Server address</Label>
+                  <Input
+                    id="new-engine-url"
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder="localhost:8080"
+                    className="mt-1 font-mono"
+                    required
+                    data-testid="input-new-engine-url"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Where your server is running. Include the port if it needs one.
+                  </p>
+                </div>
+                <RegistrationTokenField value={registrationToken} onChange={setRegistrationToken} />
+              </>
             )}
 
             {(error ?? check.checkError) && <p className="text-sm text-destructive">{error ?? check.checkError}</p>}

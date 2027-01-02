@@ -71,6 +71,7 @@ Everything environment-specific lives in the `staging` and `production` GitHub E
 | `SENTRY_AUTH_TOKEN` | secret | Optional. Sentry token used to upload source maps while the image builds. Without it no source maps are made and Sentry shows minified stack traces. Docker reuses a cached build of an unchanged commit, so set it before the deploy that should upload |
 | `VITE_POSTHOG_KEY` | variable | Optional. PostHog project key (`phc_...`), the marketing site's variable name, baked into the bundle. Empty turns analytics off: no banner, no requests |
 | `VITE_POSTHOG_HOST` | variable | Optional. PostHog's ingestion host; defaults to `https://us.i.posthog.com` (`https://eu.i.posthog.com` for an EU project) |
+| `SEED_ACCOUNT_EMAIL`, `SEED_ACCOUNT_PASSWORD` | secrets | Optional, `staging` only. The [test account](./previews.md#the-test-account) seeded there |
 | `RAILWAY_ENVIRONMENT_ID` | variable | Railway environment of the UI service |
 | `RAILWAY_SERVICE_ID` | variable | Railway UI service in that environment |
 
@@ -82,9 +83,17 @@ Railway pulls the image from GHCR. The `woofx3-ui` package must be public, or th
 
 The Convex backend's errors reach Sentry through Convex's own exception reporting integration, set up per deployment in the Convex dashboard; no code or variable here is involved. Preview images take `VITE_SENTRY_DSN` from the `preview` environment and upload no source maps.
 
+### Content policy
+
+`deploy/Caddyfile` sends a `Content-Security-Policy-Report-Only` header with the dashboard, so that a script from anywhere but our own origin, the payment provider, the sign-up challenge or Cloudflare's own web analytics (which Cloudflare adds to proxied pages unless that is switched off in its dashboard) is noticed. It blocks nothing. The app logs each violation as a warning, "Content policy violation" (`client/src/lib/content-policy.ts`), which reaches Sentry's logs with the directive and the blocked address. To enforce it, wait until those logs show only sources that should be blocked, then rename the header to `Content-Security-Policy`. A new third-party script needs its host added there, and a changed inline script in `client/index.html` needs its new hash. The desktop app has its own policy (`companion/src-tauri/tauri.conf.json`), and the public user page under `/u/` has none.
+
+### Page counts by Cloudflare
+
+Cloudflare adds its Web Analytics script (`static.cloudflareinsights.com/beacon.min.js`) to every page it proxies, checkout and the public user pages included. It is not in this repository. It runs for every visitor without asking, whatever they answered on the consent banner, and does not honour Do Not Track or Global Privacy Control. It counts page views, route changes in the app included, and measures load times. It sets no cookies, uses no browser storage and removes query strings from addresses, and [Cloudflare states](https://www.cloudflare.com/web-analytics/) that it does not fingerprint visitors to show analytics. The content policy above expects it. It is switched on or off in Cloudflare's dashboard under Web Analytics; the privacy policy on the marketing site describes it, so change that too.
+
 ### Funnel analytics
 
-The web app records the funnel steps the marketing site cannot see, only after the person answers **Allow** on the consent banner (changeable under Your settings). A browser sending Do Not Track or Global Privacy Control is never asked or tracked. There are no pageviews, autocapture, session recording or `identify`, and query strings are stripped from the URLs PostHog adds. The browser sends straight to PostHog's host: unlike the marketing site's server, the app's static file server has no proxy, so blockers that drop PostHog drop these events.
+The web app records the funnel steps the marketing site cannot see, only after the person answers **Allow** on the consent banner (changeable under Your settings). A browser sending Do Not Track or Global Privacy Control is never asked or tracked. PostHog records no pageviews, autocapture, session recording or `identify`, and query strings are stripped from the URLs PostHog adds. The browser sends straight to PostHog's host: unlike the marketing site's server, the app's static file server has no proxy, so blockers that drop PostHog drop these events.
 
 | Event | Properties | Recorded when |
 |---|---|---|
@@ -145,6 +154,10 @@ These bring existing data to the organization model. Each one runs to `success` 
 M1 and M2 converge in either order. The chain below is still the one to use.
 
 Billing is not migrated here. The management plane owns subscriptions, trials and exemptions, and pushes each org's billing projection to Convex. An org's billing record is created by `ensure`, which Convex calls when the org gets its first managed engine. An org with no projection yet is gated as an org with no subscription is: its entitlements are the code defaults with no plan, and nothing is refused.
+
+### Deleted engine credentials
+
+Run `migrations/deletedEngineCredentials:clearDeletedEngineCredentials` once in each deployment. It drops the credentials an instance kept from a hosted engine that was deleted, so its owner can set up a new one. Engines deleted from now on lose them as they go, and a second run changes nothing.
 
 ### Setup import migration
 

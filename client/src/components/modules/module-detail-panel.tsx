@@ -37,6 +37,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
 import { useEngineScope } from "@/engine/context";
 import { useModuleOAuthConnectRequest } from "@/engine/hooks/use-module-oauth";
 import {
@@ -128,6 +129,10 @@ interface ModuleDetailPanelProps {
   credits?: ListingCredit[];
   /** An installed marketplace module, whose license key the rail offers. */
   license?: ModuleLicenseLookup;
+  /** Shown on the Settings tab in place of the form, for an item whose settings are changed on another page. */
+  settingsElsewhere?: React.ReactNode;
+  /** On a phone, puts the details below the open tab instead of beside it. */
+  stackOnPhone?: boolean;
 }
 
 type TopTab = "details" | "definitions" | "files" | "settings" | "resources";
@@ -171,6 +176,8 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
     latestLocalEndpoints,
     credits = [],
     license,
+    settingsElsewhere,
+    stackOnPhone,
   } = props;
 
   const [pickedTab, setTopTab] = useState<TopTab | null>(null);
@@ -216,7 +223,13 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
       </div>
 
       <div className="px-6 border-b shrink-0">
-        <div className="flex gap-6">
+        <div
+          className={cn(
+            "flex gap-6",
+            stackOnPhone &&
+              "max-md:overflow-x-auto max-md:whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          )}
+        >
           {module.isInstalled && (
             <TopTabButton active={topTab === "settings"} onClick={() => setTopTab("settings")}>
               SETTINGS
@@ -244,8 +257,15 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex gap-6 px-6 py-4 overflow-hidden">
-          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <div
+          className={cn(
+            "flex-1 min-h-0 flex gap-6 px-6 py-4 overflow-hidden",
+            stackOnPhone && "max-md:flex-col max-md:overflow-y-auto"
+          )}
+        >
+          <div
+            className={cn("flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden", stackOnPhone && "max-md:flex-none")}
+          >
             {topTab === "details" ? (
               <DetailsTab
                 module={module}
@@ -265,11 +285,13 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
             ) : topTab === "files" ? (
               <ModuleFilesTab files={moduleFiles} />
             ) : topTab === "settings" ? (
-              <ModuleSettingsSections
-                moduleId={module.identifier ?? ""}
-                manifestSettings={manifestSettings ?? []}
-                className="flex-1 min-h-0 overflow-hidden"
-              />
+              (settingsElsewhere ?? (
+                <ModuleSettingsSections
+                  moduleId={module.identifier ?? ""}
+                  manifestSettings={manifestSettings ?? []}
+                  className="flex-1 min-h-0 overflow-hidden"
+                />
+              ))
             ) : (
               <ManageResourcesTab
                 moduleDbId={moduleDbId}
@@ -278,7 +300,7 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
               />
             )}
           </div>
-          <div className="w-56 shrink-0 space-y-4 overflow-y-auto">
+          <div className={cn("w-56 shrink-0 space-y-4 overflow-y-auto", stackOnPhone && "max-md:w-full")}>
             <CreditsCard credits={credits} listingName={module.name} compact />
             <ModuleMetaRail module={module} />
             {license && <ModuleLicenseKey moduleId={license.moduleId} listingId={license.listingId} />}
@@ -767,12 +789,15 @@ export function ModuleSettingsSections({
   className,
 }: SettingsTabProps & { className?: string }) {
   const { instanceId: engineInstanceId } = useEngineScope();
-  const { ModuleSettingsExtras } = useMarketplaceMode();
+  const { ModuleSettingsExtras, useNewStore } = useMarketplaceMode();
+  // The new store shows this only where there is something to set, so it never says there is nothing.
+  const newStore = useNewStore() ?? false;
+  const showSettings = manifestSettings.length > 0 || !newStore;
   return (
     <div className={cn("flex flex-col gap-6", className)}>
       {ModuleSettingsExtras && moduleId && <ModuleSettingsExtras moduleId={moduleId} />}
       {engineInstanceId && moduleId === OBS_MODULE_ID && <ObsConnectionStatus />}
-      <SettingsTab moduleId={moduleId} manifestSettings={manifestSettings} />
+      {showSettings && <SettingsTab moduleId={moduleId} manifestSettings={manifestSettings} />}
     </div>
   );
 }
@@ -803,6 +828,7 @@ function SettingsTab({ moduleId, manifestSettings }: SettingsTabProps) {
     revision: writeRevision,
     returnToCompanion,
   } = useMarketplaceMode().useSettingSources(moduleId);
+  const switches = useMarketplaceMode().useNewStore() ?? false;
   // Another writer's change reaches the form only through the mode, so the
   // form reloads when the mode reports one.
   const [seenWriteRevision, setSeenWriteRevision] = useState<string | null>(null);
@@ -867,9 +893,10 @@ function SettingsTab({ moduleId, manifestSettings }: SettingsTabProps) {
     );
   }
 
-  async function saveSetting(key: string, value: string, isSecret: boolean) {
+  /** Whether the engine took the value. */
+  async function saveSetting(key: string, value: string, isSecret: boolean): Promise<boolean> {
     if (!engineInstanceId) {
-      return;
+      return false;
     }
     setSaving(key);
     setSaveError(null);
@@ -883,10 +910,19 @@ function SettingsTab({ moduleId, manifestSettings }: SettingsTabProps) {
       }
       setSaveSuccess(key);
       setTimeout(() => setSaveSuccess(null), 2000);
+      return true;
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Couldn't save. Try again.");
+      return false;
     } finally {
       setSaving(null);
+    }
+  }
+
+  async function saveSwitch(key: string, on: boolean, before: string) {
+    setValues((prev) => ({ ...prev, [key]: String(on) }));
+    if (!(await saveSetting(key, String(on), false))) {
+      setValues((prev) => ({ ...prev, [key]: before }));
     }
   }
 
@@ -970,6 +1006,24 @@ function SettingsTab({ moduleId, manifestSettings }: SettingsTabProps) {
           const currentValue = values[field.id] ?? loadedValues?.[field.id] ?? field.defaultValue ?? "";
           const isDirty = currentValue !== (loadedValues?.[field.id] ?? field.defaultValue ?? "");
           const source = settingSources.get(field.id);
+          if (field.type === "toggle" && switches) {
+            return (
+              <div key={field.id} className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <Label htmlFor={`setting-${field.id}`} className="text-sm font-medium">
+                    {field.label}
+                  </Label>
+                  {field.description && <p className="text-xs text-muted-foreground">{field.description}</p>}
+                </div>
+                <Switch
+                  id={`setting-${field.id}`}
+                  checked={currentValue === "true"}
+                  disabled={saving === field.id}
+                  onCheckedChange={(on) => void saveSwitch(field.id, on, currentValue)}
+                />
+              </div>
+            );
+          }
           return (
             <div key={field.id} className="space-y-2">
               <div className="flex items-center justify-between">
@@ -1238,7 +1292,8 @@ function InternalSettingButton({ moduleId, field }: { moduleId: string; field: M
   );
 }
 
-function IntegrationSettingButton({
+/** Starts connecting the account a setting names; the provider sends the browser back to the page it is shown on. */
+export function IntegrationSettingButton({
   moduleId,
   field,
   action,
@@ -1262,9 +1317,8 @@ function IntegrationSettingButton({
     setStarting(true);
     setError(null);
     try {
-      // The current path already deep-links back to this module (modules.tsx
-      // resolves /modules/:id via routeModuleId), so returning to it as-is
-      // — plus whatever result params the callback appends — is enough.
+      // Every page that shows this button also finishes the connect that comes
+      // back to it, so the current path is the return address.
       await connectModuleOAuth({ moduleId, integration: action.integration, returnTo: window.location.pathname });
     } catch (err) {
       setError(actionErrorMessage(err));

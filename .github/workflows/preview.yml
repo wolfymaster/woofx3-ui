@@ -238,6 +238,16 @@ jobs:
           bunx convex env set --preview-name "$CONVEX_NAME" SITE_URL "$UI_URL"
           bunx convex env set --preview-name "$CONVEX_NAME" PREVIEW_DEPLOYMENT true
 
+      # After SITE_URL is set: the seed runs only on a deployment served from a test address.
+      - name: Seed the test account
+        working-directory: woofx3-ui
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+          CONVEX_NAME: ${{ steps.preview.outputs.convex_name }}
+          SEED_ACCOUNT_EMAIL: ${{ secrets.SEED_ACCOUNT_EMAIL }}
+          SEED_ACCOUNT_PASSWORD: ${{ secrets.SEED_ACCOUNT_PASSWORD }}
+        run: scripts/seed-test-account.sh --preview-name "$CONVEX_NAME"
+
       - uses: docker/setup-buildx-action@v4
 
       - uses: docker/login-action@v4
