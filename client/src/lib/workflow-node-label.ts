@@ -40,9 +40,10 @@ export function resolveCatalogAction(node: ActionNode, catalog: CatalogActionRow
 }
 
 /**
- * The catalog action an action step runs, or undefined when it names a function nothing installed
- * has, as a removed app's step does. `resolveCatalogAction` takes such a step for the engine's own
- * function action, and with it that action's name and settings.
+ * The catalog action an action step runs, or undefined when it names a function no installed action
+ * calls, as a removed app's step does. `resolveCatalogAction` takes such a step for the engine's own
+ * function action, and with it that action's name and settings. Undefined does not prove the step
+ * fails: an app can still have a function that none of its actions calls.
  */
 export function installedAction(node: ActionNode, catalog: CatalogActionRow[]): CatalogActionRow | undefined {
   const row = resolveCatalogAction(node, catalog);
