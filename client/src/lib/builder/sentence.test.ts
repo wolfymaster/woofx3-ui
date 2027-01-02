@@ -208,7 +208,9 @@ describe("the steps", () => {
   });
 
   test("a step whose module is gone, or the builder cannot change, still shows", () => {
-    expect(readSteps({ type: "action", id: "x", action: "gone.thing", parameters: {} })).toBe("gone.thing.");
+    expect(readSteps({ type: "action", id: "x", action: "gone.thing", parameters: {} })).toBe(
+      "do something that isn't available."
+    );
     expect(readSteps({ type: "log", id: "x", parameters: { message: "x" } } as unknown as StepNode)).toBe('log "x".');
   });
 
