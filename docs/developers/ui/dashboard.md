@@ -425,13 +425,19 @@ so the pad shows it without the catalog. An opened button whose stored label is 
 sentence keeps following it as the action changes (`typedMacroLabel`); clearing the
 label goes back to the sentence (`macroButtonLabel`).
 
-With the `alerts.newBuilder` flag, the action is made in the alert builder instead, on its own
-page (`pages/macro-action.tsx`). The tab then only previews the action, as the Alerts page shows an
-alert (`macro-action-preview.tsx`), and opens that page. What is being set up waits in `$macroDraft`
-(`lib/macro-action.ts`) with the address of the pad it came from: saving puts the action in the draft
-and returns there, and the pad opens the button's editor again with it. Nothing is stored until the
-editor's own Save. The draft is held in memory, so a reload drops it. A button still runs one action,
-so the builder's session has `takesOneStep`, which offers nothing to add.
+With the `alerts.newBuilder` flag, what the button does is made in the alert builder instead, on its
+own page (`pages/macro-action.tsx`), and can be a series of steps with waits and conditions. The tab
+then only previews it, as the Alerts page shows an alert (`macro-action-preview.tsx`), and opens that
+page. What is being set up waits in `$macroDraft` (`lib/macro-action.ts`) with the address of the pad
+it came from: saving puts the steps in the draft and returns there, and the pad opens the button's
+editor again with it. Nothing is stored until the editor's own Save. The draft is held in memory, so
+a reload drops it, and so does leaving the builder for another page.
+
+The series is stored as the engine's tasks in `config.steps`, and a press sends them through
+`runActions` (`shared/macro-run.ts`). The engine keeps no record of such a run, so it isn't in
+Activity, and a wait in it is lost if the engine restarts. With the flag, a button can't run a
+saved workflow: pressing one that was set up to opens its editor to give it something to do. Without
+the flag, and from its trigger URL, such a button still runs.
 
 ### Trigger macros from a Stream Deck or phone
 

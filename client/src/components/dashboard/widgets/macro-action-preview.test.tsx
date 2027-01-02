@@ -4,33 +4,22 @@ import { EngineGatewayProvider } from "@/engine/context";
 import type { EngineGateway } from "@/engine/gateway";
 import { EngineScopeProvider } from "@/engine/scope";
 import type { EngineScope } from "@/engine/types";
-import { actionRow, triggerRow } from "@/lib/builder/test-rows";
-import { MacroActionPreview, MacroAlertPreview } from "./macro-action-preview";
+import { actionRow } from "@/lib/builder/test-rows";
+import { MacroActionPreview } from "./macro-action-preview";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const NONE: never[] = [];
 const CATALOG = {
-  triggers: [triggerRow("arrives", { name: "New arrival", sentence: "someone arrives" })],
+  triggers: [],
   actions: [actionRow("wave", { sentence: "wave" }), actionRow("cheer", { sentence: "cheer" })],
 };
-const ALERTS = [
-  {
-    engineWorkflowId: "a1",
-    isEnabled: true,
-    groupIds: [],
-    definition: {
-      name: "Hello",
-      trigger: { type: "event", event: "acme.arrives" },
-      tasks: [
-        { id: "one", type: "action", action: "wave", ref: "wave", parameters: {} },
-        { id: "two", type: "action", action: "cheer", ref: "cheer", parameters: {}, dependsOn: ["one"] },
-      ],
-    },
-  },
+const SERIES = [
+  { id: "one", type: "action", action: "wave", ref: "wave", parameters: {} },
+  { id: "two", type: "action", action: "cheer", ref: "cheer", parameters: {}, dependsOn: ["one"] },
 ];
 const engine = {
-  workflows: { useCatalog: () => CATALOG, useWorkflows: () => ALERTS },
+  workflows: { useCatalog: () => CATALOG },
   moduleResources: { useKinds: () => NONE, useInstances: () => NONE },
   scenes: { useScenes: () => NONE },
 } satisfies { [Group in keyof EngineGateway]?: Partial<Record<keyof EngineGateway[Group], unknown>> };
@@ -55,7 +44,10 @@ const words = (node: ReactTestInstance): string =>
 test("a button's action reads as an alert does, with its icon, and opens from there", () => {
   let opened = 0;
   const root = show(
-    <MacroActionPreview step={{ action: "wave", ref: "wave", parameters: {} }} onOpen={() => opened++} />
+    <MacroActionPreview
+      action={{ actionStep: { action: "wave", ref: "wave", parameters: {} } }}
+      onOpen={() => opened++}
+    />
   );
   expect(words(root)).toContain("Button press");
   expect(words(root)).toContain("wave");
@@ -64,14 +56,12 @@ test("a button's action reads as an alert does, with its icon, and opens from th
   expect(opened).toBe(1);
 });
 
-test("without one there is only the way to choose it", () => {
-  expect(words(show(<MacroActionPreview step={null} onOpen={() => undefined} />))).toBe("Choose what it does");
+test("a series reads in order, all of it", () => {
+  const said = words(show(<MacroActionPreview action={{ steps: SERIES }} onOpen={() => undefined} />));
+  expect(said.indexOf("wave")).toBeGreaterThan(-1);
+  expect(said.indexOf("cheer")).toBeGreaterThan(said.indexOf("wave"));
 });
 
-test("the alert a button plays shows with what starts it and what it does", () => {
-  const said = words(show(<MacroAlertPreview engineWorkflowId="a1" />));
-  expect(said).toContain("New arrival");
-  expect(said).toContain("wave");
-  expect(said).toContain("cheer");
-  expect(words(show(<MacroAlertPreview engineWorkflowId="gone" />))).toBe("");
+test("without one there is only the way to choose it", () => {
+  expect(words(show(<MacroActionPreview action={{}} onOpen={() => undefined} />))).toBe("Choose what it does");
 });

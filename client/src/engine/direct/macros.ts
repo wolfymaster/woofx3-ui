@@ -62,6 +62,7 @@ const macroConfigSchema: z.ZodType<MacroConfig> = z.object({
   headers: z.record(z.string()).optional(),
   body: z.string().optional(),
   actionStep: actionStepSchema.optional(),
+  steps: z.array(z.record(z.unknown())).optional(),
 });
 
 const storedMacroSchema = z.object({
@@ -243,7 +244,7 @@ export function directMacrosGateway(runtime: DirectRuntime): MacrosGateway {
       return { triggerId };
     }
     if (plan.kind === "run-action") {
-      await runtime.call("runActions", (api) => api.runActions(macroRunActionsInput(plan.step, UNRECORDED_ORIGIN)));
+      await runtime.call("runActions", (api) => api.runActions(macroRunActionsInput(plan.steps, UNRECORDED_ORIGIN)));
       return { triggerId: null };
     }
     // A chat-command macro runs as the broadcaster, as if they had typed it.

@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Redirect, useLocation } from "wouter";
 import { OwnStartBuilder } from "@/components/builder/own-start-builder";
 import {
@@ -18,16 +18,16 @@ import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useUnloadWarning } from "@/hooks/use-unload-warning";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
 import { readinessOf } from "@/lib/builder/save";
-import { startOneStep } from "@/lib/builder/session";
+import { startFixed } from "@/lib/builder/session";
 import {
   $macroDraft,
+  MACRO_ACTION_PATH,
   type MacroDraft,
-  macroActionOf,
-  macroActionTree,
-  openMacroAction,
-  storableMacroAction,
+  macroSteps,
+  macroTree,
   withButtonStart,
 } from "@/lib/macro-action";
+import { storedExpressionProblem } from "@/lib/variable-display";
 import { jsonEqual } from "@/lib/workflow-tree";
 
 /** What a macro pad button does, made in the alert builder. The button's own editor opens again afterwards. */
@@ -51,25 +51,24 @@ export default function MacroActionPage() {
 function ActionBuilder({ draft, catalog }: { draft: MacroDraft; catalog: BuilderCatalog }) {
   const [, navigate] = useLocation();
   const [opened] = useState(() => {
-    const { actionStep } = draft.input.config;
-    const tree = macroActionTree(actionStep ? openMacroAction(actionStep) : null);
-    return { ...startOneStep(tree), tree };
+    const tree = macroTree(draft.input.config);
+    return { ...startFixed(tree, "next"), tree };
   });
   const [tree, setTree] = useState(opened.tree);
+  const [problem, setProblem] = useState<string | null>(null);
   const changed = !jsonEqual(tree, opened.tree);
   const { leaveTo, isAsking, discard, keepEditing } = useDiscardGuard(changed);
   useUnloadWarning(changed);
+  useAskingLinks(changed, (href) => leaveTo(() => navigate(href)));
+  useDroppedDraft(draft.returnTo);
 
   const save = () => {
-    const step = macroActionOf(tree);
-    if (step === null) {
-      throw new Error("a button's action is saved before one is picked");
+    const unusable = storedExpressionProblem(tree.steps);
+    if (unusable !== null) {
+      setProblem(unusable);
+      return;
     }
-    const { input } = draft;
-    $macroDraft.set({
-      ...draft,
-      input: { ...input, config: { ...input.config, actionStep: storableMacroAction(step) } },
-    });
+    $macroDraft.set({ ...draft, input: { ...draft.input, config: { steps: macroSteps(tree) } } });
     navigate(draft.returnTo);
   };
 
@@ -78,13 +77,23 @@ function ActionBuilder({ draft, catalog }: { draft: MacroDraft; catalog: Builder
       <OwnStartBuilder
         catalog={catalog}
         opened={opened}
-        onTree={setTree}
+        onTree={(next) => {
+          setTree(next);
+          setProblem(null);
+        }}
+        notice={
+          problem && (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          )
+        }
         onLeave={() => leaveTo(() => navigate(draft.returnTo))}
         leaveLabel="Macro pad"
         startSettings={
           <p className="text-sm text-muted-foreground">
-            It starts when you press the button. To do several things with one press, make an alert and pick that for
-            the button.
+            It starts when you press the button. Write <code className="font-mono">{"{{name}}"}</code> in any text to be
+            asked for it each time.
           </p>
         }
         controls={(current) => (
@@ -113,5 +122,40 @@ function ActionBuilder({ draft, catalog }: { draft: MacroDraft; catalog: Builder
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/** Asks before a link elsewhere on the screen, such as the side menu's, throws the changes away. */
+function useAskingLinks(isDirty: boolean, onLeave: (href: string) => void) {
+  useEffect(() => {
+    if (!isDirty) {
+      return;
+    }
+    const ask = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey || link?.target === "_blank";
+      if (link === null || opensElsewhere || link.origin !== window.location.origin) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onLeave(link.pathname + link.search + link.hash);
+    };
+    // Captured at the window, so it runs before the link's own handler.
+    window.addEventListener("click", ask, true);
+    return () => window.removeEventListener("click", ask, true);
+  }, [isDirty, onLeave]);
+}
+
+/** Drops the draft when this page is left for anywhere but the macro pad, which would open an old copy of it later. */
+function useDroppedDraft(returnTo: string) {
+  useEffect(
+    () => () => {
+      const { pathname, search } = window.location;
+      if (pathname !== MACRO_ACTION_PATH && pathname + search !== returnTo) {
+        $macroDraft.set(null);
+      }
+    },
+    [returnTo]
   );
 }

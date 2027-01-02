@@ -33,6 +33,12 @@ export interface MacroActionStep {
   parameters?: Record<string, unknown>;
 }
 
+/**
+ * One of the things a "run-action" button does in turn: a task of the engine's, such as an action,
+ * a wait or a condition, with every `$` key escaped (see shared/dollar-keys.ts).
+ */
+export type MacroStep = Record<string, unknown>;
+
 export interface MacroConfig {
   /** Sent to chat verbatim by a "send-message" button. */
   message?: string;
@@ -49,7 +55,10 @@ export interface MacroConfig {
   method?: MacroHttpMethod;
   headers?: Record<string, string>;
   body?: string;
+  /** What a "run-action" button does when it is one action, as the button's own editor sets it up. */
   actionStep?: MacroActionStep;
+  /** What a "run-action" button made in the alert builder does. Comes before `actionStep`. */
+  steps?: MacroStep[];
 }
 
 // Names are restricted to word characters partly for readability and partly
@@ -91,6 +100,7 @@ function templateStrings(config: MacroConfig): string[] {
     }
   }
   collectStrings(config.actionStep?.parameters, out);
+  collectStrings(config.steps, out);
   return out;
 }
 
@@ -188,6 +198,9 @@ export function applyMacroVariables(config: MacroConfig, values: Readonly<Record
       ...config.actionStep,
       parameters: substituteDeep(config.actionStep.parameters, values) as Record<string, unknown>,
     };
+  }
+  if (config.steps) {
+    next.steps = substituteDeep(config.steps, values) as MacroStep[];
   }
   return next;
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import type { ComponentProps } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { EngineGatewayProvider } from "@/engine/context";
@@ -32,8 +32,14 @@ const { MacroPad } = await import("./macro-pad");
 
 const input: MacroInput = { label: "Hype", type: "run-action", config: {} };
 const macro: Macro = { ...input, id: "one" as MacroId };
-const MACROS = [macro];
+const old: Macro = { id: "old" as MacroId, label: "Old", type: "trigger-workflow", config: { workflowId: "w1" } };
+const MACROS = [macro, old];
 const request = () => async () => undefined;
+// stylegate:ignore ANY-LAY-005 reason="the fake engine reports which buttons ran"
+const ran: unknown[] = [];
+const run = () => async (id: MacroId) => {
+  ran.push(id);
+};
 const list = async () => [];
 const engine = {
   macros: {
@@ -42,7 +48,7 @@ const engine = {
     useUpdateRequest: request,
     useDeleteRequest: request,
     useReorderRequest: request,
-    useRunRequest: request,
+    useRunRequest: run,
   },
   commands: { useCommands: () => [] },
   modules: { useWorkflowsRequest: () => list },
@@ -52,8 +58,9 @@ const useRemoteTriggers = () => ({ canManage: true, statuses: {} });
 
 async function show(hasNewAlerts: boolean) {
   const { hook, history } = memoryLocation({ path: "/", record: true });
+  let pad: ReactTestRenderer | undefined;
   await act(async () => {
-    create(
+    pad = create(
       <Router hook={hook} searchHook={() => "tab=main"}>
         <LoggerProvider logger={{ info() {}, error() {} } as unknown as AppLogger}>
           <EngineGatewayProvider gateway={engine as unknown as EngineGateway}>
@@ -65,7 +72,13 @@ async function show(hasNewAlerts: boolean) {
       </Router>
     );
   });
-  return { at: () => history.at(-1) };
+  const press = (label: string) =>
+    act(async () => {
+      pad?.root
+        .find(({ type, props }) => type === "button" && props["data-testid"] === `button-macro-${label}`)
+        .props.onClick();
+    });
+  return { at: () => history.at(-1), press };
 }
 
 beforeEach(() => $macroDraft.set(null));
@@ -87,4 +100,13 @@ test("a button's action is made on its own page, and its editor opens again afte
 test("without the new alert screens the action is set up in the dialog", async () => {
   await show(false);
   expect(dialog?.onMakeAction).toBeUndefined();
+});
+
+test("a button set up to run a workflow asks for something to do where the new alert screens are, and runs elsewhere", async () => {
+  ran.length = 0;
+  await (await show(true)).press("old");
+  expect(dialog).toMatchObject({ open: true, macro: old });
+  expect(ran).toEqual([]);
+  await (await show(false)).press("old");
+  expect(ran).toEqual(["old"]);
 });

@@ -1,15 +1,15 @@
 import { beforeEach, expect, test } from "bun:test";
 import type { MacroId } from "@/engine/types";
 import { builderCatalog } from "@/lib/builder/catalog";
-import { findables } from "@/lib/builder/lookups";
 import { sentenceOf } from "@/lib/builder/sentence";
 import { actionRow } from "@/lib/builder/test-rows";
+import type { WorkflowTree } from "@/lib/workflow-tree";
 import {
   $macroDraft,
+  firstMacroAction,
   type MacroDraft,
-  macroActionOf,
-  macroActionTree,
-  openMacroAction,
+  macroSteps,
+  macroTree,
   storableMacroAction,
   takeMacroDraft,
   withButtonStart,
@@ -31,35 +31,37 @@ test("a draft goes once, to the page and instance it was opened on", () => {
   expect(takeMacroDraft("/?tab=main", "mine")).toBeNull();
 });
 
-test("an action keeps its settings on the way into the builder, out of it and into storage", () => {
-  const stored = {
-    action: "say",
-    ref: "say",
-    parameters: storableMacroAction({ action: "say", parameters: { $a: "{{who}}" } }).parameters,
-  };
-  expect(Object.keys(stored.parameters ?? {})).not.toContain("$a");
-  const tree = macroActionTree(openMacroAction(stored));
-  expect(tree.steps).toMatchObject([{ parameters: { $a: "{{who}}" } }]);
-  const made = macroActionOf(tree);
-  expect(made && storableMacroAction(made)).toEqual(stored);
-  expect(macroActionOf(macroActionTree(null))).toBeNull();
+const say = (text: string) => ({ action: "say", ref: "say", parameters: { $a: text } });
+
+test("one action set up in the button's own editor opens as a series of one", () => {
+  const { steps } = macroTree({ actionStep: storableMacroAction(say("{{who}}")) });
+  expect(steps).toMatchObject([say("{{who}}")]);
+  expect(macroTree({}).steps).toEqual([]);
 });
 
-test("it reads as started by the press, and nothing is looked up for it", () => {
-  const installed = builderCatalog({
-    triggers: [],
-    actions: [
-      actionRow("wave", { sentence: "wave" }),
-      actionRow("points", {
-        lookup: true,
-        returns: [{ path: "total", type: "number", label: "their points" }],
-      }),
+test("a series with a wait and a condition is the same after being stored", () => {
+  const tree: WorkflowTree = {
+    ...macroTree({}),
+    steps: [
+      { type: "wait", id: "pause", wait: { type: "delay", durationMs: 2000 } },
+      {
+        type: "condition",
+        id: "check",
+        conditions: [{ field: "${pause.done}", operator: "eq", value: true }],
+        thenBranch: [{ type: "action", id: "yes", ...say("yes") }],
+        elseBranch: [{ type: "action", id: "no", ...say("no") }],
+      },
+      { type: "action", id: "last", ...say("last") },
     ],
-  });
-  const catalog = withButtonStart(installed);
-  const tree = macroActionTree({ action: "wave", ref: "wave", parameters: {} });
+  };
+  const steps = macroSteps(tree);
+  expect(JSON.stringify(steps)).not.toMatch(/"\$\w+":/);
+  expect(macroTree({ steps }).steps).toMatchObject(tree.steps);
+  expect(firstMacroAction({ steps })?.parameters).toEqual({ $a: "yes" });
+});
+
+test("it reads as started by the press", () => {
+  const catalog = withButtonStart(builderCatalog({ triggers: [], actions: [actionRow("wave", { sentence: "wave" })] }));
+  const tree = macroTree({ actionStep: { action: "wave", ref: "wave", parameters: {} } });
   expect(sentenceOf(tree, catalog)).toBe("When you press this button, wave.");
-  const offered = (from: typeof catalog) => findables(from);
-  expect(offered(installed)).not.toEqual([]);
-  expect(offered(catalog)).toEqual([]);
 });

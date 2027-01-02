@@ -4,13 +4,14 @@
 // macro the same way.
 
 import type { ActionStep, RunActionsInput } from "@woofx3/api";
-import { unescapeDollarKeys } from "./dollar-keys";
+import { escapeDollarKeys, unescapeDollarKeys } from "./dollar-keys";
 import {
   applyMacroVariables,
   extractMacroVariables,
   type MacroActionStep,
   type MacroActionType,
   type MacroConfig,
+  type MacroStep,
 } from "./macro-variables";
 
 // A newline in a value would let one `{{var}}` smuggle a second line into a
@@ -31,9 +32,9 @@ export const CHAT_COMMAND_RUN_RESTRICTION = "Only owners and admins can run chat
 export type MacroRunPlan =
   | { kind: "trigger-workflow"; workflowNameOrId: string }
   | { kind: "chat-command"; commandName: string; text: string }
-  // The step stays in its stored form (no `$` keys) because a plan crosses
-  // Convex function boundaries; macroActionToEngineStep converts it for the engine.
-  | { kind: "run-action"; step: MacroActionStep };
+  // The steps stay in their stored form (no `$` keys) because a plan crosses
+  // Convex function boundaries; macroRunActionsInput converts them for the engine.
+  | { kind: "run-action"; steps: MacroStep[] };
 
 export type PlanResult = { ok: true; plan: MacroRunPlan } | { ok: false; status: 400 | 422; error: string };
 
@@ -80,6 +81,29 @@ export function macroActionToEngineStep(stored: MacroActionStep): ActionStep {
     step.$ref = stored.ref;
   }
   return step;
+}
+
+/** Everything a "run-action" macro does, whichever way it is stored. */
+function storedSteps({ steps, actionStep }: MacroConfig): MacroStep[] {
+  if (steps) {
+    return steps;
+  }
+  return actionStep && actionStep.action.trim() !== ""
+    ? [escapeDollarKeys(macroActionToEngineStep(actionStep)) as MacroStep]
+    : [];
+}
+
+/**
+ * A stored step as the engine's `runActions` takes it. It refuses a step that names no action, and
+ * ignores the name on one that isn't an action, so a wait or a condition is named after its type.
+ */
+function toEngineStep(stored: MacroStep): ActionStep {
+  const step = unescapeDollarKeys(stored) as Partial<ActionStep> & { type?: string };
+  const action = step.action ?? step.type;
+  if (action === undefined) {
+    throw new Error("a macro's step names neither an action nor a type");
+  }
+  return { ...step, action };
 }
 
 /**
@@ -140,10 +164,11 @@ export function planMacroRun(
   }
 
   if (type === "run-action") {
-    if (!resolved.actionStep || resolved.actionStep.action.trim() === "") {
+    const steps = storedSteps(resolved);
+    if (steps.length === 0) {
       return { ok: false, status: 422, error: "this macro has no action selected" };
     }
-    return { ok: true, plan: { kind: "run-action", step: resolved.actionStep } };
+    return { ok: true, plan: { kind: "run-action", steps } };
   }
 
   const parsed = chatCommandFromConfig(resolved);
@@ -161,10 +186,10 @@ export const MACRO_NEEDS_TWITCH_LINK = "link a Twitch account before running cha
  * records no run and reports no lifecycle for actions outside a workflow, so
  * the press has no outcome to watch.
  */
-export function macroRunActionsInput(step: MacroActionStep, triggeredBy: string): RunActionsInput {
+export function macroRunActionsInput(steps: readonly MacroStep[], triggeredBy: string): RunActionsInput {
   return {
     label: `macro:${triggeredBy}`,
-    actions: [macroActionToEngineStep(step)],
+    actions: steps.map(toEngineStep),
     event: { type: "macro.run", source: triggeredBy, data: {} },
   };
 }
