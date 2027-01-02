@@ -109,7 +109,9 @@ describe("library", () => {
     const { instanceId } = await seed(t);
     const outsider = await t.run((ctx) => ctx.db.insert("users", { name: "outsider" }));
     const asked = serveHoldings(1);
-    await expect(as(t, outsider).action(api.marketplaceCatalog.library, { instanceId })).rejects.toThrow("Not authorized for this instance");
+    await expect(as(t, outsider).action(api.marketplaceCatalog.library, { instanceId })).rejects.toThrow(
+      "Not authorized for this instance"
+    );
     expect(asked).toEqual([]);
   });
 });
