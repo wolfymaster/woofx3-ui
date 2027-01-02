@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { type ObjectType, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "./_generated/server";
+import { waitingForField } from "./lib/moduleRemovalFields";
 
 // Chat commands are engine-authoritative (see docs/services/api/chat-commands.md in
 // the woofx3 engine repo). This table is a read cache populated by
@@ -100,6 +101,7 @@ const upsertFromWebhookArgs = {
   groupIds: v.array(v.string()),
   usernames: v.array(v.string()),
   argumentPattern: v.string(),
+  waitingFor: waitingForField,
 };
 
 // Populated by convex/chatCommandActions.ts (own RPC response) and the
@@ -126,6 +128,7 @@ export async function upsertCommandFromWebhook(ctx: MutationCtx, args: ObjectTyp
     groupIds: args.groupIds,
     usernames: args.usernames,
     argumentPattern: args.argumentPattern,
+    waitingFor: args.waitingFor,
     updatedAt: Date.now(),
   };
 

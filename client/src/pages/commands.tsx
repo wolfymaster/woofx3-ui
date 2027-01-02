@@ -18,6 +18,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { NeedsModuleBadge } from "@/components/modules/needs-module-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -393,17 +394,21 @@ function CommandsTab({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleEnabled(cmd)}
-                      className="text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {cmd.enabled ? (
-                        <ToggleRight className="h-5 w-5 text-primary" />
-                      ) : (
-                        <ToggleLeft className="h-5 w-5" />
-                      )}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEnabled(cmd)}
+                        disabled={cmd.waitingFor.length > 0}
+                        className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                      >
+                        {cmd.enabled ? (
+                          <ToggleRight className="h-5 w-5 text-primary" />
+                        ) : (
+                          <ToggleLeft className="h-5 w-5" />
+                        )}
+                      </button>
+                      <NeedsModuleBadge waitingFor={cmd.waitingFor} />
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">

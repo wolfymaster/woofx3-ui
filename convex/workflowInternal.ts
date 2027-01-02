@@ -3,6 +3,7 @@ import { type ObjectType, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { waitingForField } from "./lib/moduleRemovalFields";
 import { completeImportItemByCorrelation } from "./lib/setupImportLedger";
 import { completeStarterItemByCorrelation } from "./lib/starterPackLedger";
 import { deleteWorkflowHealth } from "./workflowHealth";
@@ -98,6 +99,7 @@ const upsertFromWebhookArgs = {
   // Absent from an engine without groups, or a callback that does not know
   // them; the stored list is then left as it is.
   groupIds: v.optional(v.array(v.string())),
+  waitingFor: waitingForField,
 };
 
 /**
@@ -106,7 +108,15 @@ const upsertFromWebhookArgs = {
  */
 export async function upsertWorkflowFromWebhook(
   ctx: MutationCtx,
-  { instanceId, engineWorkflowId, definition, isEnabled, revision, groupIds }: ObjectType<typeof upsertFromWebhookArgs>
+  {
+    instanceId,
+    engineWorkflowId,
+    definition,
+    isEnabled,
+    revision,
+    groupIds,
+    waitingFor,
+  }: ObjectType<typeof upsertFromWebhookArgs>
 ) {
   const storedDefinition = escapeDollarKeys(definition);
   const existing = await ctx.db
@@ -124,6 +134,7 @@ export async function upsertWorkflowFromWebhook(
       definition: storedDefinition,
       isEnabled,
       revision,
+      waitingFor,
       ...(groupIds === undefined ? {} : { groupIds }),
       updatedAt: now,
     });
@@ -136,6 +147,7 @@ export async function upsertWorkflowFromWebhook(
     isEnabled,
     revision,
     groupIds,
+    waitingFor,
     createdAt: now,
     updatedAt: now,
   });

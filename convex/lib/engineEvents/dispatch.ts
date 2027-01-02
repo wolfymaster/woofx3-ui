@@ -319,6 +319,7 @@ export async function applyEngineEvent(
         isEnabled: event.workflow.isEnabled,
         revision: event.workflow.revision,
         groupIds: event.workflow.groupIds,
+        waitingFor: event.workflow.waitingFor,
       });
       if (event.correlationKey) {
         await resolveWorkflowCorrelation(ctx, {
@@ -410,6 +411,7 @@ export async function applyEngineEvent(
         groupIds: event.command.groupIds ?? [],
         usernames: event.command.usernames ?? [],
         argumentPattern: event.command.argumentPattern ?? "",
+        waitingFor: event.command.waitingFor,
       });
       return APPLIED;
     }

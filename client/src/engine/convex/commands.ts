@@ -22,6 +22,7 @@ function toChatCommand(row: Doc<"chatCommands">): ChatCommand {
     engineWorkflowId: row.engineWorkflowId,
     steps: row.steps,
     workflowError: row.workflowError,
+    waitingFor: row.waitingFor ?? [],
     argumentPattern: row.argumentPattern,
     cooldown: row.cooldown,
     priority: row.priority,

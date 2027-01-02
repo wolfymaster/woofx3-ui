@@ -10,6 +10,7 @@ import {
   ModuleSettingsSections,
 } from "@/components/modules/module-detail-panel";
 import { ModuleFilesTab } from "@/components/modules/module-files";
+import { ModuleItemVersions } from "@/components/modules/module-item-versions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -68,6 +69,10 @@ export function ListingModuleTabs({ load, onRetry, rail, children }: ListingModu
         {tabs.includes("settings") && <PageTab value="settings">Settings</PageTab>}
         {tabs.includes("resources") && <PageTab value="resources">Resources</PageTab>}
       </TabsList>
+
+      {detail?.isInstalled && detail.moduleDbId && (
+        <ModuleItemVersions moduleId={detail.moduleDbId} moduleName={detail.name} />
+      )}
 
       <TabsContent value="overview" className="mt-0">
         <OverviewTab load={load} onRetry={onRetry} rail={rail}>

@@ -36,6 +36,7 @@ function toWorkflow(row: Doc<"workflows">): Workflow {
     engineWorkflowId: row.engineWorkflowId,
     definition: row.definition,
     isEnabled: row.isEnabled,
+    waitingFor: row.waitingFor ?? [],
     nodes: row.nodes,
     edges: row.edges,
     projectionKey: row.projectionKey,

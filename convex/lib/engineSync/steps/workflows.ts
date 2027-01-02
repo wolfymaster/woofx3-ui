@@ -33,6 +33,7 @@ export const workflowsStep: SyncStep = {
         definition: escapeDollarKeys(w.definition),
         isEnabled: w.isEnabled,
         groupIds: w.groupIds,
+        waitingFor: w.waitingFor,
       }));
     const engineIds = all.map((w) => w.id);
 

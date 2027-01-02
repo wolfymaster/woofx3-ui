@@ -2,13 +2,14 @@ import { AlertTriangle, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { GroupMultiSelect } from "@/components/commands/group-multi-select";
 import { FlowWhenCard } from "@/components/flow/flow-editor";
+import { NeedsModuleBadge } from "@/components/modules/needs-module-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import type { ChatCommandGroup } from "@/engine/types";
+import type { ChatCommandGroup, WaitingModule } from "@/engine/types";
 import type { CommandEditorState, CommandVisibility } from "@/lib/command-drafts";
 import { addCommandInput, removeCommandInput, splitCommandInput, withCommandWord } from "@/lib/command-input";
 import { argumentNames } from "@/lib/command-variables";
@@ -18,6 +19,8 @@ import { groupLabel } from "@/lib/group-display";
 type GroupDoc = ChatCommandGroup;
 
 interface CommandWhenCardProps {
+  /** The removed modules it needs. Not empty: it cannot be switched on. */
+  waitingFor?: readonly WaitingModule[];
   value: CommandEditorState;
   groups: GroupDoc[];
   onChange: (change: (current: CommandEditorState) => CommandEditorState) => void;
@@ -33,7 +36,7 @@ const WHEN_TOGGLE_ID = "__command";
  * the inputs it captures, its cooldown, and who can use it. Collapsed, it reads as a
  * sentence with those facts under it; "Change" opens the settings in place.
  */
-export function CommandWhenCard({ value, groups, onChange, defaultExpanded }: CommandWhenCardProps) {
+export function CommandWhenCard({ value, groups, onChange, defaultExpanded, waitingFor = [] }: CommandWhenCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [userInput, setUserInput] = useState("");
   const [inputDraft, setInputDraft] = useState("");
@@ -264,9 +267,11 @@ export function CommandWhenCard({ value, groups, onChange, defaultExpanded }: Co
           <Switch
             id="cmd-enabled"
             checked={value.enabled}
+            disabled={waitingFor.length > 0}
             onCheckedChange={(checked) => onChange((current) => ({ ...current, enabled: checked }))}
           />
           <Label htmlFor="cmd-enabled">Turned on</Label>
+          <NeedsModuleBadge waitingFor={waitingFor} />
         </div>
       </div>
     </FlowWhenCard>

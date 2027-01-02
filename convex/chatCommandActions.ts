@@ -132,6 +132,7 @@ export async function createCommandInEngine(
     groupIds: result.groupIds ?? [],
     usernames: result.usernames ?? [],
     argumentPattern: result.argumentPattern,
+    waitingFor: result.waitingFor,
   });
 
   return result.id;
@@ -220,6 +221,7 @@ export const updateCommand = action({
       groupIds: result.groupIds ?? [],
       usernames: result.usernames ?? [],
       argumentPattern: result.argumentPattern,
+      waitingFor: result.waitingFor,
     });
 
     return { engineCommandId: result.id };

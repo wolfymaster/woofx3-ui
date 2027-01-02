@@ -1,4 +1,5 @@
 import { api } from "@convex/_generated/api";
+import { KEEP_OR_REMOVE_FLAG } from "@shared/feature-flags";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useMemo } from "react";
@@ -108,8 +109,13 @@ function useHostedNewStore(): boolean | undefined {
   return useFeatureFlag(NEW_STORE_FLAG);
 }
 
+function useHostedKeepOrRemove(): boolean | undefined {
+  return useFeatureFlag(KEEP_OR_REMOVE_FLAG);
+}
+
 export const hostedMarketplaceMode: MarketplaceMode = {
   useNewStore: useHostedNewStore,
+  useKeepOrRemove: useHostedKeepOrRemove,
   purchases: true,
   uploads: true,
   ModuleSettingsExtras: HostedModuleSettingsExtras,

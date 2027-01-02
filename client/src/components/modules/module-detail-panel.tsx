@@ -23,6 +23,7 @@ import { TechnicalDetails } from "@/components/common/technical-details";
 import { CreditsCard } from "@/components/marketplace/credits-card";
 import { CreateResourceDialog } from "@/components/modules/create-resource-dialog";
 import { ModuleFilesTab } from "@/components/modules/module-files";
+import { ModuleItemVersions } from "@/components/modules/module-item-versions";
 import { ModuleLicenseKey } from "@/components/modules/module-license-key";
 import {
   ModuleLocalEndpointList,
@@ -246,6 +247,11 @@ export function ModuleDetailPanel(props: ModuleDetailPanelProps) {
       ) : (
         <div className="flex-1 min-h-0 flex gap-6 px-6 py-4 overflow-hidden">
           <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+            {module.isInstalled && moduleDbId && (
+              <div className="mb-4 shrink-0">
+                <ModuleItemVersions moduleId={moduleDbId} moduleName={module.name} />
+              </div>
+            )}
             {topTab === "details" ? (
               <DetailsTab
                 module={module}

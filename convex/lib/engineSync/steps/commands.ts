@@ -31,6 +31,7 @@ export const commandsStep: SyncStep = {
       groupIds: s.groupIds ?? [],
       usernames: s.usernames ?? [],
       argumentPattern: s.argumentPattern ?? "",
+      waitingFor: s.waitingFor,
     }));
     return await ctx.runMutation(internal.engineSyncInternal.reconcileCommands, {
       instanceId,

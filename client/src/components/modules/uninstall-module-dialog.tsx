@@ -1,6 +1,8 @@
+import { ENGINE_CAPABILITIES } from "@woofx3/api/capabilities";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TechnicalDetails } from "@/components/common/technical-details";
+import { RemoveModuleDialog } from "@/components/modules/remove-module-dialog";
 import { UninstallUsageRow } from "@/components/modules/uninstall-usage-row";
 import {
   AlertDialog,
@@ -13,12 +15,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useTransientEvent } from "@/engine/hooks/use-correlated-request";
-import { useReconcileModuleUninstallRequest, useUninstallModuleRequest } from "@/engine/hooks/use-modules";
+import { useEngineCapability } from "@/engine/hooks/use-engine-capabilities";
 import type { ModuleId } from "@/engine/types";
+import { useModuleUninstall } from "@/hooks/use-module-uninstall";
+import { useMarketplaceMode } from "@/lib/marketplace-mode";
 import { type ConflictResource, usageRows } from "@/lib/uninstall-conflicts";
 
-const ENGINE_RESPONSE_TIMEOUT_MS = 60_000;
+const NO_CONFLICTS: ConflictResource[] = [];
 
 type UninstallDialogModule = {
   id: ModuleId;
@@ -34,123 +37,33 @@ type Props = {
   onSuccess?: () => void;
 };
 
-type Phase = "confirm" | "requesting" | "awaiting-engine" | "conflicts" | "error";
+export function UninstallModuleDialog(props: Props) {
+  const asks = useMarketplaceMode().useKeepOrRemove() ?? false;
+  const canAsk = useEngineCapability(ENGINE_CAPABILITIES.modulesRemoval);
+  return asks && canAsk ? <RemoveModuleDialog {...props} /> : <TodaysUninstallDialog {...props} />;
+}
 
-const SLOW_UNINSTALL_MESSAGE = "This is taking longer than expected. It may still finish; check back in a minute.";
-
-export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }: Props) {
-  const requestModuleUninstall = useUninstallModuleRequest();
-  const reconcileUninstall = useReconcileModuleUninstallRequest();
-  const [phase, setPhase] = useState<Phase>("confirm");
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState<string | null>(null);
-  const [conflicts, setConflicts] = useState<ConflictResource[]>([]);
+function TodaysUninstallDialog({ open, onOpenChange, module, onSuccess }: Props) {
   const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(new Set());
-
-  const uninstallEvent = useTransientEvent(pendingKey || null);
-
-  const reset = useCallback(() => {
-    setPhase("confirm");
-    setPendingKey(null);
-    setErrorMessage(null);
-    setErrorDetail(null);
-    setConflicts([]);
-    setRemovedKeys(new Set());
-  }, []);
+  const handleRemoved = useCallback(() => {
+    onOpenChange(false);
+    onSuccess?.();
+  }, [onOpenChange, onSuccess]);
+  const { uninstall, start, reset } = useModuleUninstall(module?.id ?? null, handleRemoved);
 
   useEffect(() => {
     if (!open) {
       reset();
+      setRemovedKeys(new Set());
     }
   }, [open, reset]);
 
-  useEffect(() => {
-    if (!pendingKey || !uninstallEvent) {
-      return;
-    }
-    if (uninstallEvent.status === "progress") {
-      setPhase("awaiting-engine");
-      return;
-    }
-    if (uninstallEvent.status === "success") {
-      setPendingKey(null);
-      onOpenChange(false);
-      if (onSuccess) {
-        onSuccess();
-      }
-      return;
-    }
-    if (uninstallEvent.status === "error") {
-      setErrorDetail(uninstallEvent.message ?? null);
-      const data = uninstallEvent.data as { conflicts?: ConflictResource[] } | undefined;
-      const rawConflicts = data?.conflicts;
-      const conflictList = Array.isArray(rawConflicts) ? rawConflicts : [];
-      setConflicts(conflictList);
-      setPhase(conflictList.length > 0 ? "conflicts" : "error");
-      setPendingKey(null);
-    }
-  }, [pendingKey, uninstallEvent, onOpenChange, onSuccess]);
-
-  useEffect(() => {
-    if (phase !== "awaiting-engine" || !pendingKey || !module) {
-      return;
-    }
-    const key = pendingKey;
-    const timer = setTimeout(async () => {
-      // No module.deleted/module.delete_failed webhook arrived in time — ask
-      // the engine directly whether it's still installed rather than leaving
-      // the dialog (and the stale Convex record) stuck on a webhook that may
-      // never come.
-      try {
-        const result = await reconcileUninstall(module.id, key);
-        if (!result.stillInstalled) {
-          setPendingKey(null);
-          onOpenChange(false);
-          if (onSuccess) {
-            onSuccess();
-          }
-          return;
-        }
-        setErrorMessage(SLOW_UNINSTALL_MESSAGE);
-      } catch {
-        setErrorMessage(SLOW_UNINSTALL_MESSAGE);
-      }
-      setPhase("error");
-      setPendingKey(null);
-    }, ENGINE_RESPONSE_TIMEOUT_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [phase, pendingKey, module, reconcileUninstall, onOpenChange, onSuccess]);
-
-  const handleConfirm = useCallback(async () => {
-    if (!module) {
-      return;
-    }
-    setPhase("requesting");
-    setErrorMessage(null);
-    setErrorDetail(null);
-    setConflicts([]);
+  const handleConfirm = () => {
     setRemovedKeys(new Set());
-    try {
-      const result = await requestModuleUninstall(module.id);
-      setPendingKey(result.moduleKey);
-      setPhase("awaiting-engine");
-    } catch (err) {
-      setErrorDetail(err instanceof Error ? err.message : null);
-      setPhase("error");
-    }
-  }, [module, requestModuleUninstall]);
+    void start();
+  };
 
-  const handleRetry = useCallback(() => {
-    setErrorMessage(null);
-    setErrorDetail(null);
-    setConflicts([]);
-    setPendingKey(null);
-    setPhase("confirm");
-  }, []);
-
+  const conflicts = uninstall.phase === "failed" ? uninstall.conflicts : NO_CONFLICTS;
   const usage = useMemo(() => usageRows(conflicts), [conflicts]);
   const hasFixes = usage.some((row) => row.fix !== "none");
   const allClear = usage.length > 0 && usage.every((row) => removedKeys.has(row.key));
@@ -165,7 +78,7 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-xl">
-        {phase === "confirm" && (
+        {uninstall.phase === "idle" && (
           <>
             <AlertDialogHeader>
               <AlertDialogTitle>Remove {module.name}?</AlertDialogTitle>
@@ -180,7 +93,7 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={(e) => {
                   e.preventDefault();
-                  void handleConfirm();
+                  handleConfirm();
                 }}
               >
                 Uninstall
@@ -189,7 +102,7 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
           </>
         )}
 
-        {(phase === "requesting" || phase === "awaiting-engine") && (
+        {uninstall.phase === "running" && (
           <>
             <AlertDialogHeader>
               <AlertDialogTitle>Uninstalling {module.name}</AlertDialogTitle>
@@ -202,7 +115,7 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
           </>
         )}
 
-        {phase === "conflicts" && (
+        {uninstall.phase === "failed" && conflicts.length > 0 && (
           <>
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
@@ -227,19 +140,14 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
             </ul>
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => onOpenChange(false)}>Close</AlertDialogCancel>
-              <Button
-                variant={allClear ? "destructive" : "outline"}
-                onClick={() => {
-                  void handleConfirm();
-                }}
-              >
+              <Button variant={allClear ? "destructive" : "outline"} onClick={handleConfirm}>
                 {allClear ? `Uninstall ${module.name}` : "Try again"}
               </Button>
             </AlertDialogFooter>
           </>
         )}
 
-        {phase === "error" && (
+        {uninstall.phase === "failed" && conflicts.length === 0 && (
           <>
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
@@ -247,13 +155,13 @@ export function UninstallModuleDialog({ open, onOpenChange, module, onSuccess }:
                 Uninstall failed
               </AlertDialogTitle>
               <AlertDialogDescription>
-                {errorMessage ?? "Something went wrong while uninstalling the module."}
+                {uninstall.message ?? "Something went wrong while uninstalling the module."}
               </AlertDialogDescription>
-              {errorDetail && <TechnicalDetails text={errorDetail} />}
+              {uninstall.detail && <TechnicalDetails text={uninstall.detail} />}
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => onOpenChange(false)}>Close</AlertDialogCancel>
-              <Button variant="outline" onClick={handleRetry}>
+              <Button variant="outline" onClick={reset}>
                 Try again
               </Button>
             </AlertDialogFooter>

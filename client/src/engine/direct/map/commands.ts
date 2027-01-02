@@ -14,6 +14,7 @@ export function toChatCommand(snapshot: CommandSnapshot): ChatCommand {
     engineWorkflowId: snapshot.workflowId || undefined,
     steps: escapeDollarKeys(snapshot.steps ?? []) as unknown[],
     workflowError: snapshot.workflowError || undefined,
+    waitingFor: snapshot.waitingFor ?? [],
     argumentPattern: snapshot.argumentPattern,
     cooldown: snapshot.cooldown,
     priority: snapshot.priority,

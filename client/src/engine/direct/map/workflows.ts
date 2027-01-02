@@ -50,6 +50,7 @@ export function toWorkflow(workflow: EngineWorkflow): Workflow | null {
     engineWorkflowId: workflow.id,
     definition: escapeDollarKeys(workflow.definition),
     isEnabled: workflow.isEnabled,
+    waitingFor: workflow.waitingFor ?? [],
     revision: workflow.revision,
     groupIds: workflow.groupIds ?? [],
     createdAt: epochMs(workflow.createdAt, "workflow creation time"),
