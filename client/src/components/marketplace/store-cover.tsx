@@ -44,7 +44,7 @@ interface StoreCoverProps {
 export function StoreCover({ item, lines, className }: StoreCoverProps) {
   const { slug } = item.category;
   const { light, dark } = storeCategoryLook(slug);
-  const shown = lines.filter((line) => line !== "").slice(0, MAX_LINES);
+  const shown = [...new Set(lines)].filter((line) => line !== "").slice(0, MAX_LINES);
   return (
     <div
       aria-hidden="true"

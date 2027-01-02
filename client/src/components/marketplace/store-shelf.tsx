@@ -30,7 +30,7 @@ export function StoreShelf({ title, items, layout }: StoreShelfProps) {
           <h2 className="text-[22px] font-bold leading-tight tracking-tight">{title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{storeCategoryLook(slug).line}</p>
         </div>
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className="[@container_(max-width:719.98px)]:min-h-11">
           <Link href={storeCategoryPath(slug)}>All {label.toLowerCase()}</Link>
         </Button>
       </div>

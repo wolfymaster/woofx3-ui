@@ -35,7 +35,7 @@ export function StoreShowcase({ items }: { items: readonly [StoreItem, ...StoreI
         </div>
         <div className="flex items-center gap-4">
           <span className="text-lg font-semibold">{pricingLabel(pricing)}</span>
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="[@container_(max-width:719.98px)]:min-h-11">
             <Link href={marketplaceListingPath(id)}>See {name}</Link>
           </Button>
         </div>

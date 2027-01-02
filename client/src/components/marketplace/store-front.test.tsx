@@ -111,7 +111,7 @@ test("only categories with items get a shelf, in the store's order", async () =>
 });
 
 test.each([
-  ["what it can do", ["Tell a joke", "b", "c", "d"], "Tell a joke b c"],
+  ["what it can do, each once", ["Tell a joke", "b", "b", "c", "d"], "Tell a joke b c"],
   ["its line, when it can do nothing by name", [], "About joke"],
   ["its line, when what it can do can't be read", null, "About joke"],
 ])("the cover of an item without pictures says %s", async (_, can, expected) => {
