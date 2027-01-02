@@ -139,11 +139,38 @@ export const getUser = internalQuery({
   },
 });
 
-/** Accounts, newest first; or the accounts whose name matches `q`. */
+/** The accounts on one page of self-hosted engines, newest engine first. Rows without a hosting are self-hosted. */
+async function selfHostedAccounts(ctx: QueryCtx, cursor: string | null): Promise<Page<Doc<"accounts">>> {
+  const result = await ctx.db
+    .query("instances")
+    .withIndex("by_hosting", (index) => index.lt("hosting", "managed"))
+    .order("desc")
+    .paginate({ numItems: PAGE_SIZE, cursor });
+  const accounts = await Promise.all(
+    [...new Set(result.page.map((instance) => instance.accountId))].map((accountId) => ctx.db.get(accountId))
+  );
+  return {
+    page: accounts.filter((account) => account !== null),
+    cursor: result.isDone ? null : result.continueCursor,
+  };
+}
+
+/**
+ * Accounts, newest first; or the accounts whose name matches `q`. `selfHosted` keeps those with a self-hosted engine:
+ * a search is narrowed to them, and without one the engines are read instead, so no page comes back empty.
+ */
 export const searchAccounts = internalQuery({
-  args: { q: v.optional(v.string()), cursor: cursorArg },
-  handler: async (ctx, { q, cursor }): Promise<Page<AccountSummaryDto>> => {
+  args: { q: v.optional(v.string()), cursor: cursorArg, selfHosted: v.optional(v.boolean()) },
+  handler: async (ctx, { q, cursor, selfHosted }): Promise<Page<AccountSummaryDto>> => {
     const term = q?.trim() ?? "";
+    if (selfHosted && term === "") {
+      const accounts = await selfHostedAccounts(ctx, cursor);
+      const kept = accounts.page.filter((account) => account.removingAt === undefined);
+      return {
+        page: await Promise.all(kept.map((account) => toAccountSummary(ctx, account))),
+        cursor: accounts.cursor,
+      };
+    }
     const result =
       term === ""
         ? await ctx.db.query("accounts").order("desc").paginate({ numItems: PAGE_SIZE, cursor })
@@ -151,12 +178,11 @@ export const searchAccounts = internalQuery({
             .query("accounts")
             .withSearchIndex("search_name", (index) => index.search("name", term))
             .paginate({ numItems: PAGE_SIZE, cursor });
+    const summaries = await Promise.all(
+      result.page.filter((account) => account.removingAt === undefined).map((account) => toAccountSummary(ctx, account))
+    );
     return {
-      page: await Promise.all(
-        result.page
-          .filter((account) => account.removingAt === undefined)
-          .map((account) => toAccountSummary(ctx, account))
-      ),
+      page: selfHosted ? summaries.filter((summary) => summary.selfHostedEngineCount > 0) : summaries,
       cursor: result.isDone ? null : result.continueCursor,
     };
   },
@@ -462,13 +488,14 @@ async function toAccountSummary(ctx: QueryCtx, account: Doc<"accounts">): Promis
     .query("engineProvisioning")
     .withIndex("by_account", (index) => index.eq("accountId", account._id))
     .take(MEMBER_CAP);
-  return accountSummaryDto(
-    account,
-    owner,
-    members.length,
-    await accountEntitlements(ctx, account._id),
-    engines.filter((engine) => engine.status !== "deleted").length
-  );
+  const instances = await ctx.db
+    .query("instances")
+    .withIndex("by_account", (index) => index.eq("accountId", account._id))
+    .take(MEMBER_CAP);
+  return accountSummaryDto(account, owner, members.length, await accountEntitlements(ctx, account._id), {
+    managedEngineCount: engines.filter((engine) => engine.status !== "deleted").length,
+    selfHostedEngineCount: instances.filter((instance) => instance.hosting !== "managed").length,
+  });
 }
 
 export const engineEventPaths = internalQuery({
