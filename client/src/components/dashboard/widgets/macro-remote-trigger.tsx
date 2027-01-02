@@ -126,7 +126,7 @@ export function MacroRemoteTrigger({ instanceId, macro, hasNewAlerts }: MacroRem
     setError(null);
   }, [macroId]);
 
-  if (macro.type === "http-request") {
+  if (!canTriggerRemotely(macro.type)) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="macro-trigger-unavailable">
         {/* stylegate:ignore ANY-VRB-004 reason="both wordings exist only while the feature flag rolls out" */}
@@ -136,18 +136,19 @@ export function MacroRemoteTrigger({ instanceId, macro, hasNewAlerts }: MacroRem
       </p>
     );
   }
-  if (!canTriggerRemotely(macro.type) || (macro.type === "send-message" && !hasNewAlerts)) {
+  if (status === undefined) {
+    return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+  }
+
+  const trigger = status.triggers.find((row) => row.macroId === macroId);
+  // A link that exists stays manageable without the flag, or nobody there could turn it off.
+  if (trigger === undefined && macro.type === "send-message" && !hasNewAlerts) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="macro-trigger-unavailable">
         Can't be pressed from other devices.
       </p>
     );
   }
-  if (status === undefined) {
-    return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
-  }
-
-  const trigger = status.triggers.find((row) => row.macroId === macroId);
   const variables = extractMacroVariables(macro.config);
 
   async function run(task: () => Promise<void>) {

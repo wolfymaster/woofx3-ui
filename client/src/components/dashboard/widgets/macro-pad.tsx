@@ -233,7 +233,7 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
   let remoteTriggerSection: ReactNode = null;
   if (RemoteTriggerSection && editingMacro) {
     remoteTriggerSection = <RemoteTriggerSection macro={editingMacro} />;
-  } else if (RemoteTriggerSection && hasNewAlerts) {
+  } else if (RemoteTriggerSection && hasNewAlerts && canManage) {
     remoteTriggerSection = <RemotePressHint />;
   }
 
