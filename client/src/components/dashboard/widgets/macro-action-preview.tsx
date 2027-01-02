@@ -2,12 +2,10 @@ import { useMemo } from "react";
 import { GistLine } from "@/components/alerts/alert-row";
 import { useLoadedNames } from "@/components/builder/loaded-names";
 import { Button } from "@/components/ui/button";
-import { useWorkflows } from "@/engine/hooks/use-workflows";
 import { useBuilderCatalog } from "@/hooks/use-builder-catalog";
 import { useThingNames } from "@/hooks/use-thing-names";
 import { alertRow } from "@/lib/builder/alert-list";
 import type { BuilderCatalog } from "@/lib/builder/catalog";
-import { savedAlerts } from "@/lib/builder/saved-alerts";
 import { macroTree, withButtonStart } from "@/lib/macro-action";
 import type { MacroConfig } from "@/lib/macro-pad";
 import type { WorkflowTree } from "@/lib/workflow-tree";
@@ -30,32 +28,6 @@ export function MacroActionPreview({ action, onOpen }: { action: MacroConfig; on
       <Button variant="outline" size="sm" onClick={onOpen} data-testid="button-change-action">
         Change
       </Button>
-    </div>
-  );
-}
-
-/** The saved alert a button plays, which was picked for it rather than made for it. */
-export function MacroAlertPreview({ alertId, name }: { alertId: string; name: string | undefined }) {
-  const catalog = useBuilderCatalog();
-  const workflows = useWorkflows();
-  const row = workflows?.find(({ engineWorkflowId }) => engineWorkflowId === alertId);
-  const alert = useMemo(() => catalog && row && savedAlerts([row], catalog).alerts[0], [row, catalog]);
-  if (workflows === undefined) {
-    return null;
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      {row ? (
-        <div className="rounded-lg border px-3 py-3" data-testid="macro-alert-preview">
-          {alert && catalog ? <Preview tree={alert.tree} catalog={catalog} /> : name}
-        </div>
-      ) : (
-        <p className="text-sm">The alert this button plays isn't there any more, so pressing it does nothing.</p>
-      )}
-      <p className="text-xs text-muted-foreground">
-        {row && "This button plays one of your alerts, and keeps doing so. "}To make what it does here instead, choose
-        Action.
-      </p>
     </div>
   );
 }

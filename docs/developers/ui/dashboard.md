@@ -435,8 +435,9 @@ a reload drops it, and so does leaving the builder for another page.
 
 The series is stored as the engine's tasks in `config.steps`, and a press sends them through
 `runActions` (`shared/macro-run.ts`). The engine keeps no record of such a run, so it isn't in
-Activity, and a wait in it is lost if the engine restarts. With the flag, a saved workflow can no
-longer be picked for a button. Buttons that have one keep running it, and their editor shows it.
+Activity, and a wait in it is lost if the engine restarts. With the flag, a button can't run a
+saved workflow: pressing one that was set up to opens its editor to give it something to do. Without
+the flag, and from its trigger URL, such a button still runs.
 
 ### Trigger macros from a Stream Deck or phone
 

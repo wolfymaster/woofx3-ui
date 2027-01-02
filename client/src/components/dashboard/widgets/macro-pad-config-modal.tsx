@@ -30,7 +30,7 @@ import {
   typedMacroLabel,
 } from "@/lib/macro-pad";
 import { cn } from "@/lib/utils";
-import { MacroActionPreview, MacroAlertPreview } from "./macro-action-preview";
+import { MacroActionPreview } from "./macro-action-preview";
 import { MacroActionStepEditor, useMacroActionSentence } from "./macro-action-step";
 import { MacroColorPicker } from "./macro-color-picker";
 import { MacroIconPicker } from "./macro-icon-picker";
@@ -127,6 +127,7 @@ export function MacroConfigModal({
     setTypedLabel((typed) => (typed === null ? null : typedMacroLabel(typed, actionSentence.sentence)));
   }, [actionSentence.ready, actionSentence.sentence, firstAction]);
 
+  const makesActions = onMakeAction !== undefined;
   // `open` deliberately triggers the reset branch even when `macro` (e.g.
   // repeatedly null for "Add Macro") doesn't change identity between opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: open is a deliberate re-run trigger for the form reset
@@ -137,7 +138,7 @@ export function MacroConfigModal({
       typedLabelSettled.current = resumed !== null || shown.type !== "run-action";
       setIcon(shown.icon);
       setColor(shown.color);
-      setType(shown.type);
+      setType(makesActions && shown.type === "trigger-workflow" ? "run-action" : shown.type);
       setMessage(shown.config.message || "");
       const parts = chatCommandParts(shown.config);
       setCommand(parts.command);
@@ -166,7 +167,7 @@ export function MacroConfigModal({
       setActionStep(null);
       setSteps(null);
     }
-  }, [macro, resumed, open]);
+  }, [macro, resumed, open, makesActions]);
 
   // Headers are typed as free text, so a half-written JSON object is a normal
   // intermediate state — treat unparseable as "no headers yet" rather than
@@ -194,11 +195,9 @@ export function MacroConfigModal({
     [type, message, commandText, httpUrl, httpBody, parsedHeaders, action]
   );
 
-  // With the alert builder, playing a saved alert is no longer offered, but a button that does keeps it.
-  const showsAutomation = !onMakeAction || macro?.type === "trigger-workflow";
-  // A button may hold the name instead of the id: the engine finds it by either.
-  const playedAlert = workflows.find(({ id, name }) => id === workflowId || name === workflowId);
-  const tabCount = 3 + Number(showsAutomation) + Number(type === "http-request");
+  // The alert builder makes a series of actions, so a saved workflow is no longer something to pick beside it.
+  const hasWorkflows = !makesActions;
+  const tabCount = 3 + Number(hasWorkflows) + Number(type === "http-request");
   const selectedCommand = commands.find((option) => option.command === command);
   // A button can outlive the command it runs; keep that name selectable so
   // opening the editor does not silently blank it.
@@ -309,9 +308,7 @@ export function MacroConfigModal({
               >
                 <TabsTrigger value="send-message">Send Message</TabsTrigger>
                 <TabsTrigger value="chat-command">Chat Command</TabsTrigger>
-                {showsAutomation && (
-                  <TabsTrigger value="trigger-workflow">{onMakeAction ? "Alert" : "Workflow"}</TabsTrigger>
-                )}
+                {hasWorkflows && <TabsTrigger value="trigger-workflow">Workflow</TabsTrigger>}
                 <TabsTrigger value="run-action">Action</TabsTrigger>
                 {type === "http-request" && <TabsTrigger value="http-request">HTTP Request</TabsTrigger>}
               </TabsList>
@@ -374,28 +371,21 @@ export function MacroConfigModal({
               </TabsContent>
 
               <TabsContent value="trigger-workflow" className="space-y-4 mt-4">
-                {
-                  // stylegate:ignore ANY-VRB-004 reason="both exist only while the feature flag rolls out"
-                  onMakeAction ? (
-                    <MacroAlertPreview alertId={playedAlert?.id ?? workflowId} name={playedAlert?.name} />
-                  ) : (
-                    <div className="space-y-2">
-                      <Label htmlFor="workflow-select">Workflow</Label>
-                      <Select value={workflowId} onValueChange={setWorkflowId}>
-                        <SelectTrigger id="workflow-select">
-                          <SelectValue placeholder="Select a workflow" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {workflows.map((workflow) => (
-                            <SelectItem key={workflow.id} value={workflow.id}>
-                              {workflow.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )
-                }
+                <div className="space-y-2">
+                  <Label htmlFor="workflow-select">Workflow</Label>
+                  <Select value={workflowId} onValueChange={setWorkflowId}>
+                    <SelectTrigger id="workflow-select">
+                      <SelectValue placeholder="Select a workflow" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workflows.map((workflow) => (
+                        <SelectItem key={workflow.id} value={workflow.id}>
+                          {workflow.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </TabsContent>
 
               <TabsContent value="run-action" className="space-y-4 mt-4">

@@ -351,13 +351,21 @@ export function MacroPad({ useRemoteTriggers, hasNewAlerts = false }: MacroPadPr
       if (isEditMode) {
         return;
       }
+      if (hasNewAlerts && macro.type === "trigger-workflow") {
+        toast({
+          title: `Choose what "${macro.label}" does`,
+          description: "What it was set up with is no longer available.",
+        });
+        openEditor(macro);
+        return;
+      }
       if (extractMacroVariables(macro.config).length > 0) {
         setPendingMacro(macro);
         return;
       }
       void runMacro(macro, {});
     },
-    [isEditMode, runMacro]
+    [isEditMode, runMacro, hasNewAlerts, openEditor, toast]
   );
 
   const handleVariablesSubmitted = useCallback(
