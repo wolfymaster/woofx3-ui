@@ -13,9 +13,11 @@ let modulesMounts = 0;
 // or later test files in the same run see this fake. The pages stay mocked: they load the
 // code editor's worker, which only the browser build can resolve, so no test can import them.
 const realRole = { ...(await import("@/hooks/use-instance-role")) };
+const realTopBar = { ...(await import("@/components/marketplace/store-top-bar")) };
 const realFront = { ...(await import("@/components/marketplace/store-front")) };
 
 mock.module("@/hooks/use-instance-role", () => ({ ...realRole, useIsInstanceAdmin: () => isAdmin }));
+mock.module("@/components/marketplace/store-top-bar", () => ({ StoreTopBar: () => null }));
 mock.module("@/components/marketplace/store-front", () => ({ StoreFront: () => "new: front" }));
 mock.module("@/pages/marketplace-section", () => ({ default: () => "today: store" }));
 mock.module("@/pages/module-install", () => ({ default: () => "today: upload" }));
@@ -35,6 +37,7 @@ mock.module("@/pages/admin/integrations", () => ({ default: () => "today: integr
 
 afterAll(() => {
   mock.module("@/hooks/use-instance-role", () => realRole);
+  mock.module("@/components/marketplace/store-top-bar", () => realTopBar);
   mock.module("@/components/marketplace/store-front", () => realFront);
 });
 

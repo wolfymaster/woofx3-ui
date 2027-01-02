@@ -34,7 +34,7 @@ export function libraryGroups(modules: readonly InstalledModule[], query: string
     {
       id: "uploads",
       title: "Your uploads",
-      note: "They go into your woofx3 only. Nobody else can see them.",
+      note: "They go into your woofx3 only. Nobody else can see them. Upload a newer version to replace one.",
       modules: shown.filter(({ provenance }) => provenance === "uploaded"),
     },
     {
